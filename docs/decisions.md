@@ -27,3 +27,15 @@ ready-made plans. Only the player's own hands take from the drawers.
 
 **2026-12-24, a video earns by what the webcam really saw.** It checks what is in the picture (a flying rocket, a lit LED, a
 moving servo, smoke, the player), so pointing it well matters. Repeating a subject pays less each time.
+
+**2026-12-25, spare SPI selects are pads that no board brings out.** The emulator delivers an SPI transfer only when exactly
+one claimed select is active, so a bus with one part, or a part whose select is tied to ground, needs a second one to claim.
+On a dev board every pad has a hole and counts as wired. Each chip has a few pads that its boards leave out; `esp.rs` lists
+the ones that were tried.
+
+**2026-12-25, shorter steps for a chip with a one-wire sensor.** The emulator runs on while an answer is on its way. When a
+whole reset pulse fell into one 1 ms step, a busy computer sometimes answered too late and the first reading was missing.
+With steps of 250 microseconds it was never late in 69 starts.
+
+**2026-12-25, libraries go into a folder of the game's own.** The player's own Arduino folder is used as well, but the game
+never changes it. The compiler gets both.

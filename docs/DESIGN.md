@@ -21,7 +21,7 @@ Godot 4.7 (game/)                        Rust (native/)
   apps: Sketchbook, Browser, Data          hh-sim     circuit, board, sensors, rocket
           |                                   |                    |
      arduino-cli                       simavr (in-process)   esp-emu (one process per chip)
-     compiles sketches                 ATmega328P            ESP32, ESP32-C3
+     compiles sketches                 ATmega328P            ESP32, C3, C6, S3
 ```
 
 `hh-sim` knows nothing about Godot, so everything in it is tested without a window. Each board runs on its own thread.
@@ -44,9 +44,9 @@ The game never interprets sketches. arduino-cli compiles them for the exact boar
 chip's flash.
 
 - **ATmega328P** runs in [simavr](https://github.com/buserror/simavr), linked into the library.
-- **ESP32 and ESP32-C3** run in Espressif's [esp-emu](https://github.com/espressif/esp-emulator). The game holds the
+- **ESP32, ESP32-C3, ESP32-C6 and ESP32-S3** run in Espressif's [esp-emu](https://github.com/espressif/esp-emulator). The game holds the
   chip's clock over its co-simulation socket, so a chip only gets the time the game grants it. Pins, PWM, analog values,
-  I2C and serial cross that socket. Pin directions and pull-ups aren't in the protocol; the game reads them from the
+  I2C, SPI and serial cross that socket. Pin directions and pull-ups aren't in the protocol; the game reads them from the
   chip's registers through the debugger port. Flash is a file, so what a sketch saved survives a dead battery.
 - **Wi-Fi**: a chip that joins the garage network gets an address like `10.77.10.2`. The in-game browser reaches it
   through a port on this computer's loopback address. Nothing leaves the computer.
@@ -58,7 +58,7 @@ serial port, which the game says in the serial monitor.
 ### Sensors (`devices/`)
 
 The BMP280, MPU-6050 and SSD1306 are models of the chips' registers, so drivers have to do what they do on real ones:
-wake the MPU-6050, use the BMP280's calibration words, clear the display's random memory. The GPS sends NMEA text. All
+wake the MPU-6050, use the BMP280's calibration words, clear the display's random memory. The GPS sends NMEA text. SPI parts (the SD card with its FAT files, the ST7735 display) and one-wire parts are models of the same kind. All
 of them read one shared description of the place they are in: pressure, temperature, acceleration, rotation, position.
 
 ### Rocket (`rocket.rs`)
@@ -71,7 +71,8 @@ past 120 degrees, so releasing it is up to your code.
 ### The laptop
 
 A real screen in the world: a viewport drawn on the lid, with the mouse mapped through the glass. **E** picks it up and
-puts it down anywhere, **F** opens it. Sketches are normal files in a normal folder, so any editor works.
+puts it down anywhere, **F** opens it. Sketches are normal files in a normal folder, so any editor works. The library
+manager is arduino-cli's, with a folder of the game's own.
 
 ## Files
 

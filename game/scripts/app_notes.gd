@@ -43,6 +43,18 @@ The [b]multimeter[/b] shows a steady voltage. For anything faster there is the [
      On SDA and SCL you see the chip talk to its sensors
 The [b]bench power supply[/b] gives any voltage up to 30 V. Set its limit to 20 mA while you try things out: a wrong wire then harms nothing.
 
+[font_size=20][b]More to build[/b][/font_size]
+Each of these is a ready-made board with a sketch of its own:
+     [b]Data logger[/b] writes to an SD card. Click the card to copy its files to the laptop, where Data draws them
+     [b]Color thermometer[/b] shows a DS18B20 on a color display. Point at the sensor and your hand warms it
+     [b]Running lights[/b] gets eight LEDs out of three pins, with a 74HC595
+     [b]Second hand[/b] and [b]Strong motor[/b] turn stepper motors by exact steps
+     [b]Blink on 9 volts[/b] uses a regulator. What it takes away becomes heat; a buck converter wastes much less
+Something does nothing? Click it: the panel says what is missing.
+
+[font_size=20][b]Libraries[/b][/font_size]
+[b]MakerParts[/b] is always there and has a short function for most parts. For more, press [b]Libraries[/b] in Sketchbook and search for a part or a name. Installed libraries bring examples, which open as sketches of your own.
+
 [font_size=20][b]More room[/b][/font_size]
 Boards come in three sizes. A [b]ribbon cable[/b] joins two of them: place a socket on each, then click both with the Cables tool. Ctrl+Z undoes a mistake on the board.
 

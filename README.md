@@ -14,8 +14,9 @@ storage and Wi-Fi connect to a simulated circuit and a simulated world.
 | ![A protoboard with an ESP32-C3 and sensors](docs/images/protoboard.jpg) | ![Writing a sketch on the in-game laptop](docs/images/sketchbook.jpg) |
 | ![A bottle rocket under its parachute](docs/images/parachute.jpg) | ![Height and acceleration recorded by the logger](docs/images/telemetry.jpg) |
 | ![The web shop on the in-game laptop](docs/images/shop.jpg) | ![A picnic table, a parasol and a bench in the yard](docs/images/yard.jpg) |
+| ![An oscilloscope on a motor's control pin](docs/images/scope.jpg) | ![Eight LEDs on a shift register](docs/images/running_lights.jpg) |
 
-**Status: 0.2.** From the bench to a rocket flight, and now with money, a shop, videos and mining. What comes next is in
+**Status: 0.2.** From the bench to a rocket flight, with money, a shop, videos and mining. Networks come next; the plan is in
 [docs/BUILD_PLAN.md](docs/BUILD_PLAN.md), and how it all works is in [docs/DESIGN.md](docs/DESIGN.md).
 
 ## Play
@@ -68,11 +69,18 @@ on them, sit at them, and move a table with everything on it.
 
 - **Dev boards:** ESP32-C3 SuperMini, XIAO ESP32-C3, ESP32 DevKit V1, ESP32-C6 DevKitC-1, ESP32-S3 DevKitC-1, XIAO
   ESP32-S3, Arduino Nano, Arduino Uno
-- **Sensors:** BMP280, MPU-6050, DHT22, SHT31, BH1750, QMC5883L, MLX90614, HC-SR04, PIR, MQ-2, TMP36, light resistor,
-  thermistor, NEO-6M GPS
+- **Sensors:** BMP280, MPU-6050, DHT22, SHT31, DS18B20, BH1750, QMC5883L, MLX90614, HC-SR04, PIR, MQ-2, TMP36, light
+  resistor, thermistor, NEO-6M GPS
 - **Input:** push button, slide switch, touch button, potentiometer, joystick, rotary encoder, 4x4 keypad
-- **Output:** LEDs, RGB LED, WS2812 strip, 7-segment digit, 16x2 LCD, SSD1306 OLED, piezo buzzer, servo, motor, relay
-- **The rest:** resistors, capacitors, diodes, transistor, MOSFET, DS3231 clock, ADS1115, INA219, a LiPo cell, a 9 V battery
+- **Output:** LEDs, RGB LED, WS2812 strip, 7-segment digit, 16x2 LCD, SSD1306 OLED, ST7735 color display, piezo buzzer,
+  servo, motor, 28BYJ-48 and NEMA 17 stepper motors, A4988 driver, relay
+- **Power:** a LiPo cell, a 9 V battery, 7805 and 3.3 V regulators, a buck converter, a bench power supply
+- **The rest:** resistors, capacitors, diodes, transistor, MOSFET, 74HC595 shift register, SD card, DS3231 clock, ADS1115,
+  INA219
+- **To measure:** a multimeter, and an oscilloscope with two probes that shows the real pin edges
+- **Boards:** three sizes, joined by ribbon cables
+
+Sketchbook has a library manager: it finds Arduino libraries by name or by part, installs them and opens their examples.
 
 Overload a part and it burns out. Leave it unsoldered and a launch shakes it off.
 
@@ -82,12 +90,15 @@ Overload a part and it burns out. Leave it unsoldered and a launch shakes it off
   pins; the serial monitor says so when it happens.
 - A pin that a sketch sets is seen by another pin 2 to 3 ms later. Keypad libraries that read at once miss keys; the
   `MakerParts` library in the game waits long enough.
-- Only libraries installed in your own Arduino setup can be used in sketches.
+- The library drivers for the newest parts (SD card, color display, DS18B20, steppers, shift register) are tested with the
+  Arduino cores' own SPI and SD code and the game's `MakerParts`, not yet with every popular library.
+- The oscilloscope doesn't show the serial data a chip sends, only what sensors and I2C or SPI parts say.
 
 ## What it sends over the network
 
-Once at start, a request to GitHub for the latest release of this game. It sends nothing else: no error reports, no
-statistics. Set `HH_NO_UPDATE=1` to switch that off. Updates are installed only when you agree, and only if the
+Once at start, a request to GitHub for the latest release of this game. It sends nothing else by itself: no error reports,
+no statistics. Set `HH_NO_UPDATE=1` to switch that off. When you use the library manager, arduino-cli fetches the list of
+libraries and the ones you install from Arduino's servers. Updates are installed only when you agree, and only if the
 download matches its published checksum. The Wi-Fi in the game stays inside your computer.
 
 ## Build it

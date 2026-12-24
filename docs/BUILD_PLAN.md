@@ -38,9 +38,10 @@ burnt one is gone.
 - [x] More boards: Uno, ESP32-S3, ESP32-C6 and the two XIAO boards
 - [x] From later versions, in a first form: webcam videos and an upload page (0.7), more computers (0.8), mining (0.9)
 - [x] Furniture for the yard and the garage: tables, benches, chairs, shelves, a parasol, a work light
-- DS18B20, voltage regulators, stepper motors with drivers, colour TFT, shift register, SD card.
-- Nano Every, and Raspberry Pi Pico if a good emulator exists.
-- Library manager in Sketchbook, using arduino-cli.
+- [x] DS18B20, voltage regulators, stepper motors with drivers, colour TFT, shift register, SD card
+- Nano Every, and Raspberry Pi Pico if a good emulator exists. (None found that runs unmodified firmware well enough.)
+- [x] Library manager in Sketchbook, using arduino-cli
+- Unmodified examples of the popular libraries, run for each new part.
 - [x] Several protoboards joined by ribbon cables; three sizes; undo
 - [x] Bench power supply, and an oscilloscope that shows the real pin edges
 
