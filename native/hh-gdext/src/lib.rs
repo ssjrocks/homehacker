@@ -1,1 +1,458 @@
+//! Godot's view of the simulation: `BoardSim` runs one protoboard on its own thread, `RocketSim`
+//! flies one bottle rocket.
 
+use godot::prelude::*;
+use hh_sim::board::{Board, BoardDef, Config, Look};
+use hh_sim::devices::Env;
+use hh_sim::rocket::{Design, Phase, Quat, Rocket};
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicI64, Ordering};
+use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::{Arc, Mutex};
+use std::thread::JoinHandle;
+
+struct Extension;
+
+#[gdextension]
+unsafe impl ExtensionLibrary for Extension {}
+
+/// Numbers per millisecond of surroundings, in the order `env_from` reads them.
+const ENV: usize = 14;
+
+fn env_from(v: &[f64]) -> Env {
+    Env {
+        altitude: v[0],
+        temperature: v[1],
+        accel: [v[2], v[3], v[4]],
+        gyro: [v[5], v[6], v[7]],
+        east: v[8],
+        north: v[9],
+        speed: v[10],
+        heading: v[11],
+        clock: v[12],
+        sky: v[13] > 0.5,
+    }
+}
+
+enum Cmd {
+    Rewire(Box<BoardDef>),
+    /// Steps with the same surroundings, or one set for each step.
+    Advance(usize, Vec<f64>),
+    Usb(u32, bool),
+    Input(u32, f64),
+    Charge(u32, f64),
+    Reset(u32),
+    Send(u32, Vec<u8>),
+    Flash { id: u32, dir: PathBuf, sketch: String, boot_app0: PathBuf },
+    Probe(Option<(u16, u16)>),
+    Save(Sender<()>),
+    Close,
+}
+
+#[derive(Default)]
+struct Shared {
+    looks: Vec<(u32, Look)>,
+    serial: Vec<(u32, Vec<u8>)>,
+    events: Vec<(u32, &'static str)>,
+    /// Finished uploads: chip, and what went wrong (empty when it worked).
+    flashed: Vec<(u32, String)>,
+    volts: Option<f64>,
+}
+
+fn work(cfg: Config, rx: Receiver<Cmd>, shared: Arc<Mutex<Shared>>, backlog: Arc<AtomicI64>) {
+    let mut board = Board::new(cfg);
+    let mut probe = None;
+    while let Ok(cmd) = rx.recv() {
+        match cmd {
+            Cmd::Rewire(def) => board.rewire(*def),
+            Cmd::Advance(n, env) => {
+                if env.len() == ENV {
+                    let e = env_from(&env);
+                    for _ in 0..n {
+                        board.step(&e);
+                    }
+                } else {
+                    for e in env.chunks_exact(ENV) {
+                        board.step(&env_from(e));
+                    }
+                }
+                backlog.fetch_sub(n as i64, Ordering::Relaxed);
+            }
+            Cmd::Usb(id, on) => board.set_usb(id, on),
+            Cmd::Input(id, v) => board.set_input(id, v),
+            Cmd::Charge(id, v) => board.set_charge(id, v),
+            Cmd::Reset(id) => board.reset_chip(id),
+            Cmd::Send(id, data) => board.serial_send(id, &data),
+            Cmd::Flash { id, dir, sketch, boot_app0 } => {
+                let r = board.flash(id, &dir, &sketch, &boot_app0);
+                shared.lock().unwrap().flashed.push((id, r.err().unwrap_or_default()));
+            }
+            Cmd::Probe(p) => probe = p,
+            Cmd::Save(done) => {
+                board.save();
+                let _ = done.send(());
+            }
+            Cmd::Close => break,
+        }
+        let looks = board.looks();
+        let volts = probe.and_then(|(r, b)| board.volts(r, b));
+        let serial: Vec<_> = board
+            .chip_ids()
+            .into_iter()
+            .map(|id| (id, board.serial_take(id)))
+            .filter(|(_, s)| !s.is_empty())
+            .collect();
+        let events = board.take_events();
+        let mut s = shared.lock().unwrap();
+        s.looks = looks;
+        s.volts = volts;
+        s.serial.extend(serial);
+        s.events.extend(events.into_iter().map(|e| (e.part, e.what)));
+    }
+}
+
+/// One protoboard. All calls return at once; the work happens on the board's own thread.
+#[derive(GodotClass)]
+#[class(base = RefCounted, init)]
+struct BoardSim {
+    tx: Option<Sender<Cmd>>,
+    shared: Arc<Mutex<Shared>>,
+    backlog: Arc<AtomicI64>,
+    thread: Option<JoinHandle<()>>,
+}
+
+impl BoardSim {
+    fn cmd(&self, c: Cmd) {
+        if let Some(tx) = &self.tx {
+            let _ = tx.send(c);
+        }
+    }
+}
+
+#[godot_api]
+impl BoardSim {
+    #[func]
+    fn open(&mut self, emulator: GString, save_dir: GString, ssid: GString, password: GString) {
+        self.close();
+        let cfg = Config {
+            emulator: emulator.to_string().into(),
+            save_dir: save_dir.to_string().into(),
+            ssid: ssid.to_string(),
+            password: password.to_string(),
+        };
+        let (tx, rx) = channel();
+        let (shared, backlog) = (self.shared.clone(), self.backlog.clone());
+        backlog.store(0, Ordering::Relaxed);
+        self.thread = Some(std::thread::spawn(move || work(cfg, rx, shared, backlog)));
+        self.tx = Some(tx);
+    }
+
+    /// Stops the chips, saving their flash.
+    #[func]
+    fn close(&mut self) {
+        self.cmd(Cmd::Close);
+        self.tx = None;
+        if let Some(t) = self.thread.take() {
+            let _ = t.join();
+        }
+    }
+
+    /// Sets the layout from JSON; returns what is wrong with it, if anything.
+    #[func]
+    fn rewire(&mut self, json: GString) -> GString {
+        match serde_json::from_str(&json.to_string()) {
+            Ok(def) => {
+                self.cmd(Cmd::Rewire(Box::new(def)));
+                GString::new()
+            }
+            Err(e) => (&e.to_string()).into(),
+        }
+    }
+
+    /// Runs `ms` milliseconds. `env` holds 14 numbers, or 14 for each millisecond. When the
+    /// computer can't keep up, time with constant surroundings is skipped rather than queued.
+    #[func]
+    fn advance(&mut self, ms: i64, env: PackedFloat64Array) -> bool {
+        let same = env.len() == ENV;
+        if (!same && env.len() != ENV * ms as usize) || ms <= 0 {
+            return false;
+        }
+        if same && self.backlog.load(Ordering::Relaxed) > 150 {
+            return false;
+        }
+        self.backlog.fetch_add(ms, Ordering::Relaxed);
+        self.cmd(Cmd::Advance(ms as usize, env.to_vec()));
+        true
+    }
+
+    #[func]
+    fn backlog_ms(&self) -> i64 {
+        self.backlog.load(Ordering::Relaxed)
+    }
+
+    #[func]
+    fn set_usb(&self, id: i64, on: bool) {
+        self.cmd(Cmd::Usb(id as u32, on));
+    }
+
+    #[func]
+    fn set_input(&self, id: i64, value: f64) {
+        self.cmd(Cmd::Input(id as u32, value));
+    }
+
+    #[func]
+    fn set_charge(&self, id: i64, value: f64) {
+        self.cmd(Cmd::Charge(id as u32, value));
+    }
+
+    #[func]
+    fn reset_chip(&self, id: i64) {
+        self.cmd(Cmd::Reset(id as u32));
+    }
+
+    #[func]
+    fn serial_send(&self, id: i64, data: PackedByteArray) {
+        self.cmd(Cmd::Send(id as u32, data.to_vec()));
+    }
+
+    /// Uploads arduino-cli's output. The result arrives in `poll` under "flashed".
+    #[func]
+    fn flash(&self, id: i64, dir: GString, sketch: GString, boot_app0: GString) {
+        self.cmd(Cmd::Flash {
+            id: id as u32,
+            dir: dir.to_string().into(),
+            sketch: sketch.to_string(),
+            boot_app0: boot_app0.to_string().into(),
+        });
+    }
+
+    /// Puts the multimeter's probes in two holes; -1 takes them away.
+    #[func]
+    fn probe(&self, red: i64, black: i64) {
+        self.cmd(Cmd::Probe((red >= 0 && black >= 0).then_some((red as u16, black as u16))));
+    }
+
+    /// Writes the chips' flash to disk and waits for it.
+    #[func]
+    fn save(&self) {
+        let (tx, rx) = channel();
+        self.cmd(Cmd::Save(tx));
+        let _ = rx.recv_timeout(std::time::Duration::from_secs(5));
+    }
+
+    /// Everything that changed: parts by id, serial output, events, finished uploads, volts.
+    #[func]
+    fn poll(&self) -> VarDictionary {
+        let (looks, serial, events, flashed, volts) = {
+            let mut s = self.shared.lock().unwrap();
+            (
+                s.looks.clone(),
+                std::mem::take(&mut s.serial),
+                std::mem::take(&mut s.events),
+                std::mem::take(&mut s.flashed),
+                s.volts,
+            )
+        };
+        let mut parts = VarDictionary::new();
+        for (id, l) in looks {
+            let mut d = VarDictionary::new();
+            d.set("powered", l.powered);
+            d.set("broken", l.broken);
+            d.set("level", l.level);
+            d.set("volts", l.volts);
+            d.set("amps", l.amps);
+            if let Some(f) = l.frame {
+                d.set("frame", &PackedByteArray::from(f));
+            }
+            if let Some((port, ip)) = l.web {
+                d.set("port", port as i64);
+                d.set("ip", &GString::from(&ip));
+            }
+            parts.set(id as i64, &d);
+        }
+        let mut ser = VarArray::new();
+        for (id, bytes) in serial {
+            ser.push(&varray![id as i64, &PackedByteArray::from(bytes)].to_variant());
+        }
+        let mut ev = VarArray::new();
+        for (id, what) in events {
+            ev.push(&varray![id as i64, what].to_variant());
+        }
+        let mut fl = VarArray::new();
+        for (id, err) in flashed {
+            fl.push(&varray![id as i64, &GString::from(&err)].to_variant());
+        }
+        let mut out = VarDictionary::new();
+        out.set("parts", &parts);
+        out.set("serial", &ser);
+        out.set("events", &ev);
+        out.set("flashed", &fl);
+        if let Some(v) = volts {
+            out.set("meter", v);
+        }
+        out
+    }
+}
+
+impl Drop for BoardSim {
+    fn drop(&mut self) {
+        self.close();
+    }
+}
+
+#[derive(GodotClass)]
+#[class(base = RefCounted, init)]
+struct RocketSim {
+    r: Option<Rocket>,
+}
+
+fn v3(v: Vector3) -> [f64; 3] {
+    [v.x as f64, v.y as f64, v.z as f64]
+}
+
+fn vec(v: [f64; 3]) -> Vector3 {
+    Vector3::new(v[0] as f32, v[1] as f32, v[2] as f32)
+}
+
+impl RocketSim {
+    fn get<T: Default>(&self, f: impl Fn(&Rocket) -> T) -> T {
+        self.r.as_ref().map(f).unwrap_or_default()
+    }
+}
+
+#[godot_api]
+impl RocketSim {
+    /// `design`: bottle and water in litres, pressure in bar, fins, nose_cone, payload in kg,
+    /// parachute.
+    #[func]
+    fn setup(&mut self, design: VarDictionary, pos: Vector3, rot: Quaternion, wind: Vector3, seed: i64) {
+        let num = |k: &str, or: f64| design.get(k).and_then(|v| v.try_to_relaxed().ok()).unwrap_or(or);
+        let yes = |k: &str, or: bool| design.get(k).and_then(|v| v.try_to_relaxed().ok()).unwrap_or(or);
+        let d = Design {
+            bottle: num("bottle", 2.0),
+            water: num("water", 0.6),
+            pressure: num("pressure", 5.0),
+            fins: num("fins", 3.0) as u32,
+            nose_cone: yes("nose_cone", true),
+            payload: num("payload", 0.0),
+            parachute: yes("parachute", false),
+            ..Design::default()
+        };
+        let q = Quat([rot.x as f64, rot.y as f64, rot.z as f64, rot.w as f64]);
+        self.r = Some(Rocket::new(d, v3(pos), q, v3(wind), seed as u64));
+    }
+
+    #[func]
+    fn launch(&mut self) {
+        if let Some(r) = &mut self.r {
+            r.launch();
+        }
+    }
+
+    #[func]
+    fn deploy(&mut self) {
+        if let Some(r) = &mut self.r {
+            r.deploy();
+        }
+    }
+
+    /// Flies `ms` milliseconds and returns what a board in the nose feels in each of them, ready
+    /// for `BoardSim.advance`. The board's columns run along the rocket, pin row a to the left.
+    #[func]
+    fn advance(&mut self, ms: i64, ground: f64, temperature: f64, clock: f64) -> PackedFloat64Array {
+        let Some(r) = &mut self.r else { return PackedFloat64Array::new() };
+        let mut out = Vec::with_capacity(ms.max(0) as usize * ENV);
+        for i in 0..ms {
+            r.step();
+            let (f, w, v) = (r.felt, r.spin, r.vel);
+            let deg = w.map(f64::to_degrees);
+            let g = 9.81;
+            out.extend([
+                r.pos[1] - ground,
+                temperature,
+                f[1] / g,
+                -f[0] / g,
+                f[2] / g,
+                deg[1],
+                -deg[0],
+                deg[2],
+                r.pos[0],
+                -r.pos[2],
+                (v[0] * v[0] + v[2] * v[2]).sqrt(),
+                v[0].atan2(-v[2]).to_degrees().rem_euclid(360.0),
+                clock + i as f64 * 1e-3,
+                1.0,
+            ]);
+        }
+        PackedFloat64Array::from(out)
+    }
+
+    #[func]
+    fn position(&self) -> Vector3 {
+        self.get(|r| vec(r.pos))
+    }
+
+    #[func]
+    fn velocity(&self) -> Vector3 {
+        self.get(|r| vec(r.vel))
+    }
+
+    #[func]
+    fn rotation(&self) -> Quaternion {
+        self.r.as_ref().map_or(Quaternion::new(0.0, 0.0, 0.0, 1.0), |r| {
+            let q = r.rot.0;
+            Quaternion::new(q[0] as f32, q[1] as f32, q[2] as f32, q[3] as f32)
+        })
+    }
+
+    /// Turn rate in the world's axes, radians a second.
+    #[func]
+    fn spin(&self) -> Vector3 {
+        self.get(|r| vec(r.rot.rotate(r.spin)))
+    }
+
+    /// "pad", "water", "air", "coast" or "down".
+    #[func]
+    fn phase(&self) -> GString {
+        self.r.as_ref().map_or("pad", |r| match r.phase {
+            Phase::Pad => "pad",
+            Phase::Water => "water",
+            Phase::Air => "air",
+            Phase::Coast => "coast",
+            Phase::Down => "down",
+        })
+        .into()
+    }
+
+    #[func]
+    fn chute_open(&self) -> bool {
+        self.get(|r| r.chute_open)
+    }
+
+    #[func]
+    fn pressure(&self) -> f64 {
+        self.get(|r| r.pressure_bar())
+    }
+
+    #[func]
+    fn max_height(&self) -> f64 {
+        self.get(|r| r.max_height)
+    }
+
+    #[func]
+    fn flight_time(&self) -> f64 {
+        self.get(|r| r.time)
+    }
+
+    #[func]
+    fn mass(&self) -> f64 {
+        self.get(|r| r.balance().0)
+    }
+
+    /// Diameters of margin between centre of mass and centre of pressure; under 1 it wobbles or
+    /// tumbles.
+    #[func]
+    fn stability(&self) -> f64 {
+        self.get(|r| r.stability())
+    }
+}

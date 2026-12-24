@@ -505,10 +505,6 @@ impl Board {
         }
     }
 
-    fn event(&mut self, part: u32, what: &'static str) {
-        self.events.push(Event { part, what });
-    }
-
     pub fn take_events(&mut self) -> Vec<Event> {
         std::mem::take(&mut self.events)
     }
