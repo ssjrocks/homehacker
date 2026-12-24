@@ -1,0 +1,742 @@
+//! ESP32 family chips on Espressif's esp-emu, one process per chip. The game holds the chip's
+//! clock over the co-simulation socket, so it only runs as far as the game lets it.
+
+use crate::mcu::*;
+use crate::pb::{self, Fields, Out};
+use std::collections::BTreeMap;
+use std::io::{BufRead, BufReader, Read, Write};
+use std::net::{TcpListener, TcpStream};
+use std::path::PathBuf;
+use std::process::{Child, ChildStdin, Command, Stdio};
+use std::sync::{Arc, Mutex, atomic::AtomicU32, atomic::Ordering};
+use std::time::{Duration, Instant};
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Model {
+    Esp32,
+    Esp32C3,
+}
+
+/// The game's Wi-Fi network and where the emulator and its files live.
+#[derive(Clone, Debug)]
+pub struct EspConfig {
+    pub emulator: PathBuf,
+    /// This chip's flash contents, kept between runs.
+    pub flash: PathBuf,
+    pub ssid: String,
+    pub password: String,
+}
+
+const FLASH_SIZE: usize = 4 << 20;
+/// How often to look at the pin setup registers, in emulated time.
+const REG_PERIOD_NS: u64 = 400_000_000;
+static NEXT_NET: AtomicU32 = AtomicU32::new(10);
+
+#[derive(Clone, Copy, Default)]
+struct PinState {
+    level: bool,
+    /// Time of the last level change, and time spent high since the step began.
+    since: u64,
+    high: u64,
+    rise: u64,
+    pulse: u64,
+    period: u64,
+    /// From the chip's PWM block, in nanoseconds; period 0 when it isn't on this pin.
+    pwm: (u64, u64),
+    /// What the game last put on the pad.
+    driven: Option<bool>,
+    millivolts: Option<u32>,
+    mode: PinMode,
+}
+
+pub struct EspChip {
+    model: Model,
+    cfg: EspConfig,
+    child: Child,
+    stdin: Option<ChildStdin>,
+    serial: Arc<Mutex<Vec<u8>>>,
+    bus: TcpStream,
+    buf: Vec<u8>,
+    control: BufReader<TcpStream>,
+    gdb: Option<TcpStream>,
+    bus_port: u16,
+    web_port: u16,
+    ip: String,
+    now: u64,
+    step_start: u64,
+    next_regs: u64,
+    powered: bool,
+    dead: bool,
+    pins: [PinState; 40],
+    wired: Vec<u8>,
+    i2c: Vec<I2cLink>,
+    uart: Option<UartLink>,
+}
+
+unsafe extern "C" {
+    fn prctl(option: i32, ...) -> i32;
+}
+
+fn free_port() -> std::io::Result<u16> {
+    Ok(TcpListener::bind("127.0.0.1:0")?.local_addr()?.port())
+}
+
+fn connect(port: u16) -> std::io::Result<TcpStream> {
+    let end = Instant::now() + Duration::from_secs(5);
+    loop {
+        match TcpStream::connect(("127.0.0.1", port)) {
+            Ok(s) => {
+                s.set_nodelay(true)?;
+                s.set_read_timeout(Some(Duration::from_secs(5)))?;
+                return Ok(s);
+            }
+            Err(e) if Instant::now() > end => return Err(e),
+            Err(_) => std::thread::sleep(Duration::from_millis(5)),
+        }
+    }
+}
+
+impl Model {
+    pub fn name(self) -> &'static str {
+        match self {
+            Model::Esp32 => "esp32",
+            Model::Esp32C3 => "esp32c3",
+        }
+    }
+
+    fn pins(self) -> u8 {
+        if self == Model::Esp32 { 40 } else { 22 }
+    }
+
+    fn has_adc(self, gpio: u8) -> bool {
+        match self {
+            Model::Esp32 => matches!(gpio, 0 | 2 | 4 | 12..=15 | 25..=27 | 32..=39),
+            Model::Esp32C3 => gpio <= 5,
+        }
+    }
+
+    /// Pads that belong to the flash chip, or don't exist.
+    fn reserved(self, gpio: u8) -> bool {
+        match self {
+            Model::Esp32 => matches!(gpio, 6..=11 | 20 | 24 | 28..=31 | 37 | 38),
+            Model::Esp32C3 => matches!(gpio, 11..=17),
+        }
+    }
+}
+
+/// IO_MUX register offsets of the ESP32's GPIO 0 to 39 (0 where there is no pad).
+const ESP32_MUX: [u8; 40] = [
+    0x44, 0x88, 0x40, 0x84, 0x48, 0x6C, 0x60, 0x64, 0x68, 0x54, 0x58, 0x5C, 0x34, 0x38, 0x30, 0x3C,
+    0x4C, 0x50, 0x70, 0x74, 0x78, 0x7C, 0x80, 0x8C, 0x90, 0x24, 0x28, 0x2C, 0, 0, 0, 0, 0x1C, 0x20,
+    0x14, 0x18, 0x04, 0x08, 0x0C, 0x10,
+];
+
+/// Where the ESP32 keeps the pulls of its RTC pads: GPIO, offset from 0x3FF48484, pull-up bit
+/// (pull-down is the next one).
+const ESP32_RTC: [(u8, usize, u32); 14] = [
+    (25, 0x00, 27), (26, 0x04, 27), (33, 0x08, 27), (32, 0x08, 22), (4, 0x10, 27), (0, 0x14, 27),
+    (2, 0x18, 27), (15, 0x1C, 27), (13, 0x20, 27), (12, 0x24, 27), (14, 0x28, 27), (27, 0x2C, 27),
+    (36, 0x38, 31), (39, 0x38, 31),
+];
+
+impl EspChip {
+    pub fn new(model: Model, cfg: EspConfig) -> std::io::Result<Self> {
+        if !cfg.flash.exists() {
+            // A new chip: erased flash.
+            if let Some(dir) = cfg.flash.parent() {
+                std::fs::create_dir_all(dir)?;
+            }
+            std::fs::write(&cfg.flash, vec![0xffu8; FLASH_SIZE])?;
+        }
+        let (bus_port, ctl_port, gdb_port, web_port) =
+            (free_port()?, free_port()?, free_port()?, free_port()?);
+        let net = NEXT_NET.fetch_add(1, Ordering::Relaxed) % 240;
+        let mut cmd = Command::new(&cfg.emulator);
+        cmd.args(["--chip", model.name(), "--firmware"])
+            .arg(&cfg.flash)
+            .args(["--wifi-ssid", &cfg.ssid, "--wifi-password", &cfg.password])
+            // `restrict` keeps sketches off the player's real network and the internet.
+            .arg("--net")
+            .arg(format!(
+                "user,net=10.77.{net}.0/24,restrict=yes,hostfwd=tcp:127.0.0.1:{web_port}-:80"
+            ))
+            .args(["--cosim-tcp", &format!("127.0.0.1:{bus_port}")])
+            .args(["--control-tcp", &format!("127.0.0.1:{ctl_port}")])
+            .args(["--gdb", &gdb_port.to_string()])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(match std::env::var_os("HH_EMU_LOG") {
+                Some(p) => std::fs::OpenOptions::new().create(true).append(true).open(p)?.into(),
+                None => Stdio::null(),
+            });
+        // SAFETY: prctl is async-signal-safe. PR_SET_PDEATHSIG (1) with SIGKILL (9): the emulator
+        // must not outlive a crashed game.
+        unsafe {
+            use std::os::unix::process::CommandExt;
+            cmd.pre_exec(|| {
+                prctl(1, 9u64);
+                Ok(())
+            });
+        }
+        let mut child = cmd.spawn()?;
+        let serial = Arc::new(Mutex::new(Vec::new()));
+        let mut out = child.stdout.take().unwrap();
+        let sink = serial.clone();
+        std::thread::spawn(move || {
+            let mut b = [0; 4096];
+            while let Ok(n @ 1..) = out.read(&mut b) {
+                let mut s = sink.lock().unwrap();
+                s.extend_from_slice(&b[..n]);
+                let extra = s.len().saturating_sub(1 << 20);
+                s.drain(..extra);
+            }
+        });
+        let bus = connect(bus_port)?;
+        let mut chip = Self {
+            stdin: child.stdin.take(),
+            child,
+            serial,
+            bus,
+            buf: Vec::new(),
+            control: BufReader::new(connect(ctl_port)?),
+            gdb: None,
+            bus_port,
+            web_port,
+            ip: format!("10.77.{net}.2"),
+            now: 0,
+            step_start: 0,
+            next_regs: 0,
+            powered: false,
+            dead: false,
+            pins: [PinState::default(); 40],
+            wired: Vec::new(),
+            i2c: Vec::new(),
+            uart: None,
+            model,
+            cfg,
+        };
+        chip.register()?;
+        chip.command("en low")?;
+        // The debug port halts the chip when it connects; let it go again.
+        let gdb = connect(gdb_port)?;
+        gdb.set_read_timeout(Some(Duration::from_millis(500)))?;
+        chip.gdb = Some(gdb);
+        chip.gdb_send(b"?");
+        chip.gdb_reply();
+        chip.gdb_send(b"c");
+        Ok(chip)
+    }
+
+    fn command(&mut self, line: &str) -> std::io::Result<String> {
+        writeln!(self.control.get_mut(), "{line}")?;
+        let mut r = String::new();
+        self.control.read_line(&mut r)?;
+        let r = r.trim().to_string();
+        if r.starts_with("err") { Err(std::io::Error::other(format!("{line}: {r}"))) } else { Ok(r) }
+    }
+
+    fn send(&mut self, m: Out) {
+        let mut frame = (m.0.len() as u32).to_le_bytes().to_vec();
+        frame.extend(m.0);
+        self.dead |= self.bus.write_all(&frame).is_err();
+    }
+
+    /// The next message from the emulator, without its topic.
+    fn recv(&mut self) -> Option<Vec<u8>> {
+        loop {
+            if self.buf.len() >= 4 {
+                let n = u32::from_le_bytes(self.buf[..4].try_into().unwrap()) as usize;
+                if self.buf.len() >= 4 + n {
+                    let topic = u16::from_le_bytes([self.buf[4], self.buf[5]]) as usize;
+                    let msg = self.buf[6 + topic..4 + n].to_vec();
+                    self.buf.drain(..4 + n);
+                    return Some(msg);
+                }
+            }
+            let mut b = [0; 65536];
+            match self.bus.read(&mut b) {
+                Ok(n @ 1..) => self.buf.extend_from_slice(&b[..n]),
+                _ => {
+                    self.dead = true;
+                    return None;
+                }
+            }
+        }
+    }
+
+    /// Announces the game as the holder of the clock and as every device wired to the chip.
+    fn register(&mut self) -> std::io::Result<()> {
+        let mask = self.wired.iter().fold(0u64, |m, &p| m | 1 << p);
+        let mut reg = Out::new()
+            .int(1, 1)
+            .bytes(2, b"homehacker")
+            .msg(3, Out::new().msg(23, Out::new()))
+            .msg(3, Out::new().msg(1, Out::new().int(3, mask)));
+        for l in &self.i2c {
+            let c = Out::new().int(1, l.addr as u64).int(2, l.scl as u64).int(3, l.sda as u64);
+            reg = reg.msg(3, Out::new().msg(2, c));
+        }
+        for &p in &self.wired {
+            if self.model.has_adc(p) {
+                reg = reg.msg(3, Out::new().msg(5, Out::new().int(1, p as u64)));
+            }
+        }
+        if let Some(u) = self.uart {
+            // The claim needs a pad for each direction; an unwired one is given a spare pad.
+            let spare = || {
+                (0..self.model.pins())
+                    .rev()
+                    .find(|&p| p != u.to_chip && !self.wired.contains(&p) && !self.model.reserved(p))
+            };
+            if let Some(tx) = u.from_chip.or_else(spare) {
+                let c = Out::new().int(1, tx as u64).int(2, u.to_chip as u64);
+                reg = reg.msg(3, Out::new().msg(4, c));
+            }
+        }
+        self.send(Out::new().msg(4, reg));
+        while let Some(m) = self.recv() {
+            if let Some((_, v)) = Fields(&m).find(|(f, _)| *f == 5) {
+                let ack = v.bytes();
+                if pb::int(ack, 5) == 0 {
+                    let why = String::from_utf8_lossy(pb::bytes(ack, 6)).into_owned();
+                    return Err(std::io::Error::other(why));
+                }
+                let levels = pb::int(ack, 7);
+                for (i, p) in self.pins.iter_mut().enumerate() {
+                    p.level = levels >> i & 1 == 1;
+                }
+                // The chip now stands still until it is given time, and says so once unasked.
+                while let Some(m) = self.recv() {
+                    if self.on_message(&m) {
+                        return Ok(());
+                    }
+                }
+                break;
+            }
+        }
+        Err(std::io::Error::other("the emulator closed the connection"))
+    }
+
+    fn on_message(&mut self, m: &[u8]) -> bool {
+        let t = pb::int(m, 1);
+        for (field, v) in Fields(m) {
+            match field {
+                3 => {
+                    let (pin, level) = (pb::int(v.bytes(), 1) as usize, pb::int(v.bytes(), 2) != 0);
+                    self.on_level(pin, level, t);
+                }
+                7 => self.on_bus(v.bytes(), t),
+                8 => self.on_reset(),
+                12 => {
+                    let b = v.bytes();
+                    if let Some(p) = self.pins.get_mut(pb::int(b, 1) as usize) {
+                        p.pwm = (pb::int(b, 2), pb::int(b, 3));
+                    }
+                }
+                41 => {
+                    self.now = t;
+                    return true;
+                }
+                _ => {}
+            }
+        }
+        false
+    }
+
+    fn on_level(&mut self, pin: usize, level: bool, t: u64) {
+        let step_start = self.step_start;
+        let Some(p) = self.pins.get_mut(pin) else { return };
+        if p.level == level {
+            return;
+        }
+        if p.level {
+            p.high += t.saturating_sub(p.since.max(step_start));
+            p.pulse = t.saturating_sub(p.rise);
+        } else {
+            p.period = t.saturating_sub(p.rise);
+            p.rise = t;
+        }
+        p.level = level;
+        p.since = t;
+        let known = p.mode == PinMode::Output;
+        // A chip reading back its own output sees the pad, so the game's drive has to follow it.
+        if known && p.driven.is_some_and(|d| d != level) {
+            p.driven = Some(level);
+            self.drive(pin as u8, level);
+        }
+        if !known && self.wired.contains(&(pin as u8)) {
+            self.next_regs = self.next_regs.min(self.now + 2_000_000);
+        }
+    }
+
+    fn drive(&mut self, pin: u8, level: bool) {
+        let d = Out::new().int(1, pin as u64).int(2, level as u64);
+        self.send(Out::new().int(1, self.now).msg(6, d));
+    }
+
+    fn on_reset(&mut self) {
+        self.now = 0;
+        self.step_start = 0;
+        self.next_regs = 30_000_000;
+        for p in &mut self.pins {
+            let kept = (p.driven, p.millivolts);
+            *p = PinState { level: true, driven: kept.0, millivolts: kept.1, ..Default::default() };
+        }
+    }
+
+    fn on_bus(&mut self, req: &[u8], t: u64) {
+        let id = pb::int(req, 1);
+        for (op, v) in Fields(req) {
+            let body = v.bytes();
+            let mut reply = Out::new().int(1, id);
+            match op {
+                2 => {
+                    let addr = pb::int(body, 2) as u8;
+                    let link = self.i2c.iter().find(|l| l.addr == addr).cloned();
+                    let answer = link.and_then(|l| {
+                        let mut s = l.slot.lock().unwrap();
+                        s.alive.then(|| i2c_transaction(&mut *s.dev, body))
+                    });
+                    if let Some(data) = answer {
+                        reply = reply.int(2, 1).bytes(3, &data);
+                    }
+                    reply = reply.int(4, 1);
+                }
+                3 => reply = reply.int(4, 2),
+                4 => reply = reply.int(4, 3),
+                _ => continue,
+            }
+            self.send(Out::new().int(1, t).msg(8, reply));
+        }
+    }
+
+    fn gdb_send(&mut self, body: &[u8]) {
+        let sum = body.iter().fold(0u8, |a, b| a.wrapping_add(*b));
+        let mut m = b"$".to_vec();
+        m.extend_from_slice(body);
+        m.extend(format!("#{sum:02x}").bytes());
+        if let Some(g) = &mut self.gdb {
+            let _ = g.write_all(&m);
+        }
+    }
+
+    fn gdb_reply(&mut self) -> Option<Vec<u8>> {
+        let g = self.gdb.as_mut()?;
+        let mut r = Vec::new();
+        let mut b = [0; 4096];
+        loop {
+            match g.read(&mut b) {
+                Ok(n @ 1..) => r.extend_from_slice(&b[..n]),
+                _ => {
+                    self.gdb = None; // no more pin directions, but the chip still runs
+                    return None;
+                }
+            }
+            if let Some(start) = r.iter().position(|&c| c == b'$')
+                && let Some(end) = r.iter().position(|&c| c == b'#')
+                && r.len() >= end + 3
+            {
+                let _ = g.write_all(b"+");
+                return Some(r[start + 1..end].to_vec());
+            }
+        }
+    }
+
+    fn read_words(&mut self, addr: u32, words: usize) -> Option<Vec<u32>> {
+        self.gdb_send(format!("m{addr:x},{:x}", words * 4).as_bytes());
+        let hex = self.gdb_reply()?;
+        let bytes: Vec<u8> = hex
+            .chunks_exact(2)
+            .map_while(|c| u8::from_str_radix(std::str::from_utf8(c).ok()?, 16).ok())
+            .collect();
+        (bytes.len() == words * 4).then(|| {
+            bytes.chunks_exact(4).map(|c| u32::from_le_bytes(c.try_into().unwrap())).collect()
+        })
+    }
+
+    /// Reads which pins the firmware drives and which pulls it has on. The bus protocol doesn't
+    /// say: an input looks like an output that is high.
+    fn read_registers(&mut self) {
+        let Some(g) = &mut self.gdb else { return };
+        if g.write_all(b"\x03").is_err() || self.gdb_reply().is_none() {
+            return;
+        }
+        let modes = match self.model {
+            Model::Esp32C3 => self.c3_modes(),
+            Model::Esp32 => self.esp32_modes(),
+        };
+        self.gdb_send(b"c");
+        if let Some(modes) = modes {
+            for (p, m) in self.pins.iter_mut().zip(modes) {
+                p.mode = m;
+            }
+        }
+    }
+
+    fn c3_modes(&mut self) -> Option<Vec<PinMode>> {
+        // GPIO_ENABLE (0x20) and GPIO_PINn (0x74 + 4n), then IO_MUX.
+        let gpio = self.read_words(0x6000_4020, 43)?;
+        let mux = self.read_words(0x6000_9004, 22)?;
+        Some(
+            (0..22)
+                .map(|n| {
+                    let out = gpio[0] >> n & 1 == 1;
+                    mode(out, gpio[21 + n] >> 2 & 1 == 1, mux[n] >> 8 & 1 == 1, mux[n] >> 7 & 1 == 1)
+                })
+                .collect(),
+        )
+    }
+
+    fn esp32_modes(&mut self) -> Option<Vec<PinMode>> {
+        // GPIO_ENABLE (0x20), GPIO_ENABLE1 (0x2C), GPIO_PINn (0x88 + 4n), IO_MUX, RTC pads.
+        let gpio = self.read_words(0x3FF4_4020, 26 + 40)?;
+        let mux = self.read_words(0x3FF4_9000, 0x94 / 4)?;
+        let rtc = self.read_words(0x3FF4_8484, 15)?;
+        let enable = gpio[0] as u64 | (gpio[3] as u64) << 32;
+        Some(
+            (0..40usize)
+                .map(|n| {
+                    let m = if ESP32_MUX[n] == 0 { 0 } else { mux[ESP32_MUX[n] as usize / 4] };
+                    let (mut up, mut down) = (m >> 8 & 1 == 1, m >> 7 & 1 == 1);
+                    if n >= 34 {
+                        (up, down) = (false, false); // input-only pads have no pulls
+                    } else if let Some(&(_, at, bit)) = ESP32_RTC.iter().find(|r| r.0 as usize == n) {
+                        up = rtc[at / 4] >> bit & 1 == 1;
+                        down = rtc[at / 4] >> (bit + 1) & 1 == 1;
+                    }
+                    mode(enable >> n & 1 == 1, gpio[26 + n] >> 2 & 1 == 1, up, down)
+                })
+                .collect(),
+        )
+    }
+}
+
+fn mode(out: bool, open_drain: bool, up: bool, down: bool) -> PinMode {
+    match (out, open_drain, up, down) {
+        (true, true, ..) => PinMode::OpenDrain,
+        (true, ..) => PinMode::Output,
+        (_, _, true, _) => PinMode::PullUp,
+        (_, _, _, true) => PinMode::PullDown,
+        _ => PinMode::Input,
+    }
+}
+
+fn i2c_transaction(dev: &mut dyn crate::devices::I2cDevice, body: &[u8]) -> Vec<u8> {
+    let (write, len) = (pb::bytes(body, 3), pb::int(body, 4));
+    if pb::int(body, 5) == 0 {
+        if !write.is_empty() || len == 0 {
+            dev.start(false);
+            for &b in write {
+                dev.write(b);
+            }
+        }
+        if len > 0 {
+            dev.start(true);
+        }
+    }
+    let data = (0..len).map(|_| dev.read()).collect();
+    if len == 0 {
+        dev.stop();
+    }
+    data
+}
+
+impl Drop for EspChip {
+    fn drop(&mut self) {
+        self.save();
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+impl Mcu for EspChip {
+    fn run(&mut self, ns: u64) {
+        if !self.powered || self.dead {
+            return;
+        }
+        if self.now >= self.next_regs {
+            self.read_registers();
+            self.next_regs = self.now + REG_PERIOD_NS;
+        }
+        self.step_start = self.now;
+        for p in &mut self.pins {
+            p.high = 0;
+        }
+        self.send(Out::new().msg(40, Out::new().int(1, ns)));
+        while let Some(m) = self.recv() {
+            if self.on_message(&m) {
+                break;
+            }
+        }
+        let (now, start) = (self.now, self.step_start);
+        for p in &mut self.pins {
+            if p.level {
+                p.high += now.saturating_sub(p.since.max(start));
+            }
+        }
+    }
+
+    fn pin(&self, gpio: u8) -> Pin {
+        let Some(p) = self.pins.get(gpio as usize) else { return Pin::default() };
+        let span = (self.now - self.step_start).max(1) as f64;
+        let mut pin = Pin { mode: p.mode, level: p.level, ..Default::default() };
+        if p.pwm.0 > 0 {
+            pin.duty = p.pwm.1 as f64 / p.pwm.0 as f64;
+            pin.pulse_us = p.pwm.1 as f64 / 1000.0;
+            pin.period_us = p.pwm.0 as f64 / 1000.0;
+        } else {
+            pin.duty = (p.high as f64 / span).min(1.0);
+            if p.period > 0 && self.now - p.since < p.period * 2 {
+                pin.pulse_us = p.pulse as f64 / 1000.0;
+                pin.period_us = p.period as f64 / 1000.0;
+            }
+        }
+        pin
+    }
+
+    fn set_volts(&mut self, gpio: u8, volts: f64) {
+        let Some(&p) = self.pins.get(gpio as usize) else { return };
+        if !self.powered || p.mode == PinMode::Output {
+            return;
+        }
+        // Input thresholds from the datasheets: 0.25 and 0.75 of the 3.3 V supply.
+        let level = if volts > 2.0 {
+            true
+        } else if volts < 1.2 {
+            false
+        } else {
+            p.driven.unwrap_or(false)
+        };
+        if p.driven != Some(level) {
+            self.pins[gpio as usize].driven = Some(level);
+            self.drive(gpio, level);
+        }
+        let mv = (volts.clamp(0.0, 3.3) * 1000.0).round() as u32;
+        if self.model.has_adc(gpio) && p.millivolts.is_none_or(|old| old.abs_diff(mv) > 1) {
+            self.pins[gpio as usize].millivolts = Some(mv);
+            let d = Out::new().int(1, gpio as u64).int(2, mv as u64);
+            self.send(Out::new().int(1, self.now).msg(13, d));
+        }
+    }
+
+    fn set_power(&mut self, on: bool) {
+        if on == self.powered {
+            return;
+        }
+        self.powered = on;
+        self.dead |= self.command(if on { "en high" } else { "en low" }).is_err();
+        self.on_reset();
+        if !on {
+            self.pins = [PinState::default(); 40];
+            self.save();
+        }
+    }
+
+    fn set_supply(&mut self, _volts: f64) {}
+
+    fn reset(&mut self) {
+        if self.powered {
+            self.dead |= self.command("reset").is_err();
+            self.on_reset();
+        }
+    }
+
+    fn wire(&mut self, pins: &[u8], i2c: Vec<I2cLink>, uart: Option<UartLink>) {
+        let pins: Vec<u8> = pins.iter().copied().filter(|&p| !self.model.reserved(p)).collect();
+        let key = |v: &[I2cLink]| -> Vec<(u8, u8, u8)> {
+            let mut k: Vec<_> = v.iter().map(|l| (l.addr, l.scl, l.sda)).collect();
+            k.sort();
+            k
+        };
+        let same = pins == self.wired && key(&i2c) == key(&self.i2c) && uart == self.uart;
+        // Two devices at one address can't both be claimed; the first one answers.
+        let mut seen = BTreeMap::new();
+        for l in i2c {
+            seen.entry(l.addr).or_insert(l);
+        }
+        self.i2c = seen.into_values().collect();
+        if same || self.dead {
+            return;
+        }
+        self.wired = pins;
+        self.uart = uart;
+        // Claims are fixed at registration, so new wiring needs a new connection.
+        let renew = || -> std::io::Result<TcpStream> { connect(self.bus_port) };
+        match renew() {
+            Ok(s) => {
+                self.bus = s;
+                self.buf.clear();
+                for p in &mut self.pins {
+                    p.driven = None;
+                    p.millivolts = None;
+                    p.pwm = (0, 0);
+                }
+                self.dead |= self.register().is_err();
+                self.next_regs = self.now;
+            }
+            Err(_) => self.dead = true,
+        }
+    }
+
+    fn flash(&mut self, parts: &[FlashPart]) -> Result<(), String> {
+        let tmp = self.cfg.flash.with_extension("part");
+        for (at, data) in parts {
+            if *at as usize + data.len() > FLASH_SIZE {
+                return Err("the image does not fit in 4 MB of flash".into());
+            }
+            std::fs::write(&tmp, data).map_err(|e| e.to_string())?;
+            self.command(&format!("write-region {at:#x} {}", tmp.display()))
+                .map_err(|e| e.to_string())?;
+        }
+        let _ = std::fs::remove_file(&tmp);
+        self.save();
+        self.reset();
+        Ok(())
+    }
+
+    fn serial_take(&mut self) -> Vec<u8> {
+        std::mem::take(&mut self.serial.lock().unwrap())
+    }
+
+    fn serial_send(&mut self, data: &[u8]) {
+        if let Some(s) = &mut self.stdin {
+            let _ = s.write_all(data).and_then(|_| s.flush());
+        }
+    }
+
+    fn uart_feed(&mut self, data: &[u8]) {
+        if self.uart.is_some() && self.powered {
+            self.send(Out::new().int(1, self.now).msg(11, Out::new().bytes(1, data)));
+        }
+    }
+
+    fn web(&self) -> Option<(u16, String)> {
+        Some((self.web_port, self.ip.clone()))
+    }
+
+    fn save(&mut self) {
+        if self.dead {
+            return;
+        }
+        let tmp = self.cfg.flash.with_extension("new");
+        if self.command(&format!("read-region 0 {FLASH_SIZE:#x} {}", tmp.display())).is_ok() {
+            let _ = std::fs::rename(&tmp, &self.cfg.flash);
+        }
+    }
+}
+
+/// Splits what arduino-cli built into the pieces a real upload writes, so that files the sketch
+/// stored in flash survive.
+pub fn upload_parts(model: Model, dir: &std::path::Path, sketch: &str, boot_app0: &std::path::Path)
+-> Result<Vec<FlashPart>, String> {
+    let read = |p: PathBuf| std::fs::read(&p).map_err(|e| format!("{}: {e}", p.display()));
+    let part = |kind: &str| read(dir.join(format!("{sketch}.ino{kind}.bin")));
+    let boot_at = if model == Model::Esp32 { 0x1000 } else { 0 };
+    Ok(vec![
+        (boot_at, part(".bootloader")?),
+        (0x8000, part(".partitions")?),
+        (0xE000, read(boot_app0.to_path_buf())?),
+        (0x10000, part("")?),
+    ])
+}
+

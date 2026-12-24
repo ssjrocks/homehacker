@@ -1,0 +1,9 @@
+/vendor/
+/build/
+/release/
+/native/target/
+/game/.godot/
+/game/bin/*.so
+/game/bin/*.dll
+/game/android/
+__pycache__/
