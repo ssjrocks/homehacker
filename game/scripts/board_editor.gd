@@ -77,6 +77,14 @@ func open(b: ProtoBoard) -> void:
 	grab_focus()
 
 
+## The camera and the markers belong to no scene while no board is open, so nothing else frees them.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		for n in [cam, _aids]:
+			if is_instance_valid(n) and n.get_parent() == null:
+				n.free()
+
+
 func close() -> void:
 	if board == null:
 		return
@@ -86,6 +94,9 @@ func close() -> void:
 	board.event.disconnect(_on_event)
 	board.remove_child(cam)
 	board.remove_child(_aids)
+	for c in _aids.get_children():
+		c.free()
+	_ghost = null
 	board = null
 	visible = false
 	done.emit()
