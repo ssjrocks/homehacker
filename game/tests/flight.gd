@@ -35,11 +35,25 @@ func steps() -> void:
 	var c: Dictionary = main.rocket.check()
 	check(c.stability > 1.0, "stable: %.2f, %.0f g" % [c.stability, c.mass * 1000])
 	main.player.pick_up(main.rocket)
-	main.player.global_position = World.PAD_AT + Vector3(0.2, 0.02, 1.4)
-	face(World.PAD_AT + Vector3(0, 0.02, 0.3))
+	main.player.global_position = Vector3(0.0, 0.02, -1.0)
+	press(KEY_SHIFT)
+	press(KEY_W)
+	var felt := 0.0
+	for i in 1500:
+		face(World.PAD_AT + Vector3(0, 0.3, 0))
+		felt = maxf(felt, b._accel.length() / 9.81)
+		if Vector2(main.player.global_position.x - World.PAD_AT.x, main.player.global_position.z - World.PAD_AT.z).length() < 1.4:
+			break
+		await process_frame
+	press(KEY_W, false)
+	press(KEY_SHIFT, false)
+	await wait(0.4)
+	face(World.PAD_AT + Vector3(0, 0.1, 0))
+	await wait(0.2)
+	await tap(KEY_E)
 	await wait(1.0)
-	main.player.put_down()
 	check(main.rocket.on_pad, "the rocket stands on the pad")
+	check(felt > 0.3 and felt < 1.6, "running there with it shook the board gently: %.1f g" % felt)
 	for i in 25:
 		main.pump()
 	check(absf(main.rocket.design.pressure - 5.0) < 0.01, "pumped to %.1f bar" % main.rocket.design.pressure)
@@ -49,6 +63,7 @@ func steps() -> void:
 	face(World.PAD_AT + Vector3(0, 3, 0))
 	await frames(5)
 	print("  sent home: servo at %.0f, gps level %.1f" % [b.looks[servo].level, gps.level])
+	check(b.looks[servo].level < 40.0, "carrying it here didn't set off the parachute")
 	await shot("flight_1_ready")
 	main.launch()
 	await need(main.rocket.flying, "launched")
@@ -60,6 +75,7 @@ func steps() -> void:
 	await shot("flight_3_chase")
 	main._toggle_chase()
 	var opened := await until(func(): return main.rocket.sim.chute_open() or not main.rocket.flying, 20)
+	check(main.rocket.sim.velocity().y < 0.0, "it was past the top by then: %.1f m/s" % main.rocket.sim.velocity().y)
 	check(opened and main.rocket.sim.chute_open(), "the code opened the parachute at %.1f s, %.1f m up" % [main.rocket.sim.flight_time(), main.rocket.global_position.y])
 	await wait(1.2)
 	main._toggle_chase()
@@ -89,6 +105,8 @@ func steps() -> void:
 	await need(told, "its web page says the flight is saved")
 	print("  page: ", browser._page.get_parsed_text().c_escape())
 	check(not browser._page.text.contains("no GPS fix"), "and where it is")
+	check(browser._page.text.contains("after the top"), "and when the parachute opened")
+	check(await until(func(): return b.looks[servo].level < 40.0, 3), "the servo is closed again for the next launch")
 	main.open_laptop()
 	await wait(0.4)
 	await shot("flight_5_page")

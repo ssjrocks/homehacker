@@ -134,12 +134,17 @@ func _highlighter() -> CodeHighlighter:
 
 # ---- sketches
 
+## Earlier versions of the examples, by checksum. A copy the player never edited is brought up to date.
+const OLD_EXAMPLES := ["a2a3a098f36664fd21b9c9a9ec30bdf2"]  # rocket_logger up to 0.1.3: opened the parachute too early
+
+
 func _install_examples() -> void:
 	for e in EXAMPLES:
 		var to := Paths.sketches().path_join(e)
-		if not DirAccess.dir_exists_absolute(to):
+		var file := to.path_join(e + ".ino")
+		if not DirAccess.dir_exists_absolute(to) or FileAccess.get_md5(file) in OLD_EXAMPLES:
 			DirAccess.make_dir_recursive_absolute(to)
-			_write(to.path_join(e + ".ino"), FileAccess.get_file_as_string("res://examples/%s/%s.ino" % [e, e]))
+			_write(file, FileAccess.get_file_as_string("res://examples/%s/%s.ino" % [e, e]))
 
 
 func _write(path: String, text: String) -> void:

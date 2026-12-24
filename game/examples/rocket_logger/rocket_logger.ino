@@ -4,8 +4,10 @@
 //          Optional: parachute servo signal -> GPIO 4, GPS TX -> GPIO 3
 // Power    LiPo cell + -> 5V, - -> GND
 //
-// It waits for a hard push, records 100 times a second, and saves the flight to its own
-// flash memory, where it survives losing power. Read it out either way:
+// It records 100 times a second. When it shoots up it keeps the flight, opens the parachute
+// CHUTE_DELAY_MS after the highest point, and saves the flight to its own flash memory, where
+// it survives losing power. After that it is ready for the next launch, which replaces the
+// saved flight. Read it out either way:
 //   over USB:   serial monitor, send d for the data, s for the status
 //   over Wi-Fi: open the address it prints in the browser
 
@@ -19,22 +21,24 @@ const char* WIFI_PASSWORD = "solderfumes";
 
 const int SDA_PIN = 6, SCL_PIN = 7, SERVO_PIN = 4, GPS_PIN = 3;
 const int BMP = 0x76, MPU = 0x68;
-const float LAUNCH_G = 4.0;       // a push harder than this starts the recording
+const uint32_t CHUTE_DELAY_MS = 0;  // from the highest point to the parachute; 0 opens it at the top
+const int CLOSED = 20, OPEN = 160;  // parachute servo, in degrees
+const float LAUNCH_M = 5.0;         // climbing this much within the kept samples is a launch.
+                                    // Bumps and carrying it about can push hard, but not lift it that far.
 const uint32_t RECORD_MS = 25000;
 
 struct Sample {
   uint32_t ms;
   float height, ax, ay, az;
 };
-const int BEFORE = 50;            // samples kept from before the launch
+const int BEFORE = 150;             // the last 1.5 s are always kept, so the start isn't missed
 const int MOST = BEFORE + RECORD_MS / 10;
 static Sample samples[MOST];
 
-enum State { WAITING, FLYING, SAVED } state = WAITING;
-int count = 0, ring = 0;
-uint32_t launchMs = 0;
+bool flying = false, saved = false, chute = false;
+int count = 0, ring = 0, climbing = 0;
+uint32_t launchMs = 0, highestMs = 0, chuteMs = 0;
 float ground = 0, height = 0, highest = 0, hardest = 0;
-bool chute = false;
 String fix = "";
 WebServer server(80);
 
@@ -161,7 +165,9 @@ void saveFlight() {
   }
   f.close();
   File g = LittleFS.open("/summary.txt", "w");
-  g.printf("Highest %.1f m, hardest push %.1f g", highest, hardest);
+  g.printf("Highest %.1f m, hardest push %.1f g, ", highest, hardest);
+  if (chute) g.printf("parachute %.1f s after the top", (chuteMs - highestMs) / 1000.0);
+  else g.print("parachute not opened");
   g.close();
 }
 
@@ -171,7 +177,7 @@ String summary() {
 }
 
 const char* stateName() {
-  return state == WAITING ? "ready, waiting for launch" : state == FLYING ? "recording" : "flight saved";
+  return flying ? "recording" : saved ? "flight saved, ready for the next launch" : "ready, waiting for launch";
 }
 
 void page() {
@@ -180,22 +186,66 @@ void page() {
   h += "<p>Height now: " + String(height, 1) + " m</p>";
   h += "<p>Position: " + (fix == "" ? String("no GPS fix") : fix) + "</p>";
   h += "<p><a href='/flight.csv'>Download flight.csv</a></p>";
-  h += "<p><a href='/arm'>Get ready for another flight</a></p>";
   server.send(200, "text/html", h);
 }
 
-void arm() {
-  float sum = 0;
-  for (int i = 0; i < 20; i++) {
-    sum += pressure();
-    delay(10);
-  }
-  ground = sum / 20;
-  count = ring = 0;
+// ---- the flight
+
+float pushOf(const Sample& s) {
+  return sqrt(s.ax * s.ax + s.ay * s.ay + s.az * s.az);
+}
+
+void waitForLaunch(const Sample& s) {
+  samples[ring++ % BEFORE] = s;
+  if (ring < BEFORE) return;
+  const Sample& oldest = samples[ring % BEFORE];
+  climbing = s.height > oldest.height + LAUNCH_M ? climbing + 1 : 0;
+  if (climbing < 3) return;  // three in a row, so one bad reading isn't a launch
+
+  // Put the kept samples in order, with heights counted from the launch pad.
+  static Sample sorted[BEFORE];
+  float pad = 0;
+  for (int i = 0; i < BEFORE; i++) sorted[i] = samples[(ring + i) % BEFORE];
+  for (int i = 0; i < 20; i++) pad += sorted[i].height / 20;
+  launchMs = 0;
   highest = hardest = 0;
+  for (int i = 0; i < BEFORE; i++) {
+    sorted[i].height -= pad;
+    float push = pushOf(sorted[i]);
+    if (push > 4.0 && launchMs == 0) launchMs = sorted[i].ms;
+    hardest = max(hardest, push);
+  }
+  if (launchMs == 0) launchMs = s.ms;
+  memcpy(samples, sorted, sizeof(sorted));
+  ground *= pow(1.0 - pad / 44330.0, 5.255);  // the pad is the new zero
+  count = BEFORE;
+  highestMs = s.ms;
   chute = false;
-  servo(20);
-  state = WAITING;
+  flying = true;
+  Serial.println("launch!");
+}
+
+void fly(const Sample& s) {
+  samples[count++] = s;
+  hardest = max(hardest, pushOf(s));
+  if (s.height > highest) {
+    highest = s.height;
+    highestMs = s.ms;
+  }
+  // Falling for sure (a metre below the top), and long enough since the top.
+  if (!chute && s.height < highest - 1.0 && s.ms - highestMs >= CHUTE_DELAY_MS) {
+    chute = true;
+    chuteMs = s.ms;
+    servo(OPEN);
+    Serial.println("parachute!");
+  }
+  if (count < MOST) return;
+  saveFlight();
+  servo(CLOSED);  // or the next parachute would be out before the launch
+  flying = false;
+  saved = true;
+  ring = climbing = 0;
+  Serial.println(summary());
 }
 
 // ----
@@ -210,14 +260,13 @@ void setup() {
   Serial.printf("barometer %s, motion sensor %s\n", baro ? "ok" : "MISSING", motion ? "ok" : "MISSING");
   if (!LittleFS.begin(true)) Serial.println("no flash storage");
   Serial.println(summary());
-  arm();
+  servo(CLOSED);
+  for (int i = 0; i < 20; i++) {
+    ground += pressure() / 20;
+    delay(10);
+  }
   WiFi.begin(WIFI_NAME, WIFI_PASSWORD);
   server.on("/", page);
-  server.on("/arm", []() {
-    arm();
-    server.sendHeader("Location", "/");
-    server.send(303);
-  });
   server.on("/flight.csv", []() {
     File f = LittleFS.open("/flight.csv");
     if (!f) return server.send(404, "text/plain", "No flight saved yet");
@@ -234,7 +283,7 @@ void loop() {
     server.begin();
     Serial.printf("open http://%s/ in the browser\n", WiFi.localIP().toString().c_str());
   }
-  if (online && state != FLYING) server.handleClient();
+  if (online && !flying) server.handleClient();
   readGps();
 
   while (Serial.available()) {
@@ -255,35 +304,7 @@ void loop() {
   s.ms = millis();
   s.height = height = heightNow();
   readMotion(s);
-  float push = sqrt(s.ax * s.ax + s.ay * s.ay + s.az * s.az);
-
-  if (state == WAITING) {
-    samples[ring % BEFORE] = s;
-    ring++;
-    if (push > LAUNCH_G && ring >= BEFORE) {
-      // Put the samples from before the launch in order, then carry on after them.
-      static Sample sorted[BEFORE];
-      for (int i = 0; i < BEFORE; i++) sorted[i] = samples[(ring + i) % BEFORE];
-      memcpy(samples, sorted, sizeof(sorted));
-      count = BEFORE;
-      launchMs = s.ms;
-      hardest = push;
-      state = FLYING;
-      Serial.println("launch!");
-    }
-  } else if (state == FLYING) {
-    samples[count++] = s;
-    highest = max(highest, s.height);
-    hardest = max(hardest, push);
-    if (!chute && s.ms - launchMs > 800 && s.height < highest - 1.0) {
-      chute = true;
-      servo(160);
-    }
-    if (count >= MOST) {
-      saveFlight();
-      state = SAVED;
-      Serial.println(summary());
-    }
-  }
-  digitalWrite(LED_BUILTIN, state == FLYING || (s.ms / 100) % (state == SAVED ? 4 : 20) == 0 ? LOW : HIGH);
+  if (flying) fly(s);
+  else waitForLaunch(s);
+  digitalWrite(LED_BUILTIN, flying || (s.ms / 100) % (saved ? 4 : 20) == 0 ? LOW : HIGH);
 }

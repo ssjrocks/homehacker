@@ -27,7 +27,8 @@ Follow the hose to the pump, hold F to about 5 bar, then press F at the orange b
 
 [font_size=20][b]4.  Read the flight[/b][/font_size]
 Find the rocket. On the garage Wi-Fi the logger has a page of its own: open the Browser, press Devices, and download flight.csv. Or plug in USB and send [b]d[/b] in the serial monitor, then Save as CSV.
-The recording takes 25 seconds, then it is saved to the chip's flash, where it survives a flat battery.
+The recording takes 25 seconds, then it is saved to the chip's flash, where it survives a flat battery. Then it is ready for the next launch.
+The parachute opens at the top. To open it later, change CHUTE_DELAY_MS in the sketch: 2000 is two seconds after the top.
 
 [font_size=20][b]Good to know[/b][/font_size]
 The laptop goes anywhere: E picks it up and puts it down, F opens it.

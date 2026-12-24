@@ -355,10 +355,14 @@ func _physics_process(delta: float) -> void:
 ## differentiating the jumps.
 func _follow(delta: float) -> void:
 	const W := 18.0
-	if global_position.distance_to(_track_pos) > 0.6:
+	const HANDS := 15.0  # m/s2: people don't move things harder than this, however far they reach
+	if global_position.distance_to(_track_pos) > 4.0:
 		_track_pos = global_position
 		_vel = Vector3.ZERO
 	_accel = (global_position - _track_pos) * W * W - _vel * 2.0 * W
+	var rocket := get_parent().get_parent() as RocketNode
+	if freeze if rocket == null else rocket.freeze:
+		_accel = _accel.limit_length(HANDS)
 	_vel += _accel * delta
 	_track_pos += _vel * delta
 	var before := _track_rot
