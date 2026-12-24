@@ -1,15 +1,20 @@
 //! ESP32 family chips on Espressif's esp-emu, one process per chip. The game holds the chip's
 //! clock over the co-simulation socket, so it only runs as far as the game lets it.
 
+use crate::air::{self, Station};
+use crate::gdb::{Gdb, symbols};
 use crate::mcu::*;
 use crate::pb::{self, Fields, Out};
+use crate::sandbox;
+use crate::wifi::{NEEDED, Wifi, assume_home};
 use std::collections::BTreeMap;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::PathBuf;
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::mpsc::{Sender, channel};
-use std::sync::{Arc, Mutex, OnceLock, atomic::AtomicU32, atomic::Ordering};
+use std::os::fd::AsRawFd;
+use std::sync::{Arc, Mutex, OnceLock, atomic::AtomicBool, atomic::AtomicU32, atomic::Ordering};
 use std::time::{Duration, Instant};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -23,6 +28,8 @@ pub enum Model {
 /// The game's Wi-Fi network and where the emulator and its files live.
 #[derive(Clone, Debug)]
 pub struct EspConfig {
+    /// Its number among everything in the game that has a radio. Its addresses come from it.
+    pub id: u32,
     pub emulator: PathBuf,
     /// This chip's flash contents, kept between runs.
     pub flash: PathBuf,
@@ -38,7 +45,17 @@ pub struct EspConfig {
 const REG_PERIOD_NS: u64 = 400_000_000;
 /// Most pins any of these chips has.
 const PINS: usize = 49;
+/// How often to look at the radio waves.
+const AIR_PERIOD_NS: u64 = 20_000_000;
 static NEXT_NET: AtomicU32 = AtomicU32::new(10);
+/// The ports a sketch's servers can be reached at: UDP or not, and the number. The emulator asks
+/// after each of them all the time, so there are few.
+const PORTS: [(bool, u16); 8] =
+    [(false, 80), (false, 81), (false, 8080), (false, 23), (false, 5000), (true, 4210), (true, 8888), (true, 5005)];
+/// The kernel doesn't let the game catch connections, so chips can't open any.
+static NO_SANDBOX: AtomicBool = AtomicBool::new(false);
+/// In place of an address in `FlashPart`: where functions are, for the simulator, as lines of text.
+pub const SYMBOLS: u32 = u32::MAX;
 
 #[derive(Clone, Copy, Default)]
 struct PinState {
@@ -66,7 +83,9 @@ pub struct EspChip {
     bus: TcpStream,
     buf: Vec<u8>,
     control: BufReader<TcpStream>,
-    gdb: Option<TcpStream>,
+    gdb: Option<Gdb>,
+    wifi: Option<Wifi>,
+    next_air: u64,
     web_port: u16,
     ip: String,
     now: u64,
@@ -98,6 +117,7 @@ pub struct EspChip {
 
 unsafe extern "C" {
     fn prctl(option: i32, ...) -> i32;
+    fn poll(fds: *mut PollFd, n: u64, timeout: i32) -> i32;
 }
 
 /// An emulator to start, and where to send it.
@@ -120,10 +140,17 @@ fn spawn_from_lasting_thread(cmd: Command) -> std::io::Result<Child> {
     rx.recv().map_err(|_| gone())?
 }
 
-/// Four different ports that nothing listens on. Another program can still be quicker to take one.
-fn free_ports() -> std::io::Result<[u16; 4]> {
-    let held = [(); 4].map(|_| TcpListener::bind("127.0.0.1:0"));
-    let mut out = [0; 4];
+#[repr(C)]
+struct PollFd {
+    fd: i32,
+    events: i16,
+    got: i16,
+}
+
+/// Different ports that nothing listens on. Another program can still be quicker to take one.
+fn free_ports<const N: usize>() -> std::io::Result<[u16; N]> {
+    let held = [(); N].map(|_| TcpListener::bind("127.0.0.1:0"));
+    let mut out = [0; N];
     for (port, l) in out.iter_mut().zip(held) {
         *port = l?.local_addr()?.port();
     }
@@ -153,6 +180,29 @@ impl Model {
             Model::Esp32C6 => "esp32c6",
             Model::Esp32S3 => "esp32s3",
         }
+    }
+
+    fn xtensa(self) -> bool {
+        matches!(self, Model::Esp32 | Model::Esp32S3)
+    }
+
+    /// The fuses of a new chip with an address of its own. They are the emulator's, which gives
+    /// every chip the same address.
+    fn fuses(self, mac: [u8; 6]) -> Vec<u8> {
+        let (at, size, set): (usize, usize, &[(usize, u8)]) = match self {
+            Model::Esp32 => (4, 124, &[(13, 0x80), (16, 0x35), (17, 0x10), (22, 0x10)]),
+            Model::Esp32C3 => (24, 336, &[(38, 0x0C), (64, 1)]),
+            Model::Esp32S3 => (24, 336, &[(64, 1), (76, 0xC8)]),
+            Model::Esp32C6 => (24, 336, &[(38, 0x0C), (39, 0x08)]),
+        };
+        let mut f = vec![0; size];
+        set.iter().for_each(|&(i, b)| f[i] = b);
+        mac.iter().rev().enumerate().for_each(|(i, &b)| f[at + i] = b);
+        if self == Model::Esp32 {
+            // A check byte, as on a one-wire bus.
+            f[at + 6] = mac.iter().fold(0, |c, &b| (0..8).fold(c ^ b, |c, _| if c & 1 == 1 { c >> 1 ^ 0x8C } else { c >> 1 }));
+        }
+        f
     }
 
     fn has_adc(self, gpio: u8) -> bool {
@@ -247,18 +297,29 @@ impl EspChip {
             }
             std::fs::write(&cfg.flash, vec![0xffu8; cfg.flash_mb << 20])?;
         }
-        let [bus_port, ctl_port, gdb_port, web_port] = free_ports()?;
-        let net = NEXT_NET.fetch_add(1, Ordering::Relaxed) % 240;
+        let [bus_port, ctl_port, gdb_port, ports @ ..] = free_ports::<{ 3 + PORTS.len() }>()?;
+        let web_port = ports[0];
+        // 1 is the network of the laptops and the game's own servers.
+        let net = 2 + NEXT_NET.fetch_add(1, Ordering::Relaxed) % 250;
+        let [.., high, mid, low] = (cfg.id * 4).to_be_bytes();
+        let mac = [0x24, 0x0A, 0xC4, high, mid, low];
+        let fuses = cfg.flash.with_extension("fuses");
+        std::fs::write(&fuses, model.fuses(mac))?;
+        let caught = cfg!(target_arch = "x86_64") && !NO_SANDBOX.load(Ordering::Relaxed);
+        let forwards: String = PORTS.iter().zip(ports).map(|(&(udp, port), own)| {
+            format!(",hostfwd={}:127.0.0.1:{own}-:{port}", if udp { "udp" } else { "tcp" })
+        }).collect();
         let mut cmd = Command::new(&cfg.emulator);
         cmd.args(["--chip", model.name(), "--firmware"])
             .arg(&cfg.flash)
             .args(["--wifi-ssid", &cfg.ssid, "--wifi-password", &cfg.password])
             .args(["--console", if cfg.own_usb { "usb-jtag" } else { "uart0" }])
-            // `restrict` keeps sketches off the player's real network and the internet.
+            .arg("--efuse")
+            .arg(&fuses)
+            // `restrict` keeps sketches off the player's real network and the internet, where the
+            // sandbox can't.
             .arg("--net")
-            .arg(format!(
-                "user,net=10.77.{net}.0/24,restrict=yes,hostfwd=tcp:127.0.0.1:{web_port}-:80"
-            ))
+            .arg(format!("user,net=10.77.{net}.0/24,restrict={}{forwards}", if caught { "no" } else { "yes" }))
             .args(["--cosim-tcp", &format!("127.0.0.1:{bus_port}")])
             .args(["--control-tcp", &format!("127.0.0.1:{ctl_port}")])
             .args(["--gdb", &gdb_port.to_string()])
@@ -278,7 +339,35 @@ impl EspChip {
                 Ok(())
             });
         }
-        let mut child = spawn_from_lasting_thread(cmd)?;
+        if caught {
+            sandbox::arm(&mut cmd);
+        }
+        let started = spawn_from_lasting_thread(cmd);
+        let watched = started.and_then(|mut child| match if caught { sandbox::watch(&child, cfg.id) } else { Ok(()) } {
+            Ok(()) => Ok(child),
+            Err(e) => {
+                let _ = child.kill();
+                let _ = child.wait();
+                Err(e)
+            }
+        });
+        let mut child = match watched {
+            Err(_) if caught => {
+                // An old kernel, or one with stricter settings.
+                NO_SANDBOX.store(true, Ordering::Relaxed);
+                return Self::start(model, cfg);
+            }
+            other => other?,
+        };
+        {
+            let mut air = air::air();
+            if air.home.ssid.is_empty() {
+                (air.home.ssid, air.home.password, air.home.channel) = (cfg.ssid.clone(), cfg.password.clone(), 6);
+            }
+            let s: &mut Station = air.stations.entry(cfg.id).or_default();
+            (s.net, s.mac, s.joined, s.own) = (net as u8, mac, None, None);
+            s.ports = PORTS.iter().zip(ports).map(|(&(udp, port), own)| (udp, port, own)).collect();
+        }
         let serial = Arc::new(Mutex::new(Vec::new()));
         let mut out = child.stdout.take().unwrap();
         let sink = serial.clone();
@@ -307,6 +396,8 @@ impl EspChip {
             buf: Vec::new(),
             control: BufReader::new(control),
             gdb: None,
+            wifi: None,
+            next_air: 0,
             web_port,
             ip: format!("10.77.{net}.2"),
             now: 0,
@@ -335,13 +426,64 @@ impl EspChip {
         chip.register()?;
         chip.command("en low")?;
         // The debug port halts the chip when it connects; let it go again.
-        let gdb = connect(gdb_port)?;
-        gdb.set_read_timeout(Some(Duration::from_millis(500)))?;
+        let mut gdb = Gdb::new(connect(gdb_port)?)?;
+        gdb.ask(&["?".into()]);
         chip.gdb = Some(gdb);
-        chip.gdb_send(b"?");
-        chip.gdb_reply();
-        chip.gdb_send(b"c");
+        chip.find_radio();
+        if let Some(g) = &mut chip.gdb {
+            g.go_on(Vec::new());
+        }
         Ok(chip)
+    }
+
+    /// Takes over the radio of the firmware in flash, if it is known where its functions are. The
+    /// chip has to be halted.
+    fn find_radio(&mut self) {
+        let Some(g) = &mut self.gdb else { return };
+        if let Some(mut old) = self.wifi.take() {
+            old.forget(g);
+        }
+        let list = std::fs::read_to_string(self.cfg.flash.with_extension("sym")).unwrap_or_default();
+        let known = list.lines().filter_map(|l| {
+            let (name, at) = l.split_once(' ')?;
+            Some((name.to_string(), at.parse().ok()?))
+        });
+        self.wifi = Wifi::new(self.cfg.id, self.model.xtensa(), &self.cfg.ssid, &self.cfg.password, known.collect());
+        if let Some(w) = &mut self.wifi {
+            w.begin(g);
+        }
+    }
+
+    /// Keeps the chip's radio up with what the game says about the air.
+    fn tune(&mut self) {
+        let Some(w) = &mut self.wifi else { return assume_home(self.cfg.id) };
+        if w.look(self.now)
+            && let Some(g) = &mut self.gdb
+            && g.halt().is_some()
+        {
+            w.prepare(g);
+            g.go_on(Vec::new());
+        }
+    }
+
+    /// Waits until there is something on the bus. Meanwhile the chip can stop at a function.
+    fn wait(&mut self) {
+        while let (Some(g), Some(w)) = (&mut self.gdb, &mut self.wifi) {
+            let mut fds = [self.bus.as_raw_fd(), g.stream.as_raw_fd()].map(|fd| PollFd { fd, events: 1, got: 0 });
+            // SAFETY: two descriptors that are open, for the time of the call.
+            let n = unsafe { poll(fds.as_mut_ptr(), 2, 5000) };
+            if n <= 0 || fds[0].got != 0 && fds[1].got == 0 {
+                return;
+            }
+            let fine = match g.stopped() {
+                Ok(None) => true,
+                Ok(Some(why)) => w.stopped(g, &why).is_some(),
+                Err(_) => false,
+            };
+            if !fine {
+                (self.gdb, self.wifi) = (None, None);
+            }
+        }
     }
 
     fn command(&mut self, line: &str) -> std::io::Result<String> {
@@ -370,6 +512,7 @@ impl EspChip {
                     return Some(msg);
                 }
             }
+            self.wait();
             let mut b = [0; 65536];
             match self.bus.read(&mut b) {
                 Ok(n @ 1..) => self.buf.extend_from_slice(&b[..n]),
@@ -565,7 +708,11 @@ impl EspChip {
         self.regs_at = 0;
         self.told_port_2 = false;
         self.uart_busy = 0;
+        self.next_air = 0;
         self.trace.clear();
+        if let Some(w) = &mut self.wifi {
+            w.restart();
+        }
         for p in &mut self.pins {
             let kept = (p.driven, p.millivolts);
             *p = PinState { level: true, driven: kept.0, millivolts: kept.1, ..Default::default() };
@@ -660,55 +807,17 @@ impl EspChip {
         w.i2c_stop(t, scl, sda);
     }
 
-    fn gdb_send(&mut self, body: &[u8]) {
-        let sum = body.iter().fold(0u8, |a, b| a.wrapping_add(*b));
-        let mut m = b"$".to_vec();
-        m.extend_from_slice(body);
-        m.extend(format!("#{sum:02x}").bytes());
-        if let Some(g) = &mut self.gdb {
-            let _ = g.write_all(&m);
-        }
-    }
-
-    fn gdb_reply(&mut self) -> Option<Vec<u8>> {
-        let g = self.gdb.as_mut()?;
-        let mut r = Vec::new();
-        let mut b = [0; 4096];
-        loop {
-            match g.read(&mut b) {
-                Ok(n @ 1..) => r.extend_from_slice(&b[..n]),
-                _ => {
-                    self.gdb = None; // no more pin directions, but the chip still runs
-                    return None;
-                }
-            }
-            if let Some(start) = r.iter().position(|&c| c == b'$')
-                && let Some(end) = r.iter().position(|&c| c == b'#')
-                && r.len() >= end + 3
-            {
-                let _ = g.write_all(b"+");
-                return Some(r[start + 1..end].to_vec());
-            }
-        }
-    }
-
     fn read_words(&mut self, addr: u32, words: usize) -> Option<Vec<u32>> {
-        self.gdb_send(format!("m{addr:x},{:x}", words * 4).as_bytes());
-        let hex = self.gdb_reply()?;
-        let bytes: Vec<u8> = hex
-            .chunks_exact(2)
-            .map_while(|c| u8::from_str_radix(std::str::from_utf8(c).ok()?, 16).ok())
-            .collect();
-        (bytes.len() == words * 4).then(|| {
-            bytes.chunks_exact(4).map(|c| u32::from_le_bytes(c.try_into().unwrap())).collect()
-        })
+        let bytes = self.gdb.as_mut()?.read(addr, words * 4)?;
+        Some(bytes.chunks_exact(4).map(|c| u32::from_le_bytes(c.try_into().unwrap())).collect())
     }
 
     /// Reads which pins the firmware drives and which pulls it has on. The bus protocol doesn't
     /// say: an input looks like an output that is high.
     fn read_registers(&mut self) {
         let Some(g) = &mut self.gdb else { return };
-        if g.write_all(b"\x03").is_err() || self.gdb_reply().is_none() {
+        if g.halt().is_none() {
+            self.gdb = None; // no more pin directions, but the chip still runs
             return;
         }
         let modes = match self.model {
@@ -718,7 +827,9 @@ impl EspChip {
         self.route_uart();
         let hard = self.hard_selects();
         self.hold_spares();
-        self.gdb_send(b"c");
+        if let Some(g) = &mut self.gdb {
+            g.go_on(Vec::new());
+        }
         if let Some(modes) = modes {
             for (p, m) in self.pins.iter_mut().zip(modes) {
                 p.mode = m;
@@ -776,9 +887,9 @@ impl EspChip {
     }
 
     fn write_word(&mut self, addr: u32, v: u32) {
-        let hex: String = v.to_le_bytes().iter().map(|b| format!("{b:02x}")).collect();
-        self.gdb_send(format!("M{addr:x},4:{hex}").as_bytes());
-        self.gdb_reply();
+        if let Some(g) = &mut self.gdb {
+            g.write(addr, &v.to_le_bytes());
+        }
     }
 
     /// Claims are fixed at registration, so new wiring needs another one. On the same connection:
@@ -941,6 +1052,7 @@ impl Drop for EspChip {
         self.save();
         let _ = self.child.kill();
         let _ = self.child.wait();
+        air::air().stations.remove(&self.cfg.id);
     }
 }
 
@@ -957,6 +1069,10 @@ impl Mcu for EspChip {
                 self.reconnect();
             }
             self.next_regs = self.now + REG_PERIOD_NS;
+        }
+        if self.now >= self.next_air {
+            self.next_air = self.now + AIR_PERIOD_NS;
+            self.tune();
         }
         self.step_start = self.now;
         for p in &mut self.pins {
@@ -1139,7 +1255,8 @@ impl Mcu for EspChip {
 
     fn flash(&mut self, parts: &[FlashPart]) -> Result<(), String> {
         let tmp = self.cfg.flash.with_extension("part");
-        for (at, data) in parts {
+        let names = parts.iter().find(|p| p.0 == SYMBOLS).map(|p| p.1.clone()).unwrap_or_default();
+        for (at, data) in parts.iter().filter(|p| p.0 != SYMBOLS) {
             if *at as usize + data.len() > self.cfg.flash_mb << 20 {
                 return Err("the image does not fit in the flash".into());
             }
@@ -1149,6 +1266,13 @@ impl Mcu for EspChip {
         }
         let _ = std::fs::remove_file(&tmp);
         self.save();
+        let _ = std::fs::write(self.cfg.flash.with_extension("sym"), names);
+        if self.gdb.as_mut().is_some_and(|g| g.halt().is_some()) {
+            self.find_radio();
+            if let Some(g) = &mut self.gdb {
+                g.go_on(Vec::new());
+            }
+        }
         self.reset();
         Ok(())
     }
@@ -1191,12 +1315,15 @@ pub fn upload_parts(model: Model, dir: &std::path::Path, sketch: &str, boot_app0
 -> Result<Vec<FlashPart>, String> {
     let read = |p: PathBuf| std::fs::read(&p).map_err(|e| format!("{}: {e}", p.display()));
     let part = |kind: &str| read(dir.join(format!("{sketch}.ino{kind}.bin")));
+    let elf = read(dir.join(format!("{sketch}.ino.elf"))).unwrap_or_default();
+    let known: String = symbols(&elf, &NEEDED).iter().map(|(name, at)| format!("{name} {at}\n")).collect();
     let boot_at = if model == Model::Esp32 { 0x1000 } else { 0 };
     Ok(vec![
         (boot_at, part(".bootloader")?),
         (0x8000, part(".partitions")?),
         (0xE000, read(boot_app0.to_path_buf())?),
         (0x10000, part("")?),
+        (SYMBOLS, known.into_bytes()),
     ])
 }
 

@@ -56,6 +56,7 @@ fn esp(model: Model, dir: &str, adc: u8, btn: u8, pwm: u8, sda: u8, scl: u8, gps
     let flash = r.join(format!("build/test-flash-{dir}.bin"));
     let _ = std::fs::remove_file(&flash);
     let cfg = EspConfig {
+        id: 100 + model as u32,
         emulator: r.join("vendor/esp-emu/esp-emu"),
         flash: flash.clone(),
         ssid: "garage".into(),
@@ -157,6 +158,7 @@ fn many_chips_start_at_once() {
             let flash = dir.join(format!("{i}.bin"));
             s.spawn(move || {
                 let cfg = EspConfig {
+                    id: 200 + i,
                     emulator: root().join("vendor/esp-emu/esp-emu"),
                     flash,
                     ssid: "garage".into(),

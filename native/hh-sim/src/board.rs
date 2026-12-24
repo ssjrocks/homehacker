@@ -708,6 +708,7 @@ impl Board {
                 Some((model, own_usb, flash_mb)) => EspChip::new(
                     model,
                     EspConfig {
+                        id: p.def.id,
                         emulator: self.cfg.emulator.clone(),
                         flash: file.clone(),
                         ssid: self.cfg.ssid.clone(),

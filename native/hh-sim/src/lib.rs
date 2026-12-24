@@ -1,13 +1,17 @@
 //! The simulation behind Homehacker: circuits, real firmware on emulated chips, sensors and
 //! rockets. Knows nothing about Godot.
 
+pub mod air;
 pub mod avr;
 pub mod board;
 pub mod circuit;
 pub mod devices;
 pub mod esp;
 pub mod fat;
+pub mod gdb;
 pub mod mcu;
 pub mod pb;
 pub mod rocket;
+pub mod sandbox;
 pub mod scope;
+pub mod wifi;
