@@ -26,6 +26,17 @@ static func build(n: Node3D, d: Dictionary) -> void:
 		"joystick": _joystick(n)
 		"encoder": _encoder(n)
 		"keypad": Parts._header(n, 8, 0)
+		"ribbon":
+			# A shroud with a notch round two rows of pins, and the plug that sits in it.
+			var grey := MeshKit.mat(Color(0.13, 0.13, 0.14), 0.55)
+			for z in [-3.9, 3.9]:
+				MeshKit.box(n, Vector3(8 * 2.54 + 5, 8.5, 1.0) * MM, grey, Vector3(3.5 * P, 4.25 * MM, z * MM))
+			for x in [-1, 1]:
+				MeshKit.box(n, Vector3(1.0, 8.5, 7.8) * MM, grey, Vector3(3.5 * P + x * 12.2 * MM, 4.25 * MM, 0))
+			MeshKit.box(n, Vector3(8 * 2.54 + 3, 1.5, 7) * MM, grey, Vector3(3.5 * P, 0.75 * MM, 0))
+			var plug := MeshKit.box(n, Vector3(8 * 2.54 + 1.5, 9, 6) * MM, MeshKit.mat(Color(0.22, 0.22, 0.24), 0.5), Vector3(3.5 * P, 8 * MM, 0))
+			plug.name = "plug"
+			MeshKit.label(n, "1", Vector3(-3.3 * MM, 0.4 * MM, 0), 2.2, Color(0.9, 0.9, 0.9))
 		"touch":
 			var mid := _breakout(n, "touch", Vector2(15, 11), Color(0.75, 0.08, 0.07), "")
 			MeshKit.cyl(n, 4.2 * MM, 0.15 * MM, MeshKit.mat(Color(0.95, 0.95, 0.93), 0.5), mid + Vector3(0, 1.3, -1.2) * MM)

@@ -31,6 +31,7 @@ fn part(id: u32, kind: &str, value: f64, pins: &[(&str, &str)]) -> PartDef {
         value,
         color: "red".into(),
         pins: pins.iter().map(|(n, at)| (n.to_string(), h(at))).collect(),
+        place: 0,
     }
 }
 
@@ -234,4 +235,137 @@ fn a_battery_needs_the_ground_pin_and_the_right_way_round() {
     // A half-full cell isn't enough for a DevKit (a full one just is); it says so instead of staying dark.
     let mut b = lay("esp32", &[("VIN", "c1"), ("GND", "c2"), ("3V3", "c3")], "a1", "a2", false);
     assert_eq!(whats(&mut b), ["weak_battery"]);
+}
+
+/// The same part or wire on the Nth of several joined boards.
+fn on(n: u16, mut p: PartDef) -> PartDef {
+    p.pins.values_mut().for_each(|h| *h += n * HOLES);
+    p.place = n as usize;
+    p
+}
+
+fn between(a: (u16, &str), b: (u16, &str)) -> WireDef {
+    WireDef { a: a.0 * HOLES + h(a.1), b: b.0 * HOLES + h(b.1) }
+}
+
+/// A battery on one board lights an LED on another, through two wires of a ribbon cable. Holes with
+/// the same name on both boards stay apart, and each board feels its own surroundings.
+#[test]
+fn joined_boards() {
+    let mut b = board("joined");
+    let parts = vec![
+        part(1, "batt9v", 500.0, &[("+", "+1"), ("-", "-1")]),
+        on(1, part(2, "resistor", 470.0, &[("1", "a5"), ("2", "a10")])),
+        on(1, part(3, "led", 0.0, &[("A", "b10"), ("K", "b11")])),
+        part(4, "ldr", 0.0, &[("1", "a5"), ("2", "a6")]),
+        part(5, "resistor", 10_000.0, &[("1", "c6"), ("2", "c7")]),
+        on(1, part(6, "ldr", 0.0, &[("1", "a20"), ("2", "a21")])),
+        on(1, part(7, "resistor", 10_000.0, &[("1", "c21"), ("2", "c22")])),
+    ];
+    let mut wires = vec![
+        between((0, "+3"), (1, "+3")),
+        between((0, "-3"), (1, "-3")),
+        between((1, "+4"), (1, "c5")),
+        between((1, "c11"), (1, "-4")),
+        between((0, "+5"), (0, "b5")),
+        between((0, "-5"), (0, "b7")),
+        between((1, "+6"), (1, "b20")),
+        between((1, "-6"), (1, "b22")),
+    ];
+    b.rewire(BoardDef { parts: parts.clone(), wires: wires.clone() });
+    b.set_input(1, 1.0);
+    let envs = [Env { light: 30_000.0, ..Default::default() }, Env { light: 10.0, ..Default::default() }];
+    for _ in 0..50 {
+        b.step_all(&envs);
+    }
+    assert!((look(&b, 3).amps - 0.0151).abs() < 0.001, "{:?}", look(&b, 3));
+    let bright = b.volts(h("a6"), h("-1")).unwrap();
+    let dim = b.volts(HOLES + h("a21"), h("-1")).unwrap();
+    assert!(bright > 7.5 && dim < 4.5, "{bright} {dim}");
+    // Pull the cable.
+    wires.drain(..2);
+    b.rewire(BoardDef { parts, wires });
+    run(&mut b, 50);
+    assert!(look(&b, 3).amps.abs() < 1e-6);
+}
+
+/// Chips move to another circuit, on another thread, without missing a beat.
+#[test]
+fn running_chips_move() {
+    let mut a = board("move-a");
+    let layout = |b: &mut Board| {
+        b.rewire(BoardDef {
+            parts: vec![
+                part(1, "nano", 0.0, &[("5V", "c1"), ("GND", "c2")]),
+                part(2, "esp32c3", 0.0, &[("5V", "c10"), ("GND", "c11")]),
+            ],
+            wires: vec![],
+        })
+    };
+    let hello = |s: &[u8]| String::from_utf8_lossy(s).to_string();
+    let boots = |s: &str| s.matches("ready").count() + s.matches("ESP-ROM").count();
+    let (mut said, luggage) = std::thread::spawn(move || {
+        layout(&mut a);
+        for (id, dir, sketch) in [(1, "avr", "avr_proof"), (2, "c3", "esp_proof")] {
+            a.set_usb(id, true);
+            run(&mut a, 300);
+            a.flash(id, &root().join("build/proof").join(dir), sketch, &boot_app0()).unwrap();
+        }
+        run(&mut a, 3000);
+        let said = [1, 2].map(|id| hello(&a.serial_take(id)));
+        (said, a.hand_out(&[1, 2]))
+    })
+    .join()
+    .unwrap(); // the thread that started the emulator is gone now
+    let mut b = board("move-b");
+    b.take_in(luggage);
+    layout(&mut b);
+    let before = [1, 2].map(|i: usize| boots(&said[i - 1]));
+    run(&mut b, 2500);
+    for i in 0..2 {
+        let more = hello(&b.serial_take(i as u32 + 1));
+        assert!(!more.is_empty(), "chip {} fell silent after: {}", i + 1, said[i]);
+        assert_eq!(boots(&more), 0, "chip {} started again: {more}", i + 1);
+        said[i] += &more;
+        assert!(look(&b, i as u32 + 1).powered);
+    }
+    assert!(before[1] > 0, "{}", said[1]);
+}
+
+/// Wiring something else on the board leaves a running chip and a charged capacitor alone, as on a
+/// real bench.
+#[test]
+fn a_new_wire_disturbs_nothing() {
+    let mut b = board("rewire");
+    let layout = |b: &mut Board, wires: Vec<WireDef>| {
+        let mut w = vec![wire("a10", "+1"), wire("a11", "-1"), wire("+2", "e20"), wire("e22", "-2")];
+        w.extend(wires);
+        b.rewire(BoardDef {
+            parts: vec![
+                part(1, "lipo", 500.0, &[("+", "+5"), ("-", "-5")]),
+                part(2, "esp32c3", 0.0, &[("5V", "c10"), ("GND", "c11")]),
+                part(3, "resistor", 100_000.0, &[("1", "a20"), ("2", "a21")]),
+                part(4, "capacitor", 100e-6, &[("1", "b21"), ("2", "b22")]),
+            ],
+            wires: w,
+        })
+    };
+    layout(&mut b, vec![]);
+    b.set_input(1, 1.0);
+    b.set_usb(2, true);
+    run(&mut b, 300);
+    b.flash(2, &root().join("build/proof/c3"), "esp_proof", &boot_app0()).unwrap();
+    run(&mut b, 3000);
+    let first = String::from_utf8_lossy(&b.serial_take(2)).to_string();
+    let charged = b.volts(h("a21"), h("a22")).unwrap();
+    for n in 0..5 {
+        let charged = b.volts(h("a21"), h("a22")).unwrap();
+        layout(&mut b, vec![wire("a1", &format!("a{}", n + 2))]);
+        run(&mut b, 1);
+        assert!((b.volts(h("a21"), h("a22")).unwrap() - charged).abs() < 0.02);
+        run(&mut b, 300);
+    }
+    let then = String::from_utf8_lossy(&b.serial_take(2)).to_string();
+    assert!(first.contains("ESP-ROM") && charged > 0.5, "{charged} {first}");
+    assert!(!then.contains("ESP-ROM") && !then.is_empty(), "started again: {then}");
 }

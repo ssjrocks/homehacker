@@ -8,7 +8,8 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::PathBuf;
 use std::process::{Child, ChildStdin, Command, Stdio};
-use std::sync::{Arc, Mutex, atomic::AtomicU32, atomic::Ordering};
+use std::sync::mpsc::{Sender, channel};
+use std::sync::{Arc, Mutex, OnceLock, atomic::AtomicU32, atomic::Ordering};
 use std::time::{Duration, Instant};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -96,6 +97,26 @@ pub struct EspChip {
 
 unsafe extern "C" {
     fn prctl(option: i32, ...) -> i32;
+}
+
+/// An emulator to start, and where to send it.
+type Birth = (Command, Sender<std::io::Result<Child>>);
+
+fn spawn_from_lasting_thread(cmd: Command) -> std::io::Result<Child> {
+    static NURSERY: OnceLock<Mutex<Sender<Birth>>> = OnceLock::new();
+    let nursery = NURSERY.get_or_init(|| {
+        let (tx, rx) = channel::<Birth>();
+        std::thread::spawn(move || {
+            for (mut cmd, answer) in rx {
+                let _ = answer.send(cmd.spawn());
+            }
+        });
+        Mutex::new(tx)
+    });
+    let (tx, rx) = channel();
+    let gone = || std::io::Error::other("the thread that starts emulators is gone");
+    nursery.lock().unwrap().send((cmd, tx)).map_err(|_| gone())?;
+    rx.recv().map_err(|_| gone())?
 }
 
 fn free_port() -> std::io::Result<u16> {
@@ -227,7 +248,8 @@ impl EspChip {
                 None => Stdio::null(),
             });
         // SAFETY: prctl is async-signal-safe. PR_SET_PDEATHSIG (1) with SIGKILL (9): the emulator
-        // must not outlive a crashed game.
+        // must not outlive a crashed game. It dies with the thread that started it, so that has to
+        // be one that stays: a chip may outlive the thread of the board it was first on.
         unsafe {
             use std::os::unix::process::CommandExt;
             cmd.pre_exec(|| {
@@ -235,7 +257,7 @@ impl EspChip {
                 Ok(())
             });
         }
-        let mut child = cmd.spawn()?;
+        let mut child = spawn_from_lasting_thread(cmd)?;
         let serial = Arc::new(Mutex::new(Vec::new()));
         let mut out = child.stdout.take().unwrap();
         let sink = serial.clone();

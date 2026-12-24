@@ -86,12 +86,24 @@ func _fresh_start() -> void:
 	toast("Welcome to the garage. Press F at the laptop: your notes are open on it.", 9.0)
 
 
-func add_board() -> ProtoBoard:
-	var b := ProtoBoard.new()
+func add_board(size := "half") -> ProtoBoard:
+	var b := ProtoBoard.new(size)
 	add_child(b)
 	boards.append(b)
 	b.changed.connect(refresh_ports, CONNECT_DEFERRED)
 	return b
+
+
+## Puts a blank board back on its pile.
+func _put_back(b: ProtoBoard) -> void:
+	if b.parts.size() + b.wires.size() > 0:
+		toast("There is still work on this board. Clear it first.")
+		return
+	player.held = null
+	boards.erase(b)
+	b.sim.close()
+	b.queue_free()
+	Sounds.play("tap", player.global_position, -12.0)
 
 
 func refresh_ports() -> void:
@@ -230,17 +242,24 @@ func _show_pad() -> void:
 # ---- fixed things in the world
 
 func _fixtures() -> void:
-	# A stack of blank protoboards.
-	var at := World.BENCH_AT + Vector3(0.52, World.BENCH_TOP, 0.12)
-	for i in 5:
-		MeshKit.slab(self, Vector3(0.084, 0.0016, 0.052), 0.002, MeshKit.mat(Color(0.03, 0.2, 0.14), 0.45), at + Vector3(0, i * 0.0022, 0)).rotation.y = i * 0.05
-	Usable.make(self, "blank protoboards", "take one", Vector3(0.1, 0.03, 0.08), at, func():
-		if player.held:
-			toast("Your hands are full.")
-			return
-		var b := add_board()
-		b.global_position = at
-		player.pick_up(b))
+	# Piles of blank protoboards, one for each size.
+	for pile in [["half", Vector3(0.52, 0, 0.12), 0.08], ["mini", Vector3(0.53, 0, 0.21), 0.06], ["full", Vector3(0.71, 0, 0.13), 0.08]]:
+		var which: String = pile[0]
+		var at: Vector3 = World.BENCH_AT + Vector3(0, World.BENCH_TOP, 0) + pile[1]
+		var s: Dictionary = ProtoBoard.SIZES[which]
+		var flat := Vector3(s.cols * 0.00254 + 0.008, 0.0016, (18 if s.rails else 12) * 0.00254 + 0.006)
+		for i in 5:
+			MeshKit.slab(self, flat, 0.002, MeshKit.mat(Color(0.03, 0.2, 0.14), 0.45), at + Vector3(0, i * 0.0022, 0)).rotation.y = i * 0.04
+		Usable.make(self, "blank %ss" % s.name, "take one", Vector3(flat.x + 0.01, 0.03, pile[2]), at, func():
+			if player.held is ProtoBoard:
+				_put_back(player.held)
+				return
+			if player.held:
+				toast("Your hands are full.")
+				return
+			var b := add_board(which)
+			b.global_position = at
+			player.pick_up(b))
 	var torus := TorusMesh.new()
 	torus.inner_radius = 0.6
 	torus.outer_radius = 0.66
@@ -322,10 +341,14 @@ func load_board(r: RocketNode) -> void:
 	if not r.design.nose_cone:
 		toast("Fit the nose cone first: the board rides in it.")
 		return
+	if b.which == "full":
+		toast("The large protoboard is too long for the nose. Use a smaller one.")
+		return
 	for d in b.parts:
 		if d.kind in ["uno", "keypad"]:
 			toast("The %s is too big for the nose of the rocket." % Parts.INFO[d.kind].name)
 			return
+	b.pull_ribbons()
 	player.held = null
 	r.load_board(b)
 	Sounds.play("click", r.global_position)
@@ -648,7 +671,7 @@ func _show_prompt() -> void:
 		elif player.held is Parcel:
 			text += "      F  open it"
 		elif t is Usable:
-			text += "      F  %s" % t.use_hint()
+			text += "      F  %s" % ("put it back" if player.held is ProtoBoard and t.title.begins_with("blank") else t.use_hint())
 	elif t:
 		var name_: String = t.title
 		if t is Carryable and t.can_carry():
@@ -678,7 +701,7 @@ func save() -> void:
 		c.desk.ide.save()
 	var d := {"version": 1, "boards": [], "clock": Game.clock, "laptop": _xf(laptop), "rocket": rocket.to_save(),
 		"rocket_at": _xf(rocket), "on_pad": rocket.on_pad, "player": _xf(player), "in_rocket": boards.find(rocket.board),
-		"held": _held_name(), "bank": bank.to_save(), "computers": [], "miners": [], "parcels": [], "furniture": [], "price": mint.price, "prices": Array(mint.history)}
+		"held": _held_name(), "bank": bank.to_save(), "computers": [], "miners": [], "parcels": [], "furniture": [], "ribbons": [], "price": mint.price, "prices": Array(mint.history)}
 	for c in computers:
 		d.computers.append({"model": c.model, "at": _xf(c), "mining": c.mining})
 	for m in miners:
@@ -692,6 +715,9 @@ func save() -> void:
 		d.player = [up.x, up.y, up.z] + d.player.slice(3)
 	for b in boards:
 		d.boards.append({"at": _xf(b), "layout": b.to_save()})
+		if b.rig.boards[0] == b:
+			for r in b.rig.ribbons:
+				d.ribbons.append([r.a, r.b])
 		b.sim.save()
 	# Written beside the old one first, so a crash halfway never costs the save.
 	var f := FileAccess.open(Paths.save_file() + ".new", FileAccess.WRITE)
@@ -714,7 +740,7 @@ func _held_name() -> String:
 		return "laptop"
 	var lists := {"computer": computers, "miner": miners, "parcel": parcels, "furniture": furniture}
 	for kind in lists:
-		var at: int = lists[kind].find(h)
+		var at := Array(lists[kind], TYPE_NIL, "", null).find(h)  # a typed list balks at other types
 		if at >= 0:
 			return "%s:%d" % [kind, at]
 	return str(boards.find(h))
@@ -737,9 +763,14 @@ func _load() -> bool:
 	player.global_position = _to_xf(d.player).origin + Vector3(0, 0.02, 0)
 	player.look(_to_xf(d.player).basis.get_euler().y, 0.0)
 	for s in d.boards:
-		var b := add_board()
+		var b := add_board(s.layout.get("size", "half"))
 		b.global_transform = _to_xf(s.at)
 		b.from_save(s.layout)
+	for r in d.get("ribbons", []):
+		var ends := boards.filter(func(b): return b.find(int(r[0])))
+		ends.append_array(boards.filter(func(b): return b.find(int(r[1]))))
+		if ends.size() == 2:
+			Rig.join(ends[0], int(r[0]), ends[1], int(r[1]))
 	# A garage from before there was a shop starts with the same money and drawers as a new one.
 	bank.from_save(d.get("bank", {}))
 	mint.price = d.get("price", Mint.FAIR)

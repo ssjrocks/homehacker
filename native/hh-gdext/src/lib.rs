@@ -2,7 +2,7 @@
 //! flies one bottle rocket.
 
 use godot::prelude::*;
-use hh_sim::board::{Board, BoardDef, Config, Look};
+use hh_sim::board::{BOARDS, Board, BoardDef, Config, HOLES, Look, Luggage};
 use hh_sim::devices::Env;
 use hh_sim::rocket::{Design, Phase, Quat, Rocket};
 use std::path::PathBuf;
@@ -48,8 +48,12 @@ fn env_from(v: &[f64]) -> Env {
 
 enum Cmd {
     Rewire(Box<BoardDef>),
-    /// Steps with the same surroundings, or one set for each step.
+    /// Steps with the same surroundings, one set for each joined board.
     Advance(usize, Vec<f64>),
+    /// Steps of a single board with a new set of surroundings each.
+    Follow(Vec<f64>),
+    HandOut(Vec<u32>, Sender<Luggage>),
+    TakeIn(Luggage),
     Usb(u32, bool),
     Input(u32, usize, f64),
     Charge(u32, f64),
@@ -78,18 +82,22 @@ fn work(cfg: Config, rx: Receiver<Cmd>, shared: Arc<Mutex<Shared>>, backlog: Arc
         match cmd {
             Cmd::Rewire(def) => board.rewire(*def),
             Cmd::Advance(n, env) => {
-                if env.len() == ENV {
-                    let e = env_from(&env);
-                    for _ in 0..n {
-                        board.step(&e);
-                    }
-                } else {
-                    for e in env.chunks_exact(ENV) {
-                        board.step(&env_from(e));
-                    }
+                let envs: Vec<Env> = env.chunks_exact(ENV).map(env_from).collect();
+                for _ in 0..n {
+                    board.step_all(&envs);
                 }
                 backlog.fetch_sub(n as i64, Ordering::Relaxed);
             }
+            Cmd::Follow(env) => {
+                for e in env.chunks_exact(ENV) {
+                    board.step(&env_from(e));
+                }
+                backlog.fetch_sub((env.len() / ENV) as i64, Ordering::Relaxed);
+            }
+            Cmd::HandOut(ids, to) => {
+                let _ = to.send(board.hand_out(&ids));
+            }
+            Cmd::TakeIn(l) => board.take_in(l),
             Cmd::Usb(id, on) => board.set_usb(id, on),
             Cmd::Input(id, axis, v) => board.set_axis(id, axis, v),
             Cmd::Charge(id, v) => board.set_charge(id, v),
@@ -123,7 +131,8 @@ fn work(cfg: Config, rx: Receiver<Cmd>, shared: Arc<Mutex<Shared>>, backlog: Arc
     }
 }
 
-/// One protoboard. All calls return at once; the work happens on the board's own thread.
+/// One circuit, on a protoboard or on several joined ones. All calls return at once; the work
+/// happens on the circuit's own thread.
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 struct BoardSim {
@@ -181,20 +190,38 @@ impl BoardSim {
         }
     }
 
-    /// Runs `ms` milliseconds. `env` holds `ENV` numbers, or `ENV` for each millisecond. When the
-    /// computer can't keep up, time with constant surroundings is skipped rather than queued.
+    /// Runs `ms` milliseconds. `env` holds `ENV` numbers for each joined board. When the computer
+    /// can't keep up, time is skipped rather than queued.
     #[func]
     fn advance(&mut self, ms: i64, env: PackedFloat64Array) -> bool {
-        let same = env.len() == ENV;
-        if (!same && env.len() != ENV * ms as usize) || ms <= 0 {
-            return false;
-        }
-        if same && self.backlog.load(Ordering::Relaxed) > 150 {
+        if ms <= 0 || env.is_empty() || env.len() % ENV != 0 || self.backlog.load(Ordering::Relaxed) > 150 {
             return false;
         }
         self.backlog.fetch_add(ms, Ordering::Relaxed);
         self.cmd(Cmd::Advance(ms as usize, env.to_vec()));
         true
+    }
+
+    /// Runs a single board for as many milliseconds as `env` has sets of `ENV` numbers. None is
+    /// skipped: this is for a flight.
+    #[func]
+    fn follow(&mut self, env: PackedFloat64Array) -> bool {
+        if env.is_empty() || env.len() % ENV != 0 {
+            return false;
+        }
+        self.backlog.fetch_add((env.len() / ENV) as i64, Ordering::Relaxed);
+        self.cmd(Cmd::Follow(env.to_vec()));
+        true
+    }
+
+    /// Moves parts to another circuit without switching them off. Both need a new layout after it.
+    #[func]
+    fn hand_over(&self, mut to: Gd<BoardSim>, ids: PackedInt64Array) {
+        let (tx, rx) = channel();
+        self.cmd(Cmd::HandOut(ids.as_slice().iter().map(|&i| i as u32).collect(), tx));
+        if let Ok(l) = rx.recv_timeout(std::time::Duration::from_secs(5)) {
+            to.bind_mut().cmd(Cmd::TakeIn(l));
+        }
     }
 
     #[func]
@@ -221,6 +248,12 @@ impl BoardSim {
     /// How many numbers `advance` wants for each set of surroundings.
     #[constant]
     const ENV: i32 = ENV as i32;
+    /// The holes of the Nth joined board start at N times this.
+    #[constant]
+    const HOLES: i32 = HOLES as i32;
+    /// How many boards can be joined.
+    #[constant]
+    const BOARDS: i32 = BOARDS as i32;
 
     #[func]
     fn set_charge(&self, id: i64, value: f64) {

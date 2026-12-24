@@ -13,15 +13,22 @@ use std::path::{Path, PathBuf};
 pub const STEP: f64 = 1e-3;
 const STEP_NS: u64 = 1_000_000;
 
+/// Holes on each of the boards that are joined into one circuit: board N starts at N * HOLES.
+pub const HOLES: u16 = 1024;
+/// As many boards as fit into a hole's number, and a strip's.
+pub const BOARDS: usize = 16;
+
 /// Holes are numbered row * 64 + column. Rows: 0 and 1 are the top rails (+ and -), 2 to 6 are
 /// a to e, 7 to 11 are f to j, 12 and 13 the bottom rails (+ and -).
 fn strip(hole: u16) -> u16 {
+    let (board, hole) = (hole / HOLES, hole % HOLES);
     let (row, col) = (hole / 64, hole % 64);
-    match row {
-        2..=6 => 1000 + col,
-        7..=11 => 2000 + col,
-        r => 3000 + r,
-    }
+    board * 4096
+        + match row {
+            2..=6 => 1000 + col,
+            7..=11 => 2000 + col,
+            r => 3000 + r,
+        }
 }
 
 #[derive(Deserialize, Clone, Debug)]
@@ -36,6 +43,9 @@ pub struct PartDef {
     /// Pin name to hole.
     #[serde(default)]
     pub pins: BTreeMap<String, u16>,
+    /// Which of the joined boards it sits on, for what it feels there.
+    #[serde(default)]
+    pub place: usize,
 }
 
 #[derive(Deserialize, Clone, Debug)]
@@ -216,6 +226,7 @@ fn part_pins(kind: &str) -> &'static [&'static str] {
         "touch" => &["VCC", "GND", "SIG"],
         "ina219" => &["VCC", "GND", "VIN+", "VIN-"],
         "ads1115" => &["VCC", "GND", "A0", "A1", "A2", "A3"],
+        "ribbon" => &[],
         _ => &["VCC", "GND"],
     }
 }
@@ -304,6 +315,10 @@ struct Memory {
     /// How long a pin has been giving more than it can, and whether the player was told.
     strained: f64,
     strain_told: bool,
+    /// Volts at a chip board's supply pins (input, chip) or across a capacitor, as last solved: a
+    /// new layout starts from them, so nothing notices that the circuit was built again.
+    volts: [f64; 2],
+    rebuilt: bool,
 }
 
 struct Part {
@@ -318,6 +333,15 @@ struct Part {
     /// Current through each LED of a part that has several.
     glow: Vec<f64>,
 }
+
+impl Part {
+    fn env(&self, envs: &[Env]) -> Env {
+        envs.get(self.def.place).or(envs.first()).copied().unwrap_or_default()
+    }
+}
+
+/// Parts on their way from one circuit to another, running chips and all.
+pub struct Luggage(Vec<(u32, Memory)>);
 
 /// What a part shows, for drawing it.
 #[derive(Clone, Debug, Default)]
@@ -342,7 +366,10 @@ pub struct Board {
     strips: HashMap<u16, Node>,
     events: Vec<Event>,
     noise: Noise,
-    env: Env,
+    /// The surroundings of each joined board.
+    envs: Vec<Env>,
+    /// Parts that arrived from another circuit and get their place with the next layout.
+    arrived: Vec<(u32, Memory)>,
     pub time: f64,
 }
 
@@ -382,7 +409,8 @@ impl Board {
             strips: HashMap::new(),
             events: Vec::new(),
             noise: Noise::new(4242),
-            env: Env::default(),
+            envs: Vec::new(),
+            arrived: Vec::new(),
             time: 0.0,
         }
     }
@@ -395,7 +423,7 @@ impl Board {
     /// carries on running.
     pub fn rewire(&mut self, def: BoardDef) {
         let mut old: HashMap<u32, Memory> =
-            self.parts.drain(..).map(|p| (p.def.id, p.mem)).collect();
+            self.parts.drain(..).map(|p| (p.def.id, p.mem)).chain(self.arrived.drain(..)).collect();
         // Join the strips that jumper wires connect.
         let mut root: HashMap<u16, u16> = HashMap::new();
         fn find(root: &mut HashMap<u16, u16>, s: u16) -> u16 {
@@ -433,6 +461,7 @@ impl Board {
                 angle: if pd.kind == "servo" { 90.0 } else { 0.0 },
                 ..Default::default()
             });
+            mem.rebuilt = true;
             let seed = pd.id as u64 + 1;
             match pd.kind.as_str() {
                 "bmp280" if mem.slot.is_none() => mem.slot = Some(slot(Bmp280::new(seed))),
@@ -622,7 +651,7 @@ impl Board {
                 e.push(c.add(Elem::Resistor { a: n("1"), b: n("2"), ohms: p.def.value.max(0.01) }))
             }
             "capacitor" => {
-                e.push(c.add(Elem::Capacitor { a: n("1"), b: n("2"), farads: p.def.value.max(1e-12), v: 0.0 }))
+                e.push(c.add(Elem::Capacitor { a: n("1"), b: n("2"), farads: p.def.value.max(1e-12), v: p.mem.volts[0] }))
             }
             "led" if !broken => {
                 let is = led_is(led_volts(&p.def.color), LED_N, LED_RS);
@@ -831,12 +860,31 @@ impl Board {
         })
     }
 
+    /// Takes parts out to move them to another circuit. A new layout has to follow.
+    pub fn hand_out(&mut self, ids: &[u32]) -> Luggage {
+        let (go, stay) = self.parts.drain(..).partition(|p| ids.contains(&p.def.id));
+        self.parts = stay;
+        let go: Vec<Part> = go;
+        Luggage(go.into_iter().map(|p| (p.def.id, p.mem)).collect())
+    }
+
+    /// Parts from another circuit. They carry on when the next layout places them.
+    pub fn take_in(&mut self, l: Luggage) {
+        self.arrived.extend(l.0);
+    }
+
     /// Advances one millisecond.
     pub fn step(&mut self, env: &Env) {
+        self.step_all(std::slice::from_ref(env));
+    }
+
+    /// Advances one millisecond, with the surroundings of each of the joined boards.
+    pub fn step_all(&mut self, envs: &[Env]) {
         self.time += STEP;
-        self.env = *env;
+        self.envs.clear();
+        self.envs.extend_from_slice(envs);
         if !self.energised() {
-            self.dark(env);
+            self.dark(envs);
             return;
         }
         self.set_sources();
@@ -889,7 +937,7 @@ impl Board {
                 }
             }
         }
-        self.after_solve(env);
+        self.after_solve(envs);
         for p in &mut self.parts {
             if let Some(chip) = &mut p.mem.chip
                 && p.mem.alive
@@ -900,8 +948,9 @@ impl Board {
     }
 
     /// Nothing is powered: chips off, everything still.
-    fn dark(&mut self, env: &Env) {
+    fn dark(&mut self, envs: &[Env]) {
         for p in &mut self.parts {
+            let env = &p.env(envs);
             p.amps = 0.0;
             p.led_amps = 0.0;
             p.glow.fill(0.0);
@@ -929,14 +978,17 @@ impl Board {
     }
 
     fn set_sources(&mut self) {
-        let env = self.env;
         for i in 0..self.parts.len() {
             let c = &mut self.circuit;
             let p = &mut self.parts[i];
+            let env = p.env(&self.envs);
             if let Some(cb) = chip_board(&p.def.kind) {
                 let gnd = c.v(p.nodes["GND"]);
-                let vin = c.v(p.nodes[cb.regulator_from]) - gnd;
-                let vcc = c.v(p.nodes[cb.supply_pin]) - gnd;
+                let (vin, vcc) = if std::mem::take(&mut p.mem.rebuilt) {
+                    (p.mem.volts[0], p.mem.volts[1])
+                } else {
+                    (c.v(p.nodes[cb.regulator_from]) - gnd, c.v(p.nodes[cb.supply_pin]) - gnd)
+                };
                 if p.mem.usb && !p.mem.broken {
                     c.set_source(p.elems[0], 5.1, 0.25);
                 } else {
@@ -1089,7 +1141,7 @@ impl Board {
     }
 
     /// Hands the solved voltages to chips and parts, and works out what gets hot.
-    fn after_solve(&mut self, env: &Env) {
+    fn after_solve(&mut self, envs: &[Env]) {
         let mut events = Vec::new();
         let mut signals: HashMap<Node, Pin> = HashMap::new();
         for p in &self.parts {
@@ -1107,12 +1159,14 @@ impl Board {
         let mut uart_bytes: Vec<(Node, Vec<u8>)> = Vec::new();
         let mut rewire = false;
         for p in &mut self.parts {
+            let env = &p.env(envs);
             let c = &self.circuit;
             let id = p.def.id;
             let across = |a: &str, b: &str| c.v(p.nodes[a]) - c.v(p.nodes[b]);
             if let Some(cb) = chip_board(&p.def.kind) {
                 let vcc = across(cb.supply_pin, "GND");
                 let vin = across(cb.regulator_from, "GND");
+                p.mem.volts = [vin, vcc];
                 let grounded = p.mem.usb || p.mem.grounded;
                 let backwards = vcc < -0.8 || vin < -0.8;
                 if !p.mem.broken && grounded && (vcc > cb.supply_max || vin > cb.input_max || backwards) {
@@ -1186,6 +1240,7 @@ impl Board {
                 continue;
             }
             match p.def.kind.as_str() {
+                "capacitor" => p.mem.volts[0] = across("1", "2"),
                 "led" if !p.mem.broken => {
                     // Rated 20 mA; survives 30. Past that it heats with the square of the excess.
                     let over = (p.amps / 0.03).powi(2) - 1.0;
@@ -1329,10 +1384,13 @@ impl Board {
 
     /// Rebuilds wires that give the present connections, for a rebuild without a new layout.
     fn wires_now(&self) -> Vec<WireDef> {
-        let hole = |s: u16| match s {
-            1000..2000 => 2 * 64 + s - 1000,
-            2000..3000 => 7 * 64 + s - 2000,
-            _ => (s - 3000) * 64,
+        let hole = |s: u16| {
+            s / 4096 * HOLES
+                + match s % 4096 {
+                    s @ 1000..2000 => 2 * 64 + s - 1000,
+                    s @ 2000..3000 => 7 * 64 + s - 2000,
+                    s => (s - 3000) * 64,
+                }
         };
         let mut first: HashMap<Node, u16> = HashMap::new();
         let mut out = Vec::new();

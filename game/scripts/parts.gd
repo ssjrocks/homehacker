@@ -10,7 +10,6 @@ const ROWS := {
 	0: 0, 1: 1, 3: 2, 4: 3, 5: 4, 6: 5, 7: 6, 10: 7, 11: 8, 12: 9, 13: 10, 14: 11, 16: 12, 17: 13,
 }
 const ROW_NAMES := ["+", "-", "a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "+", "-"]
-const COLS := 30
 
 const LED_COLORS := {
 	"red": Color(1.0, 0.12, 0.08), "green": Color(0.15, 1.0, 0.25), "blue": Color(0.2, 0.35, 1.0),
@@ -25,7 +24,7 @@ const SHELVES := {
 		"nano": [5.0, 1], "uno": [14.0, 1],
 	},
 	"Basics": {
-		"resistor": [1.0, 10], "capacitor": [1.0, 5], "diode": [0.8, 10], "npn": [0.9, 5], "mosfet": [1.5, 1],
+		"resistor": [1.0, 10], "capacitor": [1.0, 5], "diode": [0.8, 10], "npn": [0.9, 5], "mosfet": [1.5, 1], "ribbon": [1.2, 2],
 	},
 	"Buttons and knobs": {
 		"button": [1.0, 5], "switch": [1.2, 3], "pot": [0.8, 1], "touch": [0.9, 1], "encoder": [1.8, 1], "joystick": [2.0, 1], "keypad": [2.5, 1],
@@ -179,6 +178,11 @@ static var INFO := {
 		"name": "Slide switch", "size": Vector2(3, 1), "mass": 0.001,
 		"about": "Joins its middle pin to one side or the other, and stays there. Click it to move it.",
 		"pins": [["1", 0, 0], ["C", 1, 0], ["3", 2, 0]],
+	},
+	"ribbon": {
+		"name": "Ribbon cable socket", "wide": true, "size": Vector2(8, 1), "mass": 0.002,
+		"about": "Joins two boards. Put one on each, then click one with the Cables tool: its eight pins are wired to the same pins of the other. Pin 1 is the red strand.",
+		"pins": range(8).map(func(i): return [str(i + 1), i, 0]),
 	},
 	"touch": {
 		"name": "Touch button", "size": Vector2(3, 1), "mass": 0.001, "cover": [2, 3, 2, 0],
@@ -344,10 +348,6 @@ static func _two_rows(top: Array, bottom: Array, apart: int) -> Array:
 
 static func hole_id(col: int, y: int) -> int:
 	return ROWS[y] * 64 + col
-
-
-static func hole_ok(col: int, y: int) -> bool:
-	return col >= 0 and col < COLS and ROWS.has(y)
 
 
 static func hole_name(col: int, y: int) -> String:

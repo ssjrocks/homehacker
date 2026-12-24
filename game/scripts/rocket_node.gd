@@ -167,7 +167,7 @@ func _physics_process(delta: float) -> void:
 	for i in ms:
 		_peak = maxf(_peak, Vector3(felt[i * BoardSim.ENV + 2], felt[i * BoardSim.ENV + 3], felt[i * BoardSim.ENV + 4]).length())
 	if board:
-		board.sim.advance(ms, felt)
+		board.sim.follow(felt)
 	var q := sim.rotation()
 	var b := Basis(q)
 	var pos := sim.position()

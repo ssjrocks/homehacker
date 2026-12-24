@@ -1,7 +1,6 @@
 class_name ProtoBoard
 extends Carryable
-## A solderable protoboard: 30 columns by 14 rows, wired like a breadboard. Keeps the layout,
-## draws it, and runs it in the simulation.
+## A solderable protoboard, wired like a breadboard. Keeps the layout and draws it. Its rig runs it.
 
 signal serial(chip: int, bytes: PackedByteArray)
 signal event(part: int, what: String)
@@ -10,8 +9,15 @@ signal changed
 
 const P := Parts.P
 const MM := 0.001
-const SIZE := Vector3(30 * P + 0.008, 0.0016, 18 * P + 0.006)
+const THICK := 0.0016
 const TOP := 0.0056
+## How many columns of holes each size has, and whether it has the power rails at its edges.
+const SIZES := {
+	"mini": {"name": "mini protoboard", "cols": 17, "rails": false, "mass": 0.007},
+	"half": {"name": "protoboard", "cols": 30, "rails": true, "mass": 0.018},
+	"full": {"name": "large protoboard", "cols": 63, "rails": true, "mass": 0.036},
+}
+const UNDO := 60  ## steps remembered
 const WIRE_COLORS := {
 	"red": Color(0.8, 0.08, 0.06), "black": Color(0.05, 0.05, 0.06), "yellow": Color(0.95, 0.8, 0.1),
 	"green": Color(0.1, 0.6, 0.2), "blue": Color(0.1, 0.3, 0.85), "white": Color(0.9, 0.9, 0.9),
@@ -28,13 +34,20 @@ const HANDS := {
 
 static var next_id := 1
 
+var which := "half"  ## of SIZES
+var cols := 30
+var size := Vector3.ZERO  ## of the bare board
+var rig: Rig
+var past: Array = []  ## layouts to go back to
+var future: Array = []  ## and forward again
 var parts: Array = []  ## of Dictionary: id, kind, c, y, rot or c2, y2, value, color, soldered, loose
 var wires: Array = []  ## of Dictionary: id, c, y, c2, y2, color, soldered, loose
 var looks := {}
 var meter := NAN
 var logs := {}  ## chip id to everything it said over USB
 var cables := {}  ## chip id to {laptop, mesh}
-var sim: BoardSim
+var sim: BoardSim:
+	get: return rig.sim if rig else null
 ## Set while a rocket flies: it feeds the sensors itself.
 var fed_by_rocket := false
 var hand := ""  ## the kind of part the player's hand is at, or empty
@@ -44,7 +57,6 @@ var _bits := {}  ## part id to {name: node}, so moving bits aren't searched for 
 var _axes := {}  ## part id to {axis: value}, for joysticks and knobs
 var _was := {}  ## relays, to hear them click
 var _tones := {}
-var _carry := 0.0
 var _track_pos := Vector3.ZERO
 var _track_rot := Quaternion()
 var _vel := Vector3.ZERO
@@ -53,19 +65,24 @@ var _spin := Vector3.ZERO
 var _charge_tick := 0.0
 
 
-func _init() -> void:
+func _init(which_ := "half") -> void:
 	super()
-	title = "protoboard"
-	mass = 0.06
+	which = which_ if SIZES.has(which_) else "half"
+	var s: Dictionary = SIZES[which]
+	cols = s.cols
+	size = Vector3(cols * P + 0.008, THICK, (18 if s.rails else 12) * P + 0.006)
+	title = s.name
+	mass = 0.04 + s.mass
 	hold_offset = Vector3(0, -0.1, -0.24)
 	hold_turn = Vector3(40, 0, 0)
-	add_shape(Vector3(SIZE.x, 0.022, SIZE.z), Vector3(0, 0.011, 0))
+	add_shape(Vector3(size.x, 0.022, size.z), Vector3(0, 0.011, 0))
 
 
 func _ready() -> void:
 	_build_pcb()
-	sim = BoardSim.new()
-	sim.open(Paths.emulator(), Paths.chips(), Game.WIFI_SSID, Game.WIFI_PASSWORD)
+	if rig == null:
+		rig = Rig.new()
+		rig.boards.append(self)
 	_track_pos = global_position
 	_track_rot = global_basis.get_rotation_quaternion()
 	rebuild()
@@ -82,14 +99,22 @@ func use(main: Node) -> void:
 # ---- layout
 
 func hole_pos(col: float, y: float) -> Vector3:
-	return Vector3((col - 14.5) * P, TOP, (y - 8.5) * P)
+	return Vector3((col - (cols - 1) / 2.0) * P, TOP, (y - 8.5) * P)
+
+
+## A point on the board in hole steps.
+func grid(local: Vector3) -> Vector2:
+	return Vector2(local.x / P + (cols - 1) / 2.0, local.z / P + 8.5)
+
+
+func has_hole(c: int, y: int) -> bool:
+	return c >= 0 and c < cols and Parts.ROWS.has(y) and (SIZES[which].rails or y > 2 and y < 15)
 
 
 ## Nearest hole to a point on the board, or (-1, -1).
 func hole_at(local: Vector3) -> Vector2i:
-	var c := roundi(local.x / P + 14.5)
-	var y := roundi(local.z / P + 8.5)
-	return Vector2i(c, y) if Parts.hole_ok(c, y) else Vector2i(-1, -1)
+	var h := Vector2i(grid(local).round())
+	return h if has_hole(h.x, h.y) else Vector2i(-1, -1)
 
 
 func taken() -> Dictionary:
@@ -107,7 +132,7 @@ func fits(d: Dictionary) -> bool:
 	var used := taken()
 	var seen := {}
 	for h in Parts.pins_of(d).values():
-		if not Parts.hole_ok(h.x, h.y) or used.get(h, d.get("id", -1)) != d.get("id", -1) or seen.has(h):
+		if not has_hole(h.x, h.y) or used.get(h, d.get("id", -1)) != d.get("id", -1) or seen.has(h):
 			return false
 		seen[h] = true
 	# Big parts can't sit on top of each other either.
@@ -146,31 +171,9 @@ func add_part(d: Dictionary) -> int:
 	return d.id
 
 
-## Everything a hole is connected to, through copper and jumper wires: [part, pin name] pairs.
+## Everything a hole is connected to, on the boards joined to this one too: [part, pin name] pairs.
 func net_at(h: Vector2i) -> Array:
-	var strip := func(c: int, y: int) -> int:
-		var row: int = Parts.ROWS[y]
-		return -row - 1 if row in [0, 1, 12, 13] else c * 2 + int(row > 6)
-	var seen := {strip.call(h.x, h.y): true}
-	var grew := true
-	while grew:
-		grew = false
-		for w in wires:
-			if w.loose:
-				continue
-			var a: int = strip.call(w.c, w.y)
-			var b: int = strip.call(w.c2, w.y2)
-			if seen.has(a) != seen.has(b):
-				seen[a] = true
-				seen[b] = true
-				grew = true
-	var out := []
-	for d in parts:
-		var at := Parts.pins_of(d)
-		for n in at:
-			if not d.loose and seen.has(strip.call(at[n].x, at[n].y)):
-				out.append([d, String(n)])
-	return out
+	return rig.net_at(self, h)
 
 
 ## Swaps a part for a new one of the same kind in the same holes. A new chip is blank.
@@ -189,7 +192,7 @@ func replace_part(id: int) -> int:
 
 func add_wire(a: Vector2i, b: Vector2i, color: String) -> int:
 	var used := taken()
-	if a == b or used.has(a) or used.has(b) or not Parts.hole_ok(a.x, a.y) or not Parts.hole_ok(b.x, b.y):
+	if a == b or used.has(a) or used.has(b) or not has_hole(a.x, a.y) or not has_hole(b.x, b.y):
 		return -1
 	wires.append({"id": next_id, "c": a.x, "y": a.y, "c2": b.x, "y2": b.y, "color": color, "soldered": false, "loose": false})
 	next_id += 1
@@ -210,6 +213,8 @@ func is_wire(id: int) -> bool:
 
 func remove(id: int) -> void:
 	unplug(id)
+	if ribbon_of(id):
+		rig.part(id)
 	parts = parts.filter(func(d): return d.id != id)
 	wires = wires.filter(func(d): return d.id != id)
 	rebuild()
@@ -247,7 +252,7 @@ func shake(g: float) -> int:
 
 
 func payload_mass() -> float:
-	var m := 0.018
+	var m: float = SIZES[which].mass
 	for d in parts:
 		m += Parts.INFO[d.kind].mass
 	return m + wires.size() * 0.0003
@@ -255,22 +260,9 @@ func payload_mass() -> float:
 
 ## Tells the simulation the layout and redraws it.
 func rebuild() -> void:
-	if sim == null:
+	if rig == null:
 		return
-	var def := {"parts": [], "wires": []}
-	for d in parts:
-		var pins := {}
-		if not d.loose:
-			var at := Parts.pins_of(d)
-			for n in at:
-				pins[n] = Parts.hole_id(at[n].x, at[n].y)
-		def.parts.append({"id": d.id, "kind": d.kind, "value": float(d.get("value", 0.0)), "color": d.get("color", ""), "pins": pins})
-	for w in wires:
-		if not w.loose:
-			def.wires.append({"a": Parts.hole_id(w.c, w.y), "b": Parts.hole_id(w.c2, w.y2)})
-	var err := sim.rewire(JSON.stringify(def))
-	if err != "":
-		push_error("rewire: " + err)
+	rig.rewire()
 	for d in parts:
 		if d.has("input"):
 			sim.set_input(d.id, d.input)
@@ -306,6 +298,65 @@ func axis(id: int, which: int) -> float:
 
 func chips() -> Array:
 	return parts.filter(func(d): return Parts.INFO[d.kind].get("chip", false))
+
+
+# ---- undo
+
+## Remembers a layout, as `to_save` gives it, before something changes.
+func remember(layout: Dictionary) -> void:
+	past.append(layout)
+	if past.size() > UNDO:
+		past.pop_front()
+	future.clear()
+
+
+## Goes back to a remembered layout. Parts that are still there keep their charge and their knobs.
+func restore(layout: Dictionary) -> void:
+	var now := {}
+	for d in parts + wires:
+		now[d.id] = d
+	var keep := {}
+	for d in layout.parts + layout.wires:
+		keep[d.id] = true
+	for id in now:
+		if not keep.has(id):
+			unplug(id)
+			if ribbon_of(id):
+				rig.part(id)
+	var fresh: Array = layout.parts.duplicate(true)
+	for d in fresh:
+		if now.has(d.id):
+			d.erase("charge")
+			if now[d.id].has("input"):
+				d.input = now[d.id].input
+	parts = fresh
+	wires = layout.wires.duplicate(true)
+	for d in parts + wires:
+		if now.has(d.id):
+			d.loose = now[d.id].loose
+	rebuild()
+
+
+# ---- ribbon cables
+
+## The ribbon at a socket: {a, b, ...} of the rig, or nothing.
+func ribbon_of(id: int) -> Dictionary:
+	for r in rig.ribbons if rig else []:
+		if id in [r.a, r.b]:
+			return r
+	return {}
+
+
+## Where a ribbon leaves its socket, with x along the pins.
+func ribbon_point(id: int) -> Transform3D:
+	var m: Node3D = _models.get(id)
+	return (m.global_transform if m else global_transform) * Transform3D(Basis(), Vector3(3.5 * P, 0.0125, 0))
+
+
+func pull_ribbons() -> void:
+	for d in parts:
+		if d.kind == "ribbon" and ribbon_of(d.id):
+			rig.part(d.id)
 
 
 # ---- USB cables
@@ -370,12 +421,8 @@ func _update_cables() -> void:
 
 func _physics_process(delta: float) -> void:
 	_follow(delta)
-	if fed_by_rocket:
-		return
-	_carry += delta * 1000.0
-	var ms := int(_carry)
-	_carry -= ms
-	sim.advance(ms, env())
+	if rig.boards[0] == self:
+		rig.advance(delta)
 
 
 ## Works out what the sensors feel from how the board is being moved. The board jumps once per
@@ -460,21 +507,9 @@ func _ahead() -> Array:
 
 func _process(delta: float) -> void:
 	_update_cables()
-	var s := sim.poll()
-	looks = s.parts
-	meter = s.get("meter", NAN)
-	for e in s.serial:
-		var text: String = (logs.get(e[0], "") + e[1].get_string_from_utf8())
-		logs[e[0]] = text.right(300000)
-		serial.emit(e[0], e[1])
-	for e in s.events:
-		if e[1] == "battery_short":
-			find(e[0]).input = 0.0  # its protection has cut it off
-		elif e[1].ends_with("burnt") or e[1] == "chip_reversed":
-			Game.puff(global_position, 1200.0)
-		event.emit(e[0], e[1])
-	for e in s.flashed:
-		flashed.emit(e[0], e[1])
+	if rig.boards[0] == self:
+		rig.poll()
+		rig.update_ribbons()
 	_show_looks(delta)
 	_charge_tick += delta
 	if _charge_tick > 1.0:
@@ -482,6 +517,29 @@ func _process(delta: float) -> void:
 		for d in parts:
 			if d.kind == "lipo" and looks.has(d.id) and not cables.is_empty() and looks[d.id].level < 1.0:
 				sim.set_charge(d.id, looks[d.id].level + 0.02)
+
+
+## Takes in what the simulation has to say. It speaks of all the boards of the rig.
+func hear(s: Dictionary) -> void:
+	looks = s.parts
+	meter = s.get("meter", NAN)
+	for e in s.serial:
+		if find(e[0]):
+			var text: String = (logs.get(e[0], "") + e[1].get_string_from_utf8())
+			logs[e[0]] = text.right(300000)
+			serial.emit(e[0], e[1])
+	for e in s.events:
+		var d := find(e[0])
+		if d.is_empty():
+			continue
+		if e[1] == "battery_short":
+			d.input = 0.0  # its protection has cut it off
+		elif e[1].ends_with("burnt") or e[1] == "chip_reversed":
+			Game.puff(global_position, 1200.0)
+		event.emit(e[0], e[1])
+	for e in s.flashed:
+		if find(e[0]):
+			flashed.emit(e[0], e[1])
 
 
 ## A named bit of a part's model, or null.
@@ -571,6 +629,8 @@ func _show_looks(delta: float) -> void:
 			"keypad":
 				for i in range(1, 17):
 					_bit(id, "key%d" % i).position.y = (1.6 if i == roundi(l.level) else 2.5) * MM
+			"ribbon":
+				_bit(id, "plug").visible = not ribbon_of(id).is_empty()
 			"relay":
 				_glow(id, "power", 2.0 if l.powered else 0.0)
 				_glow(id, "on", l.level * 3.0)
@@ -662,13 +722,13 @@ func _buzz(id: int, at: Node3D, hz: float, db := -14.0) -> void:
 
 func _build_pcb() -> void:
 	var m := StandardMaterial3D.new()
-	m.albedo_texture = PcbPicture.texture()
+	m.albedo_texture = PcbPicture.texture(which)
 	m.roughness = 0.45
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	MeshKit.slab(self, SIZE, 0.002, m, Vector3(0, TOP - SIZE.y, 0))
+	MeshKit.slab(self, size, 0.002, m, Vector3(0, TOP - THICK, 0))
 	for x in [-1, 1]:
 		for z in [-1, 1]:
-			MeshKit.cyl(self, 0.0025, TOP - SIZE.y, MeshKit.mat(Color(0.9, 0.9, 0.85)), Vector3(x * (SIZE.x / 2 - 0.004), (TOP - SIZE.y) / 2, z * (SIZE.z / 2 - 0.004)))
+			MeshKit.cyl(self, 0.0025, TOP - THICK, MeshKit.mat(Color(0.9, 0.9, 0.85)), Vector3(x * (size.x / 2 - 0.004), (TOP - THICK) / 2, z * (size.z / 2 - 0.004)))
 
 
 func model(id: int) -> Node3D:
@@ -737,14 +797,14 @@ static func battery_body(m: Node3D, kind: String, at: Vector3) -> void:
 
 func _draw_battery(m: Node3D, d: Dictionary, nth: int) -> void:
 	# Lies beside the board with its leads running to the holes. So does a motor.
-	var size: Vector3 = BESIDE[d.kind] * MM
-	var at := Vector3(-0.02 + nth * 0.055, size.y / 2, SIZE.z / 2 + size.z / 2 + 0.004) - m.position
+	var body: Vector3 = BESIDE[d.kind] * MM
+	var at := Vector3(-0.02 + nth * 0.055, body.y / 2, size.z / 2 + body.z / 2 + 0.004) - m.position
 	if d.kind == "motor":
-		PartModels.motor_body(m, at - Vector3(0, size.y / 2, 0))
+		PartModels.motor_body(m, at - Vector3(0, body.y / 2, 0))
 		_draw_leads(m, d, at + Vector3(0, 0.002, -0.01))
 		return
 	battery_body(m, d.kind, at)
-	_draw_leads(m, d, at + Vector3(-size.x / 4, 0, -size.z / 2))
+	_draw_leads(m, d, at + Vector3(-body.x / 4, 0, -body.z / 2))
 
 
 ## A red and a black lead from a thing beside the board to its two holes.
@@ -764,12 +824,12 @@ func _draw_servo(m: Node3D, d: Dictionary) -> void:
 	var body: Node3D = m.get_node("body")
 	var z := clampf(m.position.z, -0.012, 0.012)
 	var back := m.transform.affine_inverse()
-	body.transform = back * Transform3D(Basis(Vector3.UP, PI / 2), Vector3(SIZE.x / 2 + 0.009, -0.004, z))
+	body.transform = back * Transform3D(Basis(Vector3.UP, PI / 2), Vector3(size.x / 2 + 0.009, -0.004, z))
 	var colors := [Color(0.32, 0.17, 0.08), Color(0.8, 0.08, 0.06), Color(0.95, 0.5, 0.08)]
 	var i := 0
 	for h in Parts.pins_of(d).values():
 		var a := hole_pos(h.x, h.y) + Vector3(0, 0.0025, 0)
-		var b := Vector3(SIZE.x / 2 + 0.003, 0.004, z + (i - 1) * 0.0013)
+		var b := Vector3(size.x / 2 + 0.003, 0.004, z + (i - 1) * 0.0013)
 		var pts := PackedVector3Array()
 		for k in 17:
 			pts.append(back * a.bezier_interpolate(a + Vector3(0.002, 0.014, 0), b + Vector3(-0.012, 0.006, 0), b, k / 16.0))
@@ -782,10 +842,11 @@ func _draw_uno(m: Node3D) -> void:
 	var flat := Node3D.new()
 	flat.transform = m.transform.affine_inverse()
 	m.add_child(flat)
-	PartModels.uno_body(flat, Vector3(0, 0, -SIZE.z / 2 - 0.034), m.transform * Vector3(6.5 * P, 9.0 * MM, 3 * P))
+	PartModels.uno_body(flat, Vector3(0, 0, -size.z / 2 - 0.034), m.transform * Vector3(6.5 * P, 9.0 * MM, 3 * P))
 
 
-const KEYPAD_AT := Vector3(-SIZE.x / 2 - 0.03, 0, 0.004)
+func _keypad_at() -> Vector3:
+	return Vector3(-size.x / 2 - 0.03, 0, 0.004)
 
 
 ## The keypad lies to the left of the board, on a flat cable.
@@ -793,9 +854,9 @@ func _draw_keypad(m: Node3D) -> void:
 	var flat := Node3D.new()
 	flat.transform = m.transform.affine_inverse()
 	m.add_child(flat)
-	PartModels.keypad_body(flat, KEYPAD_AT)
+	PartModels.keypad_body(flat, _keypad_at())
 	for i in 8:
-		var a := KEYPAD_AT + Vector3(0.023, 0.002, (i - 3.5) * 0.0013)
+		var a := _keypad_at() + Vector3(0.023, 0.002, (i - 3.5) * 0.0013)
 		var b := m.transform * Vector3(i * P, 3.0 * MM, 0)
 		flat.add_child(PartModels._cord(a, b, 0.02, 0.0006, Color(0.35, 0.35, 0.37) if i else Color(0.8, 0.2, 0.15)))
 
@@ -804,8 +865,8 @@ func _draw_keypad(m: Node3D) -> void:
 func key_at(p: Vector3) -> Array:
 	for d in parts:
 		if d.kind == "keypad":
-			var c := roundi((p.x - KEYPAD_AT.x) / (11 * MM) + 1.5)
-			var r := roundi((p.z - KEYPAD_AT.z) / (12 * MM) + 1.5)
+			var c := roundi((p.x - _keypad_at().x) / (11 * MM) + 1.5)
+			var r := roundi((p.z - _keypad_at().z) / (12 * MM) + 1.5)
 			if c >= 0 and c < 4 and r >= 0 and r < 4:
 				return [d.id, r * 4 + c + 1]
 	return []
@@ -820,7 +881,7 @@ func to_save() -> Dictionary:
 		if d.kind in ["lipo", "batt9v"] and looks.has(d.id):
 			c.charge = looks[d.id].level
 		ps.append(c)
-	return {"parts": ps, "wires": wires.duplicate(true)}
+	return {"size": which, "parts": ps, "wires": wires.duplicate(true)}
 
 
 func from_save(s: Dictionary) -> void:

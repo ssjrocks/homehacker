@@ -39,6 +39,7 @@ impl Nets {
             value,
             color: "red".into(),
             pins: pins.iter().map(|(n, net)| (n.to_string(), self.hole(net))).collect(),
+            place: 0,
         }
     }
 }

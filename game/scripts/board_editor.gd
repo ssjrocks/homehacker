@@ -9,7 +9,7 @@ const TOOLS := [
 	["wire", "Wire", "Click one hole, then another. Holes in a strip of five are already joined."],
 	["solder", "Solder", "Hold the mouse and sweep over parts and wires. What isn't soldered shakes loose in a launch."],
 	["meter", "Multimeter", "Click a hole for the red probe, then one for the black. Right-click takes them away."],
-	["cable", "USB cable", "Click a chip board to plug it into the laptop, again to unplug it."],
+	["cable", "Cables", "Click a chip board to plug it into the computer, or a ribbon socket to join it to the nearest other board. Again to unplug."],
 	["delete", "Delete", "Click a part or a wire to take it off the board."],
 ]
 
@@ -30,6 +30,7 @@ var _probes: Array[Vector2i] = []
 var _drag := {}
 var _pressing := -1
 var _soldering := false
+var _before := {}  ## the layout when the drag or the soldering began, until something changes
 var _yaw := 0.0
 var _pitch := 1.15
 var _dist := 0.17
@@ -84,6 +85,7 @@ func _count() -> void:
 
 ## Takes a part off the board and puts it back in its drawer, unless it is broken.
 func _take_off(id: int) -> void:
+	board.remember(board.to_save())
 	var d := board.find(id)
 	if d.has("kind") and not board.looks.get(id, {}).get("broken", false):
 		main.bank.give(d.kind)
@@ -99,11 +101,11 @@ func open(b: ProtoBoard) -> void:
 	board.add_child(_aids)
 	_yaw = 0.0
 	_pitch = 1.15
-	_dist = 0.17
+	_dist = clampf(board.size.x * 2.0, 0.13, 0.27)
 	_pan = Vector3.ZERO
 	if board.parts.any(func(d): return d.kind == "keypad"):
-		_pan.x = -0.03  # it lies to the left, where the list of parts would cover it
-		_dist = 0.21
+		_pan.x = -board.size.x / 2 + 0.012  # it lies to the left, where the list of parts would cover it
+		_dist = maxf(_dist, 0.21)
 	_place_cam()
 	cam.make_current()
 	selected = -1
@@ -186,6 +188,8 @@ func _build_ui() -> void:
 		var b := Ui.button(row, "%d  %s" % [i + 1, TOOLS[i][1]], _pick_tool.bind(TOOLS[i][0]), TOOLS[i][2])
 		b.toggle_mode = true
 		_tool_buttons[TOOLS[i][0]] = b
+	Ui.button(row, "Undo", undo, "Ctrl+Z takes back the last change")
+	Ui.button(row, "Redo", undo.bind(false), "Ctrl+Y does it again")
 	Ui.button(row, "Esc  Done", close)
 	_wire_row = HBoxContainer.new()
 	_wire_row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -233,12 +237,16 @@ func _lay(pick: OptionButton, i: int) -> void:
 	if board.parts.size() + board.wires.size() > 0:
 		main.toast("Clear this board first: there is work on it.")
 		return
+	if board.which == "mini":
+		main.toast("This board is too small for that one. Take a larger one from the bench.")
+		return
 	var plan := Builds.plan(pick.get_item_text(i))
 	_need = main.bank.missing(plan[0])
 	if not _need.is_empty():
 		_select(-1)
 		main.toast("You don't have all the parts for that one yet.")
 		return
+	board.remember(board.to_save())
 	for d in plan[0]:
 		main.bank.take(d.kind)
 	Builds.lay(board, pick.get_item_text(i))
@@ -294,7 +302,7 @@ func _local(at: Vector2) -> Vector3:
 
 ## The part or wire under a point: a pin first, then a wire's run, then a part's body.
 func thing_at(p: Vector3) -> int:
-	var g := Vector2(p.x / Parts.P + 14.5, p.z / Parts.P + 8.5)
+	var g := board.grid(p)
 	var h := board.hole_at(p)
 	var used := board.taken()
 	if used.has(h) and g.distance_to(Vector2(h)) < 0.45:
@@ -400,7 +408,8 @@ func _gui_input(e: InputEvent) -> void:
 			_place_cam()
 		elif e.button_mask & MOUSE_BUTTON_MASK_MIDDLE:
 			_pan += Basis(Vector3.UP, _yaw) * Vector3(-e.relative.x, 0, -e.relative.y) * _dist * 0.0011
-			_pan = _pan.clamp(Vector3(-0.06, 0, -0.05), Vector3(0.06, 0, 0.05))
+			var most := board.size / 2 + Vector3(0.03, 0, 0.03)
+			_pan = _pan.clamp(-most, most)
 			_place_cam()
 		_moved(e.position)
 	elif e is InputEventMouseButton:
@@ -425,6 +434,11 @@ func _gui_input(e: InputEvent) -> void:
 
 
 func key(e: InputEventKey) -> bool:
+	if e.ctrl_pressed:
+		if e.keycode in [KEY_Z, KEY_Y]:  # as the keys are labelled
+			undo(e.keycode == KEY_Z and not e.shift_pressed)
+			return true
+		return false
 	match e.physical_keycode:
 		KEY_ESCAPE:
 			if _first.x >= 0:
@@ -447,6 +461,41 @@ func key(e: InputEventKey) -> bool:
 	return true
 
 
+## Takes back the last change, or does it again. Parts go back into the drawers, or come out of them.
+func undo(back := true) -> void:
+	if board == null:
+		return
+	_release()
+	var from := board.past if back else board.future
+	if from.is_empty():
+		main.toast("Nothing to undo." if back else "Nothing to do again.", 2.0)
+		return
+	var then: Dictionary = from.back()
+	var need := {}
+	for d in then.parts:
+		if board.find(d.id).is_empty():
+			need[d.kind] = need.get(d.kind, 0) + 1
+	var spare := {}
+	for d in board.parts:
+		if not then.parts.any(func(o): return o.id == d.id) and not board.looks.get(d.id, {}).get("broken", false):
+			spare[d.kind] = spare.get(d.kind, 0) + 1
+	for k in need:
+		if not main.bank.free_parts and main.bank.count(k) + spare.get(k, 0) < need[k]:
+			main.toast("That needs a %s, and there is none left in the drawer." % Parts.INFO[k].name)
+			return
+	from.pop_back()
+	(board.future if back else board.past).append(board.to_save())
+	for k in spare:
+		main.bank.give(k, spare[k])
+	for k in need:
+		for i in need[k]:
+			main.bank.take(k)
+	board.restore(then)
+	_first = Vector2i(-1, -1)
+	Sounds.play("tap", board.global_position, -14.0, 1.1)
+	_select(selected if not board.find(selected).is_empty() else -1)
+
+
 func turn_part() -> void:
 	if tool == "place":
 		_rot = (_rot + 1) % 4
@@ -459,6 +508,7 @@ func turn_part() -> void:
 			var n: Dictionary = d.duplicate()
 			n.rot = (d.rot + i) % 4
 			if board.fits(n):
+				board.remember(board.to_save())
 				d.rot = n.rot
 				d.soldered = false
 				board.rebuild()
@@ -510,6 +560,7 @@ func click(p: Vector3) -> void:
 					if d.has("c2"):
 						end = 1 if h == Vector2i(d.c, d.y) else 2 if h == Vector2i(d.c2, d.y2) else 0
 					_drag = {"id": id, "at": h, "end": end}
+					_before = board.to_save()
 		"place":
 			if h.x >= 0:
 				_place(h)
@@ -522,7 +573,9 @@ func click(p: Vector3) -> void:
 				else:
 					_first = h
 			else:
+				var was := board.to_save()
 				if board.add_wire(_first, h, _wire_color) > 0:
+					board.remember(was)
 					Sounds.play("tap", board.global_position, -14.0, 1.6)
 				elif h != _first:
 					main.toast("That hole is full. Any other hole in its strip joins the same way.")
@@ -530,6 +583,7 @@ func click(p: Vector3) -> void:
 			_draw_aids()
 		"solder":
 			_soldering = true
+			_before = board.to_save()
 			_solder(p)
 		"meter":
 			if h.x < 0:
@@ -538,7 +592,7 @@ func click(p: Vector3) -> void:
 				_probes.clear()
 			_probes.append(h)
 			if _probes.size() == 2:
-				board.sim.probe(Parts.hole_id(_probes[0].x, _probes[0].y), Parts.hole_id(_probes[1].x, _probes[1].y))
+				board.sim.probe(board.rig.hole(board, _probes[0]), board.rig.hole(board, _probes[1]))
 			else:
 				board.sim.probe(-1, -1)
 			_draw_aids()
@@ -546,6 +600,8 @@ func click(p: Vector3) -> void:
 			var id := thing_at(p)
 			if board.chips().any(func(d): return d.id == id):
 				toggle_cable(id)
+			elif board.find(id).get("kind", "") == "ribbon":
+				toggle_ribbon(id)
 		"delete":
 			var id := thing_at(p)
 			if id > 0:
@@ -563,6 +619,39 @@ func _release() -> void:
 		board.hand = ""
 	_drag = {}
 	_soldering = false
+	_before = {}
+
+
+## The layout from before a drag or a sweep with the iron counts as one step to undo.
+func _changing() -> void:
+	if not _before.is_empty():
+		board.remember(_before)
+		_before = {}
+
+
+## Joins a ribbon socket to the nearest free one on another board, or pulls its cable.
+func toggle_ribbon(id: int) -> void:
+	if board.ribbon_of(id):
+		board.rig.part(id)
+	else:
+		var from := board.ribbon_point(id).origin
+		var best := []
+		for b: ProtoBoard in main.boards:
+			if b == board or main.rocket.board in [b, board]:
+				continue
+			for d in b.parts:
+				if d.kind == "ribbon" and b.ribbon_of(d.id).is_empty():
+					var far := b.ribbon_point(d.id).origin.distance_to(from)
+					if far < Rig.REACH and (best.is_empty() or far < best[0]):
+						best = [far, b, d.id]
+		if best.is_empty():
+			main.toast("No other board with a free ribbon socket is close enough. Put one right next to this one.")
+			return
+		if not Rig.join(board, id, best[1], best[2]):
+			main.toast("Those two can't be joined.")
+			return
+	Sounds.play("click", board.global_position, -8.0, 0.8)
+	_show_inspector()
 
 
 func toggle_cable(id: int) -> void:
@@ -602,9 +691,11 @@ func _place(h: Vector2i) -> void:
 	if not main.bank.has(kind):
 		main.toast("You have no %s left. Buy one at the Parts Bin, in a computer's Browser." % info.name)
 		return
+	var was := board.to_save()
 	var id := board.add_part(d)
 	_first = Vector2i(-1, -1)
 	if id > 0:
+		board.remember(was)
 		main.bank.take(kind)
 	if id < 0:
 		main.toast("It doesn't fit there: a pin would miss the board or land in a full hole.")
@@ -635,8 +726,9 @@ func _drag_to(h: Vector2i) -> void:
 		var used := board.taken()
 		ok = Vector2i(n.c, n.y) != Vector2i(n.c2, n.y2)
 		for p in [Vector2i(n.c, n.y), Vector2i(n.c2, n.y2)]:
-			ok = ok and Parts.hole_ok(p.x, p.y) and used.get(p, d.id) == d.id
+			ok = ok and board.has_hole(p.x, p.y) and used.get(p, d.id) == d.id
 	if ok:
+		_changing()
 		_drag.at = h
 		d.merge(n, true)
 		d.soldered = false
@@ -651,6 +743,7 @@ func _solder(p: Vector3) -> void:
 	if d.loose:
 		board.reseat(id)
 	if not d.soldered:
+		_changing()
 		board.solder(id)
 		Sounds.play("sizzle", board.global_position, -10.0, randf_range(0.9, 1.15))
 		_smoke(p)
@@ -719,7 +812,7 @@ func _draw_aids() -> void:
 		var row: int = Parts.ROWS[hover.y]
 		var strip := []
 		if row in [0, 1, 12, 13]:
-			strip = [Vector2(0, hover.y), Vector2(29, hover.y)]
+			strip = [Vector2(0, hover.y), Vector2(board.cols - 1, hover.y)]
 		else:
 			strip = [Vector2(hover.x, 3 if row < 7 else 10), Vector2(hover.x, 7 if row < 7 else 14)]
 		var a := board.hole_pos(strip[0].x, strip[0].y)
@@ -831,11 +924,11 @@ func _show_inspector() -> void:
 		return
 	var d := board.find(selected) if selected > 0 else {}
 	if d.is_empty():
-		Ui.label(_inspect, "Protoboard", 18)
+		Ui.label(_inspect, board.title.capitalize(), 18)
 		var loose := board.loose_count()
 		var all := board.parts.size() + board.wires.size()
-		Ui.wrapped(_inspect, "Empty. Pick a part on the left, or lay out a ready-made board." if all == 0 else "%d parts, %d wires, %.0f g.\n%s" % [
-			board.parts.size(), board.wires.size(), board.payload_mass() * 1000.0,
+		Ui.wrapped(_inspect, "Empty. Pick a part on the left, or lay out a ready-made board." if all == 0 else "%s, %s, %.0f g.\n%s" % [
+			Ui.count(board.parts.size(), "part"), Ui.count(board.wires.size(), "wire"), board.payload_mass() * 1000.0,
 			"Everything is soldered." if loose == 0 else "%d not soldered yet." % loose], 270)
 		if all > 0:
 			Ui.button(_inspect, "Clear the board", _clear_board, "Everything goes back into the drawers")
@@ -853,6 +946,7 @@ func _show_inspector() -> void:
 	_live = Ui.label(_inspect, "", 15, Ui.ACCENT)
 	Ui.label(_inspect, _joint(d), 14, Ui.DIM)
 	_options(d, info, func(k, v):
+		board.remember(board.to_save())
 		d[k] = v
 		board.rebuild())
 	match d.kind:
@@ -901,6 +995,8 @@ func _show_inspector() -> void:
 		Ui.button(_inspect, "Press reset", func():
 			board.sim.reset_chip(d.id)
 			Sounds.play("click", board.global_position, -12.0))
+	if d.kind == "ribbon":
+		Ui.button(_inspect, "Pull the ribbon cable" if board.ribbon_of(d.id) else "Join it to the nearest board", toggle_ribbon.bind(d.id))
 	if d.loose:
 		Ui.button(_inspect, "Push it back in", func(): board.reseat(d.id); _show_inspector())
 	Ui.button(_inspect, "Remove", func(): _take_off(selected); _select(-1))
@@ -940,6 +1036,8 @@ func _joint(d: Dictionary) -> String:
 
 
 func _clear_board() -> void:
+	board.remember(board.to_save())
+	board.pull_ribbons()
 	for id in board.cables.keys():
 		board.unplug(id)
 	for d in board.parts:

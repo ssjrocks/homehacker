@@ -77,6 +77,11 @@ static func mono() -> Font:
 	return f
 
 
+## "1 part", "2 parts"
+static func count(n: int, what: String) -> String:
+	return "%d %s%s" % [n, what, "" if n == 1 else "s"]
+
+
 static func label(parent: Node, text: String, size := 15, color := INK) -> Label:
 	var l := Label.new()
 	l.text = text
