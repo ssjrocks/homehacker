@@ -133,6 +133,47 @@ func add_part(d: Dictionary) -> int:
 	return d.id
 
 
+## Everything a hole is connected to, through copper and jumper wires: [part, pin name] pairs.
+func net_at(h: Vector2i) -> Array:
+	var strip := func(c: int, y: int) -> int:
+		var row: int = Parts.ROWS[y]
+		return -row - 1 if row in [0, 1, 12, 13] else c * 2 + int(row > 6)
+	var seen := {strip.call(h.x, h.y): true}
+	var grew := true
+	while grew:
+		grew = false
+		for w in wires:
+			if w.loose:
+				continue
+			var a: int = strip.call(w.c, w.y)
+			var b: int = strip.call(w.c2, w.y2)
+			if seen.has(a) != seen.has(b):
+				seen[a] = true
+				seen[b] = true
+				grew = true
+	var out := []
+	for d in parts:
+		var at := Parts.pins_of(d)
+		for n in at:
+			if not d.loose and seen.has(strip.call(at[n].x, at[n].y)):
+				out.append([d, String(n)])
+	return out
+
+
+## Swaps a part for a new one of the same kind in the same holes. A new chip is blank.
+func replace_part(id: int) -> int:
+	var d := find(id)
+	if d.is_empty():
+		return -1
+	if cables.has(id):
+		unplug(id)
+	d.id = next_id
+	next_id += 1
+	d.erase("charge")
+	rebuild()
+	return d.id
+
+
 func add_wire(a: Vector2i, b: Vector2i, color: String) -> int:
 	var used := taken()
 	if a == b or used.has(a) or used.has(b) or not Parts.hole_ok(a.x, a.y) or not Parts.hole_ok(b.x, b.y):

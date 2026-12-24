@@ -3,6 +3,7 @@ class_name Builds
 
 const LIST := {
 	"Blink": "An LED on GPIO 4 through a resistor. Sketch: blink.",
+	"Blink on a battery": "The same, running without the laptop from a LiPo cell: plus on 5V, minus on GND. Sketch: blink.",
 	"Button and buzzer": "A button that beeps, and a knob for the pitch. Sketch: beeper.",
 	"Rocket logger": "Barometer, motion sensor and a battery. Records the flight. Sketch: rocket_logger.",
 	"Rocket logger, parachute and GPS": "The same, plus a servo that lets the parachute out at the top and a GPS to find it by. Sketch: rocket_logger.",
@@ -13,13 +14,15 @@ static func lay(board: ProtoBoard, which: String) -> void:
 	var parts := []
 	var wires := []
 	match which:
-		"Blink":
+		"Blink", "Blink on a battery":
 			parts = [
 				{"kind": "esp32c3", "c": 0, "y": 6, "rot": 0},
 				{"kind": "resistor", "c": 3, "y": 4, "c2": 10, "y2": 4, "value": 220.0},
 				{"kind": "led", "c": 10, "y": 5, "c2": 11, "y2": 5, "color": "green"},
 			]
 			wires = [[1, 4, 11, 4, "black"]]
+			if which.ends_with("battery"):
+				parts.append({"kind": "lipo", "c": 0, "y": 3, "c2": 1, "y2": 3, "value": 500.0})
 		"Button and buzzer":
 			parts = [
 				{"kind": "esp32c3", "c": 0, "y": 6, "rot": 0},

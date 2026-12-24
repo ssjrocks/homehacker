@@ -7,6 +7,8 @@ var world: World
 var player: Player
 var laptop: Laptop
 var rocket: RocketNode
+var _pad_ring := MeshInstance3D.new()
+var _pad_sign := Label3D.new()
 var boards: Array[ProtoBoard] = []
 var mode := "walk"
 
@@ -78,6 +80,18 @@ func add_board() -> ProtoBoard:
 	return b
 
 
+## Shows the way to the pad while the rocket is in hand.
+func _show_pad() -> void:
+	var on: bool = player.held is RocketNode
+	_pad_ring.visible = on
+	_pad_sign.visible = on
+	if on:
+		var there := aims_at_pad()
+		var m: StandardMaterial3D = _pad_ring.material_override
+		m.albedo_color = Color(0.3, 1.0, 0.45) if there else Color(1.0, 0.7, 0.2)
+		_pad_sign.text = "press E" if there else "launch pad\n%d m" % roundi(player.global_position.distance_to(World.PAD_AT))
+
+
 # ---- fixed things in the world
 
 func _fixtures() -> void:
@@ -92,6 +106,24 @@ func _fixtures() -> void:
 		var b := add_board()
 		b.global_position = at
 		player.pick_up(b))
+	var torus := TorusMesh.new()
+	torus.inner_radius = 0.6
+	torus.outer_radius = 0.66
+	var glow := StandardMaterial3D.new()
+	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_pad_ring.mesh = torus
+	_pad_ring.material_override = glow
+	_pad_ring.position = World.PAD_AT + Vector3(0, 0.04, 0)
+	add_child(_pad_ring)
+	_pad_sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_pad_sign.no_depth_test = true
+	_pad_sign.fixed_size = true
+	_pad_sign.pixel_size = 0.0011
+	_pad_sign.font_size = 30
+	_pad_sign.outline_size = 10
+	_pad_sign.modulate = Color(1.0, 0.85, 0.5)
+	_pad_sign.position = World.PAD_AT + Vector3(0, 1.0, 0)
+	add_child(_pad_sign)
 	# The launch controller and the pump, a safe way off from the pad.
 	var box := World.LAUNCHER_AT
 	var orange := MeshKit.mat(Color(0.92, 0.42, 0.06), 0.45)
@@ -243,10 +275,24 @@ func _unhandled_input(e: InputEvent) -> void:
 
 ## E: pick up what you look at, or put down what you hold.
 func grab() -> void:
-	if player.held:
+	if player.held is RocketNode and aims_at_pad():
+		player.put_down(World.PAD_AT)
+	elif player.held:
 		player.put_down()
 	elif player.target is Carryable and player.target.can_carry():
 		player.pick_up(player.target)
+
+
+## True when the player looks at the launch pad, or at the space right above it, from close by.
+func aims_at_pad() -> bool:
+	var eye: Vector3 = player.cam.global_position
+	var to := World.PAD_AT + Vector3(0, 0.3, 0) - eye
+	if Vector2(to.x, to.z).length() > 3.2:
+		return false
+	var look: Vector3 = -player.cam.global_basis.z
+	var near := eye + look * maxf(to.dot(look), 0.0)
+	var off := near - (World.PAD_AT + Vector3(0, 0.3, 0))
+	return Vector2(off.x, off.z).length() < 0.6 and absf(off.y) < 0.6
 
 
 ## F: use what you look at.
@@ -334,7 +380,12 @@ func _line(preset: Control.LayoutPreset, margin: int, size: int, parent: Control
 
 
 func toast(text: String, seconds := 5.0) -> void:
+	_toast.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_toast.custom_minimum_size.x = 0
 	_toast.text = text
+	if _toast.get_minimum_size().x > 900:  # wider would run under the side panels
+		_toast.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_toast.custom_minimum_size.x = 760
 	_toast.visible = true
 	_toast_until = Time.get_ticks_msec() / 1000.0 + seconds
 
@@ -377,6 +428,7 @@ func _process(delta: float) -> void:
 	if _toast.visible and Time.get_ticks_msec() / 1000.0 > _toast_until:
 		_toast.visible = false
 	_gauge.text = "%.1f bar" % rocket.design.pressure if rocket.on_pad else "no rocket"
+	_show_pad()
 	if mode == "walk":
 		_show_prompt()
 		_pump_wait -= delta
@@ -405,6 +457,8 @@ func _show_prompt() -> void:
 	var t: Node3D = player.target
 	if player.held:
 		text = "E  put down the %s" % player.held.title
+		if player.held is RocketNode:
+			text = "E  clamp the rocket on the launch pad" if aims_at_pad() else text + "      the launch pad is out in the field"
 		if t is RocketNode and player.held is ProtoBoard:
 			text += "      F  put it in the rocket's nose"
 		elif t is Usable:
@@ -435,7 +489,8 @@ static func _to_xf(a: Array) -> Transform3D:
 func save() -> void:
 	laptop.desk.ide.save()
 	var d := {"version": 1, "boards": [], "clock": Game.clock, "laptop": _xf(laptop), "rocket": rocket.to_save(),
-		"rocket_at": _xf(rocket), "on_pad": rocket.on_pad, "player": _xf(player), "in_rocket": boards.find(rocket.board)}
+		"rocket_at": _xf(rocket), "on_pad": rocket.on_pad, "player": _xf(player), "in_rocket": boards.find(rocket.board),
+		"held": "rocket" if player.held == rocket else "laptop" if player.held == laptop else str(boards.find(player.held)) if player.held else ""}
 	for b in boards:
 		d.boards.append({"at": _xf(b), "layout": b.to_save()})
 		b.sim.save()
@@ -461,7 +516,8 @@ func _load() -> bool:
 	laptop.global_transform = _to_xf(d.laptop)
 	rocket.from_save(d.rocket)
 	rocket.global_transform = _to_xf(d.rocket_at)
-	rocket.on_pad = d.on_pad
+	if d.on_pad:
+		rocket.mount(rocket.global_rotation.y)
 	player.global_position = _to_xf(d.player).origin + Vector3(0, 0.02, 0)
 	player.look(_to_xf(d.player).basis.get_euler().y, 0.0)
 	for s in d.boards:
@@ -474,6 +530,13 @@ func _load() -> bool:
 			DirAccess.remove_absolute(Paths.chips().path_join("chip-%d.bin" % n))
 	if int(d.in_rocket) >= 0:
 		rocket.load_board(boards[int(d.in_rocket)])
+	var hand := str(d.get("held", ""))
+	if hand == "rocket":
+		player.pick_up(rocket)
+	elif hand == "laptop":
+		player.pick_up(laptop)
+	elif hand.is_valid_int() and hand.to_int() in range(boards.size()):
+		player.pick_up(boards[hand.to_int()])
 	return true
 
 

@@ -183,6 +183,13 @@ struct Memory {
     alive: bool,
     regulator_on: bool,
     warned: bool,
+    /// The chip board's GND leads back to something that can supply it.
+    grounded: bool,
+    /// A battery's plus reaches the pins that power the chip board.
+    fed: bool,
+    /// How long it has been fed and still not running, and whether the player was told why.
+    dark_for: f64,
+    hinted: bool,
 }
 
 struct Part {
@@ -336,7 +343,59 @@ impl Board {
             }
             self.parts.push(part);
         }
+        self.find_grounds();
         self.link_buses();
+    }
+
+    /// Works out which chip boards a battery can really supply. Without a way back from its GND
+    /// no current flows through a board, whatever the voltages at its other pins.
+    fn find_grounds(&mut self) {
+        let mut root: HashMap<Node, Node> = HashMap::new();
+        fn find(root: &HashMap<Node, Node>, mut n: Node) -> Node {
+            while let Some(&r) = root.get(&n) {
+                n = r;
+            }
+            n
+        }
+        let mut join = |a: Node, b: Node| {
+            let (a, b) = (find(&root, a), find(&root, b));
+            if a != b {
+                root.insert(a, b);
+            }
+        };
+        for p in &self.parts {
+            let ends = match p.def.kind.as_str() {
+                "resistor" if p.def.value <= 100.0 => ("1", "2"),
+                "button" => ("A1", "B1"),
+                "lipo" | "batt9v" => ("+", "-"),
+                _ if p.nodes.contains_key("GND2") => ("GND", "GND2"),
+                _ => continue,
+            };
+            if let (Some(&a), Some(&b)) = (p.nodes.get(ends.0), p.nodes.get(ends.1)) {
+                join(a, b);
+            }
+        }
+        let batteries: Vec<(Node, u32)> = self
+            .parts
+            .iter()
+            .filter(|p| matches!(p.def.kind.as_str(), "lipo" | "batt9v"))
+            .map(|p| (p.nodes["+"], p.def.id))
+            .collect();
+        // Another chip board can pass its supply on, from its USB cable for one.
+        let grounds: Vec<(Node, u32)> = self
+            .parts
+            .iter()
+            .filter(|p| chip_board(&p.def.kind).is_some())
+            .map(|p| (p.nodes["GND"], p.def.id))
+            .collect();
+        for p in &mut self.parts {
+            let Some(cb) = chip_board(&p.def.kind) else { continue };
+            let gnd = find(&root, p.nodes["GND"]);
+            let id = p.def.id;
+            p.mem.grounded = batteries.iter().chain(&grounds).any(|&(n, of)| of != id && find(&root, n) == gnd);
+            let feeds = [p.nodes[cb.regulator_from], p.nodes[cb.supply_pin], p.nodes["3V3"]];
+            p.mem.fed = batteries.iter().any(|(n, _)| feeds.contains(n));
+        }
     }
 
     fn build_chip(&mut self, p: &mut Part, cb: &ChipBoard, mut alone: impl FnMut(&str) -> bool) {
@@ -617,8 +676,10 @@ impl Board {
                 // The regulator only pushes: it lets go when something else holds its output up.
                 let target = cb.supply.min(vin - cb.dropout);
                 let out = c.current(p.elems[1]);
+                let grounded = p.mem.usb || p.mem.grounded;
                 p.mem.regulator_on = target > 1.0
                     && !p.mem.broken
+                    && grounded
                     && if p.mem.regulator_on { out > -1e-3 } else { vcc < target - 0.02 };
                 if p.mem.regulator_on {
                     // Move halfway each step, which settles a sagging supply instead of ringing.
@@ -631,7 +692,7 @@ impl Board {
                 }
                 c.set_ohms(p.elems[3], if p.mem.alive { cb.load_ohms } else { 1e4 });
                 if p.def.kind == "nano" {
-                    if vcc > 3.6 {
+                    if vcc > 3.6 && grounded {
                         c.set_source(p.elems[4], 3.3, 2.0);
                     } else {
                         c.set_source(p.elems[4], 0.0, OFF);
@@ -702,11 +763,26 @@ impl Board {
             if let Some(cb) = chip_board(&p.def.kind) {
                 let vcc = across(cb.supply_pin, "GND");
                 let vin = across(cb.regulator_from, "GND");
-                if !p.mem.broken && (vcc > cb.supply_max || vin > cb.input_max || vcc < -0.8 || vin < -0.8) {
+                let grounded = p.mem.usb || p.mem.grounded;
+                let backwards = vcc < -0.8 || vin < -0.8;
+                if !p.mem.broken && grounded && (vcc > cb.supply_max || vin > cb.input_max || backwards) {
                     p.mem.broken = true;
-                    events.push(Event { part: id, what: "chip_burnt" });
+                    events.push(Event { part: id, what: if backwards { "chip_reversed" } else { "chip_burnt" } });
                 }
-                let on = !p.mem.broken && vcc > if p.mem.alive { cb.power_off } else { cb.power_on };
+                let on = grounded
+                    && !p.mem.broken
+                    && vcc > if p.mem.alive { cb.power_off } else { cb.power_on };
+                // A battery is on it and nothing happens: say what is missing, once.
+                if on || !p.mem.fed || p.mem.broken || p.mem.usb {
+                    p.mem.dark_for = 0.0;
+                    p.mem.hinted = false;
+                } else if (!grounded || vin > 2.5) && !p.mem.hinted {
+                    p.mem.dark_for += STEP;
+                    if p.mem.dark_for > 1.2 {
+                        p.mem.hinted = true;
+                        events.push(Event { part: id, what: if grounded { "weak_battery" } else { "no_ground" } });
+                    }
+                }
                 if let Some(chip) = &mut p.mem.chip {
                     if on != p.mem.alive {
                         chip.set_power(on);

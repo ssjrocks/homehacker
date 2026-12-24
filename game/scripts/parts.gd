@@ -99,7 +99,7 @@ static var INFO := {
 	},
 	"lipo": {
 		"name": "LiPo cell 500 mAh", "leads": ["+", "-"], "min": 1, "mass": 0.010, "value": 500.0, "far": true,
-		"about": "One lithium cell, 3.0 to 4.2 V, with a switch in its lead. Click a hole for plus, then one for minus. Charges while any board next to it is on USB.",
+		"about": "One lithium cell, 3.0 to 4.2 V, with a switch in its lead. Plus goes to an ESP32-C3's 5V pin, minus to its GND. Click a hole for plus, then one for minus. Charges while any board next to it is on USB.",
 	},
 	"batt9v": {
 		"name": "9 V battery", "leads": ["+", "-"], "min": 1, "mass": 0.045, "value": 500.0, "far": true,
@@ -223,14 +223,14 @@ static func _esp32c3(n: Node3D) -> void:
 	for z in [0.0, 6.0 * P]:
 		_header(n, 8, z)
 	_pcb(n, Vector2(22.5, 18), Color(0.04, 0.05, 0.06), mid + Vector3(0, 2.5 * MM, 0))
-	_usb(n, mid + Vector3(-8.5 * MM, 3.7 * MM, 0), Vector3(7.3, 3.2, 9))
+	_usb(n, mid + Vector3(-8.5 * MM, 3.7 * MM, 0), Vector3(7.3, 3.2, 8.6))
 	MeshKit.box(n, Vector3(5, 0.9, 5) * MM, MeshKit.mat(Color(0.09, 0.09, 0.1), 0.35), mid + Vector3(1.5 * MM, 4.2 * MM, 0), Vector3(0, 45, 0))
 	MeshKit.box(n, Vector3(2, 1.2, 7) * MM, MeshKit.mat(Color(0.75, 0.15, 0.12), 0.4), mid + Vector3(9.5 * MM, 4.2 * MM, 0)).name = "antenna"
-	for z in [-4.6, 4.6]:
-		MeshKit.box(n, Vector3(3, 1.2, 2.4) * MM, MeshKit.mat(Color(0.8, 0.8, 0.8), 0.4, 0.6), mid + Vector3(-2.2 * MM, 4.2 * MM, z * MM))
-	_led_smd(n, "led", mid + Vector3(6.2 * MM, 4.0 * MM, 4.4 * MM), Color(0.2, 0.4, 1.0))
-	_led_smd(n, "power", mid + Vector3(6.2 * MM, 4.0 * MM, -4.4 * MM), Color(1.0, 0.1, 0.05))
-	_pin_labels(n, "esp32c3", 3.75 * MM, 2.0)
+	for z in [-3.1, 3.1]:
+		MeshKit.box(n, Vector3(2.4, 1.0, 1.6) * MM, MeshKit.mat(Color(0.8, 0.8, 0.8), 0.4, 0.6), mid + Vector3(-2.4 * MM, 4.1 * MM, z * MM))
+	_led_smd(n, "led", mid + Vector3(6.2 * MM, 4.0 * MM, 2.6 * MM), Color(0.2, 0.4, 1.0))
+	_led_smd(n, "power", mid + Vector3(6.2 * MM, 4.0 * MM, -2.6 * MM), Color(1.0, 0.1, 0.05))
+	_pin_labels(n, "esp32c3", 3.75 * MM, 0.05)  # clear of the USB socket, or 5V and GND can't be read
 
 
 static func _esp32(n: Node3D) -> void:

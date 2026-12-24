@@ -233,11 +233,16 @@ func _look_for_ground(from: Vector3, to: Vector3) -> void:
 
 func put_down(at: Vector3, yaw: float) -> void:
 	super(at, yaw)
-	var flat := Vector2(at.x - World.PAD_AT.x, at.z - World.PAD_AT.z)
-	if flat.length() < 0.8:
-		global_transform = Transform3D(Basis(Vector3.UP, yaw), World.PAD_AT + Vector3(0, 0.15, 0))
-		on_pad = true
+	if Vector2(at.x - World.PAD_AT.x, at.z - World.PAD_AT.z).length() < 0.8:
+		mount(yaw)
 		Sounds.play("click", global_position, -4.0, 0.7)
+		message.emit("Clamped on the launch pad. Follow the hose to the pump, then press the red button next to it.")
+
+
+## Stands on the launch tube, clamped.
+func mount(yaw: float) -> void:
+	global_transform = Transform3D(Basis(Vector3.UP, yaw), World.PAD_AT + Vector3(0, 0.15, 0))
+	on_pad = true
 
 
 # ---- looks

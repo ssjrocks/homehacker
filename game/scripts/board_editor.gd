@@ -156,6 +156,7 @@ func _build_ui() -> void:
 	_tip.add_theme_stylebox_override("normal", Ui.box(Color(0.04, 0.05, 0.06, 0.92), 5, Ui.LINE, Vector2(8, 4)))
 	_tip.add_theme_font_size_override("font_size", 13)
 	_tip.mouse_filter = MOUSE_FILTER_IGNORE
+	_tip.visible = false
 	add_child(_tip)
 
 
@@ -266,21 +267,59 @@ func _body(d: Dictionary) -> Rect2:
 	return f
 
 
-## What a hole is joined to by the board's own copper, as text.
+## What a hole is connected to, through the board's copper and through wires, as text.
 func _joined(h: Vector2i) -> String:
 	var row: int = Parts.ROWS[h.y]
 	var out := []
-	for d in board.parts:
-		var at := Parts.pins_of(d)
-		for n in at:
-			var r: int = Parts.ROWS[at[n].y]
-			var same: bool = r == row if row in [0, 1, 12, 13] else (at[n].x == h.x and r not in [0, 1, 12, 13] and (r < 7) == (row < 7))
-			if same:
-				out.append("%s %s" % [Parts.INFO[d.kind].name.get_slice(" ", 0), String(n).trim_suffix("2") if String(n) == "GND2" else n])
+	for n in board.net_at(h):
+		var pin: String = n[1]
+		out.append("%s %s" % [Parts.INFO[n[0].kind].name.get_slice(" ", 0), pin.trim_suffix("2") if pin in ["GND2", "RST2"] else pin])
 	var name_ := Parts.hole_name(h.x, h.y)
 	if row in [0, 1, 12, 13]:
 		name_ = ("top " if row < 2 else "bottom ") + ("plus rail" if row in [0, 12] else "minus rail")
-	return name_ + ("" if out.is_empty() else ":  " + ", ".join(out.slice(0, 5)))
+	var text := name_ + ("" if out.is_empty() else ":  " + ", ".join(out.slice(0, 6)))
+	if tool == "place" and Parts.INFO[kind].has("leads"):
+		var leads: Array = Parts.INFO[kind].leads
+		text = "%s goes here\n%s" % [{"+": "plus (+)", "-": "minus (-)", "A": "long leg (A)", "K": "short leg (K)"}.get(leads[0 if _first.x < 0 else 1], "this end"), text]
+		if Parts.INFO[kind].get("far", false):
+			text += _battery_advice(h)
+	return text
+
+
+## Warns before a battery lead goes where it does harm or no good.
+func _battery_advice(h: Vector2i) -> String:
+	for n in board.net_at(h):
+		var pin: String = n[1]
+		var who: String = Parts.INFO[n[0].kind].name
+		if not Parts.INFO[n[0].kind].get("chip", false):
+			continue
+		var power: String = "VIN" if n[0].kind != "esp32c3" else "5V"
+		if _first.x < 0:
+			if pin.begins_with("GND"):
+				return "\nWrong way round: plus on GND kills the %s." % who
+			if pin == power:
+				return "\nRight: this pin powers the %s." % who
+			return "\nThe %s takes its battery on %s." % [who, power]
+		return "\nRight: the current's way back." if pin.begins_with("GND") else "\nNot here: minus belongs on GND."
+	return ""
+
+
+## What a chip board without power is missing, as far as its wiring shows.
+func _why_dark(d: Dictionary) -> String:
+	var at := Parts.pins_of(d)
+	var power: String = "VIN" if d.kind != "esp32c3" else "5V"
+	var plus := board.net_at(at[power]).filter(func(n): return n[1] == "+")
+	if plus.is_empty():
+		return "\nPlug in USB, or connect a battery: plus to %s, minus to GND." % power
+	var back := false
+	for g in ["GND", "GND2"]:
+		if at.has(g):
+			back = back or board.net_at(at[g]).any(func(n): return n[1] == "-")
+	if not back:
+		return "\nThe battery's minus isn't connected to GND."
+	if plus.all(func(n): return n[0].get("input", 1.0) < 0.5):
+		return "\nThe battery is switched off."
+	return "\nThe battery is too weak or empty."
 
 
 # ---- input
@@ -671,14 +710,18 @@ func _on_event(id: int, what: String) -> void:
 	var who: String = Parts.INFO[d.kind].name if d.has("kind") else "part"
 	main.toast({
 		"led_burnt": "The LED burnt out. It needs a resistor, or a larger one.",
-		"chip_burnt": "The %s let its smoke out: too much voltage." % who,
+		"chip_burnt": "The %s let its smoke out: too much voltage. Click it to fit a new one." % who,
+		"chip_reversed": "The battery is the wrong way round, and that killed the %s. Minus goes to GND. Click it to fit a new one." % who,
+		"no_ground": "The %s has no ground, so no current flows. Connect the battery's minus to its GND pin." % who,
+		"weak_battery": "This battery is too weak to start the %s: VIN wants 5 V or more. Use the 9 V battery, or an ESP32-C3." % who,
 		"module_burnt": "The %s died: it takes 3.3 V, not more." % who,
 		"battery_short": "The battery is shorted! You switched it off just in time.",
 		"resistor_hot": "A resistor is getting very hot.",
 		"pin_overvoltage": "Too much voltage on a pin of the %s." % who,
 		"cable_pulled": "The USB cable came out.",
 	}.get(what, what))
-	if what.ends_with("burnt"):
+	if what.ends_with("burnt") or what == "chip_reversed":
+		_show_inspector()
 		Sounds.play("fizz", board.global_position)
 		var m := board.model(id)
 		if m:
@@ -739,6 +782,10 @@ func _show_inspector() -> void:
 			_inspect.add_child(sw)
 			if d.kind == "batt9v":
 				Ui.button(_inspect, "Swap for a fresh one", func(): board.sim.set_charge(d.id, 1.0))
+	if board.looks.get(d.id, {}).get("broken", false):
+		Ui.button(_inspect, "Fit a new one", func():
+			_select(board.replace_part(d.id))
+			Sounds.play("tap", board.global_position))
 	if info.get("chip", false):
 		Ui.button(_inspect, "Unplug USB" if board.cables.has(d.id) else "Plug USB into the laptop", toggle_cable.bind(d.id))
 		Ui.button(_inspect, "Press reset", func():
@@ -800,7 +847,9 @@ func _process(_delta: float) -> void:
 			t = "%.0f Hz" % l.level if l.level > 0 else "silent"
 		elif Parts.INFO[d.kind].get("chip", false):
 			t = ("Running" if l.powered else "No power") + "   %.2f V   %.0f mA" % [l.volts, l.amps * 1000.0]
-			if l.get("ip", "") != "":
+			if not l.powered:
+				t += _why_dark(d)
+			elif l.get("ip", "") != "":
 				t += "\nWi-Fi: " + l.ip
 		elif not l.powered and d.kind in ["bmp280", "mpu6050", "gps", "oled"]:
 			t = "No power"

@@ -15,7 +15,9 @@ var stand := 0.0
 
 
 func _init() -> void:
-	freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
+	# Static, not kinematic: a kinematic body's last position is written back to the node a tick
+	# later, which undid putting things down and left them hanging in the air.
+	freeze_mode = RigidBody3D.FREEZE_MODE_STATIC
 	freeze = true
 	continuous_cd = true
 	collision_layer = 3  # 1 solid, 2 can be pointed at

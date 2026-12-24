@@ -8,6 +8,10 @@ const TEXT := """[font_size=30][b]Bench to rocket[/b][/font_size]
 Leave the laptop with Esc and open the protoboard with F. Place an [b]ESP32-C3 SuperMini[/b] across the middle gap. Run GPIO 4 through a [b]220 ohm resistor[/b] to an LED's long leg, and its short leg to GND. Or pick [b]Blink[/b] under Ready-made boards.
 Use the [b]USB cable[/b] tool on the chip. Back here, open Sketchbook, choose [b]blink[/b] and press Upload.
 
+[font_size=20][b]Running on a battery[/b][/font_size]
+Place a [b]LiPo cell[/b]: first click plus, on the [b]5V[/b] pin's strip, then minus, on the [b]GND[/b] pin's strip. Both are needed, or no current flows. The sketch you uploaded stays on the chip and starts by itself. Click the battery to switch it on and off.
+Point at any hole to see what it is connected to. The wrong way round kills the chip; click a burnt part to fit a new one. An ESP32 DevKit or a Nano needs the [b]9 V battery[/b], on VIN.
+
 [font_size=20][b]2.  Build the flight logger[/b][/font_size]
 On a board of its own (there is a stack by the drawers): ESP32-C3, [b]BMP280[/b], [b]MPU-6050[/b] and a [b]LiPo cell[/b].
      SDA of both sensors to GPIO 6, SCL to GPIO 7
@@ -18,7 +22,8 @@ Upload [b]rocket_logger[/b] and watch the serial monitor: it says which sensors 
 
 [font_size=20][b]3.  Launch[/b][/font_size]
 Unplug the USB cable. Carry the board to the rocket and press F to put it in the nose. Set water, fins and parachute in the rocket's panel: a third full flies highest, and stability must be above 1.
-Stand the rocket on the pad in the field. Pump it up at the orange box, stand back, and launch.
+Pick the rocket up with E and carry it out to the round pad in the field: a sign shows the way while you hold it. Look at the pad and press E to clamp the rocket on.
+Follow the hose to the pump, hold F to about 5 bar, then press F at the orange box to launch.
 
 [font_size=20][b]4.  Read the flight[/b][/font_size]
 Find the rocket. On the garage Wi-Fi the logger has a page of its own: open the Browser, press Devices, and download flight.csv. Or plug in USB and send [b]d[/b] in the serial monitor, then Save as CSV.

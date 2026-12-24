@@ -110,8 +110,7 @@ func pick_up(thing: Carryable) -> void:
 	Sounds.play("tap", thing.global_position, -16.0)
 
 
-func put_down() -> void:
-	var at: Variant = spot()
+func put_down(at: Variant = spot()) -> void:
 	var thing := held
 	held = null
 	if at == null:

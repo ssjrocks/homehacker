@@ -197,3 +197,41 @@ fn a_gps_with_one_data_wire_is_heard() {
         }
     });
 }
+
+#[test]
+fn a_battery_needs_the_ground_pin_and_the_right_way_round() {
+    let c3 = [("5V", "c1"), ("GND", "c2"), ("3V3", "c3"), ("4", "c4"), ("3", "c5"), ("5", "h1"), ("6", "h2")];
+    let whats = |b: &mut Board| b.take_events().iter().map(|e| e.what).collect::<Vec<_>>();
+    let mut n = 0;
+    let mut lay = |kind: &str, pins: &[(&str, &str)], plus: &str, minus: &str, usb: bool| {
+        n += 1;
+        let mut b = board(&format!("ground-{n}"));
+        b.rewire(BoardDef {
+            parts: vec![part(1, kind, 0.0, pins), part(2, "lipo", 500.0, &[("+", "+1"), ("-", "-1")])],
+            wires: vec![wire("+2", plus), wire("-2", minus)],
+        });
+        b.set_charge(2, if kind == "esp32" { 0.5 } else { 1.0 });
+        b.set_input(2, 1.0);
+        b.set_usb(1, usb);
+        run(&mut b, 1500);
+        b
+    };
+    let mut b = lay("esp32c3", &c3, "a1", "a2", false);
+    assert!(look(&b, 1).powered && whats(&mut b).is_empty(), "plus on 5V and minus on GND runs it");
+    // Minus anywhere else: no way back, so it stays dark and unharmed, and the player is told once.
+    for minus in ["a3", "a4", "i1", "a20"] {
+        let mut b = lay("esp32c3", &c3, "a1", minus, false);
+        let l = look(&b, 1);
+        assert!(!l.powered && !l.broken, "minus on {minus}: {l:?}");
+        assert_eq!(whats(&mut b), ["no_ground"], "minus on {minus}");
+        // On USB there is a ground. Then only 3V3 is deadly: the cell on top of it puts 7.5 V on the 5V pin.
+        let l = look(&lay("esp32c3", &c3, "a1", minus, true), 1);
+        assert_eq!((l.powered, l.broken), if minus == "a3" { (false, true) } else { (true, false) }, "{minus}");
+    }
+    let mut b = lay("esp32c3", &c3, "a2", "a1", false);
+    assert!(look(&b, 1).broken);
+    assert_eq!(whats(&mut b), ["chip_reversed"]);
+    // A half-full cell isn't enough for a DevKit (a full one just is); it says so instead of staying dark.
+    let mut b = lay("esp32", &[("VIN", "c1"), ("GND", "c2"), ("3V3", "c3")], "a1", "a2", false);
+    assert_eq!(whats(&mut b), ["weak_battery"]);
+}
