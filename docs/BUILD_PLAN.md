@@ -1,0 +1,141 @@
+# Build plan
+
+Every step ends in a release that is fun by itself and is tested the way 0.1 is: real sketches on emulated chips, and the
+game played by script. The order puts what other steps need first. It can change; nothing here has a date.
+
+| Version | Name | You can |
+|---|---|---|
+| **0.1** | **Bench to rocket** (done) | wire, solder, code, flash, launch, recover, read telemetry |
+| 0.2 | Shop and parts bin | earn and spend money, order parts, own what you use |
+| 0.3 | Networks | set up routers and access points, plug in ethernet, talk between boards |
+| 0.4 | Real PCBs | turn a protoboard into a circuit board and order it |
+| 0.5 | 3D printing | design and print parts that fit your build |
+| 0.6 | Things that drive and fly | buy, build and modify RC cars, planes and drones |
+| 0.7 | Cameras and the channel | film, upload, earn views |
+| 0.8 | Second-hand and scrap | buy old electronics, repair them or strip them for parts |
+| 0.9 | Neighbours, mining and battle bots | jobs, crypto, tournaments |
+| 1.0 | The whole garage | everything together, polished |
+
+## 0.1 Bench to rocket (done)
+
+- [x] Garage, bench and field in first person; E picks up and puts down, F uses
+- [x] Protoboard: place, drag, rotate, wire, solder, delete, multimeter
+- [x] ESP32, ESP32-C3 and Arduino Nano running real, unmodified firmware
+- [x] LED, resistor, capacitor, button, potentiometer, buzzer, servo, barometer, motion sensor, GPS, OLED, two batteries
+- [x] Laptop with an editor, compiler, serial monitor, plotter, browser and data viewer; USB cable to the board
+- [x] Water bottle rocket with fins, nose cone, parachute, pump and launcher
+- [x] Telemetry over Wi-Fi or USB
+- [x] Save game, updates from GitHub releases
+
+## 0.2 Shop and parts bin
+
+**You can** order parts in the laptop's browser, wait for the parcel and put them in the drawers. Parts are counted: a
+burnt one is gone.
+
+- Money, prices, a made-up web shop, delivery to the door, drawers as the inventory. A sandbox switch keeps parts free.
+- Many more parts, chosen so that common Arduino tutorials work: DHT22, DS18B20, HC-SR04, light and gas sensors, relay,
+  transistors and MOSFETs, diodes, voltage regulators, DC and stepper motors with drivers, WS2812 LED strips, 7-segment
+  and character displays, colour TFT, keypad, rotary encoder, shift register, SD card, real-time clock, joystick.
+- More boards: Uno, Nano Every, ESP32-S3, Raspberry Pi Pico if a good emulator exists.
+- Library manager in Sketchbook, using arduino-cli.
+- Several protoboards joined by connectors and ribbon cables; half and full sizes; undo.
+- Bench power supply and an oscilloscope that shows the real pin edges.
+
+**Done when** an unmodified library example for each new part runs, and a new game can earn its first order.
+**Watch out for** parts with tight timing (WS2812, DHT22): the emulator passes pin edges, and that must hold at speed.
+
+## 0.3 Networks
+
+**You can** open an ESP32's web page from the laptop anywhere the signal reaches, and stretch that reach.
+
+- Radio range from distance, walls and antennas: signal strength in the laptop and in `WiFi.RSSI()`.
+- Routers, access points and switches to buy and place, each with its own settings page; ethernet cables you plug in.
+- ESP32 as its own access point; board to board over Wi-Fi, ESP-NOW and MQTT; a small server in the garage.
+- LoRa and nRF24 modules for telemetry from beyond Wi-Fi; Bluetooth serial.
+
+**Done when** a rocket sends live telemetry to a page on the laptop until it flies out of range, and moving an access point
+into the field changes where that is.
+**Watch out for** chips on one network: today each has its own. They need a shared virtual switch.
+
+## 0.4 Real PCBs
+
+**You can** press "make a PCB" on a working protoboard, tidy the layout, order it, and solder the board that arrives.
+
+- Schematic made from the protoboard's connections; board editor with two layers, footprints, routing and a rule check.
+- Order by post with a price by size and quantity; boards arrive with your mistakes in them.
+- Surface-mount parts, solder paste and hot air; pin headers, screw terminals, JST and USB connectors.
+- Bare chips (ESP32 modules, ATmega) with the circuit they need around them, programmed over a serial adapter.
+- Export as Gerber files, so a design can be made for real.
+
+**Done when** the rocket logger flies on a PCB designed in the game, at half the weight.
+
+## 0.5 3D printing
+
+**You can** draw a part, print it and bolt it on.
+
+- Simple solid modelling: sketch, extrude, cut, holes that fit real screws and connectors. STL in and out.
+- A printer that takes time, filament and power, and can fail for reasons you can fix.
+- Printed parts have true weight, strength and drag: nose cones, fins, brackets, cases, wheels, propellers.
+
+**Done when** a rocket with printed fins and a printed electronics bay beats the stock one, and a badly designed fin snaps off.
+
+## 0.6 Things that drive and fly
+
+**You can** buy an RC car, plane or drone, open it, and put your own board in; or build one from nothing.
+
+- A building system for frames: tubes, plates, printed parts, screws, hinges, glue. Joints break under load.
+- Motors, speed controllers, propellers, wheels, control surfaces and flight batteries, driven by real PWM signals.
+- RC transmitter and receiver that a sketch reads as it would a real one.
+- Aerodynamics for wings and propellers, tyres on grass and gravel.
+- Rockets with several bottles and stages.
+
+**Done when** a drone built from parts hovers on a flight controller sketch written in the game.
+**Watch out for** control loops: sensors must reach the chip within a millisecond of physics. The simulator already steps at 1 ms.
+
+## 0.7 Cameras and the channel
+
+**You can** strap an old phone or a webcam to anything, film it, cut the video and upload it to a made-up video site.
+
+- Cameras record what they really see, on their own storage and battery; ESP32-CAM streams to a page.
+- A simple editor on the laptop. Uploads take time over your internet connection.
+- Views and income follow what is in the film: height, speed, crashes, a first success, something nobody has shown yet.
+  Repeating the same video earns less.
+- Sponsors send parts to channels that fit them.
+
+**Done when** recovered on-board footage of a launch earns enough for the next build.
+
+## 0.8 Second-hand and scrap
+
+**You can** buy a dead laptop cheaply and either fix it or strip it.
+
+- A small-ads site with honest and dishonest sellers; flea market; bins on collection day.
+- Laptops, phones, PCs, printers, toys and radios that open up, with boards, motors, screens and batteries inside.
+- Desoldering, testing and sorting; harvested parts have an age and may be faulty.
+- PCs built from parts, which then really are your computers: more screens, faster compiling, mining.
+
+**Done when** a robot can be built entirely from scrap.
+
+## 0.9 Neighbours, mining and battle bots
+
+- **Jobs** for the neighbours: mow lawns by hand, by RC, or with a mower you programmed to follow GPS; fix gadgets, watch
+  a cat with a camera, automate a greenhouse. They pay by result, and remember a flower bed.
+- **Crypto mining** with the computers you own: heat, noise, power bills and a price that moves. It is a game economy
+  with an invented coin and no link to real money.
+- **Battle bots**: weight classes, an arena, opponents with their own designs, prize money, and damage that you repair on
+  the bench afterwards.
+- **Contraptions**: conveyor belts, catapults, marble runs, home automation, whatever the parts allow.
+
+**Done when** a GPS mower earns money while you are at a tournament.
+
+## 1.0 The whole garage
+
+- A gentle start for people who have never seen an LED's long leg, with the manual on the laptop.
+- Workshop upgrades: more benches, a shed, a bigger field.
+- Sharing builds and sketches as files. Windows version. Controller support. Translations.
+
+## Open questions
+
+- **Classic ESP32's `Serial2`** doesn't reach parts in the emulator (esp-emu 1.6.0). Worth reporting to its developers.
+- **Speed**: each ESP32 is a process of its own. How many run at full speed on a modest computer has to be measured
+  before 0.3 encourages a dozen.
+- **Phones as computers** in the game: what can you usefully do on them?

@@ -330,6 +330,7 @@ static func _oled(n: Node3D) -> void:
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.albedo_color = Color.BLACK
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	m.texture_repeat = false
 	MeshKit.add(n, q, m, mid + Vector3(0, 2.7, 0) * MM).name = "screen"
 
 

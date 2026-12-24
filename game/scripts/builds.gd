@@ -29,7 +29,7 @@ static func lay(board: ProtoBoard, which: String) -> void:
 			]
 			wires = [
 				[1, 4, 1, 1, "black"], [2, 4, 2, 0, "red"], [3, 4, 11, 4, "yellow"], [13, 6, 13, 1, "black"],
-				[17, 4, 17, 0, "red"], [18, 4, 6, 4, "green"], [19, 4, 19, 1, "black"], [22, 4, 4, 3, "blue"], [25, 4, 25, 1, "black"],
+				[17, 4, 17, 1, "black"], [18, 4, 6, 4, "green"], [19, 4, 19, 0, "red"], [22, 4, 4, 3, "blue"], [25, 4, 25, 1, "black"],
 			]
 		"Rocket logger", "Rocket logger, parachute and GPS":
 			parts = [

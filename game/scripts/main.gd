@@ -1,6 +1,8 @@
 extends Node3D
 ## Puts the world together and decides who gets the player's keys and mouse.
 
+const FLY_ALONG := "Press C to fly along."
+
 var world: World
 var player: Player
 var laptop: Laptop
@@ -46,7 +48,12 @@ func _ready() -> void:
 	_updates = Updates.new()
 	_updates.main = self
 	add_child(_updates)
-	if not _load():
+	if SelfCheck.wanted():
+		_fresh_start()
+		var c := SelfCheck.new()
+		c.main = self
+		add_child(c)
+	elif not _load():
 		_fresh_start()
 	laptop.desk.ide.refresh_ports()
 	_set_mode("walk")
@@ -122,7 +129,7 @@ func launch() -> void:
 			for id in rocket.board.cables.keys():
 				rocket.board.unplug(id)
 		rocket.launch()
-		toast("Press C to fly along.", 3.0)
+		toast(FLY_ALONG, 3.0)
 
 
 func _landed(where: Vector3) -> void:
@@ -181,6 +188,7 @@ func open_bench(b: ProtoBoard) -> void:
 
 func open_laptop() -> void:
 	_set_mode("laptop")
+	_toast.visible = false  # it would cover the screen
 	laptop.desk.ide.refresh_ports()
 	laptop.start()
 
@@ -259,6 +267,8 @@ func _toggle_chase() -> void:
 		_chase.global_position = rocket.global_position + Vector3(1.5, 0.5, 2.5)
 		_chase.make_current()
 		player.active = false
+		if _toast.text == FLY_ALONG:
+			_toast.visible = false
 
 
 # ---- on screen
@@ -482,7 +492,7 @@ func _notification(what: int) -> void:
 
 
 func quit() -> void:
-	if not rocket.flying:
+	if not rocket.flying and not SelfCheck.wanted():
 		save()
 	for b in boards:
 		b.sim.close()

@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Plays the game by script, each test in a garage of its own: tools/test_game.sh [bench] [flight] [look]
-# bench and look draw off-screen (no window, needs the GPU); flight runs without graphics.
+# Plays the game by script, each test in a garage of its own: tools/test_game.sh [bench] [flight] [extras] [look]
+# bench, extras and look draw off-screen (no window, needs the GPU); flight runs without graphics.
 # Set HH_DRAW=1 to draw flight as well and save its pictures in build/shots.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 export PATH="$HOME/.local/bin:$PATH"
-tests=("$@"); [[ ${#tests[@]} == 0 ]] && tests=(bench flight)
+tests=("$@"); [[ ${#tests[@]} == 0 ]] && tests=(bench flight extras)
 mkdir -p build/shots build/logs
 run() {
   local home="$PWD/build/homes/$1" log="build/logs/$1.log"

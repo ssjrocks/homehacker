@@ -1,0 +1,94 @@
+# How Homehacker works
+
+## The idea
+
+A garage, a bench and a field. You build things that would work outside the game too: the circuit follows Ohm's law,
+the code is real Arduino code, and the rocket only flies straight if its weight is ahead of its fins. The game never
+scores a build. It simulates it, and you see what happens.
+
+Three rules decide most questions:
+
+1. **Real where a maker would notice.** Real chips, real toolchain, real pin names, real addresses. A sketch that works
+   here should work on a real board, and a wiring mistake should fail for the same reason.
+2. **Shortened where reality is only waiting.** A GPS finds itself in 8 seconds, not 30.
+3. **Things carry on without you.** A board on a shelf keeps running and serving its web page.
+
+## The pieces
+
+```
+Godot 4.7 (game/)                        Rust (native/)
+  world, player, laptop, bench   <-->      hh-gdext   BoardSim, RocketSim
+  apps: Sketchbook, Browser, Data          hh-sim     circuit, board, sensors, rocket
+          |                                   |                    |
+     arduino-cli                       simavr (in-process)   esp-emu (one process per chip)
+     compiles sketches                 ATmega328P            ESP32, ESP32-C3
+```
+
+`hh-sim` knows nothing about Godot, so everything in it is tested without a window. Each board runs on its own thread.
+
+### Circuits (`circuit.rs`, `board.rs`)
+
+Holes and wires become nodes, and parts become resistors, sources, diodes and capacitors. Each simulated millisecond:
+
+1. the chips run for 1 ms with the pin voltages of the last step;
+2. their pins become sources behind a real output resistance, or high impedance, or a pull-up;
+3. the node voltages are solved (nodal analysis; Newton iteration for LEDs and diodes; implicit Euler for capacitors);
+4. voltages go back to the pins, analog inputs and sensors, and parts that got too much current or voltage burn out.
+
+Supplies are modelled down to what makes a build fail: a lithium cell sags with charge and load, a DevKit's regulator
+needs over 4.4 V, a chip browns out and restarts.
+
+### Chips (`avr.rs`, `esp.rs`)
+
+The game never interprets sketches. arduino-cli compiles them for the exact board, and the binary is written to the
+chip's flash.
+
+- **ATmega328P** runs in [simavr](https://github.com/buserror/simavr), linked into the library.
+- **ESP32 and ESP32-C3** run in Espressif's [esp-emu](https://github.com/espressif/esp-emulator). The game holds the
+  chip's clock over its co-simulation socket, so a chip only gets the time the game grants it. Pins, PWM, analog values,
+  I2C and serial cross that socket. Pin directions and pull-ups aren't in the protocol; the game reads them from the
+  chip's registers through the debugger port. Flash is a file, so what a sketch saved survives a dead battery.
+- **Wi-Fi**: a chip that joins the garage network gets an address like `10.77.10.2`. The in-game browser reaches it
+  through a port on this computer's loopback address. Nothing leaves the computer.
+
+Two quirks of esp-emu 1.6.0 are worked around in `esp.rs`: it connects a serial device only when both directions are
+routed, so a listen-only sketch gets an unused pin for the other one; and it never delivers bytes to the ESP32's third
+serial port, which the game says in the serial monitor.
+
+### Sensors (`devices/`)
+
+The BMP280, MPU-6050 and SSD1306 are models of the chips' registers, so drivers have to do what they do on real ones:
+wake the MPU-6050, use the BMP280's calibration words, clear the display's random memory. The GPS sends NMEA text. All
+of them read one shared description of the place they are in: pressure, temperature, acceleration, rotation, position.
+
+### Rocket (`rocket.rs`)
+
+Compressed air expands adiabatically and pushes the water, then itself, out of the neck. Drag, fins, wind and the
+changing centre of mass act on a rigid body at 1 kHz. The stability figure in the panel is the distance between the
+centre of pressure and the centre of mass, in bottle diameters. The parachute opens when the servo in the nose turns
+past 120 degrees, so releasing it is up to your code.
+
+### The laptop
+
+A real screen in the world: a viewport drawn on the lid, with the mouse mapped through the glass. **E** picks it up and
+puts it down anywhere, **F** opens it. Sketches are normal files in a normal folder, so any editor works.
+
+## Files
+
+| | |
+|---|---|
+| `game/scripts/` | the game: `main.gd` ties it together, `proto_board.gd` and `board_editor.gd` are the bench, `app_*.gd` the laptop's programs |
+| `game/scripts/parts.gd` | the part catalogue: pins, sizes, limits, looks |
+| `native/hh-sim/` | the simulation; `native/hh-gdext/` binds it to Godot |
+| `game/tests/`, `tools/test_game.sh` | the game, played by script |
+| `third_party/` | the emulator's protocol file and one register header |
+
+The garage is saved in `~/.local/share/godot/app_userdata/Homehacker`: `save.json`, `sketches/`, `downloads/`, and one
+flash image per chip in `chips/`.
+
+## Adding a part
+
+1. `parts.gd`: name, size, pins, description, looks.
+2. `board.rs`: what it is electrically, what it reads or shows, and what kills it.
+3. An I2C chip also gets a register model in `devices/`.
+4. A test in `native/hh-sim/tests/board.rs` that runs a real sketch against it.

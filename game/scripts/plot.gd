@@ -46,7 +46,8 @@ static func _tidy(span: float, count: int) -> float:
 
 
 static func _num(v: float, step: float) -> String:
-	return String.num(v, maxi(0, ceili(-log(step) / log(10.0) - 1e-6)))
+	var places := maxi(0, ceili(-log(step) / log(10.0) - 1e-6))
+	return String.num(snappedf(v, 10.0 ** -places) + 0.0, places)  # + 0.0 turns -0 into 0
 
 
 func _draw() -> void:
