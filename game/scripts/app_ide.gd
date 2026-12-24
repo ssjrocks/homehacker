@@ -1,0 +1,406 @@
+class_name AppIde
+extends VBoxContainer
+## Sketchbook: edits real Arduino sketches on disk, compiles them with arduino-cli and flashes
+## the result into whichever board is on the USB cable.
+
+const EXAMPLES := ["blink", "beeper", "rocket_logger"]
+const KINDS := ["esp32c3", "esp32", "nano"]
+
+var desk: Desk
+var busy := false
+var sketch := ""
+
+var _files := ItemList.new()
+var _code := CodeEdit.new()
+var _ports := OptionButton.new()
+var _targets: Array = []  ## of {kind, board, id}; board null when nothing is plugged in
+var _tabs := TabContainer.new()
+var _out := RichTextLabel.new()
+var _monitor := TextEdit.new()
+var _send := LineEdit.new()
+var _plot := Plot.new()
+var _verify: Button
+var _upload: Button
+var _status: Label
+var _saved := ""
+var _thread: Thread
+var _begun := 0
+var _watching := {}  ## the board and chip the monitor shows
+var _shown := -1
+var _tick := 0.0
+
+
+func _ready() -> void:
+	_install_examples()
+	var top := HBoxContainer.new()
+	add_child(top)
+	_verify = Ui.button(top, "Verify", func(): compile(false), "Compile the sketch")
+	_upload = Ui.button(top, "Upload", func(): compile(true), "Compile, then write it into the board on the cable")
+	_ports.focus_mode = FOCUS_NONE
+	_ports.custom_minimum_size.x = 380
+	_ports.item_selected.connect(func(_i): _watch())
+	top.add_child(_ports)
+	_status = Ui.label(top, "", 14, Ui.DIM)
+	_status.size_flags_horizontal = SIZE_EXPAND_FILL
+	Ui.button(top, "New sketch", new_sketch)
+	Ui.button(top, "Open folder", func(): OS.shell_open(Paths.sketches().path_join(sketch)), "Show this sketch's folder on your real computer")
+	var mid := HSplitContainer.new()
+	mid.size_flags_vertical = SIZE_EXPAND_FILL
+	mid.split_offsets = [190]
+	add_child(mid)
+	_files.custom_minimum_size.x = 170
+	_files.item_selected.connect(func(i): open(_files.get_item_text(i)))
+	_files.focus_mode = FOCUS_NONE
+	mid.add_child(_files)
+	var right := VSplitContainer.new()
+	right.size_flags_horizontal = SIZE_EXPAND_FILL
+	right.split_offsets = [500]
+	mid.add_child(right)
+	_code.size_flags_vertical = SIZE_EXPAND_FILL
+	_code.custom_minimum_size.y = 200
+	_code.add_theme_font_override("font", Ui.mono())
+	_code.add_theme_font_size_override("font_size", 15)
+	_code.gutters_draw_line_numbers = true
+	_code.auto_brace_completion_enabled = true
+	_code.indent_automatic = true
+	_code.indent_size = 2
+	_code.indent_use_spaces = true
+	_code.highlight_current_line = true
+	_code.scroll_smooth = true
+	_code.syntax_highlighter = _highlighter()
+	_code.text_changed.connect(func(): _title())
+	right.add_child(_code)
+	_tabs.custom_minimum_size.y = 180
+	_tabs.tab_focus_mode = FOCUS_NONE
+	right.add_child(_tabs)
+	_out.name = "Output"
+	_out.scroll_following = true
+	_out.selection_enabled = true
+	_out.focus_mode = FOCUS_CLICK
+	_out.add_theme_font_override("normal_font", Ui.mono())
+	_out.add_theme_font_size_override("normal_font_size", 13)
+	_tabs.add_child(_out)
+	_tabs.add_child(_build_monitor())
+	_plot.name = "Plotter"
+	_plot.hovered.connect(func(x): _plot.cursor = x; _plot.queue_redraw())
+	_tabs.add_child(_plot)
+	_tabs.tab_changed.connect(func(_i): _shown = -1)
+	_list()
+	open(EXAMPLES[0])
+	refresh_ports()
+
+
+func _build_monitor() -> Control:
+	var v := VBoxContainer.new()
+	v.name = "Serial monitor"
+	_monitor.editable = false
+	_monitor.size_flags_vertical = SIZE_EXPAND_FILL
+	_monitor.add_theme_font_override("font", Ui.mono())
+	_monitor.add_theme_font_size_override("font_size", 13)
+	v.add_child(_monitor)
+	var row := HBoxContainer.new()
+	v.add_child(row)
+	_send.placeholder_text = "Message to the board, Enter to send"
+	_send.size_flags_horizontal = SIZE_EXPAND_FILL
+	_send.text_submitted.connect(send)
+	row.add_child(_send)
+	Ui.button(row, "Clear", func():
+		if _watching:
+			_watching.board.logs[_watching.id] = ""
+			_shown = -1)
+	Ui.button(row, "Save as CSV", save_log, "Keep the lines that are numbers separated by commas, for the Data program")
+	return v
+
+
+func _highlighter() -> CodeHighlighter:
+	var h := CodeHighlighter.new()
+	h.number_color = Color(0.95, 0.68, 0.42)
+	h.symbol_color = Color(0.72, 0.77, 0.82)
+	h.function_color = Color(0.42, 0.75, 0.95)
+	h.member_variable_color = Color(0.82, 0.86, 0.9)
+	for w in "if else for while do switch case break continue return default const static struct class enum auto new delete true false public private volatile sizeof nullptr this".split(" "):
+		h.add_keyword_color(w, Color(0.92, 0.50, 0.42))
+	for w in "void int float double bool char byte long short unsigned signed String uint8_t int8_t uint16_t int16_t uint32_t int32_t uint64_t size_t File WebServer".split(" "):
+		h.add_keyword_color(w, Color(0.40, 0.80, 0.72))
+	for w in "HIGH LOW INPUT OUTPUT INPUT_PULLUP LED_BUILTIN Serial Serial1 Wire WiFi LittleFS SERIAL_8N1".split(" "):
+		h.add_keyword_color(w, Color(0.86, 0.74, 0.40))
+	h.add_color_region("//", "", Color(0.45, 0.55, 0.50), true)
+	h.add_color_region("/*", "*/", Color(0.45, 0.55, 0.50))
+	h.add_color_region("\"", "\"", Color(0.65, 0.82, 0.48))
+	h.add_color_region("'", "'", Color(0.65, 0.82, 0.48))
+	h.add_color_region("#", "", Color(0.75, 0.58, 0.85), true)
+	return h
+
+
+# ---- sketches
+
+func _install_examples() -> void:
+	for e in EXAMPLES:
+		var to := Paths.sketches().path_join(e)
+		if not DirAccess.dir_exists_absolute(to):
+			DirAccess.make_dir_recursive_absolute(to)
+			_write(to.path_join(e + ".ino"), FileAccess.get_file_as_string("res://examples/%s/%s.ino" % [e, e]))
+
+
+func _write(path: String, text: String) -> void:
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	if f:
+		f.store_string(text)
+	else:
+		_say("Can't write %s: %s" % [path, error_string(FileAccess.get_open_error())], Ui.BAD)
+
+
+func _path(name_: String) -> String:
+	return Paths.sketches().path_join(name_).path_join(name_ + ".ino")
+
+
+func _list() -> void:
+	_files.clear()
+	for d in DirAccess.get_directories_at(Paths.sketches()):
+		if FileAccess.file_exists(_path(d)):
+			_files.add_item(d)
+			if d == sketch:
+				_files.select(_files.item_count - 1)
+
+
+func open(name_: String) -> void:
+	save()
+	sketch = name_
+	_saved = FileAccess.get_file_as_string(_path(name_))
+	_code.text = _saved
+	_code.clear_undo_history()
+	_list()
+	_title()
+
+
+func save() -> void:
+	if sketch != "" and _code.text != _saved:
+		_saved = _code.text
+		_write(_path(sketch), _saved)
+	_title()
+
+
+func new_sketch() -> void:
+	var n := 1
+	while DirAccess.dir_exists_absolute(Paths.sketches().path_join("sketch_%d" % n)):
+		n += 1
+	var name_ := "sketch_%d" % n
+	DirAccess.make_dir_recursive_absolute(Paths.sketches().path_join(name_))
+	_write(_path(name_), "void setup() {\n  Serial.begin(115200);\n}\n\nvoid loop() {\n  \n}\n")
+	open(name_)
+
+
+func _title() -> void:
+	if not busy:
+		_status.text = sketch + (" (edited)" if _code.text != _saved else "")
+
+
+func _unhandled_key_input(e: InputEvent) -> void:
+	if is_visible_in_tree() and e.pressed and e.ctrl_pressed and e.keycode in [KEY_S, KEY_R, KEY_U]:
+		if e.keycode == KEY_S: save()
+		else: compile(e.keycode == KEY_U)
+		accept_event()
+
+
+# ---- boards on the cable
+
+func refresh_ports() -> void:
+	var before := target()
+	_targets.clear()
+	_ports.clear()
+	var n := {"ttyACM": 0, "ttyUSB": 0}
+	if desk and desk.main:
+		for b in desk.main.boards:
+			for id in b.cables:
+				var kind: String = b.find(id).kind
+				var info: Dictionary = Parts.INFO[kind]
+				_targets.append({"kind": kind, "board": b, "id": id})
+				_ports.add_item("%s on %s%d" % [info.name, info.port, n[info.port]])
+				n[info.port] += 1
+	var plugged := _targets.size()
+	for k in KINDS:
+		_targets.append({"kind": k, "board": null, "id": -1})
+		_ports.add_item("%s, not connected" % Parts.INFO[k].name)
+	var keep := 0
+	for i in _targets.size():
+		if before and _targets[i].kind == before.kind and _targets[i].id == before.id and (plugged == 0 or i < plugged):
+			keep = i
+	_ports.select(keep)
+	_watch()
+
+
+func target() -> Dictionary:
+	return _targets[_ports.selected] if _ports.selected >= 0 and _ports.selected < _targets.size() else {}
+
+
+func choose(id: int) -> void:
+	for i in _targets.size():
+		if _targets[i].id == id:
+			_ports.select(i)
+			_watch()
+
+
+func _watch() -> void:
+	var t := target()
+	_watching = t if t and t.board else {}
+	_shown = -1
+
+
+# ---- compiling and uploading
+
+func _say(text: String, color := Ui.INK) -> void:
+	_out.push_color(color)
+	_out.add_text(text.strip_edges(false) + "\n")
+	_out.pop()
+
+
+func compile(then_upload: bool) -> void:
+	if busy:
+		return
+	save()
+	_out.clear()
+	_tabs.current_tab = 0
+	var t := target()
+	if then_upload and t.board == null:
+		_say("No board is connected. Plug one in with a USB cable: open the protoboard and use the USB cable tool.", Ui.BAD)
+		return
+	var cli := Paths.arduino_cli()
+	if cli == "":
+		_say("The compiler, arduino-cli, isn't installed on this computer.\nGet it from arduino.github.io/arduino-cli, then run:\n  arduino-cli core install arduino:avr\n  arduino-cli core install esp32:esp32 --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json", Ui.BAD)
+		return
+	busy = true
+	_verify.disabled = true
+	_upload.disabled = true
+	_begun = Time.get_ticks_msec()
+	var dir := Paths.builds().path_join(sketch + "-" + t.kind)
+	var args := ["compile", "--no-color", "--fqbn", Parts.INFO[t.kind].fqbn, "--build-path", dir, "--jobs", str(maxi(2, OS.get_processor_count() / 3)), Paths.sketches().path_join(sketch)]
+	_say("Compiling %s for %s..." % [sketch, Parts.INFO[t.kind].name], Ui.DIM)
+	_thread = Thread.new()
+	_thread.start(func():
+		var out := []
+		var code := OS.execute(cli, args, out, true)
+		_compiled.call_deferred(code, out[0] if out else "", t, sketch, dir, then_upload))
+
+
+func _compiled(code: int, text: String, t: Dictionary, name_: String, dir: String, then_upload: bool) -> void:
+	_thread.wait_to_finish()
+	_thread = null
+	for line in text.replace(Paths.sketches().path_join(name_) + "/", "").split("\n", false):
+		var bad := line.contains("error:") or line.begins_with("Error")
+		_say(line, Ui.BAD if bad else Ui.ACCENT if line.contains("warning:") else Ui.INK)
+	if code != 0:
+		_finish("It didn't compile.", Ui.BAD)
+		return
+	if not then_upload:
+		_finish("Compiled in %.1f s." % ((Time.get_ticks_msec() - _begun) / 1000.0), Ui.GOOD)
+		return
+	var b: ProtoBoard = t.board
+	if not is_instance_valid(b) or not b.cables.has(t.id):
+		_finish("The board was unplugged before the upload.", Ui.BAD)
+		return
+	_say("Uploading...", Ui.DIM)
+	b.sim.flash(t.id, dir, name_, Paths.boot_app0())
+	var done: Array = await b.flashed
+	if done[1] == "":
+		_finish("Uploaded in %.1f s. The board has restarted." % ((Time.get_ticks_msec() - _begun) / 1000.0), Ui.GOOD)
+		b.logs[t.id] = ""
+		_shown = -1
+	else:
+		_finish("Upload failed: " + done[1], Ui.BAD)
+
+
+func _finish(text: String, color: Color) -> void:
+	busy = false
+	_verify.disabled = false
+	_upload.disabled = false
+	_say(text, color)
+	_title()
+
+
+func _exit_tree() -> void:
+	save()
+	if _thread:
+		_thread.wait_to_finish()
+
+
+# ---- serial monitor and plotter
+
+func send(text: String) -> void:
+	_send.clear()
+	if _watching:
+		_watching.board.sim.serial_send(_watching.id, (text + "\n").to_utf8_buffer())
+
+
+func log_text() -> String:
+	if _watching and is_instance_valid(_watching.board):
+		return _watching.board.logs.get(_watching.id, "")
+	return ""
+
+
+func save_log() -> void:
+	var rows := PackedStringArray()
+	var width := 0
+	for line in log_text().split("\n"):
+		var cells := line.strip_edges().split(",")
+		if cells.size() < 2 or (width > 0 and cells.size() != width):
+			continue
+		var numbers := Array(cells).all(func(c): return c.is_valid_float())
+		if numbers and rows.is_empty():
+			continue  # data without its heading
+		if not numbers:
+			rows.clear()  # a new heading starts a new table
+		width = cells.size()
+		rows.append(",".join(cells))
+	if rows.size() < 2:
+		_say("The monitor has no table to save: it needs a heading line, then numbers separated by commas.", Ui.BAD)
+		_tabs.current_tab = 0
+		return
+	var name_ := "serial_%s.csv" % Time.get_datetime_string_from_system().replace(":", "").replace("T", "_")
+	_write(Paths.downloads().path_join(name_), "\n".join(rows) + "\n")
+	desk.data.open(name_)
+	desk.show_app("Data")
+
+
+func _process(delta: float) -> void:
+	_tick += delta
+	if busy:
+		_status.text = "Working on %s, %.0f s" % [sketch, (Time.get_ticks_msec() - _begun) / 1000.0]
+	if _tick < 0.1 or not is_visible_in_tree() or _tabs.current_tab == 0:
+		return
+	_tick = 0.0
+	var text := log_text()
+	if text.length() == _shown and text.length() < 290000:
+		return
+	_shown = text.length()
+	if _tabs.current_tab == 1:
+		_monitor.text = text.right(60000) if _watching else "No board is connected."
+		_monitor.scroll_vertical = _monitor.get_line_count()
+	else:
+		_replot(text.right(40000))
+
+
+func _replot(text: String) -> void:
+	var names := PackedStringArray()
+	var series: Array[PackedFloat64Array] = []
+	var lines := text.split("\n")
+	for i in range(maxi(1, lines.size() - 500), lines.size() - 1):
+		var row := PackedFloat64Array()
+		var labels := PackedStringArray()
+		for cell in lines[i].strip_edges().replace("\t", ",").replace(" ", ",").split(",", false):
+			var v := cell.get_slice(":", cell.get_slice_count(":") - 1)
+			if v.is_valid_float():
+				row.append(v.to_float())
+				labels.append(cell.get_slice(":", 0) if cell.contains(":") else "value %d" % (row.size()))
+		if row.is_empty():
+			continue
+		if row.size() != series.size():
+			series.clear()
+			for k in row.size():
+				series.append(PackedFloat64Array())
+			names = labels
+		for k in row.size():
+			series[k].append(row[k])
+	var xs := PackedFloat64Array()
+	for i in (series[0].size() if series else 0):
+		xs.append(i)
+	_plot.show_data(xs, series, names)

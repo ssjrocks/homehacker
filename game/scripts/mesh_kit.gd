@@ -84,6 +84,7 @@ static func slab(parent: Node3D, size: Vector3, radius: float, material: Materia
 		var side := Vector3(out.x, 0, out.y)
 		for v in [[a, 0], [b, 0], [b, 1], [a, 0], [b, 1], [a, 1]]:
 			st.set_normal(side)
+			st.set_uv(Vector2.ZERO)
 			st.add_vertex(Vector3(v[0].x, v[1] * size.y, v[0].y))
 		for y in [0, 1]:
 			var tri := [Vector2.ZERO, a, b] if y == 1 else [Vector2.ZERO, b, a]

@@ -1,0 +1,489 @@
+extends Node3D
+## Puts the world together and decides who gets the player's keys and mouse.
+
+var world: World
+var player: Player
+var laptop: Laptop
+var rocket: RocketNode
+var boards: Array[ProtoBoard] = []
+var mode := "walk"
+
+var _editor: BoardEditor
+var _panel: RocketPanel
+var _menu: Control
+var _hud: Control
+var _prompt: Label
+var _toast: Label
+var _cross: ColorRect
+var _flight: Label
+var _gauge: Label3D
+var _chase := Camera3D.new()
+var _toast_until := 0.0
+var _pump_wait := 0.0
+var _save_wait := 60.0
+var _updates: Updates
+
+
+func _ready() -> void:
+	add_child(Sounds.new())
+	world = World.new()
+	add_child(world)
+	player = Player.new()
+	player.position = Vector3(0.0, 0.02, -0.6)
+	add_child(player)
+	laptop = Laptop.new()
+	add_child(laptop)
+	laptop.desk.main = self
+	rocket = RocketNode.new()
+	add_child(rocket)
+	rocket.message.connect(toast)
+	rocket.landed.connect(_landed)
+	_chase.fov = 65.0
+	_chase.far = 1500.0
+	add_child(_chase)
+	_fixtures()
+	_build_hud()
+	_updates = Updates.new()
+	_updates.main = self
+	add_child(_updates)
+	if not _load():
+		_fresh_start()
+	laptop.desk.ide.refresh_ports()
+	_set_mode("walk")
+
+
+func _fresh_start() -> void:
+	# Never hand a new chip the memory of one from an earlier garage.
+	for n in _chip_files():
+		ProtoBoard.next_id = maxi(ProtoBoard.next_id, n + 1)
+	laptop.put_down(Vector3(-0.72, World.BENCH_TOP, -2.52), 0.32)
+	rocket.put_down(Vector3(1.05, 0.02, -1.55), 0.0)
+	var b := add_board()
+	b.put_down(World.BENCH_AT + Vector3(0.02, World.BENCH_TOP + 0.003, 0.12), 0.0)
+	toast("Welcome to the garage. Press F at the laptop: your notes are open on it.", 9.0)
+
+
+func add_board() -> ProtoBoard:
+	var b := ProtoBoard.new()
+	add_child(b)
+	boards.append(b)
+	b.changed.connect(func(): laptop.desk.ide.refresh_ports.call_deferred())
+	return b
+
+
+# ---- fixed things in the world
+
+func _fixtures() -> void:
+	# A stack of blank protoboards.
+	var at := World.BENCH_AT + Vector3(0.52, World.BENCH_TOP, 0.12)
+	for i in 5:
+		MeshKit.slab(self, Vector3(0.084, 0.0016, 0.052), 0.002, MeshKit.mat(Color(0.03, 0.2, 0.14), 0.45), at + Vector3(0, i * 0.0022, 0)).rotation.y = i * 0.05
+	Usable.make(self, "blank protoboards", "take one", Vector3(0.1, 0.03, 0.08), at, func():
+		if player.held:
+			toast("Your hands are full.")
+			return
+		var b := add_board()
+		b.global_position = at
+		player.pick_up(b))
+	# The launch controller and the pump, a safe way off from the pad.
+	var box := World.LAUNCHER_AT
+	var orange := MeshKit.mat(Color(0.92, 0.42, 0.06), 0.45)
+	MeshKit.box(self, Vector3(0.04, 0.7, 0.04), MeshKit.mat(Color(0.7, 0.71, 0.73), 0.3, 0.9), box + Vector3(0, 0.35, 0))
+	var face := Node3D.new()
+	face.position = box + Vector3(0, 0.78, 0)
+	face.rotation_degrees = Vector3(0, 235, 0)
+	add_child(face)
+	MeshKit.box(face, Vector3(0.24, 0.17, 0.11), orange)
+	MeshKit.box(face, Vector3(0.17, 0.055, 0.002), MeshKit.mat(Color(0.02, 0.03, 0.02), 0.2), Vector3(0, 0.04, 0.056))
+	_gauge = MeshKit.label(face, "0.0 bar", Vector3(0, 0.04, 0.058), 36.0, Color(1.0, 0.45, 0.15), Vector3.ZERO)
+	MeshKit.cyl(face, 0.03, 0.02, MeshKit.mat(Color(0.8, 0.05, 0.04), 0.3), Vector3(0.05, -0.035, 0.06), Vector3(90, 0, 0))
+	MeshKit.label(face, "LAUNCH", Vector3(-0.045, -0.035, 0.057), 20.0, Color.WHITE, Vector3.ZERO)
+	Usable.make(self, "launch controller", "launch", Vector3(0.3, 0.9, 0.3), box, launch)
+	Usable.make(self, "pump", "pump, hold for more", Vector3(0.3, 0.85, 0.3), box + Vector3(0.45, 0, 0.1), pump)
+
+
+func pump() -> void:
+	if not rocket.on_pad:
+		toast("There is no rocket on the pad to pump up.")
+		return
+	_pump_wait = 0.32
+	Sounds.play("pump", player.global_position, -10.0, 0.9 + rocket.design.pressure * 0.04)
+	if not rocket.pump(0.2):
+		toast("The bottle burst! It held 9.6 bar. You fit a new one.")
+
+
+func launch() -> void:
+	if not rocket.on_pad:
+		toast("The pad is empty. Stand the rocket on it first.")
+	elif rocket.design.pressure < 0.5:
+		toast("No pressure. Use the pump next to this box first.")
+	else:
+		if rocket.board:
+			for id in rocket.board.cables.keys():
+				rocket.board.unplug(id)
+		rocket.launch()
+		toast("Press C to fly along.", 3.0)
+
+
+func _landed(where: Vector3) -> void:
+	var f := rocket.last_flight
+	var way := where - player.global_position
+	var names := ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"]
+	var dir: String = names[roundi(fposmod(atan2(way.x, -way.z), TAU) / TAU * 8.0) % 8]
+	toast("%s after %.1f s, about %d m to the %s." % ["It floated down" if f.chute else "It came down", f.time, roundi(Vector2(way.x, way.z).length() / 5.0) * 5, dir], 9.0)
+	if _chase.current:
+		await get_tree().create_timer(2.0).timeout
+		if _chase.current:
+			player.cam.make_current()
+			player.active = mode == "walk"
+
+
+# ---- moving boards in and out of the rocket
+
+func load_board(r: RocketNode) -> void:
+	var b := player.held as ProtoBoard
+	if r.board:
+		toast("There is already a board in the nose.")
+		return
+	if not r.design.nose_cone:
+		toast("Fit the nose cone first: the board rides in it.")
+		return
+	player.held = null
+	r.load_board(b)
+	Sounds.play("click", r.global_position)
+	open_rocket(r)
+
+
+func unload_board(r: RocketNode) -> void:
+	var b := r.take_board(self)
+	_panel.close()
+	if player.held:
+		player.put_down()
+	player.pick_up(b)
+
+
+# ---- who has the controls
+
+func _set_mode(m: String) -> void:
+	mode = m
+	player.active = m == "walk"
+	_cross.visible = m == "walk"
+	_prompt.visible = m == "walk"
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if m == "walk" else Input.MOUSE_MODE_VISIBLE
+	if m == "walk":
+		player.cam.make_current()
+
+
+func open_bench(b: ProtoBoard) -> void:
+	_set_mode("bench")
+	_editor.open(b)
+
+
+func open_laptop() -> void:
+	_set_mode("laptop")
+	laptop.desk.ide.refresh_ports()
+	laptop.start()
+
+
+func open_rocket(r: RocketNode) -> void:
+	_set_mode("rocket")
+	_panel.open(r)
+
+
+func close_laptop() -> void:
+	laptop.stop()
+	_set_mode("walk")
+
+
+func _input(e: InputEvent) -> void:
+	if mode == "laptop":
+		if e is InputEventKey and e.physical_keycode == KEY_ESCAPE:
+			if e.pressed:
+				close_laptop()
+		else:
+			laptop.send(e)
+		get_viewport().set_input_as_handled()
+	elif mode == "bench" and e is InputEventKey and e.pressed and not e.echo:
+		if _editor.key(e):
+			get_viewport().set_input_as_handled()
+
+
+func _unhandled_input(e: InputEvent) -> void:
+	if not (e is InputEventKey and e.pressed and not e.echo):
+		return
+	match e.physical_keycode:
+		KEY_ESCAPE:
+			if mode == "rocket":
+				_panel.close()
+			elif mode == "menu":
+				_close_menu()
+			elif mode == "walk":
+				if _chase.current:
+					_toggle_chase()
+				else:
+					_open_menu()
+		KEY_E:
+			if mode == "walk":
+				grab()
+		KEY_F:
+			if mode == "walk":
+				interact()
+		KEY_C:
+			if mode == "walk" and (rocket.flying or _chase.current):
+				_toggle_chase()
+
+
+## E: pick up what you look at, or put down what you hold.
+func grab() -> void:
+	if player.held:
+		player.put_down()
+	elif player.target is Carryable and player.target.can_carry():
+		player.pick_up(player.target)
+
+
+## F: use what you look at.
+func interact() -> void:
+	var t: Node3D = player.target
+	if t and t.has_method("use"):
+		if player.held and t is Carryable and not (t is RocketNode and player.held is ProtoBoard):
+			toast("Put down the %s first." % player.held.title)
+			return
+		t.use(self)
+
+
+func _toggle_chase() -> void:
+	if _chase.current:
+		player.cam.make_current()
+		player.active = true
+	else:
+		_chase.global_position = rocket.global_position + Vector3(1.5, 0.5, 2.5)
+		_chase.make_current()
+		player.active = false
+
+
+# ---- on screen
+
+func _build_hud() -> void:
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	_hud = Control.new()
+	_hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hud.theme = Ui.theme()
+	layer.add_child(_hud)
+	_cross = ColorRect.new()
+	_cross.color = Color(1, 1, 1, 0.7)
+	_cross.size = Vector2(4, 4)
+	_hud.add_child(_cross)
+	_cross.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	var low := VBoxContainer.new()
+	_hud.add_child(low)
+	low.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	low.offset_top = -130
+	low.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_prompt = _line(Control.PRESET_CENTER_BOTTOM, 90, 18, low)
+	_prompt.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_editor = BoardEditor.new()
+	_editor.main = self
+	layer.add_child(_editor)
+	_editor.done.connect(_set_mode.bind("walk"))
+	_panel = RocketPanel.new()
+	_panel.main = self
+	layer.add_child(_panel)
+	_panel.done.connect(_set_mode.bind("walk"))
+	_menu = _build_menu()
+	layer.add_child(_menu)
+	var top := CanvasLayer.new()
+	top.layer = 5
+	add_child(top)
+	var over := Control.new()
+	over.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	over.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	over.theme = Ui.theme()
+	top.add_child(over)
+	var wide := VBoxContainer.new()
+	over.add_child(wide)
+	wide.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	wide.offset_top = 70
+	wide.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_toast = _line(Control.PRESET_CENTER_TOP, 60, 18, wide)
+	_toast.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_flight = _line(Control.PRESET_BOTTOM_LEFT, 24, 16)
+
+
+func _line(preset: Control.LayoutPreset, margin: int, size: int, parent: Control = null) -> Label:
+	var l := Ui.label(parent if parent else _hud, "", size)
+	l.set_anchors_and_offsets_preset(preset, Control.PRESET_MODE_MINSIZE, margin)
+	l.grow_horizontal = Control.GROW_DIRECTION_END if preset == Control.PRESET_BOTTOM_LEFT else Control.GROW_DIRECTION_BOTH
+	l.grow_vertical = Control.GROW_DIRECTION_END if preset == Control.PRESET_CENTER_TOP else Control.GROW_DIRECTION_BEGIN
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.add_theme_stylebox_override("normal", Ui.box(Color(0.03, 0.04, 0.05, 0.72), 6, Color.TRANSPARENT, Vector2(14, 7)))
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.visible = false
+	return l
+
+
+func toast(text: String, seconds := 5.0) -> void:
+	_toast.text = text
+	_toast.visible = true
+	_toast_until = Time.get_ticks_msec() / 1000.0 + seconds
+
+
+func _build_menu() -> Control:
+	var back := ColorRect.new()
+	back.color = Color(0.02, 0.03, 0.04, 0.6)
+	back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	back.theme = Ui.theme()
+	back.visible = false
+	var v := Ui.panel(back, Control.PRESET_CENTER, 0)
+	v.get_parent().grow_horizontal = Control.GROW_DIRECTION_BOTH
+	v.get_parent().grow_vertical = Control.GROW_DIRECTION_BOTH
+	v.custom_minimum_size.x = 340
+	Ui.label(v, "Homehacker " + str(ProjectSettings.get_setting("application/config/version")), 24)
+	Ui.wrapped(v, "WASD walk, Shift run, Space jump\nE pick up and put down\nF use, Esc leave\nC fly along with the rocket", 340)
+	Ui.button(v, "Carry on", _close_menu)
+	Ui.label(v, "Mouse speed", 14, Ui.DIM)
+	Ui.slider(v, 0.0006, 0.006, 0.0002, 0.0022, func(x): player.sensitivity = x)
+	Ui.button(v, "Window or full screen", func():
+		var full := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_MAXIMIZED if full else DisplayServer.WINDOW_MODE_FULLSCREEN))
+	Ui.button(v, "Look for updates", func(): _updates.check(true))
+	Ui.button(v, "Save and quit", quit)
+	return back
+
+
+func _open_menu() -> void:
+	_set_mode("menu")
+	_menu.visible = true
+
+
+func _close_menu() -> void:
+	_menu.visible = false
+	_set_mode("walk")
+
+
+func _process(delta: float) -> void:
+	Game.clock = fmod(Game.clock + delta, 86400.0)
+	if _toast.visible and Time.get_ticks_msec() / 1000.0 > _toast_until:
+		_toast.visible = false
+	_gauge.text = "%.1f bar" % rocket.design.pressure if rocket.on_pad else "no rocket"
+	if mode == "walk":
+		_show_prompt()
+		_pump_wait -= delta
+		var t := player.target as Usable
+		if t and t.title == "pump" and _pump_wait < 0.0 and Input.is_physical_key_pressed(KEY_F) and rocket.on_pad:
+			pump()
+	if rocket.flying:
+		_flight.visible = true
+		_flight.text = "%s   %.1f s" % [{"water": "water thrust", "air": "air thrust", "coast": "coasting"}.get(rocket.sim.phase(), ""), rocket.sim.flight_time()]
+	else:
+		_flight.visible = false
+	if _chase.current:
+		var v := rocket.sim.velocity()
+		var want := rocket.global_position + Vector3(2.2, 0.8, 3.2) - v.limit_length(20.0) * 0.06
+		want.y = maxf(want.y, 0.5)
+		_chase.global_position = _chase.global_position.lerp(want, 1.0 - exp(-delta * 9.0))
+		_chase.look_at(rocket.global_position + Vector3(0, 0.2, 0))
+	_save_wait -= delta
+	if _save_wait < 0.0 and not rocket.flying:
+		_save_wait = 60.0
+		save()
+
+
+func _show_prompt() -> void:
+	var text := ""
+	var t: Node3D = player.target
+	if player.held:
+		text = "E  put down the %s" % player.held.title
+		if t is RocketNode and player.held is ProtoBoard:
+			text += "      F  put it in the rocket's nose"
+		elif t is Usable:
+			text += "      F  %s" % t.use_hint()
+	elif t:
+		var name_: String = t.title
+		if t is Carryable and t.can_carry():
+			text = "%s:   E  pick up      F  %s" % [name_, t.use_hint()]
+		elif t is Usable:
+			text = "%s:   F  %s" % [name_, t.use_hint()]
+	_prompt.visible = text != "" and not _chase.current
+	if _prompt.text != text:
+		_prompt.text = text
+
+
+# ---- saving
+
+static func _xf(n: Node3D) -> Array:
+	var q := n.global_basis.get_rotation_quaternion()
+	var p := n.global_position
+	return [p.x, p.y, p.z, q.x, q.y, q.z, q.w]
+
+
+static func _to_xf(a: Array) -> Transform3D:
+	return Transform3D(Basis(Quaternion(a[3], a[4], a[5], a[6]).normalized()), Vector3(a[0], a[1], a[2]))
+
+
+func save() -> void:
+	laptop.desk.ide.save()
+	var d := {"version": 1, "boards": [], "clock": Game.clock, "laptop": _xf(laptop), "rocket": rocket.to_save(),
+		"rocket_at": _xf(rocket), "on_pad": rocket.on_pad, "player": _xf(player), "in_rocket": boards.find(rocket.board)}
+	for b in boards:
+		d.boards.append({"at": _xf(b), "layout": b.to_save()})
+		b.sim.save()
+	# Written beside the old one first, so a crash halfway never costs the save.
+	var f := FileAccess.open(Paths.save_file() + ".new", FileAccess.WRITE)
+	if f == null:
+		toast("Couldn't save: " + error_string(FileAccess.get_open_error()))
+		return
+	f.store_string(JSON.stringify(d, " "))
+	f.close()
+	DirAccess.rename_absolute(Paths.save_file() + ".new", Paths.save_file())
+
+
+func _load() -> bool:
+	if not FileAccess.file_exists(Paths.save_file()):
+		return false
+	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(Paths.save_file()))
+	if not d is Dictionary or not d.has("boards"):
+		push_warning("the save file can't be read; starting fresh")
+		DirAccess.rename_absolute(Paths.save_file(), Paths.save_file() + ".broken")
+		return false
+	Game.clock = d.clock
+	laptop.global_transform = _to_xf(d.laptop)
+	rocket.from_save(d.rocket)
+	rocket.global_transform = _to_xf(d.rocket_at)
+	rocket.on_pad = d.on_pad
+	player.global_position = _to_xf(d.player).origin + Vector3(0, 0.02, 0)
+	player.look(_to_xf(d.player).basis.get_euler().y, 0.0)
+	for s in d.boards:
+		var b := add_board()
+		b.global_transform = _to_xf(s.at)
+		b.from_save(s.layout)
+	# Chips that were thrown away leave their memory behind; it is no use to anyone now.
+	for n in _chip_files():
+		if not boards.any(func(b): return b.parts.any(func(p): return p.id == n)):
+			DirAccess.remove_absolute(Paths.chips().path_join("chip-%d.bin" % n))
+	if int(d.in_rocket) >= 0:
+		rocket.load_board(boards[int(d.in_rocket)])
+	return true
+
+
+## Numbers of the chips whose flash memory is on disk.
+func _chip_files() -> Array[int]:
+	var out: Array[int] = []
+	for f in DirAccess.get_files_at(Paths.chips()):
+		if f.begins_with("chip-") and f.ends_with(".bin"):
+			out.append(f.trim_prefix("chip-").to_int())
+	return out
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		quit()
+
+
+func quit() -> void:
+	if not rocket.flying:
+		save()
+	for b in boards:
+		b.sim.close()
+	get_tree().quit()

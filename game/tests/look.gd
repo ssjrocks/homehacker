@@ -1,0 +1,50 @@
+extends "res://tests/kit.gd"
+## Pictures of the main views.
+
+
+func steps() -> void:
+	await wait(1.5)
+	main._toast.visible = false
+	await shot("1_garage")
+	main.player.global_position = Vector3(-0.2, 0.02, -1.7)
+	face(Vector3(-0.2, 0.95, -2.5))
+	await wait(0.4)
+	await shot("2_bench")
+	main.player.global_position = Vector3(1.5, 0.02, 14.0)
+	face(Vector3(-0.5, 0.9, 22))
+	await wait(0.4)
+	await shot("3_field")
+	main.player.global_position = Vector3(5.0, 0.02, 13.0)
+	face(Vector3(-0.5, 1.6, 0))
+	await wait(0.4)
+	await shot("4_outside")
+	main.player.global_position = Vector3(-0.2, 0.02, -1.7)
+	main.open_laptop()
+	await wait(0.5)
+	await shot("5_laptop_notes")
+	main.laptop.desk.show_app("Sketchbook")
+	await wait(0.3)
+	await shot("6_laptop_ide")
+	main.close_laptop()
+	var b: ProtoBoard = main.boards[0]
+	Builds.lay(b, "Rocket logger, parachute and GPS")
+	main.open_bench(b)
+	await wait(1.0)
+	await shot("7_board")
+	main._editor.close()
+	main.rocket.design.water = 0.6
+	main.rocket.restyle()
+	main.player.global_position = Vector3(1.05, 0.02, -0.75)
+	face(main.rocket.global_position + Vector3(0.2, 0.28, 0))
+	main.player.pick_up(b)
+	main.load_board(main.rocket)
+	await wait(0.6)
+	await shot("8_rocket")
+	main._panel.close()
+	main.player.pick_up(main.rocket)
+	main.player.held = null
+	main.rocket.put_down(World.PAD_AT, 0.4)
+	main.player.global_position = Vector3(0.7, 0.02, 23.0)
+	face(World.PAD_AT + Vector3(0, 0.45, 0))
+	await wait(0.4)
+	await shot("9_pad")

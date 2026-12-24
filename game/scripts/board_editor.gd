@@ -1,0 +1,807 @@
+class_name BoardEditor
+extends Control
+## Working on a protoboard up close: placing parts, wiring, soldering, measuring, plugging in USB.
+
+signal done
+
+const TOOLS := [
+	["select", "Select", "Click a part to see and change it. Drag to move it, R turns it, Del removes it. Hold the mouse on a push button to press it."],
+	["wire", "Wire", "Click one hole, then another. Holes in a strip of five are already joined."],
+	["solder", "Solder", "Hold the mouse and sweep over parts and wires. What isn't soldered shakes loose in a launch."],
+	["meter", "Multimeter", "Click a hole for the red probe, then one for the black. Right-click takes them away."],
+	["cable", "USB cable", "Click a chip board to plug it into the laptop, again to unplug it."],
+	["delete", "Delete", "Click a part or a wire to take it off the board."],
+]
+
+var main: Node
+var board: ProtoBoard
+var cam := Camera3D.new()
+var tool := "select"
+var kind := ""
+var selected := -1
+var hover := Vector2i(-1, -1)
+
+var _rot := 0
+var _value := 0.0
+var _part_color := "red"
+var _wire_color := "red"
+var _first := Vector2i(-1, -1)
+var _probes: Array[Vector2i] = []
+var _drag := {}
+var _pressing := -1
+var _soldering := false
+var _yaw := 0.0
+var _pitch := 1.15
+var _dist := 0.17
+var _pan := Vector3.ZERO
+var _aids := Node3D.new()
+var _ghost: Node3D
+var _tool_buttons := {}
+var _part_buttons := {}
+var _hint: Label
+var _tip: Label
+var _inspect: VBoxContainer
+var _live: Label
+var _wire_row: HBoxContainer
+var _meter: Label
+var _meter_box: PanelContainer
+
+
+func _ready() -> void:
+	theme = Ui.theme()
+	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	mouse_filter = MOUSE_FILTER_STOP
+	focus_mode = FOCUS_ALL
+	cam.near = 0.01
+	cam.fov = 42.0
+	_build_ui()
+	visible = false
+
+
+func open(b: ProtoBoard) -> void:
+	board = b
+	visible = true
+	board.changed.connect(_on_changed)
+	board.event.connect(_on_event)
+	board.add_child(cam)
+	board.add_child(_aids)
+	_yaw = 0.0
+	_pitch = 1.15
+	_dist = 0.17
+	_pan = Vector3.ZERO
+	_place_cam()
+	cam.make_current()
+	selected = -1
+	_pick_tool("select")
+	_show_inspector()
+	grab_focus()
+
+
+func close() -> void:
+	if board == null:
+		return
+	_release()
+	_clear_probes()
+	board.changed.disconnect(_on_changed)
+	board.event.disconnect(_on_event)
+	board.remove_child(cam)
+	board.remove_child(_aids)
+	board = null
+	visible = false
+	done.emit()
+
+
+# ---- panels
+
+func _build_ui() -> void:
+	var left := Ui.panel(self, PRESET_LEFT_WIDE)
+	Ui.label(left, "Parts", 18)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.custom_minimum_size.x = 214
+	left.add_child(scroll)
+	var list := VBoxContainer.new()
+	list.size_flags_horizontal = SIZE_EXPAND_FILL
+	list.add_theme_constant_override("separation", 4)
+	scroll.add_child(list)
+	for k in Parts.ORDER:
+		var b := Ui.button(list, Parts.INFO[k].name, _pick_part.bind(k), Parts.INFO[k].about)
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.toggle_mode = true
+		_part_buttons[k] = b
+	Ui.label(left, "Ready-made boards", 15, Ui.DIM)
+	var pick := OptionButton.new()
+	pick.focus_mode = FOCUS_NONE
+	pick.fit_to_longest_item = false
+	pick.add_item("Lay one out...")
+	for n in Builds.LIST:
+		pick.add_item(n)
+		pick.set_item_tooltip(pick.item_count - 1, Builds.LIST[n])
+	pick.item_selected.connect(func(i): _lay(pick, i))
+	left.add_child(pick)
+
+	var bar := Ui.panel(self, PRESET_CENTER_BOTTOM)
+	_hint = Ui.label(bar, "", 14, Ui.DIM)
+	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	bar.add_child(row)
+	for i in TOOLS.size():
+		var b := Ui.button(row, "%d  %s" % [i + 1, TOOLS[i][1]], _pick_tool.bind(TOOLS[i][0]), TOOLS[i][2])
+		b.toggle_mode = true
+		_tool_buttons[TOOLS[i][0]] = b
+	Ui.button(row, "Esc  Done", close)
+	_wire_row = HBoxContainer.new()
+	_wire_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	bar.add_child(_wire_row)
+	for c in ProtoBoard.WIRE_COLORS:
+		_swatch(_wire_row, ProtoBoard.WIRE_COLORS[c], c, func(): _wire_color = c)
+
+	_inspect = Ui.panel(self, PRESET_TOP_RIGHT)
+	_inspect.custom_minimum_size.x = 270
+
+	_meter_box = PanelContainer.new()
+	add_child(_meter_box)
+	_meter_box.set_anchors_and_offsets_preset(PRESET_CENTER_TOP, PRESET_MODE_MINSIZE, 16)
+	_meter_box.grow_horizontal = GROW_DIRECTION_BOTH
+	_meter_box.add_theme_stylebox_override("panel", Ui.box(Color(0.93, 0.72, 0.1), 10, Color(0.3, 0.2, 0.0), Vector2(12, 12)))
+	var lcd := PanelContainer.new()
+	lcd.add_theme_stylebox_override("panel", Ui.box(Color(0.66, 0.72, 0.62), 4, Color(0.3, 0.33, 0.28), Vector2(22, 6)))
+	_meter_box.add_child(lcd)
+	_meter = Ui.label(lcd, "- - - -", 34, Color(0.08, 0.1, 0.07))
+	_meter.add_theme_font_override("font", Ui.mono())
+
+	_tip = Label.new()
+	_tip.add_theme_stylebox_override("normal", Ui.box(Color(0.04, 0.05, 0.06, 0.92), 5, Ui.LINE, Vector2(8, 4)))
+	_tip.add_theme_font_size_override("font_size", 13)
+	_tip.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(_tip)
+
+
+func _swatch(parent: Node, color: Color, name_: String, action: Callable) -> void:
+	var b := Button.new()
+	b.custom_minimum_size = Vector2(30, 22)
+	b.tooltip_text = name_
+	b.focus_mode = FOCUS_NONE
+	for s in ["normal", "hover", "pressed"]:
+		b.add_theme_stylebox_override(s, Ui.box(color, 4, Color.WHITE if s == "hover" else Color(1, 1, 1, 0.25)))
+	b.pressed.connect(action)
+	parent.add_child(b)
+
+
+func _lay(pick: OptionButton, i: int) -> void:
+	pick.select(0)
+	if i == 0:
+		return
+	if board.parts.size() + board.wires.size() > 0:
+		main.toast("Clear this board first: there is work on it.")
+		return
+	Builds.lay(board, pick.get_item_text(i))
+	Sounds.play("tap", board.global_position)
+
+
+func _pick_tool(t: String) -> void:
+	tool = t
+	kind = ""
+	_first = Vector2i(-1, -1)
+	if t != "meter":
+		_clear_probes()
+	_after_pick()
+
+
+func _pick_part(k: String) -> void:
+	tool = "place"
+	kind = k
+	_rot = 0
+	_first = Vector2i(-1, -1)
+	_value = Parts.INFO[k].get("value", 0.0)
+	_after_pick()
+
+
+func _after_pick() -> void:
+	for t in _tool_buttons:
+		_tool_buttons[t].set_pressed_no_signal(t == tool)
+	for k in _part_buttons:
+		_part_buttons[k].set_pressed_no_signal(k == kind)
+	_wire_row.visible = tool == "wire"
+	_meter_box.visible = tool == "meter"
+	if tool == "place":
+		var two: bool = Parts.INFO[kind].has("leads")
+		_hint.text = "Click a hole for %s, then one for %s. Esc puts it back." % Parts.INFO[kind].leads if two else "Click to place it. R turns it. Esc puts it back."
+	else:
+		for t in TOOLS:
+			if t[0] == tool:
+				_hint.text = t[2]
+	_draw_aids()
+	_show_inspector()
+
+
+# ---- what the mouse is over
+
+func _local(at: Vector2) -> Vector3:
+	var from := board.to_local(cam.project_ray_origin(at))
+	var dir := board.global_basis.inverse() * cam.project_ray_normal(at)
+	if absf(dir.y) < 1e-6:
+		return Vector3.INF
+	var t := (ProtoBoard.TOP - from.y) / dir.y
+	return from + dir * t if t > 0 else Vector3.INF
+
+
+## The part or wire under a point: a pin first, then a wire's run, then a part's body.
+func thing_at(p: Vector3) -> int:
+	var g := Vector2(p.x / Parts.P + 14.5, p.z / Parts.P + 8.5)
+	var h := board.hole_at(p)
+	var used := board.taken()
+	if used.has(h) and g.distance_to(Vector2(h)) < 0.45:
+		return used[h]
+	var best := -1
+	var near := 0.42
+	for w in board.wires:
+		var d := g.distance_to(Geometry2D.get_closest_point_to_segment(g, Vector2(w.c, w.y), Vector2(w.c2, w.y2)))
+		if d < near:
+			near = d
+			best = w.id
+	if best > 0:
+		return best
+	var small := INF
+	for d in board.parts:
+		var f := _body(d)
+		if f.has_point(g) and f.get_area() < small:
+			small = f.get_area()
+			best = d.id
+	return best
+
+
+## The area a part covers seen from above, wider than its pins for the modules.
+func _body(d: Dictionary) -> Rect2:
+	var f := board.footprint(d)
+	if d.has("c2") or d.get("rot", 0) != 0:
+		return f
+	match d.kind:
+		"bmp280", "mpu6050": return f.grow_side(SIDE_TOP, 4.0)
+		"gps": return f.grow_individual(3, 9, 3, 0)
+		"oled": return f.grow_individual(3, 0, 3, 9)
+		"pot": return f.grow(1.2)
+	return f
+
+
+## What a hole is joined to by the board's own copper, as text.
+func _joined(h: Vector2i) -> String:
+	var row: int = Parts.ROWS[h.y]
+	var out := []
+	for d in board.parts:
+		var at := Parts.pins_of(d)
+		for n in at:
+			var r: int = Parts.ROWS[at[n].y]
+			var same: bool = r == row if row in [0, 1, 12, 13] else (at[n].x == h.x and r not in [0, 1, 12, 13] and (r < 7) == (row < 7))
+			if same:
+				out.append("%s %s" % [Parts.INFO[d.kind].name.get_slice(" ", 0), String(n).trim_suffix("2") if String(n) == "GND2" else n])
+	var name_ := Parts.hole_name(h.x, h.y)
+	if row in [0, 1, 12, 13]:
+		name_ = ("top " if row < 2 else "bottom ") + ("plus rail" if row in [0, 12] else "minus rail")
+	return name_ + ("" if out.is_empty() else ":  " + ", ".join(out.slice(0, 5)))
+
+
+# ---- input
+
+func _gui_input(e: InputEvent) -> void:
+	if board == null:
+		return
+	if e is InputEventMouseMotion:
+		if e.button_mask & MOUSE_BUTTON_MASK_RIGHT and tool != "meter" or e.button_mask & MOUSE_BUTTON_MASK_MIDDLE and e.shift_pressed:
+			_yaw -= e.relative.x * 0.005
+			_pitch = clampf(_pitch + e.relative.y * 0.005, 0.25, 1.5)
+			_place_cam()
+		elif e.button_mask & MOUSE_BUTTON_MASK_MIDDLE:
+			_pan += Basis(Vector3.UP, _yaw) * Vector3(-e.relative.x, 0, -e.relative.y) * _dist * 0.0011
+			_pan = _pan.clamp(Vector3(-0.06, 0, -0.05), Vector3(0.06, 0, 0.05))
+			_place_cam()
+		_moved(e.position)
+	elif e is InputEventMouseButton:
+		if e.button_index == MOUSE_BUTTON_WHEEL_UP and e.pressed:
+			_dist = maxf(0.05, _dist * 0.9)
+			_place_cam()
+		elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN and e.pressed:
+			_dist = minf(0.4, _dist * 1.1)
+			_place_cam()
+		elif e.button_index == MOUSE_BUTTON_RIGHT and e.pressed:
+			if tool == "meter":
+				_clear_probes()
+			elif _first.x >= 0:
+				_first = Vector2i(-1, -1)
+				_draw_aids()
+		elif e.button_index == MOUSE_BUTTON_LEFT:
+			if e.pressed:
+				_moved(e.position)
+				click(_local(e.position))
+			else:
+				_release()
+
+
+func key(e: InputEventKey) -> bool:
+	match e.physical_keycode:
+		KEY_ESCAPE:
+			if _first.x >= 0:
+				_first = Vector2i(-1, -1)
+				_draw_aids()
+			elif tool != "select":
+				_pick_tool("select")
+			else:
+				close()
+		KEY_R:
+			turn_part()
+		KEY_DELETE, KEY_X:
+			if selected > 0:
+				board.remove(selected)
+				_select(-1)
+		KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6:
+			_pick_tool(TOOLS[e.physical_keycode - KEY_1][0])
+		_:
+			return false
+	return true
+
+
+func turn_part() -> void:
+	if tool == "place":
+		_rot = (_rot + 1) % 4
+		_draw_aids()
+	elif selected > 0:
+		var d := board.find(selected)
+		if d.has("c2"):
+			return
+		for i in range(1, 4):
+			var n: Dictionary = d.duplicate()
+			n.rot = (d.rot + i) % 4
+			if board.fits(n):
+				d.rot = n.rot
+				d.soldered = false
+				board.rebuild()
+				return
+
+
+func _moved(at: Vector2) -> void:
+	var p := _local(at)
+	var h := board.hole_at(p) if p.is_finite() else Vector2i(-1, -1)
+	if _soldering and p.is_finite():
+		_solder(p)
+	if h != hover:
+		hover = h
+		if not _drag.is_empty() and h.x >= 0:
+			_drag_to(h)
+		_draw_aids()
+	_tip.visible = h.x >= 0 and p.is_finite()
+	if _tip.visible:
+		_tip.text = _joined(h)
+		_tip.reset_size()
+		_tip.position = (at + Vector2(18, 20)).clamp(Vector2.ZERO, size - _tip.size)
+
+
+## A click at a point on the board.
+func click(p: Vector3) -> void:
+	if not p.is_finite():
+		return
+	var h := board.hole_at(p)
+	match tool:
+		"select":
+			var id := thing_at(p)
+			_select(id)
+			if id > 0:
+				var d := board.find(id)
+				if d.has("kind") and d.kind == "button":
+					_pressing = id
+					board.set_input(id, 1.0)
+					Sounds.play("click", board.global_position, -12.0)
+				if h.x >= 0:
+					var end := 0
+					if d.has("c2"):
+						end = 1 if h == Vector2i(d.c, d.y) else 2 if h == Vector2i(d.c2, d.y2) else 0
+					_drag = {"id": id, "at": h, "end": end}
+		"place":
+			if h.x >= 0:
+				_place(h)
+		"wire":
+			if h.x < 0:
+				return
+			if _first.x < 0:
+				if board.taken().has(h):
+					main.toast("That hole is full. Any other hole in its strip joins the same way.")
+				else:
+					_first = h
+			else:
+				if board.add_wire(_first, h, _wire_color) > 0:
+					Sounds.play("tap", board.global_position, -14.0, 1.6)
+				elif h != _first:
+					main.toast("That hole is full. Any other hole in its strip joins the same way.")
+				_first = Vector2i(-1, -1)
+			_draw_aids()
+		"solder":
+			_soldering = true
+			_solder(p)
+		"meter":
+			if h.x < 0:
+				return
+			if _probes.size() >= 2:
+				_probes.clear()
+			_probes.append(h)
+			if _probes.size() == 2:
+				board.sim.probe(Parts.hole_id(_probes[0].x, _probes[0].y), Parts.hole_id(_probes[1].x, _probes[1].y))
+			else:
+				board.sim.probe(-1, -1)
+			_draw_aids()
+		"cable":
+			var id := thing_at(p)
+			if board.chips().any(func(d): return d.id == id):
+				toggle_cable(id)
+		"delete":
+			var id := thing_at(p)
+			if id > 0:
+				board.remove(id)
+				Sounds.play("tap", board.global_position, -14.0, 1.3)
+				_select(-1)
+
+
+func _release() -> void:
+	if _pressing > 0:
+		board.set_input(_pressing, 0.0)
+		Sounds.play("click", board.global_position, -16.0, 0.8)
+	_pressing = -1
+	_drag = {}
+	_soldering = false
+
+
+func toggle_cable(id: int) -> void:
+	if board.cables.has(id):
+		board.unplug(id)
+	elif not board.plug(id, main.laptop):
+		main.toast("The laptop is too far away for the cable. Bring them closer together.")
+		return
+	Sounds.play("click", board.global_position, -8.0, 0.6)
+	_show_inspector()
+
+
+func _place(h: Vector2i) -> void:
+	var info: Dictionary = Parts.INFO[kind]
+	var d := {"kind": kind, "c": h.x, "y": h.y}
+	if info.has("value"):
+		d.value = _value
+	if info.has("colors"):
+		d.color = _part_color
+	if info.has("leads"):
+		if _first.x < 0:
+			if board.taken().has(h):
+				main.toast("That hole is full. Any other hole in its strip joins the same way.")
+				return
+			_first = h
+			_draw_aids()
+			return
+		if Vector2(_first - h).length() < info.min:
+			main.toast("Its legs need to be further apart.")
+			return
+		if Vector2(_first - h).length() > 8.5 and not info.get("far", false):
+			main.toast("Its legs don't reach that far. Use a wire for the rest.")
+			return
+		d.merge({"c": _first.x, "y": _first.y, "c2": h.x, "y2": h.y}, true)
+	else:
+		d.rot = _rot
+	var id := board.add_part(d)
+	_first = Vector2i(-1, -1)
+	if id < 0:
+		main.toast("It doesn't fit there: a pin would miss the board or land in a full hole.")
+	else:
+		Sounds.play("tap", board.global_position, -10.0, 1.2)
+		if info.get("chip", false) or not info.has("leads"):
+			_pick_tool("select")
+			_select(id)
+	_draw_aids()
+
+
+func _drag_to(h: Vector2i) -> void:
+	var d := board.find(_drag.id)
+	if d.is_empty() or (d.has("kind") and d.kind == "button" and _pressing > 0 and h == _drag.at):
+		return
+	var by: Vector2i = h - _drag.at
+	var n := d.duplicate()
+	if _drag.end != 2:
+		n.c += by.x
+		n.y += by.y
+	if d.has("c2") and _drag.end != 1:
+		n.c2 += by.x
+		n.y2 += by.y
+	var ok := false
+	if n.has("kind"):
+		ok = board.fits(n)
+	else:
+		var used := board.taken()
+		ok = Vector2i(n.c, n.y) != Vector2i(n.c2, n.y2)
+		for p in [Vector2i(n.c, n.y), Vector2i(n.c2, n.y2)]:
+			ok = ok and Parts.hole_ok(p.x, p.y) and used.get(p, d.id) == d.id
+	if ok:
+		_drag.at = h
+		d.merge(n, true)
+		d.soldered = false
+		board.rebuild()
+
+
+func _solder(p: Vector3) -> void:
+	var id := thing_at(p)
+	if id < 0:
+		return
+	var d := board.find(id)
+	if d.loose:
+		board.reseat(id)
+	if not d.soldered:
+		board.solder(id)
+		Sounds.play("sizzle", board.global_position, -10.0, randf_range(0.9, 1.15))
+		_smoke(p)
+
+
+func _smoke(p: Vector3) -> void:
+	var s := CPUParticles3D.new()
+	s.one_shot = true
+	s.amount = 14
+	s.lifetime = 1.3
+	s.explosiveness = 0.5
+	s.direction = Vector3.UP
+	s.spread = 14.0
+	s.gravity = Vector3(0, 0.05, 0)
+	s.initial_velocity_min = 0.02
+	s.initial_velocity_max = 0.05
+	s.scale_amount_min = 0.004
+	s.scale_amount_max = 0.010
+	var q := QuadMesh.new()
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_color = Color(0.85, 0.87, 0.9, 0.16)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.billboard_keep_scale = true
+	m.albedo_texture = main.rocket._dot()
+	q.material = m
+	s.mesh = q
+	board.add_child(s)
+	s.position = p
+	s.emitting = true
+	s.finished.connect(s.queue_free)
+
+
+func _clear_probes() -> void:
+	_probes.clear()
+	if board:
+		board.sim.probe(-1, -1)
+	_draw_aids()
+
+
+# ---- aids drawn on the board
+
+func _place_cam() -> void:
+	var dir := Vector3(0, sin(_pitch), cos(_pitch)).rotated(Vector3.UP, _yaw)
+	cam.position = _pan + Vector3(0, ProtoBoard.TOP, 0) + dir * _dist
+	cam.basis = Basis.looking_at(-dir, Vector3.UP)
+
+
+func _dot3(h: Vector2i, color: Color, r := 0.0011) -> void:
+	var t := TorusMesh.new()
+	t.inner_radius = r * 0.72
+	t.outer_radius = r
+	var m := MeshKit.mat(color, 0.5, 0.0, 1.2)
+	MeshKit.add(_aids, t, m, board.hole_pos(h.x, h.y) + Vector3(0, 0.0003, 0))
+
+
+func _draw_aids() -> void:
+	for c in _aids.get_children():
+		c.queue_free()
+	_ghost = null
+	if board == null:
+		return
+	if hover.x >= 0 and tool in ["place", "wire", "meter", "select"]:
+		# The copper strip this hole belongs to.
+		var row: int = Parts.ROWS[hover.y]
+		var strip := []
+		if row in [0, 1, 12, 13]:
+			strip = [Vector2(0, hover.y), Vector2(29, hover.y)]
+		else:
+			strip = [Vector2(hover.x, 3 if row < 7 else 10), Vector2(hover.x, 7 if row < 7 else 14)]
+		var a := board.hole_pos(strip[0].x, strip[0].y)
+		var b := board.hole_pos(strip[1].x, strip[1].y)
+		MeshKit.box(_aids, Vector3(absf(b.x - a.x) + 0.0022, 0.0001, absf(b.z - a.z) + 0.0022), MeshKit.mat(Color(1.0, 0.75, 0.25, 0.28), 0.6), (a + b) / 2 + Vector3(0, 0.00015, 0))
+		_dot3(hover, Color(1, 0.8, 0.3))
+	if _first.x >= 0:
+		_dot3(_first, Color(0.3, 1.0, 0.5), 0.0014)
+	for i in _probes.size():
+		var at := board.hole_pos(_probes[i].x, _probes[i].y)
+		var c := Color(0.85, 0.1, 0.08) if i == 0 else Color(0.06, 0.06, 0.07)
+		var lean := Vector3(18 if i == 0 else 22, 0, 16 if i == 0 else -16)
+		var probe := Node3D.new()
+		_aids.add_child(probe)
+		probe.position = at
+		probe.rotation_degrees = lean
+		MeshKit.cyl(probe, 0.0003, 0.012, MeshKit.mat(Color(0.85, 0.85, 0.87), 0.2, 0.9), Vector3(0, 0.006, 0), Vector3.ZERO, 0.0008, 8)
+		MeshKit.cyl(probe, 0.0028, 0.05, MeshKit.mat(c, 0.4), Vector3(0, 0.037, 0), Vector3.ZERO, 0.004, 14)
+	if tool == "wire" and _first.x >= 0 and hover.x >= 0 and hover != _first:
+		var a := board.hole_pos(_first.x, _first.y)
+		var b := board.hole_pos(hover.x, hover.y)
+		MeshKit.add(_aids, MeshKit.tube(MeshKit.arch(a, b, 0.006 + a.distance_to(b) * 0.28), 0.00075), MeshKit.mat(ProtoBoard.WIRE_COLORS[_wire_color], 0.5))
+	if tool == "place" and hover.x >= 0:
+		var d := {"kind": kind, "c": hover.x, "y": hover.y, "rot": _rot, "value": _value, "color": _part_color}
+		if Parts.INFO[kind].has("leads"):
+			if _first.x < 0 or _first == hover:
+				return
+			d.merge({"c": _first.x, "y": _first.y, "c2": hover.x, "y2": hover.y}, true)
+		_ghost = Parts.build(d)
+		_aids.add_child(_ghost)
+		_ghost.position = board.hole_pos(d.c, d.y)
+		if not board.fits(d):
+			_tint(_ghost, MeshKit.mat(Color(1.0, 0.2, 0.15, 0.55), 0.6))
+	if selected > 0:
+		var d := board.find(selected)
+		if not d.is_empty():
+			var r := _body(d) if d.has("kind") else Rect2(Vector2(mini(d.c, d.c2), mini(d.y, d.y2)), Vector2(absi(d.c - d.c2), absi(d.y - d.y2))).grow(0.5)
+			var edge := MeshKit.mat(Color(1.0, 0.7, 0.2), 0.5, 0.0, 1.5)
+			var c := board.hole_pos(r.get_center().x, r.get_center().y) + Vector3(0, 0.0004, 0)
+			var s := r.size * Parts.P
+			for z in [-1, 1]:
+				MeshKit.box(_aids, Vector3(s.x, 0.0003, 0.0004), edge, c + Vector3(0, 0, z * s.y / 2))
+				MeshKit.box(_aids, Vector3(0.0004, 0.0003, s.y), edge, c + Vector3(z * s.x / 2, 0, 0))
+
+
+func _tint(n: Node, m: Material) -> void:
+	if n is MeshInstance3D:
+		n.material_override = m
+	for c in n.get_children():
+		_tint(c, m)
+
+
+# ---- the selected part
+
+func _select(id: int) -> void:
+	selected = id
+	_show_inspector()
+	_draw_aids()
+
+
+func _on_changed() -> void:
+	if selected > 0 and board.find(selected).is_empty():
+		selected = -1
+	_draw_aids()
+
+
+func _on_event(id: int, what: String) -> void:
+	var d := board.find(id)
+	var who: String = Parts.INFO[d.kind].name if d.has("kind") else "part"
+	main.toast({
+		"led_burnt": "The LED burnt out. It needs a resistor, or a larger one.",
+		"chip_burnt": "The %s let its smoke out: too much voltage." % who,
+		"module_burnt": "The %s died: it takes 3.3 V, not more." % who,
+		"battery_short": "The battery is shorted! You switched it off just in time.",
+		"resistor_hot": "A resistor is getting very hot.",
+		"pin_overvoltage": "Too much voltage on a pin of the %s." % who,
+		"cable_pulled": "The USB cable came out.",
+	}.get(what, what))
+	if what.ends_with("burnt"):
+		Sounds.play("fizz", board.global_position)
+		var m := board.model(id)
+		if m:
+			_smoke(m.position)
+
+
+func _show_inspector() -> void:
+	for c in _inspect.get_children():
+		_inspect.remove_child(c)
+		c.queue_free()
+	_live = null
+	if board == null:
+		return
+	if tool == "place":
+		var info: Dictionary = Parts.INFO[kind]
+		Ui.label(_inspect, info.name, 18)
+		Ui.wrapped(_inspect, info.about, 270)
+		_options({"value": _value, "color": _part_color}, info, func(k, v):
+			if k == "value": _value = v
+			else: _part_color = v
+			_draw_aids())
+		return
+	var d := board.find(selected) if selected > 0 else {}
+	if d.is_empty():
+		Ui.label(_inspect, "Protoboard", 18)
+		var loose := board.loose_count()
+		var all := board.parts.size() + board.wires.size()
+		Ui.wrapped(_inspect, "Empty. Pick a part on the left, or lay out a ready-made board." if all == 0 else "%d parts, %d wires, %.0f g.\n%s" % [
+			board.parts.size(), board.wires.size(), board.payload_mass() * 1000.0,
+			"Everything is soldered." if loose == 0 else "%d not soldered yet." % loose], 270)
+		if all > 0:
+			Ui.button(_inspect, "Clear the board", _clear_board)
+		return
+	if not d.has("kind"):
+		Ui.label(_inspect, "Wire", 18)
+		Ui.wrapped(_inspect, "%s to %s. %s" % [Parts.hole_name(d.c, d.y), Parts.hole_name(d.c2, d.y2), _joint(d)], 270)
+		Ui.button(_inspect, "Remove", func(): board.remove(selected); _select(-1))
+		return
+	var info: Dictionary = Parts.INFO[d.kind]
+	Ui.label(_inspect, info.name, 18)
+	Ui.wrapped(_inspect, info.about, 270)
+	_live = Ui.label(_inspect, "", 15, Ui.ACCENT)
+	Ui.label(_inspect, _joint(d), 14, Ui.DIM)
+	_options(d, info, func(k, v):
+		d[k] = v
+		board.rebuild())
+	match d.kind:
+		"pot":
+			Ui.slider(_inspect, 0, 1, 0.01, d.get("input", 0.5), func(v): board.set_input(d.id, v))
+		"lipo", "batt9v":
+			var sw := CheckButton.new()
+			sw.text = "Switched on"
+			sw.focus_mode = FOCUS_NONE
+			sw.button_pressed = d.get("input", 1.0) > 0.5
+			sw.toggled.connect(func(on):
+				board.set_input(d.id, 1.0 if on else 0.0)
+				Sounds.play("click", board.global_position))
+			_inspect.add_child(sw)
+			if d.kind == "batt9v":
+				Ui.button(_inspect, "Swap for a fresh one", func(): board.sim.set_charge(d.id, 1.0))
+	if info.get("chip", false):
+		Ui.button(_inspect, "Unplug USB" if board.cables.has(d.id) else "Plug USB into the laptop", toggle_cable.bind(d.id))
+		Ui.button(_inspect, "Press reset", func():
+			board.sim.reset_chip(d.id)
+			Sounds.play("click", board.global_position, -12.0))
+	if d.loose:
+		Ui.button(_inspect, "Push it back in", func(): board.reseat(d.id); _show_inspector())
+	Ui.button(_inspect, "Remove", func(): board.remove(selected); _select(-1))
+
+
+func _joint(d: Dictionary) -> String:
+	return "It has come loose." if d.loose else "Soldered." if d.soldered else "Not soldered."
+
+
+func _clear_board() -> void:
+	for id in board.cables.keys():
+		board.unplug(id)
+	board.parts = []
+	board.wires = []
+	board.rebuild()
+	_select(-1)
+
+
+func _options(now: Dictionary, info: Dictionary, set_: Callable) -> void:
+	if info.has("values"):
+		var o := OptionButton.new()
+		o.focus_mode = FOCUS_NONE
+		for v in info.values:
+			o.add_item(Parts.value_text(now.get("kind", kind), v))
+			if is_equal_approx(v, now.value):
+				o.select(o.item_count - 1)
+		o.item_selected.connect(func(i): set_.call("value", info.values[i]))
+		_inspect.add_child(o)
+	if info.has("colors"):
+		var row := HBoxContainer.new()
+		_inspect.add_child(row)
+		for c in info.colors:
+			_swatch(row, Parts.LED_COLORS[c], c, func(): set_.call("color", c))
+
+
+func _process(_delta: float) -> void:
+	if board == null:
+		return
+	if tool == "meter":
+		_meter.text = "- - - -" if is_nan(board.meter) or _probes.size() < 2 else "%.3f V" % board.meter if absf(board.meter) < 10.0 else "%.2f V" % board.meter
+	if _live and selected > 0:
+		var l: Dictionary = board.looks.get(selected, {})
+		var d := board.find(selected)
+		if l.is_empty() or d.is_empty():
+			return
+		var t := "%.2f V   %.1f mA" % [l.volts, l.amps * 1000.0]
+		if l.broken:
+			t = "Broken."
+		elif d.kind in ["lipo", "batt9v"]:
+			t = "%.2f V   %.0f mA   %d %% charged" % [l.volts, l.amps * 1000.0, roundi(l.level * 100)]
+		elif d.kind == "servo":
+			t = "%.0f degrees" % l.level
+		elif d.kind == "buzzer":
+			t = "%.0f Hz" % l.level if l.level > 0 else "silent"
+		elif Parts.INFO[d.kind].get("chip", false):
+			t = ("Running" if l.powered else "No power") + "   %.2f V   %.0f mA" % [l.volts, l.amps * 1000.0]
+			if l.get("ip", "") != "":
+				t += "\nWi-Fi: " + l.ip
+		elif not l.powered and d.kind in ["bmp280", "mpu6050", "gps", "oled"]:
+			t = "No power"
+		_live.text = t

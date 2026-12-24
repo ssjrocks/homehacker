@@ -155,6 +155,8 @@ impl EspChip {
         cmd.args(["--chip", model.name(), "--firmware"])
             .arg(&cfg.flash)
             .args(["--wifi-ssid", &cfg.ssid, "--wifi-password", &cfg.password])
+            // The C3 board's USB socket is the chip's own USB port; the DevKit's goes to UART0.
+            .args(["--console", if model == Model::Esp32C3 { "usb-jtag" } else { "uart0" }])
             // `restrict` keeps sketches off the player's real network and the internet.
             .arg("--net")
             .arg(format!(

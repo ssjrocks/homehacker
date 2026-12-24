@@ -34,8 +34,8 @@ var fed_by_rocket := false
 var _models := {}
 var _tones := {}
 var _carry := 0.0
-var _last_pos := Vector3.ZERO
-var _last_basis := Basis()
+var _track_pos := Vector3.ZERO
+var _track_rot := Quaternion()
 var _vel := Vector3.ZERO
 var _accel := Vector3.ZERO
 var _spin := Vector3.ZERO
@@ -55,13 +55,9 @@ func _ready() -> void:
 	_build_pcb()
 	sim = BoardSim.new()
 	sim.open(Paths.emulator(), Paths.chips(), Game.WIFI_SSID, Game.WIFI_PASSWORD)
-	_last_pos = global_position
+	_track_pos = global_position
+	_track_rot = global_basis.get_rotation_quaternion()
 	rebuild()
-
-
-func _exit_tree() -> void:
-	if sim:
-		sim.close()
 
 
 func use_hint() -> String:
@@ -128,6 +124,10 @@ func add_part(d: Dictionary) -> int:
 	d.id = next_id
 	next_id += 1
 	d.merge({"soldered": false, "loose": false})
+	if d.kind in ["lipo", "batt9v"]:
+		d.merge({"input": 1.0})  # switched on
+	elif d.kind == "pot":
+		d.merge({"input": 0.5})
 	parts.append(d)
 	rebuild()
 	return d.id
@@ -300,23 +300,30 @@ func _update_cables() -> void:
 # ---- running
 
 func _physics_process(delta: float) -> void:
-	var v := (global_position - _last_pos) / delta
-	var acc := (v - _vel) / delta
-	var turn := (global_basis * _last_basis.inverse()).get_rotation_quaternion()
-	var w := turn.get_axis() * wrapf(turn.get_angle(), -PI, PI) / delta if turn.get_angle() > 1e-5 else Vector3.ZERO
-	_last_pos = global_position
-	_last_basis = global_basis
-	_vel = v
+	_follow(delta)
 	if fed_by_rocket:
-		_accel = Vector3.ZERO
 		return
-	# Positions step at the physics rate; a little smoothing keeps the sensors from ringing.
-	_accel = _accel.lerp(acc.limit_length(2000.0), 0.35)
-	_spin = _spin.lerp(w, 0.5)
 	_carry += delta * 1000.0
 	var ms := int(_carry)
 	_carry -= ms
 	sim.advance(ms, env())
+
+
+## Works out what the sensors feel from how the board is being moved. The board jumps once per
+## drawn frame while it is carried, so this follows it like a mass on a spring instead of
+## differentiating the jumps.
+func _follow(delta: float) -> void:
+	const W := 18.0
+	if global_position.distance_to(_track_pos) > 0.6:
+		_track_pos = global_position
+		_vel = Vector3.ZERO
+	_accel = (global_position - _track_pos) * W * W - _vel * 2.0 * W
+	_vel += _accel * delta
+	_track_pos += _vel * delta
+	var before := _track_rot
+	_track_rot = _track_rot.slerp(global_basis.get_rotation_quaternion(), 1.0 - exp(-delta * 25.0)).normalized()
+	var turn := _track_rot * before.inverse()
+	_spin = turn.get_axis() * wrapf(turn.get_angle(), -PI, PI) / delta if absf(turn.w) < 1.0 - 1e-9 else Vector3.ZERO
 
 
 ## The 14 numbers the sensors work from; see BoardSim.
@@ -341,6 +348,8 @@ func _process(delta: float) -> void:
 		logs[e[0]] = text.right(300000)
 		serial.emit(e[0], e[1])
 	for e in s.events:
+		if e[1] == "battery_short":
+			find(e[0]).input = 0.0  # its protection has cut it off
 		event.emit(e[0], e[1])
 	for e in s.flashed:
 		flashed.emit(e[0], e[1])
@@ -474,6 +483,8 @@ func _redraw() -> void:
 		if Parts.INFO[d.kind].get("far", false):
 			_draw_battery(m, d, far)
 			far += 1
+		if d.kind == "servo":
+			_draw_servo(m, d)
 		if d.loose:
 			m.position.y += 0.004
 			m.rotation_degrees += Vector3(9, 5, 12)
@@ -522,6 +533,24 @@ func _draw_battery(m: Node3D, d: Dictionary, nth: int) -> void:
 		for k in 17:
 			pts.append(a.bezier_interpolate(a + Vector3(0, 0.004, -0.012), b + Vector3(0, 0.018, 0.004), b, k / 16.0))
 		MeshKit.add(m, MeshKit.tube(pts, 0.0007, 8), MeshKit.mat(WIRE_COLORS["red" if i == 0 else "black"], 0.5))
+
+
+## A servo stands at the board's end, on its own cable.
+func _draw_servo(m: Node3D, d: Dictionary) -> void:
+	var body: Node3D = m.get_node("body")
+	var z := clampf(m.position.z, -0.012, 0.012)
+	var back := m.transform.affine_inverse()
+	body.transform = back * Transform3D(Basis(Vector3.UP, PI / 2), Vector3(SIZE.x / 2 + 0.009, -0.004, z))
+	var colors := [Color(0.32, 0.17, 0.08), Color(0.8, 0.08, 0.06), Color(0.95, 0.5, 0.08)]
+	var i := 0
+	for h in Parts.pins_of(d).values():
+		var a := hole_pos(h.x, h.y) + Vector3(0, 0.0025, 0)
+		var b := Vector3(SIZE.x / 2 + 0.003, 0.004, z + (i - 1) * 0.0013)
+		var pts := PackedVector3Array()
+		for k in 17:
+			pts.append(back * a.bezier_interpolate(a + Vector3(0.002, 0.014, 0), b + Vector3(-0.012, 0.006, 0), b, k / 16.0))
+		MeshKit.add(m, MeshKit.tube(pts, 0.00065, 8), MeshKit.mat(colors[i], 0.5))
+		i += 1
 
 
 # ---- saving
