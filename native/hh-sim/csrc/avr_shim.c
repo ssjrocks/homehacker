@@ -8,6 +8,7 @@
 #include "avr_adc.h"
 #include "avr_uart.h"
 #include "avr_twi.h"
+#include "avr_spi.h"
 #include "avr_eeprom.h"
 
 #define PINS 24 // B0-7, C0-7, D0-7
@@ -25,6 +26,8 @@ typedef struct pin_t {
 // Returns: for a start or write, nonzero if a device acknowledged; for a read, the byte.
 typedef int (*i2c_cb)(void *user, int op, uint8_t addr, uint8_t data);
 typedef void (*uart_cb)(void *user, uint8_t byte);
+// Returns the byte that came back at the same time.
+typedef int (*spi_cb)(void *user, uint8_t byte);
 
 struct shim_t;
 typedef struct pin_ref_t { struct shim_t *s; int i; } pin_ref_t;
@@ -34,7 +37,7 @@ typedef struct shim_t {
 	pin_t pin[PINS];
 	pin_ref_t refs[PINS];
 	uint64_t quantum_start;
-	avr_irq_t *twi_in, *uart_in;
+	avr_irq_t *twi_in, *uart_in, *spi_in;
 	int xon;
 	uint32_t log_pins;    // pins whose every edge is kept, for LED strips and the oscilloscope
 	uint32_t logged;
@@ -42,6 +45,7 @@ typedef struct shim_t {
 	void *user;
 	i2c_cb i2c;
 	uart_cb uart;
+	spi_cb spi;
 } shim_t;
 
 // Only sim_elf.c and sim_hex.c would provide this, and we load firmware ourselves.
@@ -82,6 +86,11 @@ static void on_uart(struct avr_irq_t *irq, uint32_t value, void *param) {
 static void on_xon(struct avr_irq_t *irq, uint32_t value, void *param) { ((shim_t *)param)->xon = 1; }
 static void on_xoff(struct avr_irq_t *irq, uint32_t value, void *param) { ((shim_t *)param)->xon = 0; }
 
+static void on_spi(struct avr_irq_t *irq, uint32_t value, void *param) {
+	shim_t *s = param;
+	avr_raise_irq(s->spi_in, s->spi(s->user, (uint8_t)value));
+}
+
 static void on_twi(struct avr_irq_t *irq, uint32_t value, void *param) {
 	shim_t *s = param;
 	avr_twi_msg_irq_t v;
@@ -102,7 +111,7 @@ static void on_twi(struct avr_irq_t *irq, uint32_t value, void *param) {
 	}
 }
 
-shim_t *hh_avr_new(uint32_t hz, void *user, i2c_cb i2c, uart_cb uart) {
+shim_t *hh_avr_new(uint32_t hz, void *user, i2c_cb i2c, uart_cb uart, spi_cb spi) {
 	avr_global_logger_set(quiet);
 	avr_t *avr = avr_make_mcu_by_name("atmega328p");
 	if (!avr) return NULL;
@@ -111,6 +120,7 @@ shim_t *hh_avr_new(uint32_t hz, void *user, i2c_cb i2c, uart_cb uart) {
 	s->user = user;
 	s->i2c = i2c;
 	s->uart = uart;
+	s->spi = spi;
 	s->xon = 1;
 	avr_init(avr);
 	avr->frequency = hz;
@@ -134,6 +144,8 @@ shim_t *hh_avr_new(uint32_t hz, void *user, i2c_cb i2c, uart_cb uart) {
 	s->uart_in = avr_io_getirq(avr, AVR_IOCTL_UART_GETIRQ('0'), UART_IRQ_INPUT);
 	s->twi_in = avr_io_getirq(avr, AVR_IOCTL_TWI_GETIRQ(0), TWI_IRQ_INPUT);
 	avr_irq_register_notify(avr_io_getirq(avr, AVR_IOCTL_TWI_GETIRQ(0), TWI_IRQ_OUTPUT), on_twi, s);
+	s->spi_in = avr_io_getirq(avr, AVR_IOCTL_SPI_GETIRQ(0), SPI_IRQ_INPUT);
+	avr_irq_register_notify(avr_io_getirq(avr, AVR_IOCTL_SPI_GETIRQ(0), SPI_IRQ_OUTPUT), on_spi, s);
 	return s;
 }
 
@@ -183,6 +195,8 @@ int hh_avr_run_until(shim_t *s, uint64_t cycle) {
 	}
 	return 0;
 }
+
+int hh_avr_level(shim_t *s, int i) { return s->pin[i].level; }
 
 uint64_t hh_avr_cycle(shim_t *s) { return s->avr->cycle; }
 

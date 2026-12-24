@@ -182,7 +182,7 @@ fn pwm_and_what_a_capacitor_makes_of_it() {
             wires: vec![],
         });
         b.set_usb(1, true);
-        run(&mut b, 20);
+        run(&mut b, 50);
         b.flash(1, &root().join("build/proof").join(dir), sketch, &boot_app0()).unwrap();
         run(&mut b, 700);
         let t = std::time::Instant::now();
@@ -218,10 +218,10 @@ fn bench_supply_runs_a_board_and_limits_its_current() {
         wires: vec![],
     };
     b.rewire(led(330.0));
-    run(&mut b, 20);
+    run(&mut b, 50);
     assert_eq!(look(&b, 3).level, 0.0);
     b.set_input(1, 1.0);
-    run(&mut b, 20);
+    run(&mut b, 50);
     let l = look(&b, 1);
     assert!((l.volts - 5.0).abs() < 0.01 && (l.amps - 0.0092).abs() < 0.0006 && l.level == 0.0, "{l:?}");
     // Straight across an LED, held at 15 mA, it lives.

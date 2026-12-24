@@ -1,6 +1,6 @@
 //! What every emulated chip looks like to the circuit.
 
-use crate::devices::{I2cSlot, PulseSlot};
+use crate::devices::{I2cSlot, LogicSlot, PulseSlot, SpiSlot};
 
 /// How a chip's pin is set up, and what it is doing.
 #[derive(Clone, Copy, Debug, PartialEq, Default)]
@@ -55,6 +55,52 @@ pub struct PulseLink {
     /// The pin it answers on, which may be the same one.
     pub answer: Option<u8>,
     pub slot: PulseSlot,
+}
+
+/// A device on a chip's SPI bus, by the chip's pin numbers.
+#[derive(Clone)]
+pub struct SpiLink {
+    /// None when the device always listens: wired to GND, or a part that has no such pin.
+    pub select: Option<u8>,
+    pub clock: u8,
+    pub to_device: Option<u8>,
+    pub to_chip: Option<u8>,
+    /// The pin that tells a display commands from data.
+    pub data: Option<u8>,
+    pub slot: SpiSlot,
+}
+
+impl SpiLink {
+    /// Hands a byte to everything that listens on the bus, and gives what came back.
+    pub fn pass(links: &[Self], byte: u8, level: impl Fn(u8) -> bool, on: impl Fn(&Self) -> bool) -> u8 {
+        let heard = links.iter().filter(|l| on(l) && l.select.is_none_or(|p| !level(p)));
+        heard.fold(0xFF, |back, l| {
+            let b = l.slot.lock().unwrap().byte(byte, l.data.is_some_and(&level));
+            if l.to_chip.is_some() { back & b } else { back }
+        })
+    }
+
+    /// What tells one wiring from another.
+    pub fn key(&self) -> (Option<u8>, u8, Option<u8>, Option<u8>, Option<u8>) {
+        (self.select, self.clock, self.to_device, self.to_chip, self.data)
+    }
+}
+
+/// A chip that counts edges, with the pins that lead to its lines.
+#[derive(Clone)]
+pub struct LogicLink {
+    pub pins: Vec<(u8, usize)>,
+    pub slot: LogicSlot,
+}
+
+impl LogicLink {
+    pub fn show(links: &[Self], pin: u8, level: bool) {
+        for l in links {
+            for &(_, line) in l.pins.iter().filter(|p| p.0 == pin) {
+                l.slot.lock().unwrap().edge(line, level);
+            }
+        }
+    }
 }
 
 /// A moment a pad changed, for the oscilloscope.
@@ -145,6 +191,24 @@ impl Trace {
         self.bus = t + 4 * q;
     }
 
+    /// A byte on an SPI bus at 4 MHz: clock, the chip's data line and what it sent, the device's.
+    pub fn spi(&mut self, now: u64, clock: u8, out: Option<(u8, u8)>, back: Option<(u8, u8)>) {
+        const BIT: u64 = 250;
+        // A long transfer goes by quicker than this; what doesn't fit isn't drawn.
+        if !self.on || self.bus > now + 200_000 {
+            return;
+        }
+        let t = self.bus.max(now);
+        for i in 0..8 {
+            for (pin, byte) in [out, back].into_iter().flatten() {
+                self.device(t + BIT * i, pin, Some(byte >> (7 - i) & 1 == 1));
+            }
+            self.device(t + BIT * i + BIT / 2, clock, Some(true));
+            self.device(t + BIT * (i + 1), clock, Some(false));
+        }
+        self.bus = t + BIT * 9;
+    }
+
     /// Bytes on a serial line at 9600 baud: a start bit, eight bits from the lowest, a stop bit.
     pub fn serial(&mut self, now: u64, gpio: u8, bytes: &[u8]) {
         const BIT: u64 = 1_000_000_000 / 9600;
@@ -185,6 +249,8 @@ pub trait Mcu: Send {
     fn wire(&mut self, pins: &[u8], i2c: Vec<I2cLink>, uart: Option<UartLink>);
     /// Tells the chip which pulse devices are on its pins. Call it before `wire`.
     fn wire_pulses(&mut self, links: Vec<PulseLink>);
+    /// The same for the devices on its SPI bus and the chips that count edges.
+    fn wire_spi(&mut self, links: Vec<SpiLink>, logic: Vec<LogicLink>);
     fn flash(&mut self, parts: &[FlashPart]) -> Result<(), String>;
     /// Bytes the chip sent to its USB serial port since the last call.
     fn serial_take(&mut self) -> Vec<u8>;

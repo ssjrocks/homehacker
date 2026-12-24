@@ -8,6 +8,7 @@
 
 #pragma once
 #include <Arduino.h>
+#include <SPI.h>
 #include <Wire.h>
 
 // HC-SR04 distance sensor. Gives centimetres.
@@ -66,3 +67,21 @@ char keypadRead(const int pins[8]);
 // A knob that turns for ever (rotary encoder). Call this often. Gives +1, -1 or 0.
 void knobBegin(int clkPin, int dtPin);
 int knobTurned(int clkPin, int dtPin);
+
+// DS18B20 thermometer, one on a pin. Gives degrees. The first call takes 0.75 seconds; after that
+// it gives the newest measurement at once.
+float readDS18B20(int pin);
+
+// Colour display with 128 x 160 dots (ST7735). It is on the SPI bus. Start that first, in setup():
+//   SPI.begin();              on a Nano or Uno: SCK is D13, SDA is D11
+//   SPI.begin(SCK, -1, SDA);  on an ESP32: any two pins you like
+// x counts from the left and y from the top. Colours come from color(red, green, blue).
+void tftBegin(int csPin, int dcPin, int resPin);
+void tftFill(uint32_t c);
+void tftBox(int x, int y, int width, int height, uint32_t c);
+// size 1 gives letters of 6 x 8 dots, size 2 letters twice as big.
+void tftPrint(int x, int y, const String &text, uint32_t c, int size = 1);
+
+// Small stepper motor on its driver board. The pins of IN1, IN2, IN3 and IN4.
+// 2048 steps are one turn; a minus sign turns it the other way. Waits until it is there.
+void turnStepper(const int pins[4], long steps);

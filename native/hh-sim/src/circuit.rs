@@ -20,7 +20,7 @@ pub enum Elem {
     Capacitor { a: Node, b: Node, farads: f64, v: f64 },
     /// Diode or LED: saturation current, emission coefficient and series resistance.
     Diode { a: Node, k: Node, is: f64, n: f64, rs: f64 },
-    /// Current pushed from `from` to `to` through the part.
+    /// A part that draws `amps` between two nodes. Below a volt or so it can't any more.
     Current { from: Node, to: Node, amps: f64 },
     /// N-channel MOSFET as a gate-controlled resistor, plus its body diode's blocking ignored.
     Nmos { d: Node, g: Node, s: Node, vth: f64, ron: f64 },
@@ -156,7 +156,7 @@ impl Circuit {
             },
             Elem::Capacitor { .. } => 0.0,
             Elem::Diode { a, k, is, n, rs } => diode(self.v[a] - self.v[k], is, n, rs).0,
-            Elem::Current { amps, .. } => amps,
+            Elem::Current { from, to, amps } => draw(self.v[from] - self.v[to], amps).0,
             Elem::Nmos { d, g, s, vth, ron } => {
                 (self.v[d] - self.v[s]) * nmos_g(self.v[g] - self.v[s], vth, ron)
             }
@@ -174,7 +174,7 @@ impl Circuit {
             return;
         }
         let nonlinear =
-            self.elems.iter().any(|e| matches!(e, Elem::Diode { .. } | Elem::Nmos { .. } | Elem::Supply { .. }));
+            self.elems.iter().any(|e| matches!(e, Elem::Diode { .. } | Elem::Nmos { .. } | Elem::Supply { .. } | Elem::Current { .. }));
         self.converged = !nonlinear;
         for iter in 0..80 {
             self.stamp(m, dt);
@@ -183,7 +183,7 @@ impl Circuit {
             // whole may still drift against the reference by rounding, which means nothing.
             let step = |n: Node| if n == 0 { 0.0 } else { self.rhs[n - 1] - self.v[n] };
             let worst = self.elems.iter().fold(0.0f64, |w, e| match *e {
-                Elem::Diode { a, k, .. } => w.max((step(a) - step(k)).abs()),
+                Elem::Diode { a, k, .. } | Elem::Current { from: a, to: k, .. } => w.max((step(a) - step(k)).abs()),
                 Elem::Nmos { d, g, s, .. } => {
                     w.max((step(g) - step(s)).abs()).max((step(d) - step(s)).abs())
                 }
@@ -264,7 +264,11 @@ impl Circuit {
                     let (i, gd) = diode(vd, is, n, rs);
                     g(a, k, gd, gd * vd - i);
                 }
-                Elem::Current { from, to, amps } => g(from, to, 0.0, -amps),
+                Elem::Current { from, to, amps } => {
+                    let vd = v[from] - v[to];
+                    let (i, gd) = draw(vd, amps);
+                    g(from, to, gd, gd * vd - i);
+                }
                 Elem::Nmos { d, g: gate, s, vth, ron } => {
                     g(d, s, nmos_g(v[gate] - v[s], vth, ron), 0.0)
                 }
@@ -309,6 +313,12 @@ impl Circuit {
             b[c] = s / a[c * m + c];
         }
     }
+}
+
+/// What a part that wants `amps` gets at `v` volts, and the slope of that.
+fn draw(v: f64, amps: f64) -> (f64, f64) {
+    const FULL: f64 = 1.0;
+    if v >= FULL { (amps, 0.0) } else { (amps * v / FULL, amps / FULL) }
 }
 
 fn nmos_g(vgs: f64, vth: f64, ron: f64) -> f64 {

@@ -10,6 +10,7 @@ use crate::scope::{Picture, Scope, Settings};
 use serde::Deserialize;
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 
 pub const STEP: f64 = 1e-3;
 const STEP_NS: u64 = 1_000_000;
@@ -71,6 +72,11 @@ pub struct Config {
     pub password: String,
 }
 
+/// Where the contents of an SD card are kept.
+pub fn card_file(save_dir: &Path, part: u32) -> PathBuf {
+    save_dir.join(format!("card-{part}.img"))
+}
+
 /// Something the player should see or hear about.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Event {
@@ -98,6 +104,9 @@ struct ChipBoard {
     pin_ohms: f64,
     pull_ohms: f64,
 }
+
+/// The outputs of a shift register, and the one that feeds the next.
+const SHIFT_PINS: [&str; 9] = ["QA", "QB", "QC", "QD", "QE", "QF", "QG", "QH", "NEXT"];
 
 /// No plain LED on the board.
 const NO_LED: u8 = 255;
@@ -199,6 +208,12 @@ fn module(kind: &str) -> Option<Module> {
         "touch" => (5000.0, 2.2, 6.0),
         "tmp36" => (60_000.0, 2.6, 6.0),
         "relay" => (4000.0, 3.9, 7.0),
+        "ds18b20" => (4000.0, 2.8, 6.0),
+        "hc595" => (50_000.0, 1.9, 7.0),
+        "sdcard" => (120.0, 3.0, 6.0),
+        "tft" => (150.0, 2.8, 6.0),
+        "stepper" => (5000.0, 3.5, 7.5),
+        "a4988" => (1000.0, 2.9, 5.8),
         _ => return None,
     };
     Some(Module { ohms, min, max })
@@ -227,9 +242,56 @@ fn part_pins(kind: &str) -> &'static [&'static str] {
         "touch" => &["VCC", "GND", "SIG"],
         "ina219" => &["VCC", "GND", "VIN+", "VIN-"],
         "ads1115" => &["VCC", "GND", "A0", "A1", "A2", "A3"],
+        "ds18b20" => &["VCC", "GND", "DATA"],
+        "hc595" => &["VCC", "GND", "SER", "SRCLK", "RCLK", "OE", "CLR", "QA", "QB", "QC", "QD", "QE", "QF", "QG", "QH", "NEXT"],
+        "tft" => &["VCC", "GND", "SCK", "SDA", "RES", "DC", "CS", "BL"],
+        "sdcard" => &["VCC", "GND", "SCK", "MOSI", "MISO", "CS"],
+        "stepper" => &["VCC", "GND", "IN1", "IN2", "IN3", "IN4"],
+        "a4988" => &["VCC", "GND", "GND2", "VMOT", "STEP", "DIR", "ENABLE", "MS1", "MS2", "MS3", "RESET", "SLEEP", "1A", "1B", "2A", "2B"],
+        "nema17" => &["A+", "A-", "B+", "B-"],
+        "lm7805" | "ld1117" => &["IN", "GND", "OUT"],
+        "buck" => &["IN+", "IN-", "OUT+", "OUT-"],
         "ribbon" => &[],
         _ => &["VCC", "GND"],
     }
+}
+
+/// A voltage regulator between its input and output.
+struct Regulator {
+    /// Volts it needs above its output.
+    dropout: f64,
+    volts: f64,
+    amps: f64,
+    max: f64,
+    /// Turns what it doesn't need into heat, instead of taking less current.
+    linear: bool,
+}
+
+fn regulator(kind: &str, set: f64) -> Option<Regulator> {
+    Some(match kind {
+        "lm7805" => Regulator { dropout: 1.8, volts: 5.0, amps: 1.5, max: 35.0, linear: true },
+        "ld1117" => Regulator { dropout: 1.1, volts: 3.3, amps: 0.95, max: 15.0, linear: true },
+        "buck" => Regulator { dropout: 1.2, volts: set.clamp(1.25, 30.0), amps: 2.5, max: 40.0, linear: false },
+        _ => return None,
+    })
+}
+
+/// Pins of the supply side and the output side: plus in, minus in, plus out, minus out.
+fn regulator_pins(kind: &str) -> [&'static str; 4] {
+    if kind == "buck" { ["IN+", "IN-", "OUT+", "OUT-"] } else { ["IN", "GND", "OUT", "GND"] }
+}
+
+/// What a stepper driver's coil outputs do with a motor's leads: the way it turns, if it does.
+fn motor_way(driver: &Part, motor: &Part) -> Option<f64> {
+    let coil = |plus: &str, minus: &str| {
+        let (p, m) = (motor.nodes[plus], motor.nodes[minus]);
+        ["1", "2"].iter().enumerate().find_map(|(i, n)| {
+            let (a, b) = (driver.nodes[&format!("{n}A")], driver.nodes[&format!("{n}B")]);
+            if (p, m) == (a, b) { Some((i, 1.0)) } else if (p, m) == (b, a) { Some((i, -1.0)) } else { None }
+        })
+    };
+    let ((i, a), (j, b)) = (coil("A+", "A-")?, coil("B+", "B-")?);
+    (i != j).then_some(if i == 0 { a * b } else { -a * b })
 }
 
 /// A light resistor of the common 5528 kind: 15 k in dim light, a few hundred ohms in sunshine.
@@ -295,6 +357,11 @@ struct Memory {
     slot: Option<I2cSlot>,
     pulse: Option<PulseSlot>,
     gps: Option<Gps>,
+    spi: Option<SpiSlot>,
+    logic: Option<LogicSlot>,
+    warm: Option<Thermometer>,
+    /// Which stepper motor's driver this is on, and the way it turns.
+    driver: Option<(u32, f64)>,
     broken: bool,
     usb: bool,
     /// Button pressed, knob position, or battery switch. Some parts have more than one.
@@ -312,6 +379,8 @@ struct Memory {
     fed: bool,
     /// How long it has been fed and still not running, and whether the player was told why.
     dark_for: f64,
+    /// How long its power has been good.
+    steady: f64,
     hinted: bool,
     /// How long a pin has been giving more than it can, and whether the player was told.
     strained: f64,
@@ -463,6 +532,7 @@ impl Board {
                 input: match pd.kind.as_str() {
                     "pot" => [0.5, 0.0, 0.0],
                     "psu" => [0.0, 5.0, 0.5],
+                    "buck" => [5.0, 0.0, 0.0],
                     _ => [0.0; 3],
                 },
                 angle: if pd.kind == "servo" { 90.0 } else { 0.0 },
@@ -486,6 +556,11 @@ impl Board {
                 "dht22" if mem.pulse.is_none() => mem.pulse = Some(pulse_slot(Dht22::new(seed))),
                 "ws2812" if mem.pulse.is_none() => mem.pulse = Some(pulse_slot(Ws2812::new(8))),
                 "esp32s3" | "esp32c6" if mem.pulse.is_none() => mem.pulse = Some(pulse_slot(Ws2812::new(1))),
+                "ds18b20" if mem.warm.is_none() => mem.warm = Some(Arc::new(Mutex::new(Ds18b20::new(seed)))),
+                "tft" if mem.spi.is_none() => mem.spi = Some(spi_slot(Tft::default())),
+                "sdcard" if mem.spi.is_none() => mem.spi = Some(spi_slot(SdCard::new(card_file(&self.cfg.save_dir, pd.id)))),
+                "hc595" if mem.logic.is_none() => mem.logic = Some(Logic::slot(LogicChip::Shift(Shift::default()))),
+                "a4988" if mem.logic.is_none() => mem.logic = Some(Logic::slot(LogicChip::Step(StepDriver::default()))),
                 "gps" if mem.gps.is_none() => mem.gps = Some(Gps::new(seed)),
                 _ => {}
             }
@@ -540,6 +615,7 @@ impl Board {
                 "mosfet" => &[("D", "S")],
                 "npn" => &[("C", "E")],
                 "ina219" => &[("VIN+", "VIN-")],
+                "buck" => &[("IN-", "OUT-")],
                 "lipo" | "batt9v" | "psu" => &[("+", "-")],
                 _ => &[("GND", "GND2"), ("GND", "GND3"), ("GND", "GND4")],
             };
@@ -555,6 +631,13 @@ impl Board {
             .filter(|p| matches!(p.def.kind.as_str(), "lipo" | "batt9v" | "psu"))
             .map(|p| (p.nodes["+"], p.def.id))
             .collect();
+        // What a regulator gives comes from a battery too.
+        let regulated: Vec<Node> = self
+            .parts
+            .iter()
+            .filter(|p| regulator(&p.def.kind, 5.0).is_some())
+            .map(|p| p.nodes[regulator_pins(&p.def.kind)[2]])
+            .collect();
         // Another chip board can pass its supply on, from its USB cable for one.
         let grounds: Vec<(Node, u32)> = self
             .parts
@@ -568,7 +651,7 @@ impl Board {
             let id = p.def.id;
             p.mem.grounded = batteries.iter().chain(&grounds).any(|&(n, of)| of != id && find(&root, n) == gnd);
             let feeds = [p.nodes[cb.regulator_from], p.nodes[cb.supply_pin], p.nodes["3V3"]];
-            p.mem.fed = batteries.iter().any(|(n, _)| feeds.contains(n));
+            p.mem.fed = batteries.iter().any(|(n, _)| feeds.contains(n)) || regulated.iter().any(|n| feeds.contains(n));
         }
     }
 
@@ -732,6 +815,21 @@ impl Board {
                 e.push(c.add(Elem::Source { p: n("+"), n: n("-"), volts: 0.0, ohms: OFF }))
             }
             "psu" => e.push(c.add(Elem::Supply { p: n("+"), n: n("-"), volts: 0.0, amps: 0.0, mode: Mode::Idle })),
+            "nema17" => {
+                for (a, b) in [("A+", "A-"), ("B+", "B-")] {
+                    c.add(Elem::Resistor { a: n(a), b: n(b), ohms: 1.7 });
+                }
+            }
+            kind if regulator(kind, 5.0).is_some() => {
+                let [vin, gin, out, gout] = regulator_pins(kind).map(n);
+                if !broken {
+                    e.push(c.add(Elem::Supply { p: out, n: gout, volts: 0.0, amps: 0.0, mode: Mode::Idle }));
+                    e.push(c.add(Elem::Current { from: vin, to: gin, amps: 0.0 }));
+                }
+                if gin != gout {
+                    c.add(Elem::Resistor { a: gin, b: gout, ohms: 0.005 });
+                }
+            }
             "servo" => {
                 e.push(c.add(Elem::Resistor { a: n("VCC"), b: n("GND"), ohms: 600.0 }));
                 c.add(Elem::Resistor { a: n("SIG"), b: n("GND"), ohms: 100_000.0 });
@@ -777,6 +875,34 @@ impl Board {
                         e.push(c.add(Elem::Resistor { a: n("COM"), b: n("NC"), ohms: 0.05 }));
                         e.push(c.add(Elem::Resistor { a: n("COM"), b: n("NO"), ohms: OFF }));
                     }
+                    "ds18b20" => drop(c.add(Elem::Resistor { a: vcc, b: n("DATA"), ohms: 4700.0 })),
+                    "hc595" => {
+                        // Left open these two do harm: the outputs stay off, or the bits get lost.
+                        c.add(Elem::Resistor { a: vcc, b: n("OE"), ohms: 1e6 });
+                        c.add(Elem::Resistor { a: n("CLR"), b: gnd, ohms: 1e6 });
+                        for pin in SHIFT_PINS {
+                            e.push(c.add(Elem::Source { p: n(pin), n: gnd, volts: 0.0, ohms: OFF }));
+                        }
+                    }
+                    "tft" => {
+                        c.add(Elem::Resistor { a: vcc, b: n("RES"), ohms: 10_000.0 });
+                        e.push(c.add(Elem::Resistor { a: n("BL"), b: gnd, ohms: 120.0 }));
+                    }
+                    "sdcard" => drop(c.add(Elem::Resistor { a: vcc, b: n("CS"), ohms: 10_000.0 })),
+                    "stepper" => {
+                        for pin in ["IN1", "IN2", "IN3", "IN4"] {
+                            c.add(Elem::Resistor { a: n(pin), b: gnd, ohms: 10_000.0 });
+                        }
+                    }
+                    "a4988" => {
+                        c.add(Elem::Resistor { a: gnd, b: n("GND2"), ohms: 0.01 });
+                        c.add(Elem::Resistor { a: vcc, b: n("SLEEP"), ohms: 1e5 });
+                        for pin in ["ENABLE", "MS1", "MS2", "MS3"] {
+                            c.add(Elem::Resistor { a: n(pin), b: gnd, ohms: 1e5 });
+                        }
+                        c.add(Elem::Resistor { a: n("RESET"), b: gnd, ohms: 1e6 });
+                        e.push(c.add(Elem::Resistor { a: n("VMOT"), b: gnd, ohms: OFF }));
+                    }
                     "ina219" => e.push(c.add(Elem::Resistor { a: n("VIN+"), b: n("VIN-"), ohms: 0.1 })),
                     "ads1115" => {
                         for pin in ["A0", "A1", "A2", "A3"] {
@@ -790,11 +916,80 @@ impl Board {
         }
     }
 
+    /// Puts shift registers that feed one another in order, and stepper motors on their drivers.
+    fn link_parts(&mut self) {
+        for i in 0..self.parts.len() {
+            let p = &self.parts[i];
+            if p.def.kind == "nema17" {
+                let of = |d: &Part| Some((d.def.id, motor_way(d, p)?));
+                let driver = self.parts.iter().filter(|d| d.def.kind == "a4988").find_map(of);
+                self.parts[i].mem.driver = driver;
+            } else if let (Some(l), true) = (&p.mem.logic, p.def.kind == "hc595") {
+                let before = |o: &&Part| {
+                    o.def.kind == "hc595" && o.def.id != p.def.id && o.nodes["NEXT"] == p.nodes["SER"] && o.nodes["SRCLK"] == p.nodes["SRCLK"]
+                };
+                let feed = self.parts.iter().find(before).and_then(|o| o.mem.logic.clone());
+                if let LogicChip::Shift(s) = &mut l.lock().unwrap().chip {
+                    (s.feed, s.clocks) = (feed, 0);
+                }
+            }
+        }
+    }
+
+    /// The shift registers that follow this one, itself first.
+    fn chain(&self, first: &Part) -> Vec<LogicSlot> {
+        let mut out: Vec<LogicSlot> = first.mem.logic.iter().cloned().collect();
+        let fed_by = |o: &Part, by: &LogicSlot| {
+            o.mem.logic.as_ref().is_some_and(|l| match &l.lock().unwrap().chip {
+                LogicChip::Shift(Shift { feed: Some(f), .. }) => Arc::ptr_eq(f, by),
+                _ => false,
+            })
+        };
+        while let Some(next) = out.last().and_then(|l| self.parts.iter().find(|o| fed_by(o, l)))
+            && let Some(l) = &next.mem.logic
+            && out.len() < 64
+        {
+            out.push(l.clone());
+        }
+        out
+    }
+
     /// Tells each chip which I2C and serial devices its pins lead to.
     fn link_buses(&mut self) {
+        self.link_parts();
+        let mut logic = Vec::new();
+        let mut spi: Vec<(SpiSlot, [Option<Node>; 5])> = Vec::new();
+        let mut warm: BTreeMap<Node, Vec<Thermometer>> = BTreeMap::new();
+        for p in self.parts.iter().filter(|p| !p.mem.broken) {
+            let n = |name: &str| p.nodes.get(name).copied();
+            // Wired to ground, a select line keeps its device listening for ever.
+            let select = n("CS").filter(|c| Some(*c) != n("GND"));
+            match p.def.kind.as_str() {
+                "ds18b20" => warm.entry(p.nodes["DATA"]).or_default().extend(p.mem.warm.clone()),
+                "tft" => spi.extend(p.mem.spi.clone().map(|s| (s, [select, n("SCK"), n("SDA"), None, n("DC")]))),
+                "sdcard" => spi.extend(p.mem.spi.clone().map(|s| (s, [select, n("SCK"), n("MOSI"), n("MISO"), None]))),
+                "hc595" => {
+                    let first = |s: &Logic| matches!(&s.chip, LogicChip::Shift(Shift { feed: None, .. }));
+                    if p.mem.logic.as_ref().is_some_and(|l| first(&l.lock().unwrap())) {
+                        let mut bus = SpiPart { dev: Box::new(ShiftBus(self.chain(p))), alive: true };
+                        bus.dev.power_on();
+                        spi.push((Arc::new(Mutex::new(bus)), [None, n("SRCLK"), n("SER"), None, None]));
+                    }
+                }
+                _ => {}
+            }
+            if let Some(l) = &p.mem.logic {
+                let nodes: Vec<Node> = lines(&p.def.kind).iter().map(|l| p.nodes[*l]).collect();
+                logic.push((l.clone(), nodes));
+            }
+        }
         let mut i2c = Vec::new();
         let mut uarts = Vec::new();
         let mut pulses = Vec::new();
+        for (node, sensors) in warm {
+            let bus = Arc::new(Mutex::new(PulsePart { dev: Box::new(OneWire::new(sensors)), alive: true }));
+            pulses.push((bus, node, Some(Some(node))));
+        }
         for p in &self.parts {
             if p.mem.broken {
                 continue;
@@ -851,6 +1046,25 @@ impl Board {
             pins.dedup();
             if let Some(chip) = &mut p.mem.chip {
                 chip.wire_pulses(quick);
+                let buses = spi.iter().filter_map(|(s, [select, clock, out, back, data])| {
+                    let pin = |n: &Option<Node>| n.and_then(at);
+                    Some(SpiLink {
+                        select: match select {
+                            Some(n) => Some(at(*n)?),
+                            None => None,
+                        },
+                        clock: pin(clock)?,
+                        to_device: Some(pin(out)?),
+                        to_chip: pin(back),
+                        data: pin(data),
+                        slot: s.clone(),
+                    })
+                });
+                let counts = logic.iter().filter_map(|(s, nodes)| {
+                    let pins: Vec<(u8, usize)> = nodes.iter().enumerate().filter_map(|(i, n)| Some((at(*n)?, i))).collect();
+                    (!pins.is_empty()).then(|| LogicLink { pins, slot: s.clone() })
+                });
+                chip.wire_spi(buses.collect(), counts.collect());
                 chip.wire(&pins, links, uart);
             }
         }
@@ -1120,6 +1334,15 @@ impl Board {
                 s.alive = false;
                 s.dev.step(env, STEP);
             }
+            if let Some(s) = &p.mem.spi {
+                s.lock().unwrap().alive = false;
+            }
+            if let Some(s) = &p.mem.logic {
+                s.lock().unwrap().alive = false;
+            }
+            if let Some(s) = &p.mem.warm {
+                s.lock().unwrap().alive = false;
+            }
             p.mem.regulator_on = false;
         }
     }
@@ -1183,6 +1406,18 @@ impl Board {
                     };
                     c.set_source(x.src, v, r);
                 }
+                continue;
+            }
+            if let (Some(r), false) = (regulator(&p.def.kind, p.mem.input[0]), p.mem.broken) {
+                let [vin, gin, ..] = regulator_pins(&p.def.kind).map(|n| p.nodes[n]);
+                let v = c.v(vin) - c.v(gin);
+                let volts = r.volts.min(v - r.dropout);
+                let on = volts > 0.5 && !p.mem.warned;
+                let gives = c.current(p.elems[0]).clamp(0.0, r.amps); // before the new volts
+                c.set_supply(p.elems[0], if on { volts } else { 0.0 }, if on { r.amps } else { 0.0 });
+                let takes = if r.linear { gives } else { gives * r.volts / (0.88 * v.max(1.0)) };
+                let last = c.current(p.elems[1]);
+                c.set_amps(p.elems[1], if v > 1.0 { (last + takes + 0.005) / 2.0 } else { 0.0 });
                 continue;
             }
             let closed = |on: bool| if on { 0.05 } else { OFF };
@@ -1262,6 +1497,28 @@ impl Board {
                     };
                     c.set_amps(p.elems[1], sum / 255.0 * 0.012);
                 }
+                "hc595" => {
+                    let off = c.v(p.nodes["OE"]) - c.v(p.nodes["GND"]) > vcc / 2.0 || !p.mem.alive;
+                    if let LogicChip::Shift(s) = &p.mem.logic.as_ref().unwrap().lock().unwrap().chip {
+                        for (i, &e) in p.elems[1..].iter().enumerate() {
+                            let high = if i < 8 { s.out >> i & 1 == 1 } else { s.bits & 0x80 != 0 };
+                            let ohms = if i < 8 && off { OFF } else { 45.0 };
+                            c.set_source(e, if high { vcc } else { 0.0 }, ohms);
+                        }
+                    }
+                }
+                "stepper" => {
+                    // Each coil that is on takes some 80 mA.
+                    let on = p.mem.input[2];
+                    c.set_ohms(p.elems[0], if on > 0.0 { 62.0 / on } else { 5000.0 });
+                }
+                "a4988" => {
+                    // Keeps the motor's current the same whatever the supply, so that a higher
+                    // voltage takes less of it.
+                    let v = c.v(p.nodes["VMOT"]) - c.v(p.nodes["GND"]);
+                    let ohms = if p.mem.angle > 0.5 { (v * v / 3.0).max(4.0) } else { OFF };
+                    c.set_ohms(p.elems[1], ohms);
+                }
                 "relay" => {
                     let on = p.mem.angle > 0.5;
                     c.set_ohms(p.elems[1], if on { 70.0 } else { OFF });
@@ -1296,6 +1553,11 @@ impl Board {
     fn after_solve(&mut self, envs: &[Env]) {
         let mut events = Vec::new();
         let mut signals: HashMap<Node, Pin> = HashMap::new();
+        let mut pads: HashMap<Node, bool> = HashMap::new();
+        let drivers: HashMap<u32, (f64, f64)> = self.parts.iter().filter_map(|p| match &p.mem.logic.as_ref()?.lock().unwrap().chip {
+            LogicChip::Step(d) if p.mem.angle > 0.5 => Some((p.def.id, (d.at, self.circuit.v(p.nodes["VMOT"]) - self.circuit.v(p.nodes["GND"])))),
+            _ => None,
+        }).collect();
         for p in &self.parts {
             if let Some(chip) = &p.mem.chip
                 && p.mem.alive
@@ -1304,6 +1566,9 @@ impl Board {
                     let pin = chip.pin(x.gpio);
                     if pin.mode == PinMode::Output {
                         signals.insert(x.node, pin);
+                    }
+                    if let Some(level) = chip.pad(x.gpio) {
+                        pads.insert(x.node, level);
                     }
                 }
             }
@@ -1325,9 +1590,12 @@ impl Board {
                     p.mem.broken = true;
                     events.push(Event { part: id, what: if backwards { "chip_reversed" } else { "chip_burnt" } });
                 }
-                let on = grounded
+                let good = grounded
                     && !p.mem.broken
                     && vcc > if p.mem.alive { cb.power_off } else { cb.power_on };
+                // The reset pin comes up a moment after the power.
+                p.mem.steady = if good { p.mem.steady + STEP } else { 0.0 };
+                let on = good && (p.mem.alive || p.mem.steady > 0.02);
                 // A battery is on it and nothing happens: say what is missing, once.
                 if on || !p.mem.fed || p.mem.broken || p.mem.usb {
                     p.mem.dark_for = 0.0;
@@ -1471,6 +1739,32 @@ impl Board {
                         }
                     }
                 }
+                "nema17" => {
+                    let field = p.mem.driver.and_then(|(id, way)| Some((drivers.get(&id)?, way)));
+                    if let Some((&(at, volts), way)) = field {
+                        // Up to some 1500 full steps a second, on 12 V or more.
+                        p.mem.angle = follow(p.mem.angle, at * way, 1.6 * (volts / 12.0).clamp(0.3, 1.0));
+                    }
+                }
+                kind if let Some(r) = regulator(kind, p.mem.input[0]) => {
+                    let [vin, gin, out, gout] = regulator_pins(kind);
+                    let v = across(vin, gin);
+                    p.mem.alive = across(out, gout) > 1.0;
+                    if !p.mem.broken && (v > r.max || v < -0.8) {
+                        p.mem.broken = true;
+                        rewire = true;
+                        events.push(Event { part: id, what: "module_burnt" });
+                    }
+                    // Without a heatsink it gets 65 degrees warmer for each watt, in half a minute.
+                    let watts = if p.mem.broken { 0.0 } else if r.linear { (v - across(out, gout)).max(0.0) * p.amps } else { p.amps * r.volts * 0.13 };
+                    p.mem.heat += (watts * if r.linear { 65.0 } else { 20.0 } - p.mem.heat) * STEP / 10.0;
+                    let hot = p.mem.heat + env.temperature > if p.mem.warned { 120.0 } else { 150.0 };
+                    if hot && !p.mem.warned && !p.mem.hinted {
+                        p.mem.hinted = true;
+                        events.push(Event { part: id, what: "regulator_hot" });
+                    }
+                    p.mem.warned = hot;
+                }
                 kind if module(kind).is_some() => {
                     let need = module(kind).unwrap();
                     let v = across("VCC", "GND");
@@ -1511,6 +1805,66 @@ impl Board {
                         }
                         s.alive = on;
                         s.dev.step(env, STEP);
+                    }
+                    let high = |n: &str| across(n, "GND") > v / 2.0;
+                    if let Some(s) = &p.mem.warm {
+                        let mut s = s.lock().unwrap();
+                        if on && !s.alive {
+                            s.power_on();
+                        }
+                        s.alive = on;
+                        s.step(env, STEP);
+                    }
+                    if let Some(s) = &p.mem.spi {
+                        let mut s = s.lock().unwrap();
+                        let held = kind == "tft" && !high("RES");
+                        if on && !held && !s.alive {
+                            s.dev.power_on();
+                        }
+                        s.alive = on && !held;
+                    }
+                    if let Some(s) = &p.mem.logic {
+                        let mut s = s.lock().unwrap();
+                        s.alive = on;
+                        match &mut s.chip {
+                            LogicChip::Shift(s) => {
+                                s.clear = !high("CLR");
+                                if s.clear || !on {
+                                    s.bits = 0;
+                                }
+                                if !on {
+                                    s.out = 0;
+                                }
+                            }
+                            LogicChip::Step(d) => {
+                                let motor = across("VMOT", "GND");
+                                if !p.mem.broken && motor > 36.0 {
+                                    p.mem.broken = true;
+                                    rewire = true;
+                                    events.push(Event { part: id, what: "module_burnt" });
+                                }
+                                d.enabled = on && motor > 7.8 && !high("ENABLE") && high("SLEEP") && high("RESET");
+                                p.mem.angle = d.enabled as u8 as f64;
+                                d.size = match (high("MS1"), high("MS2"), high("MS3")) {
+                                    (false, false, false) => 1.0,
+                                    (true, false, false) => 0.5,
+                                    (false, true, false) => 0.25,
+                                    (true, true, false) => 0.125,
+                                    _ => 0.0625,
+                                };
+                            }
+                        }
+                        // Lines that no chip drives, and what was missed while it was off.
+                        for (i, line) in lines(kind).iter().enumerate() {
+                            s.edge(i, pads.get(&p.nodes[*line]).copied().unwrap_or(high(line)));
+                        }
+                    }
+                    if kind == "stepper" {
+                        let coils = ["IN1", "IN2", "IN3", "IN4"].map(|n| pads.get(&p.nodes[n]).copied().unwrap_or(across(n, "GND") > 1.6));
+                        p.mem.input[2] = if on { coils.iter().filter(|c| **c).count() as f64 } else { 0.0 };
+                        if let (true, Some(f)) = (on, field(coils)) {
+                            p.mem.angle = follow(p.mem.angle, f, 0.9 * (v / 5.0).min(1.2));
+                        }
                     }
                     p.mem.alive = on;
                 }
@@ -1667,6 +2021,28 @@ impl Board {
                         l.frame = Some(p.glow.iter().map(|&a| (glow(a, 0.02) * 255.0).min(255.0) as u8).collect());
                     }
                     "pir" => l.level = (p.mem.heat > 0.0) as u8 as f64,
+                    // Turns of the shaft: 32 steps and a gear of 63.7, or 200 steps.
+                    "stepper" => l.level = p.mem.angle / 2037.9,
+                    "nema17" => l.level = p.mem.angle / 200.0,
+                    "a4988" => l.level = p.mem.angle,
+                    "hc595" => {
+                        let on = across("OE", "GND") < across("VCC", "GND") / 2.0;
+                        if let LogicChip::Shift(s) = &p.mem.logic.as_ref().unwrap().lock().unwrap().chip {
+                            l.frame = Some(vec![if on { s.out } else { 0 }]);
+                        }
+                    }
+                    "tft" => {
+                        let s = p.mem.spi.as_ref().unwrap().lock().unwrap();
+                        l.level = (across("BL", "GND") / 3.0).clamp(0.0, 1.0);
+                        l.frame = if s.alive { s.dev.frame() } else { None };
+                    }
+                    kind if regulator(kind, 5.0).is_some() => {
+                        let [vin, gin, out, gout] = regulator_pins(kind);
+                        l.volts = across(out, gout);
+                        // The heat of it, and what it gets, for the inspector.
+                        l.level = p.mem.heat;
+                        l.powered = across(vin, gin) > 1.0;
+                    }
                     "mq2" => l.level = p.mem.angle,
                     "lipo" | "batt9v" => {
                         l.level = p.mem.charge;

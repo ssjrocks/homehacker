@@ -15,6 +15,15 @@ pub struct Reply {
 pub trait PulseDevice: Send {
     /// The line changed at `t`, in the chip's nanoseconds.
     fn edge(&mut self, t: u64, level: bool) -> Option<Reply>;
+    /// The longest the chip may run, in nanoseconds, before the device has to see the line again
+    /// to answer in time.
+    fn hurry(&self, _now: u64) -> u64 {
+        u64::MAX
+    }
+    /// How often to look at the line, in nanoseconds, to miss none of its pulses.
+    fn look(&self) -> u64 {
+        4000
+    }
     fn step(&mut self, _env: &Env, _dt: f64) {}
     fn power_on(&mut self) {}
     /// Red, green and blue of each LED.
@@ -122,6 +131,11 @@ impl PulseDevice for Dht22 {
         }
         widths.push(50_000);
         Some(Reply { after: 30_000, first: false, widths })
+    }
+
+    fn hurry(&self, now: u64) -> u64 {
+        // It answers right after the chip lets go of the line.
+        if self.fall.is_some_and(|t| now < t + 25_000_000) { 15_000 } else { u64::MAX }
     }
 
     fn step(&mut self, env: &Env, _dt: f64) {

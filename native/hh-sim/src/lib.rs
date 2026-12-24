@@ -6,6 +6,7 @@ pub mod board;
 pub mod circuit;
 pub mod devices;
 pub mod esp;
+pub mod fat;
 pub mod mcu;
 pub mod pb;
 pub mod rocket;

@@ -120,7 +120,7 @@ fn nano_on_a_board() {
         ],
     });
     b.set_usb(1, true);
-    run(&mut b, 20);
+    run(&mut b, 50);
     assert!(look(&b, 1).powered);
     b.flash(1, &root().join("build/proof/avr"), "avr_proof", &boot_app0()).unwrap();
     b.set_input(5, 0.25);
@@ -152,7 +152,7 @@ fn lipo_runs_a_supermini_but_browns_out_a_devkit() {
             wires: vec![wire("+2", "a1"), wire("-2", "a2")],
         });
         b.set_usb(1, true);
-        run(&mut b, 20);
+        run(&mut b, 50);
         b.flash(1, &root().join("build/proof").join(dir), "esp_proof", &boot_app0()).unwrap();
         run(&mut b, 1200);
         let out = String::from_utf8_lossy(&b.serial_take(1)).into_owned();
@@ -189,7 +189,7 @@ fn a_gps_with_one_data_wire_is_heard() {
                     wires: vec![wire(power, "b20"), wire("a2", "b23"), wire(rx, "b22")],
                 });
                 b.set_usb(1, true);
-                run(&mut b, 20);
+                run(&mut b, 50);
                 b.flash(1, &root().join("build/proof").join(dir), "esp_proof", &boot_app0()).unwrap();
                 run(&mut b, 2600);
                 let out = String::from_utf8_lossy(&b.serial_take(1)).into_owned();

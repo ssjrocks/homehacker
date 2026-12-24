@@ -4,18 +4,24 @@ mod bmp280;
 mod climate;
 mod gps;
 mod lcd;
+mod logic;
 mod meters;
 mod mpu6050;
+mod onewire;
 mod pulse;
+mod spi;
 mod ssd1306;
 
 pub use bmp280::Bmp280;
 pub use climate::{Bh1750, Mlx90614, Sht31};
 pub use gps::Gps;
 pub use lcd::Lcd1602;
+pub use logic::{Logic, LogicChip, LogicSlot, Shift, ShiftBus, StepDriver, field, follow, lines};
 pub use meters::{Ads1115, Ds3231, Hmc5883, Ina219};
 pub use mpu6050::Mpu6050;
+pub use onewire::{Ds18b20, OneWire, Thermometer};
 pub use pulse::{Dht22, HcSr04, PulseDevice, PulsePart, PulseSlot, Reply, Ws2812, pulse_slot};
+pub use spi::{SdCard, SpiDevice, SpiPart, SpiSlot, Tft, spi_slot};
 pub use ssd1306::Ssd1306;
 
 use std::sync::{Arc, Mutex};
