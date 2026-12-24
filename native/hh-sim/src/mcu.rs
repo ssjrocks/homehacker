@@ -42,6 +42,8 @@ pub struct I2cLink {
 pub struct UartLink {
     pub to_chip: u8,
     pub from_chip: Option<u8>,
+    /// Pins with nothing attached, bit N = GPIO N.
+    pub free: u64,
 }
 
 /// One thing to write into flash: offset and bytes.

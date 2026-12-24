@@ -494,8 +494,10 @@ impl Board {
                     Some(I2cLink { addr, scl: at(*scl)?, sda: at(*sda)?, slot: s.clone() })
                 })
                 .collect();
+            let led = chip_board(&p.def.kind).map(|b| b.led_gpio);
+            let free = p.pins.iter().filter(|x| x.alone && Some(x.gpio) != led).fold(0, |m, x| m | 1u64 << x.gpio);
             let uart = uarts.iter().find_map(|(tx, rx)| {
-                Some(UartLink { to_chip: at(*tx)?, from_chip: rx.and_then(at) })
+                Some(UartLink { to_chip: at(*tx)?, from_chip: rx.and_then(at), free })
             });
             let mut pins: Vec<u8> = p.pins.iter().map(|x| x.gpio).collect();
             pins.sort();

@@ -65,12 +65,17 @@ pub struct EspChip {
     now: u64,
     step_start: u64,
     next_regs: u64,
+    told_port_2: bool,
     powered: bool,
     dead: bool,
     pins: [PinState; 40],
     wired: Vec<u8>,
     i2c: Vec<I2cLink>,
-    uart: Option<UartLink>,
+    /// A serial device's pads: the one it talks on, and the one it listens on.
+    uart: Option<(u8, u8)>,
+    uart_link: Option<UartLink>,
+    /// Unattached pads the sketch uses for something of its own, bit N = GPIO N.
+    uart_busy: u64,
 }
 
 unsafe extern "C" {
@@ -104,10 +109,6 @@ impl Model {
         }
     }
 
-    fn pins(self) -> u8 {
-        if self == Model::Esp32 { 40 } else { 22 }
-    }
-
     fn has_adc(self, gpio: u8) -> bool {
         match self {
             Model::Esp32 => matches!(gpio, 0 | 2 | 4 | 12..=15 | 25..=27 | 32..=39),
@@ -130,6 +131,12 @@ const ESP32_MUX: [u8; 40] = [
     0x4C, 0x50, 0x70, 0x74, 0x78, 0x7C, 0x80, 0x8C, 0x90, 0x24, 0x28, 0x2C, 0, 0, 0, 0, 0x1C, 0x20,
     0x14, 0x18, 0x04, 0x08, 0x0C, 0x10,
 ];
+
+/// The ESP32's receive signal of serial port 2. The emulator (1.6.0) never hands that port bytes
+/// from a part, whichever pads it is on.
+const ESP32_PORT_2: u32 = 198;
+const PORT_2_NOTE: &[u8] =
+    b"\r\n[simulator] Serial2 can't hear parts on this board yet. Use Serial1 with the same pins.\r\n";
 
 /// Where the ESP32 keeps the pulls of its RTC pads: GPIO, offset from 0x3FF48484, pull-up bit
 /// (pull-down is the next one).
@@ -208,12 +215,15 @@ impl EspChip {
             now: 0,
             step_start: 0,
             next_regs: 0,
+            told_port_2: false,
             powered: false,
             dead: false,
             pins: [PinState::default(); 40],
             wired: Vec::new(),
             i2c: Vec::new(),
             uart: None,
+            uart_link: None,
+            uart_busy: 0,
             model,
             cfg,
         };
@@ -283,17 +293,9 @@ impl EspChip {
                 reg = reg.msg(3, Out::new().msg(5, Out::new().int(1, p as u64)));
             }
         }
-        if let Some(u) = self.uart {
-            // The claim needs a pad for each direction; an unwired one is given a spare pad.
-            let spare = || {
-                (0..self.model.pins())
-                    .rev()
-                    .find(|&p| p != u.to_chip && !self.wired.contains(&p) && !self.model.reserved(p))
-            };
-            if let Some(tx) = u.from_chip.or_else(spare) {
-                let c = Out::new().int(1, tx as u64).int(2, u.to_chip as u64);
-                reg = reg.msg(3, Out::new().msg(4, c));
-            }
+        if let Some((to_chip, tx)) = self.uart {
+            let c = Out::new().int(1, tx as u64).int(2, to_chip as u64);
+            reg = reg.msg(3, Out::new().msg(4, c));
         }
         self.send(Out::new().msg(4, reg));
         while let Some(m) = self.recv() {
@@ -380,6 +382,8 @@ impl EspChip {
         self.now = 0;
         self.step_start = 0;
         self.next_regs = 30_000_000;
+        self.told_port_2 = false;
+        self.uart_busy = 0;
         for p in &mut self.pins {
             let kept = (p.driven, p.millivolts);
             *p = PinState { level: true, driven: kept.0, millivolts: kept.1, ..Default::default() };
@@ -467,11 +471,99 @@ impl EspChip {
             Model::Esp32C3 => self.c3_modes(),
             Model::Esp32 => self.esp32_modes(),
         };
+        self.route_uart();
         self.gdb_send(b"c");
         if let Some(modes) = modes {
             for (p, m) in self.pins.iter_mut().zip(modes) {
                 p.mode = m;
             }
+        }
+    }
+
+    fn write_word(&mut self, addr: u32, v: u32) {
+        let hex: String = v.to_le_bytes().iter().map(|b| format!("{b:02x}")).collect();
+        self.gdb_send(format!("M{addr:x},4:{hex}").as_bytes());
+        self.gdb_reply();
+    }
+
+    /// Claims are fixed at registration, so new wiring needs a new connection.
+    fn reconnect(&mut self) {
+        let renew = || -> std::io::Result<TcpStream> { connect(self.bus_port) };
+        match renew() {
+            Ok(s) => {
+                self.bus = s;
+                self.buf.clear();
+                for p in &mut self.pins {
+                    p.driven = None;
+                    p.millivolts = None;
+                    p.pwm = (0, 0);
+                }
+                self.dead |= self.register().is_err();
+                self.next_regs = self.now;
+            }
+            Err(_) => self.dead = true,
+        }
+    }
+
+    /// The pads of a serial device. The emulator wants one for each direction, so a device that
+    /// only talks is given a pad nothing is attached to.
+    fn uart_pads(&self, u: UartLink) -> Option<(u8, u8)> {
+        let ok = |p: u8| {
+            let console = self.model == Model::Esp32 && matches!(p, 1 | 3);
+            p != u.to_chip && (u.free & !self.uart_busy) >> p & 1 == 1 && !console && !self.model.reserved(p)
+        };
+        let kept = self.uart.map(|(_, tx)| tx).filter(|&p| ok(p)); // no new connection without need
+        let top = if self.model == Model::Esp32 { 24 } else { 11 };
+        let tx = u.from_chip.or(kept).or_else(|| (0..top).rev().find(|&p| ok(p)))?;
+        Some((u.to_chip, tx))
+    }
+
+    /// The emulator connects a serial device only to a port that has both of its pads routed, but
+    /// a sketch that just listens routes one. A wire wouldn't care, so when the firmware listens
+    /// on the device's pad, send that port's output to the other pad named in the claim.
+    fn route_uart(&mut self) {
+        let Some((to_chip, spare)) = self.uart else { return };
+        // Input selectors, the bit that says "through the matrix", output selectors, IO_MUX, and
+        // for each port its signal number and the pad it has without the matrix.
+        let (ins, via, outs, mux, gpio, ports): (u32, u32, u32, u32, u32, &[(u32, u8)]) = match self.model {
+            Model::Esp32C3 => (0x6000_4154, 6, 0x6000_4554, 0x6000_9004 + 4 * spare as u32, 1, &[(6, 20), (9, 255)]),
+            Model::Esp32 => {
+                let mux = 0x3FF4_9000 + ESP32_MUX[spare as usize] as u32;
+                (0x3FF4_4130, 7, 0x3FF4_4530, mux, 2, &[(17, 255), (ESP32_PORT_2, 16)])
+            }
+        };
+        for &(signal, own) in ports {
+            let Some(sel) = self.read_words(ins + 4 * signal, 1) else { return };
+            let pad = if sel[0] >> via & 1 == 1 { (sel[0] & 0x3F) as u8 } else { own };
+            if pad != to_chip {
+                continue;
+            }
+            if self.model == Model::Esp32 && signal == ESP32_PORT_2 {
+                // Pin 16 is the port's own pad only while its IO_MUX function says U2RXD (4).
+                let own_mux = 0x3FF4_9000 + ESP32_MUX[own as usize] as u32;
+                let on = sel[0] >> via & 1 == 1
+                    || self.read_words(own_mux, 1).is_some_and(|m| m[0] >> 12 & 7 == 4);
+                if on && !self.told_port_2 {
+                    self.told_port_2 = true;
+                    self.serial.lock().unwrap().extend_from_slice(PORT_2_NOTE);
+                }
+                continue;
+            }
+            let at = outs + 4 * spare as u32;
+            let Some(now) = self.read_words(at, 1).map(|v| v[0] & 0x1FF) else { return };
+            let plain = if self.model == Model::Esp32 { 0x100 } else { 0x80 };
+            if now == signal {
+                return;
+            }
+            if now != plain || self.pins[spare as usize].mode == PinMode::Output {
+                self.uart_busy |= 1 << spare; // the sketch uses it; run() moves to another
+                return;
+            }
+            self.write_word(at, signal);
+            if let Some(m) = self.read_words(mux, 1) {
+                self.write_word(mux, m[0] & !(7 << 12) | gpio << 12);
+            }
+            return;
         }
     }
 
@@ -558,6 +650,11 @@ impl Mcu for EspChip {
         }
         if self.now >= self.next_regs {
             self.read_registers();
+            let pads = self.uart_link.and_then(|u| self.uart_pads(u));
+            if pads.is_some() && pads != self.uart {
+                self.uart = pads;
+                self.reconnect();
+            }
             self.next_regs = self.now + REG_PERIOD_NS;
         }
         self.step_start = self.now;
@@ -650,6 +747,8 @@ impl Mcu for EspChip {
             k.sort();
             k
         };
+        self.uart_link = uart;
+        let uart = uart.and_then(|u| self.uart_pads(u));
         let same = pins == self.wired && key(&i2c) == key(&self.i2c) && uart == self.uart;
         // Two devices at one address can't both be claimed; the first one answers.
         let mut seen = BTreeMap::new();
@@ -662,22 +761,7 @@ impl Mcu for EspChip {
         }
         self.wired = pins;
         self.uart = uart;
-        // Claims are fixed at registration, so new wiring needs a new connection.
-        let renew = || -> std::io::Result<TcpStream> { connect(self.bus_port) };
-        match renew() {
-            Ok(s) => {
-                self.bus = s;
-                self.buf.clear();
-                for p in &mut self.pins {
-                    p.driven = None;
-                    p.millivolts = None;
-                    p.pwm = (0, 0);
-                }
-                self.dead |= self.register().is_err();
-                self.next_regs = self.now;
-            }
-            Err(_) => self.dead = true,
-        }
+        self.reconnect();
     }
 
     fn flash(&mut self, parts: &[FlashPart]) -> Result<(), String> {

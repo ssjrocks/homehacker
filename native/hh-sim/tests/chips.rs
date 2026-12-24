@@ -50,7 +50,8 @@ fn nano_runs_a_sketch() {
     assert!((pwm.duty - 0.25).abs() < 0.03, "{pwm:?}");
 }
 
-fn esp(model: Model, dir: &str, adc: u8, btn: u8, pwm: u8, sda: u8, scl: u8) {
+#[allow(clippy::too_many_arguments)]
+fn esp(model: Model, dir: &str, adc: u8, btn: u8, pwm: u8, sda: u8, scl: u8, gps: u8) {
     let r = root();
     let flash = r.join(format!("build/test-flash-{dir}.bin"));
     let _ = std::fs::remove_file(&flash);
@@ -69,7 +70,8 @@ fn esp(model: Model, dir: &str, adc: u8, btn: u8, pwm: u8, sda: u8, scl: u8) {
     let baro = slot(Bmp280::new(1));
     baro.lock().unwrap().alive = true;
     let link = I2cLink { addr: 0x76, scl, sda, slot: baro };
-    c.wire(&[2, adc, btn, pwm, sda, scl], vec![link.clone()], None);
+    let uart = Some(UartLink { to_chip: gps, from_chip: None, free: 1 << 5 | 1 << 19 });
+    c.wire(&[2, adc, btn, pwm, sda, scl, gps], vec![link.clone()], uart);
     c.flash(&parts).unwrap();
     c.set_power(true);
     let t = std::time::Instant::now();
@@ -78,6 +80,9 @@ fn esp(model: Model, dir: &str, adc: u8, btn: u8, pwm: u8, sda: u8, scl: u8) {
             c.run(1_000_000);
             c.set_volts(adc, 1.65);
             c.set_volts(btn, if i % 1200 < 600 { 3.3 } else { 0.0 });
+            if i % 1000 == 999 {
+                c.uart_feed(b"$GPGGA,hello\r\n");
+            }
         }
         text(c)
     };
@@ -86,6 +91,7 @@ fn esp(model: Model, dir: &str, adc: u8, btn: u8, pwm: u8, sda: u8, scl: u8) {
     assert!(out.contains("id=0x58"), "the barometer answered");
     assert!(out.contains("btn=1") && out.contains("btn=0"));
     assert!(out.contains("wifi ip="));
+    assert!(out.contains("heard $GPGGA,hello"), "a port with only a receive pin hears its device");
     let mv: i32 = out.split("adc=").last().unwrap().split(' ').next().unwrap().parse().unwrap();
     assert!((mv - 1650).abs() < 40, "ADC read {mv} mV");
     assert_eq!(c.pin(2).mode, PinMode::Output);
@@ -112,7 +118,7 @@ fn esp(model: Model, dir: &str, adc: u8, btn: u8, pwm: u8, sda: u8, scl: u8) {
     c.set_power(false);
     drop(c);
     let mut c = EspChip::new(model, cfg).unwrap();
-    c.wire(&[2, adc, btn, pwm, sda, scl], vec![link], None);
+    c.wire(&[2, adc, btn, pwm, sda, scl, gps], vec![link], uart);
     c.flash(&parts).unwrap();
     c.set_power(true);
     let out = run(&mut c, 800);
@@ -122,10 +128,10 @@ fn esp(model: Model, dir: &str, adc: u8, btn: u8, pwm: u8, sda: u8, scl: u8) {
 
 #[test]
 fn esp32c3_runs_a_sketch() {
-    esp(Model::Esp32C3, "c3", 0, 3, 4, 8, 9);
+    esp(Model::Esp32C3, "c3", 0, 3, 4, 8, 9, 10);
 }
 
 #[test]
 fn esp32_runs_a_sketch() {
-    esp(Model::Esp32, "esp32", 34, 4, 18, 21, 22);
+    esp(Model::Esp32, "esp32", 34, 4, 18, 21, 22, 16);
 }

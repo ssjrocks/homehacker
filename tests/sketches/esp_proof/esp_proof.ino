@@ -5,9 +5,11 @@
 #include <LittleFS.h>
 
 #if CONFIG_IDF_TARGET_ESP32C3
-const int LED = 2, POT = 0, BTN = 3, PWM = 4, SDA_PIN = 8, SCL_PIN = 9;
+const int LED = 2, POT = 0, BTN = 3, PWM = 4, SDA_PIN = 8, SCL_PIN = 9, GPS = 10;
+#define GpsSerial Serial1
 #else
-const int LED = 2, POT = 34, BTN = 4, PWM = 18, SDA_PIN = 21, SCL_PIN = 22;
+const int LED = 2, POT = 34, BTN = 4, PWM = 18, SDA_PIN = 21, SCL_PIN = 22, GPS = 16;
+#define GpsSerial Serial1
 #endif
 
 WebServer server(80);
@@ -15,6 +17,7 @@ bool served = false;
 
 void setup() {
   Serial.begin(115200);
+  GpsSerial.begin(9600, SERIAL_8N1, GPS);  // listens only: no transmit pin
   pinMode(LED, OUTPUT);
   pinMode(BTN, INPUT_PULLUP);
   ledcAttach(PWM, 50, 14);
@@ -43,6 +46,7 @@ void loop() {
     server.begin();
   }
   if (up) server.handleClient();
+  if (GpsSerial.available()) Serial.println("heard " + GpsSerial.readStringUntil('\n'));
   if (millis() - last >= 500) {
     last += 500;
     digitalWrite(LED, !digitalRead(LED));

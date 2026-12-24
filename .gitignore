@@ -7,3 +7,4 @@
 /game/bin/*.dll
 /game/android/
 __pycache__/
+/tests/sketches/*/build/

@@ -166,3 +166,34 @@ fn lipo_runs_a_supermini_but_browns_out_a_devkit() {
         assert_eq!(look(&b, 1).powered, runs);
     }
 }
+
+#[test]
+fn a_gps_with_one_data_wire_is_heard() {
+    // Every pin of the chip board is in a hole, as in the game: only what is wired counts as used.
+    let c3 = [("5V", "c1"), ("GND", "c2"), ("3V3", "c3"), ("4", "c4"), ("3", "c5"), ("2", "c6"), ("1", "c7"),
+        ("0", "c8"), ("5", "h1"), ("6", "h2"), ("7", "h3"), ("8", "h4"), ("9", "h5"), ("10", "h6"), ("20", "h7"), ("21", "h8")];
+    let esp32 = [("3V3", "h1"), ("GND2", "h2"), ("15", "h3"), ("2", "h4"), ("4", "h5"), ("RX2", "h6"), ("TX2", "h7"),
+        ("5", "h8"), ("18", "h9"), ("19", "h10"), ("21", "h11"), ("RX0", "h12"), ("TX0", "h13"), ("22", "h14"), ("23", "h15"), ("GND", "c2")];
+    std::thread::scope(|s| {
+        for (kind, dir, pins, rx, power) in
+            [("esp32c3", "c3", &c3, "i6", "a3"), ("esp32", "esp32", &esp32, "i6", "i1")]
+        {
+            s.spawn(move || {
+                let mut b = board(&format!("gps-{kind}"));
+                b.rewire(BoardDef {
+                    parts: vec![
+                        part(1, kind, 0.0, pins),
+                        part(2, "gps", 0.0, &[("VCC", "a20"), ("RX", "a21"), ("TX", "a22"), ("GND", "a23")]),
+                    ],
+                    wires: vec![wire(power, "b20"), wire("a2", "b23"), wire(rx, "b22")],
+                });
+                b.set_usb(1, true);
+                run(&mut b, 20);
+                b.flash(1, &root().join("build/proof").join(dir), "esp_proof", &boot_app0()).unwrap();
+                run(&mut b, 2600);
+                let out = String::from_utf8_lossy(&b.serial_take(1)).into_owned();
+                assert!(out.contains("heard $GPRMC"), "{kind}: {out}");
+            });
+        }
+    });
+}
