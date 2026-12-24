@@ -8,6 +8,11 @@ func steps() -> void:
 	var r: RocketNode = main.rocket
 	var p: Player = main.player
 	var home := World.PAD_AT + Vector3(0, 0.15, 0)
+	check(main._cross.is_visible_in_tree() and main._cross.global_position.distance_to(main.get_viewport().get_visible_rect().size / 2) < 0.6, "a crosshair in the middle of the screen: %s" % main._cross.global_position)
+	main._toggle_chase()
+	await frames(3)
+	check(not main._cross.visible, "no crosshair in the view that follows the rocket")
+	main._toggle_chase()
 	# With a board in the nose, from several places, looking at different heights of the pad.
 	var b: ProtoBoard = main.boards[0]
 	Builds.lay(b, "Blink on a battery")
@@ -105,6 +110,7 @@ func steps() -> void:
 	await wait(1.0)
 	main.open_bench(b)
 	await wait(1.0)
+	check(not main._cross.visible, "no crosshair at the bench")
 	await shot("hands_3_battery")
 	b.remove(minus)
 	b.parts = b.parts.filter(func(x): return x.kind != "lipo")

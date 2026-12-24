@@ -18,7 +18,7 @@ var _menu: Control
 var _hud: Control
 var _prompt: Label
 var _toast: Label
-var _cross: ColorRect
+var _cross: Control
 var _flight: Label
 var _gauge: Label3D
 var _chase := Camera3D.new()
@@ -327,9 +327,9 @@ func _build_hud() -> void:
 	_hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hud.theme = Ui.theme()
 	layer.add_child(_hud)
-	_cross = ColorRect.new()
-	_cross.color = Color(1, 1, 1, 0.7)
-	_cross.size = Vector2(4, 4)
+	_cross = Control.new()
+	_cross.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_cross.draw.connect(_draw_cross)
 	_hud.add_child(_cross)
 	_cross.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	var low := VBoxContainer.new()
@@ -365,6 +365,18 @@ func _build_hud() -> void:
 	_toast = _line(Control.PRESET_CENTER_TOP, 60, 18, wide)
 	_toast.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_flight = _line(Control.PRESET_BOTTOM_LEFT, 24, 16)
+
+
+## A small white cross with a dark edge, to show on bright and dark things alike. It has no size of
+## its own: it draws around the point it is anchored to.
+func _draw_cross() -> void:
+	for edge in [1.0, 0.0]:
+		var color := Color(0, 0, 0, 0.45) if edge else Color(1, 1, 1, 0.9)
+		var arm: float = 5.0 + edge
+		var half: float = 1.0 + edge
+		_cross.draw_rect(Rect2(-arm, -half, arm * 2, half * 2), color)
+		_cross.draw_rect(Rect2(-half, -arm, half * 2, arm - half), color)
+		_cross.draw_rect(Rect2(-half, half, half * 2, arm - half), color)
 
 
 func _line(preset: Control.LayoutPreset, margin: int, size: int, parent: Control = null) -> Label:
@@ -470,6 +482,7 @@ func _show_prompt() -> void:
 		elif t is Usable:
 			text = "%s:   F  %s" % [name_, t.use_hint()]
 	_prompt.visible = text != "" and not _chase.current
+	_cross.visible = not _chase.current
 	if _prompt.text != text:
 		_prompt.text = text
 
