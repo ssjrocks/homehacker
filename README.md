@@ -87,7 +87,7 @@ godot --path game
 
 Tests: `tools/build_test_sketches.sh`, then `cargo test` in `native/`. `tools/test_game.sh` plays the game by script:
 it wires a board with the mouse, types a sketch, flies the rocket and compares the recorded flight with the real one.
-`tools/release.sh` packs a release and runs the self-check on the packed copy.
+`tools/release.sh` packs a release and runs the self-check on the packed copy; `tools/publish.sh` publishes and installs it.
 
 ## Licence
 

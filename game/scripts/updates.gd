@@ -105,7 +105,8 @@ func _install(pack: String, sums: String) -> void:
 		return
 	# Unpack next to the game, then swap file by file; a running program's file can be replaced
 	# by renaming over it.
-	var home := OS.get_executable_path().get_base_dir()
+	var exe := OS.get_executable_path()  # asked now: once replaced, Linux calls it "... (deleted)"
+	var home := exe.get_base_dir()
 	var fresh := home.path_join(".update")
 	DirAccess.make_dir_recursive_absolute(fresh)
 	var out := []
@@ -118,5 +119,5 @@ func _install(pack: String, sums: String) -> void:
 			main.toast("Couldn't replace %s. Download the new version by hand." % f)
 			return
 	DirAccess.remove_absolute(fresh)
-	OS.set_restart_on_exit(true, OS.get_cmdline_args())
-	main.quit()
+	main.quit()  # saves first
+	OS.create_process(exe, OS.get_cmdline_args())
