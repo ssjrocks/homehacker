@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Plays the game by script, each test in a garage of its own: tools/test_game.sh [bench] [flight] [extras] [hands] [look]
-# bench, extras, hands and look draw off-screen (no window, needs the GPU); flight runs without graphics.
+# Plays the game by script, each test in a garage of its own: tools/test_game.sh [bench] [flight] [extras] [hands] [ears] [look]
+# bench, extras, hands and look draw off-screen (no window, needs the GPU); flight and ears run without graphics.
 # Set HH_DRAW=1 to draw flight as well and save its pictures in build/shots.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 export PATH="$HOME/.local/bin:$PATH"
-tests=("$@"); [[ ${#tests[@]} == 0 ]] && tests=(bench flight extras hands)
+tests=("$@"); [[ ${#tests[@]} == 0 ]] && tests=(bench flight extras hands ears)
 mkdir -p build/shots build/logs
 run() {
   local home="$PWD/build/homes/$1" log="build/logs/$1.log"
@@ -13,7 +13,7 @@ run() {
   rm -rf "$home/godot/app_userdata/Homehacker/"{sketches,chips,downloads}  # compiled files stay, for speed
   mkdir -p "$home"
   local set=(env XDG_DATA_HOME="$home" HH_EMU_LOG="$PWD/build/logs/$1-emulator.log")
-  if [[ $1 == flight && -z ${HH_DRAW:-} ]]; then
+  if [[ $1 == ears || ( $1 == flight && -z ${HH_DRAW:-} ) ]]; then
     "${set[@]}" godot --headless --max-fps 60 --path game -s "tests/$1.gd" > "$log" 2>&1
   else
     tools/offscreen.sh -- "${set[@]}" godot --audio-driver Dummy --max-fps 30 --path game -s "tests/$1.gd" > "$log" 2>&1

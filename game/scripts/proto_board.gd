@@ -480,8 +480,14 @@ func _buzz(id: int, at: Node3D, hz: float) -> void:
 		g.mix_rate = 22050.0
 		g.buffer_length = 0.08
 		p.stream = g
+		# Shrill and small: no louder than this up close, yet heard across the field, and clearly
+		# more in one ear than the other, so a lost rocket can be found by its beeping.
 		p.volume_db = -14.0
-		p.max_distance = 12.0
+		p.max_db = -4.0
+		p.unit_size = 12.0
+		p.max_distance = 200.0
+		p.attenuation_filter_db = 0.0
+		p.panning_strength = 1.5
 		at.add_child(p)
 		p.play()
 		_tones[id] = {"player": p, "phase": 0.0}

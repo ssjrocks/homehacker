@@ -69,7 +69,7 @@ static var INFO := {
 		"pins": [["1", 0, 0], ["W", 1, 0], ["3", 2, 0]],
 	},
 	"buzzer": {
-		"name": "Piezo buzzer", "size": Vector2(4, 1), "mass": 0.002, "about": "Plays whatever tone() sends it.",
+		"name": "Piezo buzzer", "size": Vector2(4, 1), "mass": 0.002, "about": "Plays whatever tone() sends it. You can hear it across the field, so it can lead you to a lost rocket.",
 		"pins": [["+", 0, 0], ["-", 3, 0]],
 	},
 	"servo": {
