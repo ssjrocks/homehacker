@@ -27,7 +27,7 @@ const CABLE_REACH := 1.8
 ## What the player's hand can do to a sensor, by holding the mouse on it.
 const HANDS := {
 	"ldr": "cover it with your hand", "bh1750": "cover it with your hand",
-	"thermistor": "warm it with a finger", "tmp36": "warm it with a finger", "dht22": "breathe on it", "sht31": "breathe on it", "bmp280": "warm it with a finger",
+	"thermistor": "warm it with a finger", "tmp36": "warm it with a finger", "ds18b20": "warm it with a finger", "dht22": "breathe on it", "sht31": "breathe on it", "bmp280": "warm it with a finger",
 	"hcsr04": "put your hand in front of it", "mlx90614": "put your hand in front of it",
 	"pir": "wave at it", "mq2": "blow smoke at it",
 }
@@ -56,7 +56,8 @@ var _beside := {}  ## the ground that each thing beside the board covers, by id
 var _models := {}
 var _bits := {}  ## part id to {name: node}, so moving bits aren't searched for every frame
 var _axes := {}  ## part id to {axis: value}, for joysticks and knobs
-var _was := {}  ## relays, to hear them click
+var _was := {}  ## relays, to hear them click, and where stepper motors stood
+var _hum := {}  ## how fast those turn, in steps a second
 var _tones := {}
 var _track_pos := Vector3.ZERO
 var _track_rot := Quaternion()
@@ -167,6 +168,8 @@ func add_part(d: Dictionary) -> int:
 		d.merge({"input": 0.0, "volts": 5.0, "amps": 0.5})
 	elif d.kind == "pot":
 		d.merge({"input": 0.5})
+	elif d.kind == "buck":
+		d.merge({"input": 5.0})  # volts
 	elif d.kind == "switch":
 		d.merge({"input": 0.0})
 	parts.append(d)
@@ -480,7 +483,7 @@ func env() -> PackedFloat64Array:
 	var ahead := _ahead()
 	match hand:
 		"ldr", "bh1750": light *= 0.015
-		"thermistor", "tmp36", "bmp280": warm = 31.0
+		"thermistor", "tmp36", "bmp280", "ds18b20": warm = 31.0
 		"dht22", "sht31":
 			warm += 6.0
 			damp = 88.0
@@ -625,6 +628,16 @@ func _show_looks(delta: float) -> void:
 				_show_screen(_bit(id, "screen"), frame)
 			"lcd1602":
 				_show_lcd(_bit(id, "screen"), frame)
+			"tft":
+				_show_tft(_bit(id, "screen"), frame, l.level)
+				_glow(id, "power", 2.0 if l.powered else 0.0)
+			"stepper", "nema17":
+				_bit(id, "rotor").rotation.y = fposmod(-l.level, 1.0) * TAU
+				# It sings at the speed of its steps.
+				var steps := absf(l.level - _was.get(id, l.level)) * (2038.0 if d.kind == "stepper" else 200.0) / maxf(delta, 0.001)
+				_was[id] = l.level
+				_hum[id] = lerpf(_hum.get(id, 0.0), steps, 0.2)
+				_buzz(id, m, _hum[id] if _hum[id] > 25.0 else 0.0, -32.0)
 			"servo":
 				_bit(id, "horn").rotation_degrees.y = l.level - 90.0
 			"motor":
@@ -675,6 +688,28 @@ func _show_lcd(quad: MeshInstance3D, frame: PackedByteArray) -> void:
 	var lit := frame.size() == W * H * 3
 	m.albedo_texture = ImageTexture.create_from_image(Image.create_from_data(W, H, false, Image.FORMAT_RGB8, frame)) if lit else null
 	m.albedo_color = Color.WHITE if lit else Color(0.03, 0.05, 0.14)
+
+
+## The colour display, as bright as the light behind it.
+func _show_tft(quad: MeshInstance3D, frame: PackedByteArray, light: float) -> void:
+	const W := 128
+	const H := 160
+	var m: StandardMaterial3D = quad.material_override
+	var on := frame.size() == W * H * 3
+	m.albedo_color = Color.WHITE * maxf(light, 0.04) if on else Color(0.02, 0.02, 0.025)
+	m.albedo_color.a = 1.0
+	var h := hash(frame) if on else 0
+	if quad.get_meta("hash", 0) == h:
+		return
+	quad.set_meta("hash", h)
+	if not on:
+		m.albedo_texture = null
+		return
+	var img := Image.create_from_data(W, H, false, Image.FORMAT_RGB8, frame)
+	if m.albedo_texture is ImageTexture:
+		m.albedo_texture.update(img)
+	else:
+		m.albedo_texture = ImageTexture.create_from_image(img)
 
 
 func _show_screen(quad: MeshInstance3D, frame: PackedByteArray) -> void:
@@ -766,7 +801,7 @@ func _redraw() -> void:
 		var m := Parts.build(d)
 		add_child(m)
 		m.position = hole_pos(d.c, d.y)
-		if Parts.INFO[d.kind].get("far", false):
+		if BESIDE.has(d.kind):
 			_draw_battery(m, d)
 		match d.kind:
 			"servo": _draw_servo(m, d)
@@ -799,7 +834,7 @@ func _draw_joints(m: Node3D, holes: Array, origin: Vector2i, rot: int) -> void:
 		MeshKit.cyl(m, 0.00095, 0.0009, MeshKit.mat(Color(0.82, 0.83, 0.85), 0.18, 0.95), Vector3(off.x * P, 0.0004, off.y * P), Vector3.ZERO, 0.0004, 10)
 
 
-const BESIDE := {"lipo": Vector3(35, 6, 22), "batt9v": Vector3(48, 17, 26), "psu": Vector3(96, 42, 74), "motor": Vector3(21, 6, 21)}  # mm
+const BESIDE := {"lipo": Vector3(35, 6, 22), "batt9v": Vector3(48, 17, 26), "psu": Vector3(96, 42, 74), "motor": Vector3(21, 6, 21), "stepper": Vector3(66, 8, 36), "nema17": Vector3(43, 40, 43)}  # mm
 
 
 ## A battery around the point `at`.
@@ -820,20 +855,30 @@ static func battery_body(m: Node3D, kind: String, at: Vector3) -> void:
 func _draw_battery(m: Node3D, d: Dictionary) -> void:
 	# Lies beside the board with its leads running to the holes. So does a motor.
 	var body: Vector3 = BESIDE[d.kind] * MM
-	var left := -0.038
+	# Tall things stand behind the board: in front, they would be in the way of the work.
+	var behind: bool = d.kind in ["psu", "nema17"]
+	var left := -body.x / 2 if behind else -0.038
 	for r in _beside.values():
-		if r.position.y > 0.0:
+		if (r.position.y < 0.0) == behind:
 			left = maxf(left, r.end.x + 0.007)
 	var place := Rect2(left, size.z / 2 + 0.004, body.x, body.z)
-	if d.kind == "psu":
-		# Behind the board: in front, it would be in the way of the work.
+	if behind:
 		var gap := 0.075 if parts.any(func(o): return o.kind == "uno") else 0.014
-		place.position = Vector2(-body.x / 2, -size.z / 2 - gap - body.z)
+		place.position.y = -size.z / 2 - gap - body.z
 	_beside[d.id] = place
 	var at := Vector3(place.get_center().x, body.y / 2, place.get_center().y) - m.position
 	if d.kind == "motor":
 		PartModels.motor_body(m, at - Vector3(0, body.y / 2, 0))
 		_draw_leads(m, d, at + Vector3(0, 0.002, -0.01))
+		return
+	if d.kind in ["stepper", "nema17"]:
+		var foot := at - Vector3(0, body.y / 2, 0)
+		if d.kind == "nema17":
+			PartModels.nema_body(m, foot)
+			_draw_cable(m, d, foot + Vector3(0, 0.006, body.z / 2), ["blue", "red", "green", "black"])
+		else:
+			PartModels.stepper_body(m, foot)
+			_draw_cable(m, d, foot + Vector3(-0.017, 0.004, -body.z / 2), ["orange", "yellow", "green", "blue", "red", "black"])
 		return
 	battery_body(m, d.kind, at)
 	if d.kind == "psu":
@@ -861,6 +906,21 @@ func _draw_leads(m: Node3D, d: Dictionary, from: Vector3, apart := 0.002) -> voi
 		for k in 17:
 			pts.append(a.bezier_interpolate(a + Vector3(0, 0.004, out), b + Vector3(0, 0.018, 0.004), b, k / 16.0))
 		MeshKit.add(m, MeshKit.tube(pts, 0.0007, 8), MeshKit.mat(WIRE_COLORS["red" if i == 0 else "black"], 0.5))
+
+
+## One wire for each pin of a thing beside the board, from the point `from` on its edge.
+func _draw_cable(m: Node3D, d: Dictionary, from: Vector3, colors: Array) -> void:
+	var turned := Basis(Vector3.UP, -m.rotation.y)
+	var out := Vector3(0, 0.004, 0.012 if from.z + m.position.z < 0.0 else -0.012)
+	var i := 0
+	for p in Parts.INFO[d.kind].pins:
+		var a := turned * (from + Vector3((i - (colors.size() - 1) / 2.0) * 0.0014, 0, 0))
+		var b := Vector3(p[1] * P, 0.0025, 0)
+		var pts := PackedVector3Array()
+		for k in 17:
+			pts.append(a.bezier_interpolate(a + turned * out, b + Vector3(0, 0.018, 0), b, k / 16.0))
+		MeshKit.add(m, MeshKit.tube(pts, 0.0006, 6), MeshKit.mat(WIRE_COLORS[colors[i]], 0.5))
+		i += 1
 
 
 ## A servo stands at the board's end, on its own cable.

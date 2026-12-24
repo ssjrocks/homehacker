@@ -158,6 +158,19 @@ impl BoardSim {
 
 #[godot_api]
 impl BoardSim {
+    /// The files on an SD card, as one dictionary with path and size for each.
+    #[func]
+    fn card_files(card: GString) -> Array<VarDictionary> {
+        let files = hh_sim::fat::list(&PathBuf::from(card.to_string())).unwrap_or_default();
+        files.iter().map(|f| vdict! { "path" => f.path.as_str(), "size" => f.size as i64 }).collect()
+    }
+
+    /// What is in one of them. Empty when it can't be read.
+    #[func]
+    fn card_read(card: GString, path: GString) -> PackedByteArray {
+        hh_sim::fat::read(&PathBuf::from(card.to_string()), &path.to_string()).unwrap_or_default().into()
+    }
+
     #[func]
     fn open(&mut self, emulator: GString, save_dir: GString, ssid: GString, password: GString) {
         self.close();

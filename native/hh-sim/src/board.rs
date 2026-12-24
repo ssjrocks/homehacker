@@ -2029,6 +2029,8 @@ impl Board {
                         let on = across("OE", "GND") < across("VCC", "GND") / 2.0;
                         if let LogicChip::Shift(s) = &p.mem.logic.as_ref().unwrap().lock().unwrap().chip {
                             l.frame = Some(vec![if on { s.out } else { 0 }]);
+                            // What keeps it dark, for the inspector.
+                            l.level = if s.clear { -1.0 } else { on as u8 as f64 };
                         }
                     }
                     "tft" => {

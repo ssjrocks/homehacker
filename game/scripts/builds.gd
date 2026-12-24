@@ -1,9 +1,11 @@
 class_name Builds
 ## Finished boards that can be laid out in one go, to learn from or take apart.
 
+const LARGE := ["Running lights"]  ## these need the large protoboard
 const LIST := {
 	"Blink": "An LED on GPIO 4 through a resistor. Sketches: blink, web_switch.",
 	"Blink on a battery": "The same, running without the laptop from a LiPo cell: plus on 5V, minus on GND. Sketch: blink.",
+	"Blink on 9 volts": "The same on a 9 V battery: a 7805 regulator makes 5 V of it. Sketch: blink.",
 	"Button and buzzer": "A button that beeps, and a knob for the pitch. Sketch: beeper.",
 	"Night light": "A light resistor that switches an LED on in the dark. Sketch: night_light.",
 	"Parking sensor": "Beeps faster when something comes closer. Sketch: parking_sensor.",
@@ -12,6 +14,11 @@ const LIST := {
 	"Rainbow strip": "Eight color LEDs and a knob. Sketch: strip_rainbow.",
 	"Fan": "A knob that sets the speed of a motor, through a MOSFET. Sketch: fan_speed.",
 	"Code lock": "A keypad and a servo that opens the lock. Sketch: code_lock.",
+	"Color thermometer": "The temperature in big numbers on a color display, with its last two minutes as a curve. Sketch: color_thermometer.",
+	"Data logger": "Writes the temperature on an SD card, for days if you like. Sketch: data_logger.",
+	"Running lights": "Eight LEDs from three pins, through a shift register. For the large protoboard. Sketch: running_lights.",
+	"Second hand": "A small stepper motor that turns like the hand of a clock. Sketch: second_hand.",
+	"Strong motor": "A NEMA 17 on its driver and a 12 V supply, with a knob for its speed. Sketch: strong_motor.",
 	"Rocket logger": "Barometer, motion sensor and a battery. Records the flight. Sketch: rocket_logger.",
 	"Rocket logger, parachute and GPS": "The same, plus a servo that lets the parachute out at the top, and a GPS and a buzzer to find it by. Sketch: rocket_logger.",
 }
@@ -22,7 +29,7 @@ static func plan(which: String) -> Array:
 	var parts := []
 	var wires := []
 	match which:
-		"Blink", "Blink on a battery":
+		"Blink", "Blink on a battery", "Blink on 9 volts":
 			parts = [
 				{"kind": "esp32c3", "c": 0, "y": 6, "rot": 0},
 				{"kind": "resistor", "c": 3, "y": 4, "c2": 10, "y2": 4, "value": 220.0},
@@ -31,6 +38,12 @@ static func plan(which: String) -> Array:
 			wires = [[1, 4, 11, 4, "black"]]
 			if which.ends_with("battery"):
 				parts.append({"kind": "lipo", "c": 0, "y": 3, "c2": 1, "y2": 3, "value": 500.0})
+			elif which.ends_with("volts"):
+				parts.append_array([
+					{"kind": "lm7805", "c": 15, "y": 5, "rot": 0},
+					{"kind": "batt9v", "c": 15, "y": 6, "c2": 16, "y2": 6, "value": 500.0},
+				])
+				wires.append_array([[17, 4, 0, 4, "red"], [16, 4, 1, 3, "black"]])
 		"Button and buzzer":
 			parts = [
 				{"kind": "esp32c3", "c": 0, "y": 6, "rot": 0},
@@ -118,6 +131,65 @@ static func plan(which: String) -> Array:
 				[7, 4, 10, 4, "white"], [6, 4, 11, 4, "white"], [5, 4, 12, 4, "white"], [4, 4, 13, 4, "white"],
 				[0, 13, 14, 4, "purple"], [1, 13, 15, 4, "purple"], [2, 13, 16, 4, "purple"], [5, 13, 17, 4, "purple"],
 				[1, 4, 1, 1, "black"], [26, 5, 26, 1, "black"], [27, 5, 0, 4, "red"], [28, 5, 3, 4, "orange"],
+			]
+		"Color thermometer":
+			parts = [
+				{"kind": "esp32c3", "c": 0, "y": 6, "rot": 0},
+				{"kind": "ds18b20", "c": 10, "y": 3, "rot": 0},
+				{"kind": "tft", "c": 17, "y": 14, "rot": 0},
+			]
+			wires = [
+				[1, 4, 10, 4, "black"], [4, 4, 11, 4, "green"], [2, 4, 12, 4, "red"],
+				[10, 6, 17, 12, "black"], [12, 6, 18, 12, "red"], [18, 11, 24, 12, "red"],
+				[0, 13, 19, 12, "yellow"], [1, 13, 20, 12, "blue"], [2, 13, 21, 12, "white"], [5, 13, 22, 12, "orange"], [3, 4, 23, 12, "purple"],
+			]
+		"Data logger":
+			parts = [
+				{"kind": "esp32c3", "c": 0, "y": 6, "rot": 0},
+				{"kind": "sdcard", "c": 17, "y": 14, "rot": 2},
+				{"kind": "ds18b20", "c": 25, "y": 14, "rot": 2},
+			]
+			wires = [
+				[1, 5, 17, 12, "black"], [2, 5, 16, 12, "red"], [17, 11, 25, 12, "black"], [16, 11, 23, 12, "red"],
+				[3, 4, 13, 12, "yellow"], [0, 13, 15, 12, "white"], [1, 13, 14, 12, "blue"], [2, 13, 12, 12, "purple"], [5, 13, 24, 12, "green"],
+			]
+		"Running lights":
+			parts = [
+				{"kind": "esp32c3", "c": 0, "y": 6, "rot": 0},
+				{"kind": "hc595", "c": 12, "y": 7, "rot": 0},
+			]
+			wires = [
+				[1, 4, 1, 1, "black"], [2, 4, 2, 0, "red"], [12, 5, 12, 0, "red"], [18, 5, 18, 0, "red"], [15, 5, 15, 1, "black"],
+				[3, 4, 14, 4, "yellow"], [4, 4, 17, 4, "blue"], [5, 4, 16, 4, "orange"], [19, 13, 19, 17, "black"], [1, 3, 4, 17, "black"],
+			]
+			var colors := ["red", "yellow", "green", "blue", "blue", "green", "yellow", "red"]
+			for i in 8:
+				var c := 26 + i * 4
+				parts.append({"kind": "resistor", "c": c, "y": 7, "c2": c, "y2": 10, "value": 220.0})
+				parts.append({"kind": "led", "c": c, "y": 13, "c2": c + 1, "y2": 13, "color": colors[i]})
+				wires.append([13, 4, c, 4, "white"] if i == 0 else [11 + i, 12, c, 4, "white"])
+				wires.append([c + 1, 14, c + 1, 17, "black"])
+		"Second hand":
+			parts = [
+				{"kind": "esp32c3", "c": 0, "y": 6, "rot": 0},
+				{"kind": "stepper", "c": 12, "y": 14, "rot": 0},
+			]
+			wires = [
+				[0, 13, 12, 12, "orange"], [1, 13, 13, 12, "yellow"], [2, 13, 14, 12, "green"], [5, 13, 15, 12, "blue"],
+				[0, 4, 16, 12, "red"], [1, 4, 17, 12, "black"],
+			]
+		"Strong motor":
+			parts = [
+				{"kind": "esp32c3", "c": 0, "y": 6, "rot": 0},
+				{"kind": "a4988", "c": 11, "y": 6, "rot": 0},
+				{"kind": "nema17", "c": 13, "y": 3, "rot": 0},
+				{"kind": "psu", "c": 11, "y": 3, "c2": 12, "y2": 3, "volts": 12.0, "amps": 1.5},
+				{"kind": "pot", "c": 23, "y": 5, "rot": 0, "value": 10000.0},
+			]
+			wires = [
+				[1, 4, 1, 1, "black"], [2, 4, 2, 0, "red"], [12, 4, 12, 1, "black"], [17, 4, 17, 0, "red"], [18, 4, 18, 1, "black"],
+				[15, 13, 16, 13, "white"], [1, 13, 17, 13, "yellow"], [2, 13, 18, 13, "blue"],
+				[23, 4, 23, 1, "black"], [24, 4, 6, 4, "green"], [25, 4, 25, 0, "red"],
 			]
 		"Rocket logger", "Rocket logger, parachute and GPS":
 			parts = [

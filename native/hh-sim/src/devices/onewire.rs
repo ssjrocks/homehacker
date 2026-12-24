@@ -217,7 +217,9 @@ impl PulseDevice for OneWire {
         };
         let mut most = self.on_it.iter().map(soon).min().unwrap_or(u64::MAX);
         if now > self.last + 5_000_000 {
-            return u64::MAX; // it changed its mind
+            // Nothing is going on. But a reset pulse, of 480 microseconds, must never begin and end
+            // within one step: on a busy computer the answer to it would come too late.
+            return 250_000;
         }
         if let (Some(f), false) = (self.fall, self.reading) {
             // Maybe a reset pulse, which wants an answer right after it.

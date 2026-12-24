@@ -22,6 +22,8 @@ for job in $(jobs -p); do wait "$job"; done
 c arduino:avr:nano spi_avr spi_proof &
 c esp32:esp32:nologo_esp32c3_super_mini spi_c3 spi_proof &
 c esp32:esp32:esp32doit-devkit-v1 spi_esp32 spi_proof &
+c esp32:esp32:esp32s3 spi_s3 spi_proof &
+c esp32:esp32:esp32c6:CDCOnBoot=cdc spi_c6 spi_proof &
 c esp32:esp32:nologo_esp32c3_super_mini lcd_c3 lcd_proof &
 c esp32:esp32:nologo_esp32c3_super_mini pin_c3 pin_proof &
 for job in $(jobs -p); do wait "$job"; done

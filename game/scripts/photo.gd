@@ -66,6 +66,10 @@ static func model(goods: String) -> Node3D:
 		PartModels.keypad_body(n, Vector3.ZERO)
 	elif goods == "motor":
 		PartModels.motor_body(n, Vector3.ZERO)
+	elif goods == "stepper":
+		PartModels.stepper_body(n, Vector3.ZERO)
+	elif goods == "nema17":
+		PartModels.nema_body(n, Vector3.ZERO)
 	elif goods in ["lipo", "batt9v", "psu"]:
 		ProtoBoard.battery_body(n, goods, Vector3.ZERO)
 	else:

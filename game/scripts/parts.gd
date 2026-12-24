@@ -24,26 +24,27 @@ const SHELVES := {
 		"nano": [5.0, 1], "uno": [14.0, 1],
 	},
 	"Basics": {
-		"resistor": [1.0, 10], "capacitor": [1.0, 5], "diode": [0.8, 10], "npn": [0.9, 5], "mosfet": [1.5, 1], "ribbon": [1.2, 2],
+		"resistor": [1.0, 10], "capacitor": [1.0, 5], "diode": [0.8, 10], "npn": [0.9, 5], "mosfet": [1.5, 1], "ribbon": [1.2, 2], "hc595": [1.0, 1],
 	},
 	"Buttons and knobs": {
 		"button": [1.0, 5], "switch": [1.2, 3], "pot": [0.8, 1], "touch": [0.9, 1], "encoder": [1.8, 1], "joystick": [2.0, 1], "keypad": [2.5, 1],
 	},
 	"Lights and displays": {
-		"led": [0.75, 5], "rgbled": [1.2, 3], "seg7": [1.0, 1], "ws2812": [3.0, 1], "oled": [4.5, 1], "lcd1602": [5.0, 1],
+		"led": [0.75, 5], "rgbled": [1.2, 3], "seg7": [1.0, 1], "ws2812": [3.0, 1], "oled": [4.5, 1], "lcd1602": [5.0, 1], "tft": [5.5, 1],
 	},
 	"Sound and motion": {
-		"buzzer": [1.0, 1], "servo": [3.5, 1], "motor": [2.0, 1], "relay": [2.0, 1],
+		"buzzer": [1.0, 1], "servo": [3.5, 1], "motor": [2.0, 1], "relay": [2.0, 1], "stepper": [3.5, 1], "nema17": [12.0, 1], "a4988": [2.5, 1],
 	},
 	"Sensors": {
-		"ldr": [0.9, 3], "thermistor": [0.9, 3], "tmp36": [1.5, 1], "dht22": [5.0, 1], "sht31": [5.5, 1], "bmp280": [2.5, 1], "bh1750": [2.5, 1],
+		"ldr": [0.9, 3], "thermistor": [0.9, 3], "tmp36": [1.5, 1], "ds18b20": [2.0, 1], "dht22": [5.0, 1], "sht31": [5.5, 1], "bmp280": [2.5, 1], "bh1750": [2.5, 1],
 		"hcsr04": [2.5, 1], "pir": [2.0, 1], "mq2": [2.5, 1], "mpu6050": [3.0, 1], "compass": [4.0, 1], "gps": [11.0, 1], "mlx90614": [9.0, 1],
 	},
-	"Clocks and meters": {
-		"ds3231": [3.5, 1], "ads1115": [4.0, 1], "ina219": [3.0, 1],
+	"Clocks, meters, memory": {
+		"sdcard": [3.0, 1], "ds3231": [3.5, 1], "ads1115": [4.0, 1], "ina219": [3.0, 1],
 	},
 	"Power": {
 		"lipo": [6.0, 1], "batt9v": [3.0, 1], "psu": [32.0, 1],
+		"lm7805": [0.8, 1], "ld1117": [0.8, 1], "buck": [2.2, 1],
 	},
 }
 
@@ -300,6 +301,56 @@ static var INFO := {
 		"name": "INA219 current meter", "size": Vector2(6, 1), "mass": 0.002, "cover": [2, 7, 2, 0],
 		"about": "Measures how much current something draws. Lead its plus wire through VIN+ and VIN-. I2C address 0x40.",
 		"pins": [["VCC", 0, 0], ["GND", 1, 0], ["SCL", 2, 0], ["SDA", 3, 0], ["VIN-", 4, 0], ["VIN+", 5, 0]],
+	},
+	"ds18b20": {
+		"name": "DS18B20 thermometer", "size": Vector2(3, 1), "mass": 0.001, "cover": [2, 5, 2, 0],
+		"about": "An exact thermometer that needs only one wire. The resistor that wire wants is already on it. readDS18B20 in the MakerParts library asks it.",
+		"pins": [["GND", 0, 0], ["DATA", 1, 0], ["VCC", 2, 0]],
+	},
+	"sdcard": {
+		"name": "SD card module", "size": Vector2(6, 1), "mass": 0.005, "cover": [2, 10, 2, 0],
+		"about": "Keeps files, with or without power: a day of measurements is nothing for it. The sketch data_logger writes on it. Click it to copy its files to the computer.",
+		"pins": [["GND", 0, 0], ["VCC", 1, 0], ["MISO", 2, 0], ["MOSI", 3, 0], ["SCK", 4, 0], ["CS", 5, 0]],
+	},
+	"tft": {
+		"name": "Color display 128x160", "size": Vector2(8, 1), "mass": 0.010, "cover": [3, 0, 3, 20],
+		"about": "An ST7735 screen that shows any color, dot by dot. BL is the light behind it: join it to 3V3, or nothing is to be seen. The sketch color_thermometer draws on it.",
+		"pins": [["GND", 0, 0], ["VCC", 1, 0], ["SCK", 2, 0], ["SDA", 3, 0], ["RES", 4, 0], ["DC", 5, 0], ["CS", 6, 0], ["BL", 7, 0]],
+	},
+	"hc595": {
+		"name": "74HC595 shift register", "wide": true, "size": Vector2(8, 4), "mass": 0.001,
+		"about": "Makes eight outputs out of three pins: shiftOut sends the bits to SER and SRCLK, and a pulse on RCLK shows them. OE goes to GND and CLR to plus. NEXT feeds the SER of another one.",
+		"pins": _two_rows(["VCC", "QA", "SER", "OE", "RCLK", "SRCLK", "CLR", "NEXT"], ["QB", "QC", "QD", "QE", "QF", "QG", "QH", "GND"], 3),
+	},
+	"stepper": {
+		"name": "Small stepper motor", "size": Vector2(6, 1), "mass": 0.045, "beside": true,
+		"about": "A 28BYJ-48 with its driver board. It turns in exact little steps, 2048 for a full turn, slowly but surely. Needs 5 V. turnStepper in the MakerParts library moves it.",
+		"pins": [["IN1", 0, 0], ["IN2", 1, 0], ["IN3", 2, 0], ["IN4", 3, 0], ["VCC", 4, 0], ["GND", 5, 0]],
+	},
+	"nema17": {
+		"name": "NEMA 17 stepper motor", "size": Vector2(4, 1), "mass": 0.28, "beside": true,
+		"about": "The strong motor of 3D printers: 200 steps for a turn. It needs an A4988 driver. Its four pins fit the driver's 2B, 2A, 1A and 1B, in that order.",
+		"pins": [["B-", 0, 0], ["B+", 1, 0], ["A+", 2, 0], ["A-", 3, 0]],
+	},
+	"a4988": {
+		"name": "A4988 stepper driver", "wide": true, "size": Vector2(8, 6), "mass": 0.002,
+		"about": "Each pulse on STEP moves a NEMA 17 one step, and DIR says which way. The motor's own supply goes to VMOT: 8 to 35 V. VCC takes 3.3 or 5 V. Join RESET to SLEEP, or it sleeps.",
+		"pins": _two_rows(["VMOT", "GND2", "2B", "2A", "1A", "1B", "VCC", "GND"], ["ENABLE", "MS1", "MS2", "MS3", "RESET", "SLEEP", "STEP", "DIR"], 5),
+	},
+	"lm7805": {
+		"name": "7805 regulator, 5 V", "size": Vector2(3, 1), "mass": 0.002,
+		"about": "Makes a steady 5 V out of 7 to 35 V. Every volt that is left over becomes heat, so give it little more than it needs.",
+		"pins": [["IN", 0, 0], ["GND", 1, 0], ["OUT", 2, 0]],
+	},
+	"ld1117": {
+		"name": "LD1117 regulator, 3.3 V", "size": Vector2(3, 1), "mass": 0.002,
+		"about": "Makes 3.3 V out of 4.5 to 15 V, for a chip's 3V3 pin or sensors. Mind its legs: they come in another order than those of a 7805.",
+		"pins": [["GND", 0, 0], ["OUT", 1, 0], ["IN", 2, 0]],
+	},
+	"buck": {
+		"name": "Buck converter", "size": Vector2(6, 1), "mass": 0.011, "cover": [2, 9, 2, 0],
+		"about": "Turns a high voltage into a lower one and wastes hardly anything: it draws less current than it gives. Click it and set the voltage before you connect anything to OUT+.",
+		"pins": [["IN+", 0, 0], ["IN-", 1, 0], ["OUT-", 4, 0], ["OUT+", 5, 0]],
 	},
 	"lipo": {
 		"name": "LiPo cell 500 mAh", "leads": ["+", "-"], "min": 1, "mass": 0.010, "value": 500.0, "far": true,

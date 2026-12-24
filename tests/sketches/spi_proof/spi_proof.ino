@@ -6,6 +6,8 @@
 
 #if defined(CONFIG_IDF_TARGET_ESP32C3)
 const int WIRE = 0, CLK = 4, IN = 5, OUT = 6, DISPLAY_CS = 7, DC = 3, RES = 10, CARD = 1, LATCH = 21, MOTOR = 20;
+#elif defined(CONFIG_IDF_TARGET_ESP32C6) || defined(CONFIG_IDF_TARGET_ESP32S3)
+const int WIRE = 0, CLK = 4, IN = 5, OUT = 6, DISPLAY_CS = 7, DC = 3, RES = 10, CARD = 1, LATCH = 21, MOTOR = 2;
 #elif defined(ESP32)
 const int WIRE = 27, CLK = 18, IN = 19, OUT = 23, DISPLAY_CS = 5, DC = 4, RES = 13, CARD = 14, LATCH = 25, MOTOR = 26;
 #else

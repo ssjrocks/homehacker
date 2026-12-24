@@ -86,8 +86,6 @@ pub struct EspChip {
     /// Pads with nothing on them, each held low as the select line of one SPI bus: the emulator
     /// hands a transfer only to the one device that is selected, but on a real bus more can listen.
     spares: Vec<u8>,
-    /// Pads that turned out not to be spare, as the sketch uses them.
-    taken: u64,
     /// Pads that the chip's SPI block itself drives as select lines, bit N = GPIO N.
     hard: u64,
     /// A serial device's pads: the one it talks on, and the one it listens on.
@@ -176,6 +174,16 @@ impl Model {
         }
     }
 
+    /// Pads that no board brings out, so that a sketch never uses them.
+    fn hidden(self) -> &'static [u8] {
+        match self {
+            Model::Esp32 => &[20, 0],
+            Model::Esp32C3 => &[17, 16, 15],
+            Model::Esp32C6 => &[30, 29, 28],
+            Model::Esp32S3 => &[32, 31, 30],
+        }
+    }
+
     /// Pads of the serial port that carries the console, when the USB socket leads there.
     fn console_pads(self) -> (u8, u8) {
         match self {
@@ -192,16 +200,6 @@ impl Model {
             Model::Esp32C3 => 22,
             Model::Esp32C6 => 31,
             Model::Esp32S3 => 49,
-        }
-    }
-
-    /// Pads of the USB socket on the chip itself, as a mask.
-    fn usb_pads(self) -> u64 {
-        match self {
-            Model::Esp32 => 0,
-            Model::Esp32C3 => 3 << 18,
-            Model::Esp32C6 => 3 << 12,
-            Model::Esp32S3 => 3 << 19,
         }
     }
 
@@ -326,7 +324,6 @@ impl EspChip {
             spi: Vec::new(),
             logic: Vec::new(),
             spares: Vec::new(),
-            taken: 0,
             hard: 0,
             uart: None,
             uart_link: None,
@@ -403,12 +400,7 @@ impl EspChip {
             let c = Out::new().int(1, l.addr as u64).int(2, l.scl as u64).int(3, l.sda as u64);
             reg = reg.msg(3, Out::new().msg(2, c));
         }
-        let wired = self.wired.iter().fold(0u64, |m, &p| m | 1 << p);
-        let (tx, rx) = self.model.console_pads();
-        let uart = self.uart.map_or(0, |(a, b)| 1 << a | 1 << b);
-        let used = wired | uart | self.taken | self.model.usb_pads() | 1 << tx | 1 << rx;
-        let outputs = if self.model == Model::Esp32 { 34 } else { self.model.pads() as u8 };
-        let mut free = (0..outputs).rev().filter(|&p| used >> p & 1 == 0 && !self.model.reserved(p));
+        let mut free = self.model.hidden().iter().copied().filter(|p| mask >> p & 1 == 0);
         self.spares.clear();
         let mut buses: Vec<u8> = Vec::new();
         for l in &self.spi {
@@ -572,7 +564,7 @@ impl EspChip {
         self.next_regs = 30_000_000;
         self.regs_at = 0;
         self.told_port_2 = false;
-        (self.uart_busy, self.taken) = (0, 0);
+        self.uart_busy = 0;
         self.trace.clear();
         for p in &mut self.pins {
             let kept = (p.driven, p.millivolts);
@@ -725,7 +717,7 @@ impl EspChip {
         };
         self.route_uart();
         let hard = self.hard_selects();
-        let kept = self.hold_spares();
+        self.hold_spares();
         self.gdb_send(b"c");
         if let Some(modes) = modes {
             for (p, m) in self.pins.iter_mut().zip(modes) {
@@ -734,25 +726,21 @@ impl EspChip {
             self.regs_at = self.now;
         }
         let hard = hard.unwrap_or(self.hard);
-        if hard != self.hard || !kept {
+        if hard != self.hard {
             self.hard = hard;
             self.reconnect();
         }
     }
 
-    /// Makes the chip hold its spare select lines low. False when the sketch uses one itself.
-    fn hold_spares(&mut self) -> bool {
+    /// Makes the chip hold its spare select lines low.
+    fn hold_spares(&mut self) {
         let (base, io_mux) = self.model.blocks();
         for p in self.spares.clone() {
             let esp32 = self.model == Model::Esp32;
             let base = if esp32 { 0x3FF4_4000 } else { base };
-            let (enable, out) = if p < 32 { (base + 0x20, base + 0x04) } else { (base + 0x2C, base + 0x10) };
-            let (Some(on), Some(high)) = (self.read_words(enable, 1), self.read_words(out, 1)) else { return true };
+            let enable = if p < 32 { base + 0x20 } else { base + 0x2C };
+            let Some(on) = self.read_words(enable, 1) else { return };
             let bit = 1 << (p % 32);
-            if high[0] & bit != 0 {
-                self.taken |= 1 << p;
-                return false;
-            }
             if on[0] & bit == 0 {
                 let (mux, gpio) = if esp32 { (0x3FF4_9000 + ESP32_MUX[p as usize] as u32, 2) } else { (io_mux + 4 * p as u32, 1) };
                 if let Some(m) = self.read_words(mux, 1) {
@@ -761,7 +749,6 @@ impl EspChip {
                 self.write_word(enable, on[0] | bit);
             }
         }
-        true
     }
 
     /// Which select lines of the SPI devices the chip's SPI block drives, not the sketch.

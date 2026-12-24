@@ -108,6 +108,11 @@ func open(b: ProtoBoard) -> void:
 	if board.parts.any(func(d): return d.kind == "keypad"):
 		_pan.x = -board.size.x / 2 + 0.012  # it lies to the left, where the list of parts would cover it
 		_dist = maxf(_dist, 0.21)
+	var front: bool = board.parts.any(func(d): return d.kind in ["tft", "stepper"])
+	var behind: bool = board.parts.any(func(d): return d.kind in ["nema17", "psu"])
+	if front or behind:
+		_pan.z = 0.0 if front and behind else 0.025 if front else -0.025
+		_dist = maxf(_dist, 0.26)
 	_place_cam()
 	cam.make_current()
 	selected = -1
@@ -239,8 +244,9 @@ func _lay(pick: OptionButton, i: int) -> void:
 	if board.parts.size() + board.wires.size() > 0:
 		main.toast("Clear this board first: there is work on it.")
 		return
-	if board.which == "mini":
-		main.toast("This board is too small for that one. Take a larger one from the bench.")
+	var large := pick.get_item_text(i) in Builds.LARGE
+	if board.which == "mini" or large and board.which != "full":
+		main.toast("This board is too small for that one. Take a %s one from the bench." % ("large" if large else "larger"))
 		return
 	var plan := Builds.plan(pick.get_item_text(i))
 	_need = main.bank.missing(plan[0])
@@ -398,6 +404,35 @@ func _why_dark(d: Dictionary) -> String:
 	if plus.all(func(n): return n[0].get("input", 1.0) < 0.5):
 		return "\nThe %s is switched off." % ("power supply" if plus[0][0].kind == "psu" else "battery")
 	return "\nThe battery is too weak or empty." if plus[0][0].kind != "psu" else "\nThe power supply gives too little: click it to set it."
+
+
+## Why a part that has power does nothing, as far as its wiring shows.
+func _why_idle(d: Dictionary, l: Dictionary) -> String:
+	var at := Parts.pins_of(d)
+	var joined := func(pin: String, to: String) -> bool:
+		return board.net_at(at[pin]).any(func(n): return n[1] == to)
+	match d.kind:
+		"tft":
+			if l.level < 0.1:
+				return "The light behind the screen is off. Join BL to 3V3."
+			if l.get("frame", PackedByteArray()).is_empty():
+				return "RES is low, so the screen does nothing."
+		"hc595":
+			if l.level < 0.0:
+				return "CLR is low, so it forgets every bit. Join it to plus."
+			if l.level < 0.5:
+				return "OE is high or not connected, so its outputs are off. Join it to GND."
+		"a4988":
+			if l.level < 0.5:
+				if not joined.call("RESET", "SLEEP"):
+					return "Asleep. Join RESET to SLEEP."
+				if board.net_at(at.VMOT).size() < 2:
+					return "It has no supply for the motor. VMOT takes 8 to 35 V."
+				return "Off. It wants 8 V or more at VMOT, and ENABLE low or not connected."
+		"nema17":
+			if not (joined.call("A+", "1A") or joined.call("A+", "1B") or joined.call("A+", "2A") or joined.call("A+", "2B")):
+				return "It needs an A4988 driver on its four wires."
+	return ""
 
 
 # ---- input
@@ -908,6 +943,7 @@ func _on_event(id: int, what: String) -> void:
 		"transistor_burnt": "The %s burnt out: too much current. It needs a resistor at B, and less load." % who,
 		"battery_short": "The battery is shorted! You switched it off just in time.",
 		"resistor_hot": "A resistor is getting very hot.",
+		"regulator_hot": "The %s is too hot to touch. Feed it a lower voltage or draw less current: every volt left over becomes heat." % who,
 		"pin_overvoltage": "Too much voltage on a pin of the %s." % who,
 		"cable_pulled": "The USB cable came out.",
 	}.get(what, what))
@@ -1001,6 +1037,13 @@ func _show_inspector() -> void:
 						board.sim.set_charge(d.id, 1.0))
 		"psu":
 			_show_supply(d)
+		"buck":
+			var said := Ui.label(_inspect, "Set to %.2f V" % d.input, 14)
+			Ui.slider(_inspect, 1.25, 30.0, 0.05, d.input, func(v):
+				said.text = "Set to %.2f V" % v
+				board.set_input(d.id, v))
+		"sdcard":
+			_show_card(d)
 	if ProtoBoard.HANDS.has(d.kind):
 		Ui.wrapped(_inspect, "Hold the mouse on it to %s." % ProtoBoard.HANDS[d.kind], 270, 14, Ui.ACCENT)
 	if board.looks.get(d.id, {}).get("broken", false):
@@ -1021,6 +1064,37 @@ func _show_inspector() -> void:
 	if d.loose:
 		Ui.button(_inspect, "Push it back in", func(): board.reseat(d.id); _show_inspector())
 	Ui.button(_inspect, "Remove", func(): _take_off(selected); _select(-1))
+
+
+## What is on an SD card, and a way to get it off.
+func _show_card(d: Dictionary) -> void:
+	var card := Paths.chips().path_join("card-%d.img" % d.id)
+	var files := BoardSim.card_files(card)
+	if files.is_empty():
+		Ui.wrapped(_inspect, "The card is empty.", 270)
+	for f in files.slice(0, 8):
+		Ui.label(_inspect, "%s   %s" % [f.path, "%d bytes" % f.size if f.size < 1000 else "%.1f kB" % (f.size / 1000.0)], 14)
+	if files.size() > 8:
+		Ui.label(_inspect, "and %d more" % (files.size() - 8), 14, Ui.DIM)
+	if files:
+		Ui.button(_inspect, "Copy to the computer", _copy_card.bind(card), "They go to the Data program")
+	Ui.button(_inspect, "Look again", _show_inspector)
+
+
+func _copy_card(card: String) -> void:
+	var last := ""
+	for f in BoardSim.card_files(card):
+		var name_: String = f.path.replace("/", "_").validate_filename()
+		var to := FileAccess.open(Paths.downloads().path_join(name_), FileAccess.WRITE)
+		if to:
+			to.store_buffer(BoardSim.card_read(card, f.path))
+			to.close()
+			if name_.get_extension().to_lower() == "csv":
+				last = name_
+	Sounds.play("click", board.global_position)
+	if last != "":
+		main.laptop.desk.data.open(last)
+	main.toast("Copied. %s" % ("%s is open in the Data program." % last if last else "The files are in the Downloads folder."))
 
 
 ## The switch and the two knobs of a bench supply.
@@ -1231,8 +1305,16 @@ func _process(_delta: float) -> void:
 				t += "\nWi-Fi: " + l.ip
 		elif d.kind == "motor":
 			t = "%.0f turns a second   %.0f mA" % [absf(l.level), absf(l.amps) * 1000.0]
+		elif d.kind in ["stepper", "nema17"]:
+			t = "%.2f turns" % l.level
+			var why := _why_idle(d, l)
+			t = "No power" if d.kind == "stepper" and not l.powered else why if why else t
+		elif d.kind in ["lm7805", "ld1117", "buck"]:
+			t = "Nothing comes in" if not l.powered else "%.2f V out   %.0f mA\n%.0f °C" % [l.volts, l.amps * 1000.0, Game.air(board.global_position) + l.level]
 		elif d.kind == "switch":
 			t = "C joined to 3" if d.get("input", 0.0) > 0.5 else "C joined to 1"
 		elif not l.powered and Parts.INFO[d.kind].has("pins") and Parts.INFO[d.kind].pins.any(func(p): return p[0] == "VCC"):
 			t = "No power"
+		elif _why_idle(d, l):
+			t = _why_idle(d, l)
 		_live.text = t

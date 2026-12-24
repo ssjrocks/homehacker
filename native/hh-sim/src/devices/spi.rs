@@ -361,15 +361,18 @@ impl SpiDevice for Tft {
         (self.awake, self.on, self.inverted) = (false, false, false);
     }
 
+    /// Three bytes for each dot: red, green and blue.
     fn frame(&self) -> Option<Vec<u8>> {
         if !self.awake || !self.on {
-            return Some(vec![0; self.ram.len() * 2]);
+            return Some(vec![0; self.ram.len() * 3]);
         }
         // The glass is built in upside down: its last pixel is the top left one.
         let swap = self.turn & 8 != 0;
         let show = |&p: &u16| {
             let p = if self.inverted { !p } else { p };
-            (if swap { p << 11 | p & 0x07E0 | p >> 11 } else { p }).to_le_bytes()
+            let p = if swap { p << 11 | p & 0x07E0 | p >> 11 } else { p };
+            let full = |v: u16, most: u16| ((v & most) as u32 * 255 / most as u32) as u8;
+            [full(p >> 11, 31), full(p >> 5, 63), full(p, 31)]
         };
         Some(self.ram.iter().rev().flat_map(show).collect())
     }
@@ -439,7 +442,8 @@ mod tests {
         assert!(t.frame().unwrap().iter().all(|&b| b == 0), "still switched off");
         t.byte(0x29, false);
         let f = t.frame().unwrap();
-        let at = |x: usize, y: usize| u16::from_le_bytes([f[(y * 128 + x) * 2], f[(y * 128 + x) * 2 + 1]]);
-        assert_eq!([at(1, 5), at(2, 5), at(3, 5), at(2, 6), at(3, 6), at(2, 7)], [0, 0xF800, 0xF800, 0xF800, 0x07E0, 0]);
+        let at = |x: usize, y: usize| [f[(y * 128 + x) * 3], f[(y * 128 + x) * 3 + 1], f[(y * 128 + x) * 3 + 2]];
+        let [black, red, green] = [[0; 3], [255, 0, 0], [0, 255, 0]];
+        assert_eq!([at(1, 5), at(2, 5), at(3, 5), at(2, 6), at(3, 6), at(2, 7)], [black, red, red, red, green, black]);
     }
 }

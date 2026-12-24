@@ -20,6 +20,14 @@ fn board(name: &str) -> Board {
     })
 }
 
+const PADS: [(&str, &str); 5] = [
+    ("nano", "D2 D3 D4 D5 D6 D7 D8 D9 D10 D11 D12 D13 A0 A1 A2 A3 A4 A5"),
+    ("esp32c3", "0 1 2 3 4 5 6 7 8 9 10 20 21"),
+    ("esp32", "36 39 34 35 32 33 25 26 27 14 12 13 15 2 4 16 17 5 18 19 21 3 1 22 23"),
+    ("esp32s3", "4 5 6 7 15 16 17 18 8 3 46 9 10 11 12 13 14 43 44 1 2 42 41 40 39 38 37 36 35 0 45 48 47 21 20 19"),
+    ("esp32c6", "4 5 6 7 0 1 8 10 11 2 3 16 17 15 23 22 21 20 19 18 9 13 12"),
+];
+
 /// A part with each pin named after the net it is on. Every net gets a column of its own.
 #[derive(Default)]
 struct Nets(Vec<String>);
@@ -43,6 +51,18 @@ impl Nets {
             pins: pins.iter().map(|(n, net)| (n.to_string(), self.hole(net))).collect(),
             place: 0,
         }
+    }
+
+    /// A board with a chip: the pins that nothing is on have holes of their own, as in the game.
+    fn chip(&mut self, kind: &str, pins: &[(&str, &str)]) -> PartDef {
+        let mut p = self.part(1, kind, 0.0, pins);
+        let (_, all) = PADS.iter().find(|(k, _)| *k == kind).unwrap();
+        for pad in all.split(' ') {
+            if !pins.iter().any(|(n, _)| *n == pad) {
+                p.pins.insert(pad.into(), self.hole(&format!("free {pad}")));
+            }
+        }
+        p
     }
 
     fn volts(&mut self, b: &Board, net: &str) -> f64 {
@@ -77,6 +97,12 @@ fn until(b: &mut Board, word: &str, most: usize, env: &Env) -> String {
     panic!("no {word} in {most} ms: {out}");
 }
 
+/// A dot of the colour display, in its own 16 bits.
+fn dot(f: &[u8], x: usize, y: usize) -> u16 {
+    let c = &f[(y * 128 + x) * 3..][..3];
+    (c[0] as u16 >> 3) << 11 | (c[1] as u16 >> 2) << 5 | c[2] as u16 >> 3
+}
+
 const SHIFT_OUT: [&str; 8] = ["QA", "QB", "QC", "QD", "QE", "QF", "QG", "QH"];
 
 /// `pins`: wire, clock, in, out, display select, data, reset, card select, latch, motor.
@@ -98,7 +124,7 @@ fn all(kind: &str, dir: &str, pins: [&str; 10], power: (&str, &str)) {
     let mut driver = with(&[("VMOT", "vm"), ("GND2", "gnd"), ("STEP", "motor"), ("RESET", "awake"), ("SLEEP", "awake")]);
     driver.extend(coils);
     let parts = vec![
-        n.part(1, kind, 0.0, &chip),
+        n.chip(kind, &chip),
         n.part(2, "ds18b20", 0.0, &with(&[("DATA", "wire")])),
         n.part(3, "tft", 0.0, &with(&[("SCK", "clk"), ("SDA", "out"), ("CS", "dcs"), ("DC", "dc"), ("RES", "res"), ("BL", "v")])),
         n.part(4, "sdcard", 0.0, &with(&[("SCK", "clk"), ("MOSI", "out"), ("MISO", "in"), ("CS", "card")])),
@@ -139,7 +165,7 @@ fn all(kind: &str, dir: &str, pins: [&str; 10], power: (&str, &str)) {
     }
     let screen = look(&b, 3);
     let f = screen.frame.unwrap();
-    let dot = |x: usize, y: usize| u16::from_le_bytes([f[(y * 128 + x) * 2], f[(y * 128 + x) * 2 + 1]]);
+    let dot = |x, y| dot(&f, x, y);
     assert_eq!([dot(0, 0), dot(127, 159), dot(10, 20), dot(39, 24), dot(40, 24)], [0x001F, 0x001F, 0xF800, 0xF800, 0x001F]);
     let white = (0..128 * 160).filter(|i| dot(i % 128, i / 128) == 0xFFFF).count();
     // "H" has 7 + 3 + 7 dots, "i" has 2 + 6 + 1, each of them 2 by 2.
@@ -177,6 +203,16 @@ fn all_on_an_esp32() {
     all("esp32", "spi_esp32", ["27", "18", "19", "23", "5", "4", "13", "14", "25", "26"], ("VIN", "3V3"));
 }
 
+#[test]
+fn all_on_an_esp32_s3() {
+    all("esp32s3", "spi_s3", ["0", "4", "5", "6", "7", "3", "10", "1", "21", "2"], ("5V", "3V3"));
+}
+
+#[test]
+fn all_on_an_esp32_c6() {
+    all("esp32c6", "spi_c6", ["0", "4", "5", "6", "7", "3", "10", "1", "21", "2"], ("5V", "3V3"));
+}
+
 /// Espressif's driver for the ST7789, and a display that is always selected.
 #[test]
 fn a_real_display_driver() {
@@ -188,7 +224,7 @@ fn a_real_display_driver() {
             chip.push(("7", "cs"));
         }
         let tft = [("VCC", "v"), ("GND", "gnd"), ("SCK", "clk"), ("SDA", "out"), ("CS", select), ("DC", "dc"), ("RES", "res")];
-        let parts = vec![n.part(1, "esp32c3", 0.0, &chip), n.part(2, "tft", 0.0, &tft)];
+        let parts = vec![n.chip("esp32c3", &chip), n.part(2, "tft", 0.0, &tft)];
         b.rewire(BoardDef { parts, wires: vec![] });
         b.set_usb(1, true);
         let env = Env::default();
@@ -199,7 +235,7 @@ fn a_real_display_driver() {
         let l = look(&b, 2);
         assert!(l.level < 0.1, "nothing on BL: dark");
         let f = l.frame.unwrap();
-        let dot = |x: usize, y: usize| u16::from_le_bytes([f[(y * 128 + x) * 2], f[(y * 128 + x) * 2 + 1]]);
+        let dot = |x, y| dot(&f, x, y);
         for (x, y) in [(0, 0), (127, 0), (64, 100), (5, 159), (127, 159)] {
             assert_eq!(dot(x, y), (x as u16 >> 2) << 11 | y as u16 / 40 * 16, "{select}: {x},{y}");
         }
@@ -299,7 +335,7 @@ fn a_wire_taken_away_lets_go_of_the_pin() {
     let mut n = Nets::default();
     let mut b = board("pin_c3");
     let chip = [("4", "a"), ("5", "b"), ("5V", "vin"), ("3V3", "v"), ("GND", "gnd")];
-    let bare = n.part(1, "esp32c3", 0.0, &chip);
+    let bare = n.chip("esp32c3", &chip);
     let wired = n.part(1, "esp32c3", 0.0, &[("4", "gnd"), ("5", "v"), ("5V", "vin"), ("3V3", "v"), ("GND", "gnd")]);
     b.rewire(BoardDef { parts: vec![bare.clone()], wires: vec![] });
     b.set_usb(1, true);
@@ -316,3 +352,4 @@ fn a_wire_taken_away_lets_go_of_the_pin() {
         assert_eq!(out.lines().last(), Some(want), "{out}");
     }
 }
+

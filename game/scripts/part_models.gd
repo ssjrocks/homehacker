@@ -18,14 +18,40 @@ static func build(n: Node3D, d: Dictionary) -> void:
 		"switch": _switch(n)
 		"npn": _to92(n, "2N2222")
 		"tmp36": _to92(n, "TMP36")
-		"mosfet": _to220(n)
+		"mosfet": _to220(n, "mosfet", "IRLZ44N")
+		"lm7805": _to220(n, "lm7805", "L7805CV")
+		"ld1117": _to220(n, "ld1117", "LD1117V33")
 		"rgbled": _rgbled(n)
 		"seg7": _seg7(n)
 		"ws2812": _strip(n)
 		"lcd1602": _lcd(n)
 		"joystick": _joystick(n)
 		"encoder": _encoder(n)
-		"keypad": Parts._header(n, 8, 0)
+		"keypad", "stepper", "nema17":
+			Parts._header(n, Parts.INFO[d.kind].pins.size(), 0)
+			for p in Parts.INFO[d.kind].pins:
+				MeshKit.label(n, p[0], Vector3(p[1] * P, 2.6 * MM, 0), 1.0, Color.WHITE, Vector3(-90, 90, 0))
+		"tft": _tft(n)
+		"hc595": _dip(n, "hc595", 8, "74HC595N")
+		"a4988": _stepstick(n)
+		"ds18b20":
+			var mid := _breakout(n, "ds18b20", Vector2(13, 17), Color(0.05, 0.05, 0.06), "")
+			var black := MeshKit.mat(BLACK, 0.5)
+			MeshKit.cyl(n, 2.3 * MM, 4.6 * MM, black, mid + Vector3(0, 3.0, -4) * MM, Vector3(90, 0, 0))
+			MeshKit.box(n, Vector3(4.4, 1.6, 4.6) * MM, black, mid + Vector3(0, 4.4, -4) * MM)
+			MeshKit.label(n, "18B20", mid + Vector3(0, 5.25, -4) * MM, 1.2, Color(0.85, 0.85, 0.85))
+		"sdcard":
+			var mid := _breakout(n, "sdcard", Vector2(24, 30), Color(0.06, 0.2, 0.5), "")
+			MeshKit.box(n, Vector3(15, 2, 15) * MM, MeshKit.mat(STEEL, 0.3, 0.9), mid + Vector3(0, 1.6, -5.5) * MM)
+			MeshKit.box(n, Vector3(11, 0.8, 13) * MM, MeshKit.mat(Color(0.09, 0.09, 0.1), 0.5), mid + Vector3(0, 1.6, -13) * MM)
+			MeshKit.label(n, "SD  16 GB", mid + Vector3(0, 2.05, -16) * MM, 1.7, Color(0.9, 0.9, 0.9))
+		"buck":
+			var mid := _breakout(n, "buck", Vector2(22, 28), Color(0.05, 0.16, 0.42), "")
+			MeshKit.box(n, Vector3(8, 6, 8) * MM, MeshKit.mat(Color(0.25, 0.25, 0.26), 0.7), mid + Vector3(-4.5, 3.6, -1) * MM)
+			MeshKit.box(n, Vector3(9, 6, 4.5) * MM, MeshKit.mat(Color(0.15, 0.3, 0.75), 0.5), mid + Vector3(4.5, 3.6, -9) * MM)
+			MeshKit.cyl(n, 1.2 * MM, 1 * MM, MeshKit.mat(Color(0.85, 0.7, 0.3), 0.3, 0.9), mid + Vector3(8, 6.9, -9) * MM).name = "screw"
+			for x in [-7, 7]:
+				MeshKit.cyl(n, 3.2 * MM, 7 * MM, MeshKit.mat(STEEL, 0.3, 0.8), mid + Vector3(x, 4.1, 6) * MM)
 		"ribbon":
 			# A shroud with a notch round two rows of pins, and the plug that sits in it.
 			var grey := MeshKit.mat(Color(0.13, 0.13, 0.14), 0.55)
@@ -210,12 +236,13 @@ static func _to92(n: Node3D, text: String) -> void:
 	MeshKit.label(n, text, Vector3(P, 8.85 * MM, 0), 0.9, Color(0.85, 0.85, 0.85))
 
 
-static func _to220(n: Node3D) -> void:
+static func _to220(n: Node3D, kind: String, text: String) -> void:
 	MeshKit.box(n, Vector3(10, 9, 4.4) * MM, MeshKit.mat(BLACK, 0.5), Vector3(P, 9 * MM, 0))
 	MeshKit.box(n, Vector3(10, 15.5, 1.2) * MM, MeshKit.mat(STEEL, 0.3, 0.95), Vector3(P, 12.2 * MM, -2.2 * MM))
-	MeshKit.label(n, "IRLZ44N", Vector3(P, 9 * MM, 2.25 * MM), 1.6, Color(0.85, 0.85, 0.85), Vector3.ZERO)
+	MeshKit.label(n, text, Vector3(P, 9 * MM, 2.25 * MM), 1.6, Color(0.85, 0.85, 0.85), Vector3.ZERO)
 	for i in 3:
-		MeshKit.label(n, ["G", "D", "S"][i], Vector3(i * P, 0.4 * MM, 3.4 * MM), 1.8)
+		var pin: String = Parts.INFO[kind].pins[i][0]
+		MeshKit.label(n, pin, Vector3(i * P, 0.4 * MM, 3.4 * MM), 1.8 if pin.length() == 1 else 1.1)
 
 
 static func _rgbled(n: Node3D) -> void:
@@ -276,6 +303,92 @@ static func _lcd(n: Node3D) -> void:
 	MeshKit.add(n, q, m, mid + Vector3(0, 8.15, 0) * MM).name = "screen"
 	for p in Parts.INFO.lcd1602.pins:
 		MeshKit.label(n, p[0], Vector3(p[1] * P, 2.7 * MM, 0), 1.1, Color.WHITE, Vector3(-90, 90, 0))
+
+
+static func _tft(n: Node3D) -> void:
+	# Its pins are along the top, so it hangs over the front edge of the board and leaves the holes free.
+	var mid := Vector3(3.5 * P, 2.5 * MM, 26.2 * MM)
+	Parts._header(n, 8, 0)
+	Parts._pcb(n, Vector2(35, 56), Color(0.06, 0.2, 0.5), mid)
+	Parts._led_smd(n, "power", mid + Vector3(15.9, 1.4, -26.6) * MM, Color(0.2, 1.0, 0.3))
+	for p in Parts.INFO.tft.pins:
+		MeshKit.label(n, p[0], Vector3(p[1] * P, 3.75 * MM, 2.4 * MM), 1.1, Color.WHITE, Vector3(-90, 90, 0))
+	MeshKit.box(n, Vector3(34, 2.6, 46) * MM, MeshKit.mat(Color(0.9, 0.9, 0.88), 0.4), mid + Vector3(0, 1.9, 3.5) * MM)
+	MeshKit.box(n, Vector3(31.5, 0.2, 42) * MM, MeshKit.mat(Color(0.03, 0.03, 0.035), 0.12), mid + Vector3(0, 3.2, 3.5) * MM)
+	var q := PlaneMesh.new()
+	q.size = Vector2(28, 35) * MM
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_color = Color(0.02, 0.02, 0.025)
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	m.texture_repeat = false
+	MeshKit.add(n, q, m, mid + Vector3(0, 3.35, 3.5) * MM).name = "screen"
+
+
+## A chip in a black case with two rows of legs, pin 1 at the notch.
+static func _dip(n: Node3D, kind: String, count: int, text: String) -> void:
+	var mid := Vector3((count - 1) * P / 2, 0, 1.5 * P)
+	MeshKit.box(n, Vector3(count * 2.54 - 0.8, 3.4, 6.4) * MM, MeshKit.mat(BLACK, 0.45), mid + Vector3(0, 2.6, 0) * MM)
+	MeshKit.cyl(n, 0.9 * MM, 0.1 * MM, MeshKit.mat(Color(0.2, 0.2, 0.21), 0.8), mid + Vector3(-(count * 1.27 - 1.2), 4.32, 0) * MM)
+	MeshKit.label(n, text, mid + Vector3(0, 4.35, 0) * MM, 1.5, Color(0.8, 0.8, 0.8))
+	for p in Parts.INFO[kind].pins:
+		var back: bool = p[2] == 0
+		MeshKit.box(n, Vector3(1.2, 0.3, 1.6) * MM, MeshKit.mat(STEEL, 0.3, 0.9), Vector3(p[1] * P, 2.2 * MM, p[2] * P + (0.6 if back else -0.6) * MM))
+		MeshKit.label(n, Parts.pin_label(p[0]), Vector3(p[1] * P, 4.35 * MM, p[2] * P + (2.0 if back else -2.0) * MM), 0.85, Color(0.95, 0.85, 0.5), Vector3(-90, 90, 0))
+
+
+static func _stepstick(n: Node3D) -> void:
+	var mid := Vector3(3.5 * P, 0, 2.5 * P)
+	for z in [0.0, 5 * P]:
+		Parts._header(n, 8, z)
+	Parts._pcb(n, Vector2(20.4, 15.4), Color(0.55, 0.06, 0.07), mid + Vector3(0, 2.5, 0) * MM)
+	MeshKit.box(n, Vector3(5, 0.9, 5) * MM, MeshKit.mat(BLACK, 0.4), mid + Vector3(1.5, 4.1, 0) * MM)
+	# Its little heatsink.
+	for i in 5:
+		MeshKit.box(n, Vector3(0.9, 5, 6.5) * MM, MeshKit.mat(Color(0.7, 0.72, 0.75), 0.35, 0.8), mid + Vector3(1.5 + (i - 2) * 1.6, 7.2, 0) * MM)
+	MeshKit.cyl(n, 1.5 * MM, 1 * MM, MeshKit.mat(STEEL, 0.3, 0.9), mid + Vector3(-7, 4.1, 0) * MM)
+	Parts._pin_labels(n, "a4988", 3.75 * MM, 1.9)
+
+
+## The little geared motor and its driver board, both lying in `size` around the point `at`.
+static func stepper_body(n: Node3D, at: Vector3) -> void:
+	var b := Node3D.new()
+	b.position = at
+	n.add_child(b)
+	Parts._pcb(b, Vector2(31, 35), Color(0.03, 0.3, 0.14), Vector3(-17, 2, 0) * MM)
+	MeshKit.box(b, Vector3(20, 4, 7) * MM, MeshKit.mat(BLACK, 0.5), Vector3(-17, 4.6, 2) * MM)
+	MeshKit.label(b, "ULN2003", Vector3(-17, 6.7, 2) * MM, 2.6, Color(0.8, 0.8, 0.8))
+	for i in 4:
+		Parts._led_smd(b, "coil%d" % i, Vector3(-23 + i * 4, 3.0, -7) * MM, Color(1.0, 0.15, 0.05))
+	MeshKit.cyl(b, 14 * MM, 19 * MM, MeshKit.mat(STEEL, 0.35, 0.85), Vector3(17, 9.5, 0) * MM)
+	MeshKit.box(b, Vector3(15, 17, 6) * MM, MeshKit.mat(Color(0.15, 0.35, 0.8), 0.5), Vector3(17, 9, 15) * MM)
+	_rotor(b, Vector3(17, 19, -7) * MM, 4.5, 9)
+
+
+static func nema_body(n: Node3D, at: Vector3) -> void:
+	var b := Node3D.new()
+	b.position = at
+	n.add_child(b)
+	var steel := MeshKit.mat(STEEL, 0.35, 0.85)
+	for y in [4, 34]:
+		MeshKit.slab(b, Vector3(42.3, 8, 42.3) * MM, 4 * MM, steel, Vector3(0, y - 4, 0) * MM)
+	MeshKit.slab(b, Vector3(42, 22, 42) * MM, 5 * MM, MeshKit.mat(BLACK, 0.45), Vector3(0, 8, 0) * MM)
+	MeshKit.cyl(b, 11 * MM, 2 * MM, steel, Vector3(0, 39, 0) * MM)
+	for x in [-1, 1]:
+		for z in [-1, 1]:
+			MeshKit.cyl(b, 1.6 * MM, 0.3 * MM, MeshKit.mat(BLACK, 0.8), Vector3(x * 15.5, 38.2, z * 15.5) * MM)
+	_rotor(b, Vector3(0, 40, 0) * MM, 8.0, 16)
+
+
+## A shaft with a disc on it, and a mark on the disc to see it turn.
+static func _rotor(n: Node3D, at: Vector3, r: float, h: float) -> void:
+	var t := Node3D.new()
+	t.name = "rotor"
+	t.position = at
+	n.add_child(t)
+	MeshKit.cyl(t, 2.5 * MM, h * MM, MeshKit.mat(STEEL, 0.25, 0.95), Vector3(0, h / 2, 0) * MM)
+	MeshKit.cyl(t, r * 1.5 * MM, 2.5 * MM, MeshKit.mat(Color(0.93, 0.93, 0.9), 0.5), Vector3(0, h - 1.5, 0) * MM)
+	MeshKit.box(t, Vector3(1.6, 0.5, r * 1.3) * MM, MeshKit.mat(Color(0.85, 0.1, 0.06), 0.5), Vector3(0, h - 0.1, -r * 0.75) * MM)
 
 
 static func _joystick(n: Node3D) -> void:

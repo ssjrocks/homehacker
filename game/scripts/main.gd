@@ -77,8 +77,8 @@ func _ready() -> void:
 
 func _fresh_start() -> void:
 	# Never hand a new chip the memory of one from an earlier garage.
-	for n in _chip_files():
-		ProtoBoard.next_id = maxi(ProtoBoard.next_id, n + 1)
+	for f in _chip_files():
+		ProtoBoard.next_id = maxi(ProtoBoard.next_id, _part_of(f) + 1)
 	laptop.put_down(Vector3(-0.72, World.BENCH_TOP, -2.52), 0.32)
 	rocket.put_down(Vector3(1.05, 0.02, -1.55), 0.0)
 	var b := add_board()
@@ -345,7 +345,7 @@ func load_board(r: RocketNode) -> void:
 		toast("The large protoboard is too long for the nose. Use a smaller one.")
 		return
 	for d in b.parts:
-		if d.kind in ["uno", "keypad", "psu"]:
+		if d.kind in ["uno", "keypad", "psu", "stepper", "nema17"]:
 			toast("The %s is too big for the nose of the rocket." % Parts.INFO[d.kind].name)
 			return
 	b.pull_ribbons()
@@ -802,10 +802,10 @@ func _load() -> bool:
 		if not goods.is_empty():
 			var p := add_parcel(goods, s.fresh)
 			p.global_transform = _to_xf(s.at)
-	# Chips that were thrown away leave their memory behind; it is no use to anyone now.
-	for n in _chip_files():
-		if not boards.any(func(b): return b.parts.any(func(p): return p.id == n)):
-			DirAccess.remove_absolute(Paths.chips().path_join("chip-%d.bin" % n))
+	# Chips and SD cards that were thrown away leave their memory behind; it is no use to anyone now.
+	for f in _chip_files():
+		if not boards.any(func(b): return b.parts.any(func(p): return p.id == _part_of(f))):
+			DirAccess.remove_absolute(Paths.chips().path_join(f))
 	if int(d.in_rocket) >= 0:
 		rocket.load_board(boards[int(d.in_rocket)])
 	var hand := str(d.get("held", ""))
@@ -823,13 +823,15 @@ func _load() -> bool:
 	return true
 
 
-## Numbers of the chips whose flash memory is on disk.
-func _chip_files() -> Array[int]:
-	var out: Array[int] = []
-	for f in DirAccess.get_files_at(Paths.chips()):
-		if f.begins_with("chip-") and f.ends_with(".bin"):
-			out.append(f.trim_prefix("chip-").to_int())
-	return out
+## Files with the flash memory of a chip, or with what is on an SD card.
+func _chip_files() -> Array:
+	return Array(DirAccess.get_files_at(Paths.chips())).filter(func(f):
+		return f.begins_with("chip-") and f.ends_with(".bin") or f.begins_with("card-") and f.ends_with(".img"))
+
+
+## The number of the part such a file belongs to.
+func _part_of(file: String) -> int:
+	return file.get_slice("-", 1).to_int()
 
 
 func _notification(what: int) -> void:

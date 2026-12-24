@@ -10,6 +10,21 @@ const SKETCH := {
 var done_ := {}
 
 
+func sketches() -> Dictionary:
+	return SKETCH
+
+
+## Parts to look at together: kind, column and row.
+func pages() -> Array:
+	return [
+		[["esp32s3", 2, 3]], [["esp32c6", 2, 3], ["xiao_c3", 21, 4]], [["uno", 4, 6], ["xiao_s3", 21, 6]],
+		[["switch", 1, 4], ["npn", 6, 4], ["mosfet", 11, 4], ["tmp36", 16, 4], ["rgbled", 21, 4], ["touch", 26, 7], ["sht31", 1, 13], ["bh1750", 7, 13], ["compass", 14, 13], ["ina219", 22, 13]],
+		[["seg7", 1, 6], ["relay", 8, 14], ["joystick", 18, 14], ["encoder", 24, 14]],
+		[["ds3231", 3, 14], ["ads1115", 12, 14], ["mlx90614", 24, 14], ["hcsr04", 3, 5], ["pir", 14, 6], ["mq2", 22, 6]],
+		[["lcd1602", 8, 14], ["dht22", 25, 14]], [["keypad", 2, 5], ["ws2812", 18, 6]],
+	]
+
+
 func steps() -> void:
 	main.player.global_position = Vector3(0, 0.02, 2.0)
 	for k in Parts.ORDER:
@@ -17,7 +32,7 @@ func steps() -> void:
 	var only := OS.get_environment("HH_ONLY")
 	if only == "":
 		await gallery()
-	var names := SKETCH.keys().filter(func(n): return only in ["", n])
+	var names := sketches().keys().filter(func(n): return only in ["", n])
 	var i := 0
 	for name_ in names:
 		_one(name_, Vector3(-1.5 + (i % 5) * 0.4, World.BENCH_TOP + 0.003, -2.35 - (i / 5) * 0.3))
@@ -30,13 +45,7 @@ func steps() -> void:
 ## Every part on a board, for a picture.
 func gallery() -> void:
 	var b: ProtoBoard = main.boards[0]
-	var pages := [
-		[["esp32s3", 2, 3]], [["esp32c6", 2, 3], ["xiao_c3", 21, 4]], [["uno", 4, 6], ["xiao_s3", 21, 6]],
-		[["switch", 1, 4], ["npn", 6, 4], ["mosfet", 11, 4], ["tmp36", 16, 4], ["rgbled", 21, 4], ["touch", 26, 7], ["sht31", 1, 13], ["bh1750", 7, 13], ["compass", 14, 13], ["ina219", 22, 13]],
-		[["seg7", 1, 6], ["relay", 8, 14], ["joystick", 18, 14], ["encoder", 24, 14]],
-		[["ds3231", 3, 14], ["ads1115", 12, 14], ["mlx90614", 24, 14], ["hcsr04", 3, 5], ["pir", 14, 6], ["mq2", 22, 6]],
-		[["lcd1602", 8, 14], ["dht22", 25, 14]], [["keypad", 2, 5], ["ws2812", 18, 6]],
-	]
+	var pages := pages()
 	main.open_bench(b)
 	main._editor._dist = 0.2
 	main._editor._place_cam()
@@ -44,19 +53,19 @@ func gallery() -> void:
 		main._editor._clear_board()
 		for p in pages[n]:
 			check(b.add_part({"kind": p[0], "c": p[1], "y": p[2], "rot": 0}) > 0, p[0] + " fits")
-		if n == 3:
+		if n == 3 and pages.size() > 4:
 			b.add_part({"kind": "ldr", "c": 1, "y": 7, "c2": 3, "y2": 7})
 			b.add_part({"kind": "thermistor", "c": 6, "y": 7, "c2": 8, "y2": 7})
 			b.add_part({"kind": "diode", "c": 11, "y": 7, "c2": 15, "y2": 7})
 			b.add_part({"kind": "motor", "c": 20, "y": 7, "c2": 21, "y2": 7})
 		await wait(0.2)
-		await shot("parts_%d" % n)
+		await shot("%s_%d" % [get_script().resource_path.get_file().get_basename(), n])
 	main._editor._clear_board()
 	main._editor.close()
 
 
 func _one(name_: String, at: Vector3) -> void:
-	var b: ProtoBoard = main.add_board()
+	var b: ProtoBoard = main.add_board("full" if name_ in Builds.LARGE else "half")
 	b.put_down(at, 0.0)
 	Builds.lay(b, name_)
 	var chip: int = b.chips()[0].id
@@ -64,10 +73,10 @@ func _one(name_: String, at: Vector3) -> void:
 	b.sim.set_usb(chip, true)
 	b.logs[chip] = ""
 	await wait(0.5)
-	b.sim.flash(chip, ProjectSettings.globalize_path("res://../build/examples/" + SKETCH[name_]), SKETCH[name_], Paths.boot_app0())
+	b.sim.flash(chip, ProjectSettings.globalize_path("res://../build/examples/" + sketches()[name_]), sketches()[name_], Paths.boot_app0())
 	await b.flashed
 	await wait(1.5)
-	await call("try_" + SKETCH[name_], b, chip)
+	await call("try_" + sketches()[name_], b, chip)
 	done_[name_] = true
 	if DisplayServer.get_name() != "headless":
 		print("  %s took part" % name_)
