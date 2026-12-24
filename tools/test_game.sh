@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Plays the game by script, each test in a garage of its own: tools/test_game.sh [bench] [flight] [extras] [hands] [ears] [look] [shop_parts] [more_parts] [shop] [devkits] [yard] [yard_look] [joined] [scope]
+# Plays the game by script, each test in a garage of its own: tools/test_game.sh [bench] [flight] [extras] [hands] [ears] [look] [shop_parts] [more_parts] [shop] [devkits] [yard] [yard_look] [joined] [scope] [libraries]
 # bench, extras, hands, look, shop, devkits, shop_parts and more_parts draw off-screen (no window, needs the GPU); flight and ears run without graphics.
 # Set HH_HEADLESS=1 to run everything without graphics or pictures, while the graphics card is busy.
 # Set HH_SOFTWARE=1 to draw on the processor instead of the graphics card (slow: for pictures).
@@ -15,6 +15,11 @@ run() {
   rm -rf "$home/godot/app_userdata/Homehacker/"{sketches,chips,downloads}  # compiled files stay, for speed
   mkdir -p "$home"
   local set=(env XDG_DATA_HOME="$home" HH_EMU_LOG="$PWD/build/logs/$1-emulator.log")
+  if [[ $1 == libraries ]]; then  # an index of its own, and no way to the internet
+    rm -rf "$home/arduino" "$home/godot/app_userdata/Homehacker/arduino"
+    tools/make_test_libraries.py "$home/arduino"
+    set+=(ARDUINO_DIRECTORIES_DATA="$home/arduino/data" ARDUINO_DIRECTORIES_DOWNLOADS="$home/arduino/downloads" ARDUINO_NETWORK_PROXY=http://127.0.0.1:9)  # arduino-cli ignores HTTP_PROXY
+  fi
   if [[ -n ${HH_HEADLESS:-} || $1 == ears || ( $1 == flight && -z ${HH_DRAW:-} ) ]]; then
     "${set[@]}" nice -n 10 godot --headless --max-fps 60 --path game -s "tests/$1.gd" > "$log" 2>&1
   elif [[ -n ${HH_SOFTWARE:-} ]]; then

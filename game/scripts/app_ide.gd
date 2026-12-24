@@ -24,6 +24,7 @@ var _plot := Plot.new()
 var _verify: Button
 var _upload: Button
 var _status: Label
+var _libraries := LibraryPage.new()
 var _saved := ""
 var _thread: Thread
 var _begun := 0
@@ -44,6 +45,7 @@ func _ready() -> void:
 	top.add_child(_ports)
 	_status = Ui.label(top, "", 14, Ui.DIM)
 	_status.size_flags_horizontal = SIZE_EXPAND_FILL
+	Ui.button(top, "Libraries", show_libraries.bind(true), "Find and install more functions for your parts")
 	Ui.button(top, "New sketch", new_sketch)
 	Ui.button(top, "Open folder", func(): OS.shell_open(Paths.sketches().path_join(sketch)), "Show this sketch's folder on your real computer")
 	var mid := HSplitContainer.new()
@@ -87,6 +89,14 @@ func _ready() -> void:
 	_plot.hovered.connect(func(x): _plot.cursor = x; _plot.queue_redraw())
 	_tabs.add_child(_plot)
 	_tabs.tab_changed.connect(func(_i): _shown = -1)
+	_libraries.visible = false
+	_libraries.size_flags_vertical = SIZE_EXPAND_FILL
+	_libraries.closed.connect(show_libraries.bind(false))
+	_libraries.opened.connect(copy_example)
+	add_child(_libraries)
+	_out.meta_clicked.connect(func(header):
+		show_libraries(true)
+		_libraries.search_header(str(header)))
 	_list()
 	open(EXAMPLES[0])
 	refresh_ports()
@@ -208,6 +218,42 @@ func new_sketch() -> void:
 	open(name_)
 
 
+## Shows the library manager instead of the sketch, or the sketch again.
+func show_libraries(on: bool) -> void:
+	for c in get_children():
+		if c is Control:
+			c.visible = (c == _libraries) == on
+	if on:
+		_libraries.open()
+
+
+## Makes a sketch of the player's own from an example of a library.
+func copy_example(from: String) -> void:
+	var name_ := from.get_file()
+	var n := 1
+	while DirAccess.dir_exists_absolute(Paths.sketches().path_join(name_)):
+		n += 1
+		name_ = "%s_%d" % [from.get_file(), n]
+	_copy(from, Paths.sketches().path_join(name_))
+	# The main file goes by the name of its folder.
+	var main := Paths.sketches().path_join(name_).path_join(from.get_file() + ".ino")
+	if FileAccess.file_exists(main) and main != _path(name_):
+		DirAccess.rename_absolute(main, _path(name_))
+	if not FileAccess.file_exists(_path(name_)):
+		_say("There is no sketch in %s." % from, Ui.BAD)
+		return
+	show_libraries(false)
+	open(name_)
+
+
+func _copy(from: String, to: String) -> void:
+	DirAccess.make_dir_recursive_absolute(to)
+	for f in DirAccess.get_files_at(from):
+		DirAccess.copy_absolute(from.path_join(f), to.path_join(f))
+	for d in DirAccess.get_directories_at(from):
+		_copy(from.path_join(d), to.path_join(d))
+
+
 func _title() -> void:
 	if not busy:
 		_status.text = sketch + (" (edited)" if _code.text != _saved else "")
@@ -293,7 +339,7 @@ func compile(then_upload: bool) -> void:
 	_upload.disabled = true
 	_begun = Time.get_ticks_msec()
 	var dir := Paths.builds().path_join(sketch + "-" + t.kind)
-	var args := ["compile", "--no-color", "--fqbn", Parts.INFO[t.kind].fqbn, "--library", Paths.library(), "--build-path", dir, "--jobs", str(maxi(2, OS.get_processor_count() / 3)), Paths.sketches().path_join(sketch)]
+	var args := ["compile", "--no-color", "--fqbn", Parts.INFO[t.kind].fqbn, "--library", Paths.library(), "--libraries", LibraryPage.folder(), "--build-path", dir, "--jobs", str(maxi(2, OS.get_processor_count() / 3)), Paths.sketches().path_join(sketch)]
 	_say("Compiling %s for %s..." % [sketch, Parts.INFO[t.kind].name], Ui.DIM)
 	_thread = Thread.new()
 	_thread.start(func():
@@ -310,6 +356,7 @@ func _compiled(code: int, text: String, t: Dictionary, name_: String, dir: Strin
 		_say(line, Ui.BAD if bad else Ui.ACCENT if line.contains("warning:") else Ui.INK)
 	if code != 0:
 		_finish("It didn't compile.", Ui.BAD)
+		_offer_library(text)
 		return
 	if not then_upload:
 		_finish("Compiled in %.1f s." % ((Time.get_ticks_msec() - _begun) / 1000.0), Ui.GOOD)
@@ -327,6 +374,20 @@ func _compiled(code: int, text: String, t: Dictionary, name_: String, dir: Strin
 		_shown = -1
 	else:
 		_finish("Upload failed: " + done[1], Ui.BAD)
+
+
+## When a sketch wants a library that isn't there, a click looks for it.
+func _offer_library(text: String) -> void:
+	var missing := RegEx.create_from_string("fatal error: (\\S+\\.h(?:pp)?): No such file").search(text)
+	if missing == null:
+		return
+	_say("The sketch needs a library with %s in it." % missing.get_string(1), Ui.ACCENT)
+	_out.push_color(Ui.ACCENT)
+	_out.push_meta(missing.get_string(1))
+	_out.add_text("Look for it")
+	_out.pop()
+	_out.pop()
+	_out.add_text("\n")
 
 
 func _finish(text: String, color: Color) -> void:

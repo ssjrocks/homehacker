@@ -24,6 +24,11 @@ static func library() -> String:
 	return _dir("libraries/MakerParts")
 
 
+## The folder arduino-cli gets as its own when the game installs a library.
+static func arduino() -> String:
+	return _dir("arduino")
+
+
 static func downloads() -> String:
 	return _dir("downloads")
 
