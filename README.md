@@ -4,7 +4,7 @@ A first-person maker's sandbox. Wire up a protoboard, write real Arduino code on
 it over a USB cable, bolt the board into a water bottle rocket, launch it, find it again and read the telemetry.
 
 The chips are not pretend. Your sketch is compiled by the real Arduino toolchain and the resulting firmware runs,
-unmodified, on emulated ESP32, ESP32-C3 and ATmega328P chips. Their pins, I2C, serial, PWM, analog inputs, flash
+unmodified, on emulated ESP32, ESP32-C3, ESP32-C6, ESP32-S3 and ATmega328P chips. Their pins, I2C, serial, PWM, analog inputs, flash
 storage and Wi-Fi connect to a simulated circuit and a simulated world.
 
 ![The bench](docs/images/bench.jpg)
@@ -13,8 +13,9 @@ storage and Wi-Fi connect to a simulated circuit and a simulated world.
 |---|---|
 | ![A protoboard with an ESP32-C3 and sensors](docs/images/protoboard.jpg) | ![Writing a sketch on the in-game laptop](docs/images/sketchbook.jpg) |
 | ![A bottle rocket under its parachute](docs/images/parachute.jpg) | ![Height and acceleration recorded by the logger](docs/images/telemetry.jpg) |
+| ![The web shop on the in-game laptop](docs/images/shop.jpg) | ![Parcels at the front door](docs/images/parcels.jpg) |
 
-**Status: 0.1, the first playable slice ("Bench to rocket").** What comes after it is in
+**Status: 0.2.** From the bench to a rocket flight, and now with money, a shop, videos and mining. What comes next is in
 [docs/BUILD_PLAN.md](docs/BUILD_PLAN.md), and how it all works is in [docs/DESIGN.md](docs/DESIGN.md).
 
 ## Play
@@ -49,18 +50,33 @@ missing if it can't.
 | Esc | leave, menu |
 | 1 to 6, R, Del | on the protoboard: tools, rotate, remove |
 
-The Notes app on the laptop walks through the first LED and the first flight.
+The Notes app on the laptop walks through the first LED, the first flight and earning money.
+
+### Money
+
+You start with $100 and a few parts in the drawers. The Parts Bin, a web shop on the laptop, sells the rest, and brings it
+to the front door. You earn by recording with the laptop's webcam and uploading it to TinkerTube: the ads pay more for a
+board that runs, and most for a rocket launch. Computers and miners turn electricity into garagecoins, which only exist in
+this game. A switch in the menu makes all parts free.
 
 ### What is on the bench
 
-ESP32-C3 SuperMini, ESP32 DevKit V1, Arduino Nano, resistors, capacitors, LEDs, push buttons, potentiometers, a piezo
-buzzer, a micro servo, BMP280, MPU-6050, NEO-6M GPS, an SSD1306 OLED, a LiPo cell and a 9 V battery. Overload a part and
-it burns out. Leave it unsoldered and a launch shakes it off.
+- **Dev boards:** ESP32-C3 SuperMini, XIAO ESP32-C3, ESP32 DevKit V1, ESP32-C6 DevKitC-1, ESP32-S3 DevKitC-1, XIAO
+  ESP32-S3, Arduino Nano, Arduino Uno
+- **Sensors:** BMP280, MPU-6050, DHT22, SHT31, BH1750, QMC5883L, MLX90614, HC-SR04, PIR, MQ-2, TMP36, light resistor,
+  thermistor, NEO-6M GPS
+- **Input:** push button, slide switch, touch button, potentiometer, joystick, rotary encoder, 4x4 keypad
+- **Output:** LEDs, RGB LED, WS2812 strip, 7-segment digit, 16x2 LCD, SSD1306 OLED, piezo buzzer, servo, motor, relay
+- **The rest:** resistors, capacitors, diodes, transistor, MOSFET, DS3231 clock, ADS1115, INA219, a LiPo cell, a 9 V battery
+
+Overload a part and it burns out. Leave it unsoldered and a launch shakes it off.
 
 ### Known limits
 
 - On the ESP32 DevKit a part can't talk to `Serial2` (the emulator doesn't deliver it). Use `Serial1` with the same
   pins; the serial monitor says so when it happens.
+- A pin that a sketch sets is seen by another pin 2 to 3 ms later. Keypad libraries that read at once miss keys; the
+  `MakerParts` library in the game waits long enough.
 - Only libraries installed in your own Arduino setup can be used in sketches.
 
 ## What it sends over the network

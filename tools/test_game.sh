@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Plays the game by script, each test in a garage of its own: tools/test_game.sh [bench] [flight] [extras] [hands] [ears] [look] [shop_parts]
-# bench, extras, hands, look and shop_parts draw off-screen (no window, needs the GPU); flight and ears run without graphics.
+# Plays the game by script, each test in a garage of its own: tools/test_game.sh [bench] [flight] [extras] [hands] [ears] [look] [shop_parts] [shop] [devkits]
+# bench, extras, hands, look, shop, devkits and shop_parts draw off-screen (no window, needs the GPU); flight and ears run without graphics.
 # Set HH_HEADLESS=1 to run everything without graphics or pictures, while the graphics card is busy.
+# Set HH_SOFTWARE=1 to draw on the processor instead of the graphics card (slow: for pictures).
 # Set HH_DRAW=1 to draw flight as well and save its pictures in build/shots.
 set -uo pipefail
 cd "$(dirname "$0")/.."
@@ -16,6 +17,8 @@ run() {
   local set=(env XDG_DATA_HOME="$home" HH_EMU_LOG="$PWD/build/logs/$1-emulator.log")
   if [[ -n ${HH_HEADLESS:-} || $1 == ears || ( $1 == flight && -z ${HH_DRAW:-} ) ]]; then
     "${set[@]}" nice -n 10 godot --headless --max-fps 60 --path game -s "tests/$1.gd" > "$log" 2>&1
+  elif [[ -n ${HH_SOFTWARE:-} ]]; then
+    heavy -m 8G -- tools/offscreen.sh --software -- "${set[@]}" godot --audio-driver Dummy --max-fps 10 --path game -s "tests/$1.gd" > "$log" 2>&1
   else
     tools/offscreen.sh -- "${set[@]}" godot --audio-driver Dummy --max-fps 30 --path game -s "tests/$1.gd" > "$log" 2>&1
   fi

@@ -1,12 +1,15 @@
 class_name AppBrowser
 extends VBoxContainer
-## A small web browser for the pages boards serve on the garage Wi-Fi. No scripts, no styles.
+## A small web browser for the pages boards serve on the garage Wi-Fi, without scripts or styles,
+## and for two sites that are part of the game: the shop and the video channel.
 
 const HOME := "http://router/"
+const SITES := {"partsbin": "Parts Bin, the shop", "tinkertube": "TinkerTube, your videos"}
 
 var desk: Desk
 var _bar := LineEdit.new()
 var _page := RichTextLabel.new()
+var _sites := {}  ## host to the page that is built in
 var _http := HTTPRequest.new()
 var _at := ""
 var _back: Array[String] = []
@@ -18,6 +21,8 @@ func _ready() -> void:
 	Ui.button(top, "Back", back)
 	Ui.button(top, "Reload", func(): go(_at, false))
 	Ui.button(top, "Devices", func(): go(HOME))
+	Ui.button(top, "Parts Bin", func(): go("http://partsbin/"), "The web shop")
+	Ui.button(top, "TinkerTube", func(): go("http://tinkertube/"), "Your video channel")
 	_bar.size_flags_horizontal = SIZE_EXPAND_FILL
 	_bar.text_submitted.connect(func(t): go(t))
 	top.add_child(_bar)
@@ -73,10 +78,13 @@ func go(url: String, remember := true) -> void:
 		_back.append(_at)
 	_at = url
 	_bar.text = url
+	var host := url.get_slice("/", 2).get_slice(":", 0)
+	_show_site(host)
+	if SITES.has(host):
+		return
 	if url == HOME:
 		_show_router()
 		return
-	var host := url.get_slice("/", 2).get_slice(":", 0)
 	var dev: Dictionary = devices().get(host, {})
 	if dev.is_empty():
 		_page.text = "[font_size=28][b]Can't reach %s[/b][/font_size]\n\nNothing with that address is on the garage Wi-Fi. The Devices button lists what is." % host.replace("[", "")
@@ -88,6 +96,18 @@ func go(url: String, remember := true) -> void:
 		_page.text = "That address doesn't work: " + error_string(err)
 
 
+func _show_site(host: String) -> void:
+	if SITES.has(host) and not _sites.has(host):
+		var p: PanelContainer = PageShop.new() if host == "partsbin" else PageTube.new()
+		p.desk = desk
+		p.size_flags_vertical = SIZE_EXPAND_FILL
+		_sites[host] = p
+		add_child(p)
+	for h in _sites:
+		_sites[h].visible = h == host
+	_page.visible = not SITES.has(host)
+
+
 func _show_router() -> void:
 	var t := "[font_size=28][b]Garage router[/b][/font_size]\n\nNetwork [b]%s[/b], password [b]%s[/b]\n\n[b]Connected devices[/b]\n" % [Game.WIFI_SSID, Game.WIFI_PASSWORD]
 	var list := devices()
@@ -95,6 +115,9 @@ func _show_router() -> void:
 		t += "\n[url=http://%s/]%s[/url]   %s" % [ip, ip, list[ip].name]
 	if list.is_empty():
 		t += "\nNone. A board shows up here once its sketch has joined the Wi-Fi."
+	t += "\n\n[b]On the web[/b]\n"
+	for s in SITES:
+		t += "\n[url=http://%s/]%s[/url]" % [s, SITES[s]]
 	_page.text = t
 
 

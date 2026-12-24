@@ -13,6 +13,11 @@ func _initialize() -> void:
 
 func _go() -> void:
 	await frames(5)
+	if OS.get_environment("HH_SOFTWARE") == "1":  # drawing on the processor: leave out what costs most
+		root.msaa_3d = Viewport.MSAA_DISABLED
+		root.scaling_3d_scale = 0.6
+		main.world.env.ssao_enabled = false
+		main.world.env.glow_enabled = false
 	await steps()
 	print("DONE, %d failures" % failures)
 	main.quit()
@@ -86,3 +91,62 @@ func tap(key: Key) -> void:
 func face(at: Vector3) -> void:
 	var d: Vector3 = at - main.player.cam.global_position
 	main.player.look(atan2(-d.x, -d.z), atan2(d.y, Vector2(d.x, d.z).length()))
+
+
+## A point in the game's picture as a point in the window. They differ without graphics, where the
+## window is tiny.
+func window(p: Vector2) -> Vector2:
+	return root.get_final_transform() * p
+
+
+func mouse(p: Vector2, button := MOUSE_BUTTON_LEFT, down := true) -> void:
+	p = window(p)
+	var e := InputEventMouseButton.new()
+	e.button_index = button
+	e.pressed = down
+	e.position = p
+	e.global_position = p
+	e.button_mask = MOUSE_BUTTON_MASK_LEFT if down else 0
+	Input.parse_input_event(e)
+
+
+func move(p: Vector2, held := false) -> void:
+	p = window(p)
+	var e := InputEventMouseMotion.new()
+	e.position = p
+	e.global_position = p
+	e.button_mask = MOUSE_BUTTON_MASK_LEFT if held else 0
+	Input.parse_input_event(e)
+
+
+func click_at(p: Vector2) -> void:
+	move(p)
+	await frames(2)
+	mouse(p)
+	await frames(2)
+	mouse(p, MOUSE_BUTTON_LEFT, false)
+	await frames(2)
+
+
+## Clicks a control on a computer's desktop, through the 3D screen.
+func desk_click(c: Control, l: Laptop = main.laptop) -> void:
+	var on := c.get_global_rect().get_center() / Vector2(Laptop.DESK)
+	await click_at(l.cam.unproject_position(l._glass.to_global(Vector3((on.x - 0.5) * l._screen.x, (0.5 - on.y) * l._screen.y, 0))))
+
+
+func type_text(t: String) -> void:
+	for ch in t:
+		for down in [true, false]:
+			var e := InputEventKey.new()
+			e.unicode = ch.unicode_at(0)
+			e.keycode = OS.find_keycode_from_string(ch.to_upper()) if ch != " " else KEY_SPACE
+			e.pressed = down
+			Input.parse_input_event(e)
+
+
+## The button with this text, somewhere under `n`.
+func button(n: Node, text: String) -> Button:
+	for b in n.find_children("*", "Button", true, false):
+		if b.text == text and b.is_visible_in_tree():
+			return b
+	return null

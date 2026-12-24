@@ -65,6 +65,10 @@ func steps() -> void:
 	print("  sent home: servo at %.0f, gps level %.1f" % [b.looks[servo].level, gps.level])
 	check(b.looks[servo].level < 40.0, "carrying it here didn't set off the parachute")
 	await shot("flight_1_ready")
+	# The laptop stands in the grass and films it.
+	main.laptop.put_down(World.PAD_AT + Vector3(1.0, 0.02, -7.0), 0.1)
+	main.laptop.webcam.start()
+	await wait(0.6)
 	main.launch()
 	await need(main.rocket.flying, "launched")
 	await wait(0.07)
@@ -83,6 +87,8 @@ func steps() -> void:
 	await shot("flight_4_parachute")
 	main._toggle_chase()
 	check(await until(func(): return not main.rocket.flying, 40), "it lands")
+	var film: Dictionary = main.laptop.webcam.stop()
+	check(film.seen.has("launch"), "the webcam filmed it: \"%s\", %s, worth %s" % [film.title, film.seen.keys(), Bank.dollars(main.bank.worth(film))])
 	var f: Dictionary = main.rocket.last_flight
 	print("  truth: %s" % [f])
 	check(b.loose_count() == 0 and not b.parts.any(func(d): return d.loose), "soldered parts stayed put")

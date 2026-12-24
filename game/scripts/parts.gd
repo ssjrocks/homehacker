@@ -216,7 +216,7 @@ static var INFO := {
 		"pins": [["GND", 0, 0], ["DIN", 1, 0], ["VCC", 2, 0]],
 	},
 	"lcd1602": {
-		"name": "LCD, 2 lines of 16", "size": Vector2(4, 1), "mass": 0.035, "cover": [7, 14, 22, 0],
+		"name": "Text LCD 16x2", "size": Vector2(4, 1), "mass": 0.035, "cover": [7, 14, 22, 0],
 		"about": "Shows two lines of text. I2C address 0x27. The sketch weather_station writes on it.",
 		"pins": [["GND", 0, 0], ["VCC", 1, 0], ["SDA", 2, 0], ["SCL", 3, 0]],
 	},

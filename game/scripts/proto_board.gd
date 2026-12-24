@@ -720,22 +720,30 @@ func _draw_joints(m: Node3D, holes: Array, origin: Vector2i, rot: int) -> void:
 		MeshKit.cyl(m, 0.00095, 0.0009, MeshKit.mat(Color(0.82, 0.83, 0.85), 0.18, 0.95), Vector3(off.x * P, 0.0004, off.y * P), Vector3.ZERO, 0.0004, 10)
 
 
-func _draw_battery(m: Node3D, d: Dictionary, nth: int) -> void:
-	# Lies beside the board with its leads running to the holes. So does a motor.
-	var size: Vector3 = {"lipo": Vector3(35, 6, 22), "batt9v": Vector3(48, 17, 26), "motor": Vector3(21, 6, 21)}[d.kind] * MM
-	var at := Vector3(-0.02 + nth * 0.055, size.y / 2, SIZE.z / 2 + size.z / 2 + 0.004) - m.position
-	if d.kind == "motor":
-		PartModels.motor_body(m, at - Vector3(0, size.y / 2, 0))
-		_draw_leads(m, d, at + Vector3(0, 0.002, -0.01))
-		return
-	var body := MeshKit.box(m, size, MeshKit.mat(Color(0.72, 0.74, 0.76), 0.35, 0.6) if d.kind == "lipo" else MeshKit.mat(Color(0.08, 0.08, 0.1), 0.4), at)
-	body.name = "battery"
-	if d.kind == "lipo":
+const BESIDE := {"lipo": Vector3(35, 6, 22), "batt9v": Vector3(48, 17, 26), "motor": Vector3(21, 6, 21)}  # mm
+
+
+## A battery around the point `at`.
+static func battery_body(m: Node3D, kind: String, at: Vector3) -> void:
+	var size: Vector3 = BESIDE[kind] * MM
+	MeshKit.box(m, size, MeshKit.mat(Color(0.72, 0.74, 0.76), 0.35, 0.6) if kind == "lipo" else MeshKit.mat(Color(0.08, 0.08, 0.1), 0.4), at).name = "battery"
+	if kind == "lipo":
 		MeshKit.box(m, Vector3(35.2, 6.2, 4) * MM, MeshKit.mat(Color(0.9, 0.75, 0.1), 0.5), at + Vector3(0, 0, -9.1) * MM)
 		MeshKit.label(m, "3.7V 500mAh", at + Vector3(0, 3.2, 2) * MM, 4.0, Color(0.1, 0.1, 0.1))
 	else:
 		MeshKit.box(m, Vector3(14, 17.2, 26.2) * MM, MeshKit.mat(Color(0.8, 0.5, 0.1), 0.4, 0.5), at + Vector3(17.1, 0, 0) * MM)
 		MeshKit.label(m, "9V", at + Vector3(-5, 8.8, 0) * MM, 12.0, Color(0.95, 0.95, 0.95))
+
+
+func _draw_battery(m: Node3D, d: Dictionary, nth: int) -> void:
+	# Lies beside the board with its leads running to the holes. So does a motor.
+	var size: Vector3 = BESIDE[d.kind] * MM
+	var at := Vector3(-0.02 + nth * 0.055, size.y / 2, SIZE.z / 2 + size.z / 2 + 0.004) - m.position
+	if d.kind == "motor":
+		PartModels.motor_body(m, at - Vector3(0, size.y / 2, 0))
+		_draw_leads(m, d, at + Vector3(0, 0.002, -0.01))
+		return
+	battery_body(m, d.kind, at)
 	_draw_leads(m, d, at + Vector3(-size.x / 4, 0, -size.z / 2))
 
 

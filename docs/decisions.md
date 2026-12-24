@@ -21,3 +21,9 @@ sends nothing else.
 
 **2026-12-24, a self-check in the release.** `--self-check` compiles, flashes and watches a blinking LED, so a packed or
 installed copy is proven by what it does.
+
+**2026-12-24, stock is counted by the board editor, not by the board.** Boards can be laid out freely by saves, tests and
+ready-made plans. Only the player's own hands take from the drawers.
+
+**2026-12-24, a video earns by what the webcam really saw.** It checks what is in the picture (a flying rocket, a lit LED, a
+moving servo, smoke, the player), so pointing it well matters. Repeating a subject pays less each time.

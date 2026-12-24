@@ -28,6 +28,10 @@ static func downloads() -> String:
 	return _dir("downloads")
 
 
+static func videos() -> String:
+	return _dir("videos")
+
+
 static func save_file() -> String:
 	return OS.get_user_data_dir().path_join("save.json")
 

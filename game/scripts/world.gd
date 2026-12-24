@@ -6,6 +6,7 @@ const BENCH_TOP := 0.92
 const BENCH_AT := Vector3(-0.2, 0, -2.55)
 const PAD_AT := Vector3(0, 0, 22)
 const LAUNCHER_AT := Vector3(-5.5, 0, 16.5)
+const DOOR_AT := Vector3(5.3, 0, 2.75)  ## the foot of the house's front door
 
 var sun := DirectionalLight3D.new()
 var _rng := RandomNumberGenerator.new()
@@ -21,6 +22,10 @@ func _ready() -> void:
 	_launch_site()
 	_trees()
 	_neighbours()
+	_house()
+
+
+var env := Environment.new()
 
 
 func _sky() -> void:
@@ -31,7 +36,6 @@ func _sky() -> void:
 	sun.directional_shadow_max_distance = 120.0
 	sun.light_angular_distance = 0.5
 	add_child(sun)
-	var env := Environment.new()
 	var sky := Sky.new()
 	sky.sky_material = MeshKit.shader_mat("res://shaders/sky.gdshader")
 	sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
@@ -490,3 +494,57 @@ func _neighbours() -> void:
 			MeshKit.box(self, Vector3(0.03, 1.55, 1.9), fence, Vector3(s * 11.0, 0.8, -8.0 + k * 2.0))
 			MeshKit.box(self, Vector3(0.09, 1.75, 0.09), fence, Vector3(s * 11.0, 0.87, -9.0 + k * 2.0))
 		MeshKit.solid(self, Vector3(0.1, 1.6, 28.0), Vector3(s * 11.0, 0.8, 5.0))
+
+
+## The house the garage belongs to, on its east side. Its front door is where parcels arrive.
+func _house() -> void:
+	var brick := MeshKit.shader_mat("res://shaders/concrete.gdshader", {"color": Color(0.50, 0.25, 0.18), "bricks": true})
+	var white := MeshKit.mat(Color(0.88, 0.88, 0.86), 0.5)
+	var wood := MeshKit.shader_mat("res://shaders/wood.gdshader", {"plank": 0.2, "along_x": false, "light_tone": Color(0.12, 0.30, 0.27), "dark_tone": Color(0.07, 0.20, 0.19), "gloss": 0.35})
+	var front := DOOR_AT.z - 0.03
+	var w := 7.0
+	var deep := 7.4
+	var mid := Vector3(3.8 + w / 2, 0, front - deep / 2)
+	_wall(Vector3(w, 5.4, deep), mid + Vector3(0, 2.7, 0), brick)
+	MeshKit.box(self, Vector3(w + 0.04, 0.35, deep + 0.04), MeshKit.shader_mat("res://shaders/concrete.gdshader", {"color": Color(0.42, 0.41, 0.40)}), mid + Vector3(0, 0.175, 0))
+	var tiles := MeshKit.shader_mat("res://shaders/wood.gdshader", {"plank": 0.28, "light_tone": Color(0.27, 0.22, 0.21), "dark_tone": Color(0.15, 0.12, 0.12), "gloss": 0.8})
+	for s in [-1, 1]:
+		MeshKit.box(self, Vector3(w + 0.7, 0.1, 5.0), tiles, mid + Vector3(0, 6.45, s * 2.15), Vector3(s * 30, 0, 0))
+		var gable := PrismMesh.new()
+		gable.size = Vector3(deep, 2.15, 0.1)
+		MeshKit.add(self, gable, brick, mid + Vector3(s * (w / 2 - 0.05), 6.45, 0), Vector3(0, 90, 0))
+	MeshKit.box(self, Vector3(0.6, 1.7, 0.6), brick, mid + Vector3(2.2, 7.3, -0.8))
+	# The door in its frame, with a letterbox and a number.
+	var d := DOOR_AT + Vector3(0, 0, -0.02)
+	MeshKit.box(self, Vector3(1.16, 2.24, 0.1), white, d + Vector3(0, 1.14, 0))
+	MeshKit.box(self, Vector3(0.94, 2.04, 0.06), wood, d + Vector3(0, 1.05, 0.045))
+	for x in [-0.22, 0.22]:
+		MeshKit.box(self, Vector3(0.3, 0.62, 0.012), MeshKit.mat(Color(0.05, 0.07, 0.08), 0.08), d + Vector3(x, 1.62, 0.077))
+		MeshKit.box(self, Vector3(0.3, 0.6, 0.014), MeshKit.mat(Color(0.10, 0.26, 0.24), 0.5), d + Vector3(x, 0.5, 0.077))
+	var brass := MeshKit.mat(Color(0.85, 0.65, 0.25), 0.3, 0.9)
+	MeshKit.box(self, Vector3(0.26, 0.05, 0.012), brass, d + Vector3(0, 1.0, 0.08))
+	MeshKit.ball(self, 0.032, brass, d + Vector3(0.39, 1.02, 0.11))
+	MeshKit.label(self, "42", d + Vector3(0, 2.0, 0.08), 110.0, Color(0.9, 0.75, 0.35), Vector3.ZERO)
+	MeshKit.cyl(self, 0.02, 0.012, brass, d + Vector3(0.68, 1.25, 0.03), Vector3(90, 0, 0))
+	# A small roof over it, the step, the mat and a lamp.
+	MeshKit.box(self, Vector3(1.9, 0.07, 1.0), tiles, d + Vector3(0, 2.62, 0.45), Vector3(12, 0, 0))
+	for x in [-0.82, 0.82]:
+		MeshKit.box(self, Vector3(0.06, 0.06, 0.85), white, d + Vector3(x, 2.42, 0.38), Vector3(-28, 0, 0))
+	MeshKit.box(self, Vector3(3.0, 0.02, 1.7), MeshKit.shader_mat("res://shaders/concrete.gdshader", {"color": Color(0.55, 0.53, 0.49), "joints": 0.6}), DOOR_AT + Vector3(0, 0.0, 0.9))
+	MeshKit.solid(self, Vector3(3.0, 0.02, 1.7), DOOR_AT + Vector3(0, 0.0, 0.9))
+	MeshKit.box(self, Vector3(0.85, 0.014, 0.5), MeshKit.mat(Color(0.32, 0.22, 0.13), 1.0), DOOR_AT + Vector3(0, 0.014, 0.45))
+	MeshKit.label(self, "HELLO WORLD", DOOR_AT + Vector3(0, 0.0225, 0.45), 90.0, Color(0.85, 0.78, 0.62))
+	MeshKit.ball(self, 0.06, MeshKit.mat(Color(1.0, 0.93, 0.75), 0.3, 0.0, 2.5), d + Vector3(-0.72, 2.0, 0.1))
+	# The path to the drive.
+	MeshKit.box(self, Vector3(2.1, 0.02, 0.8), MeshKit.shader_mat("res://shaders/concrete.gdshader", {"color": Color(0.55, 0.53, 0.49), "joints": 0.6}), Vector3(2.82, -0.004, 4.03))
+	# Windows.
+	for at in [Vector3(8.6, 1.5, 0), Vector3(5.3, 4.05, 0), Vector3(8.6, 4.05, 0)]:
+		var p := Vector3(at.x, at.y, front + 0.02)
+		MeshKit.box(self, Vector3(1.6, 1.3, 0.08), white, p)
+		for x in [-0.37, 0.37]:
+			MeshKit.box(self, Vector3(0.66, 1.14, 0.02), MeshKit.mat(Color(0.07, 0.10, 0.12), 0.06), p + Vector3(x, 0, 0.035))
+		MeshKit.box(self, Vector3(1.8, 0.07, 0.2), white, p + Vector3(0, -0.68, 0.06))
+	# A flower box under the lower one, and bushes along the wall.
+	for i in 9:
+		MeshKit.ball(self, 0.09, MeshKit.mat([Color(0.85, 0.2, 0.25), Color(0.95, 0.75, 0.2), Color(0.2, 0.42, 0.16)][i % 3], 0.9), Vector3(7.95 + i * 0.16, 0.93, front + 0.17))
+	MeshKit.box(self, Vector3(1.5, 0.16, 0.2), MeshKit.mat(Color(0.45, 0.28, 0.16), 0.9), Vector3(8.6, 0.8, front + 0.16))

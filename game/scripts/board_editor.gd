@@ -39,6 +39,9 @@ var _ghost: Node3D
 var _tool_buttons := {}
 var _part_buttons := {}
 var _part_heads := {}
+var _owned := CheckButton.new()
+var _stale := false
+var _need := {}  ## parts missing for the ready-made board that was asked for last
 var _hint: Label
 var _tip: Label
 var _inspect: VBoxContainer
@@ -55,8 +58,36 @@ func _ready() -> void:
 	focus_mode = FOCUS_ALL
 	cam.near = 0.01
 	cam.fov = 42.0
+	cam.cull_mask = Player.SELF_HIDDEN
 	_build_ui()
+	main.bank.changed.connect(func(): _stale = true)
+	_count()
 	visible = false
+
+
+## Shows how many of each part are in the drawers.
+func _count() -> void:
+	_stale = false
+	var bank: Bank = main.bank
+	for shelf in Parts.SHELVES:
+		var any := false
+		for k in Parts.SHELVES[shelf]:
+			var b: Button = _part_buttons[k]
+			var n := bank.count(k)
+			var have := bank.has(k)
+			b.text = Parts.INFO[k].name + ("" if bank.free_parts else "   %d" % n)
+			b.modulate.a = 1.0 if have else 0.55
+			b.visible = have or not _owned.button_pressed
+			any = any or b.visible
+		_part_heads[shelf].visible = any
+
+
+## Takes a part off the board and puts it back in its drawer, unless it is broken.
+func _take_off(id: int) -> void:
+	var d := board.find(id)
+	if d.has("kind") and not board.looks.get(id, {}).get("broken", false):
+		main.bank.give(d.kind)
+	board.remove(id)
 
 
 func open(b: ProtoBoard) -> void:
@@ -70,9 +101,13 @@ func open(b: ProtoBoard) -> void:
 	_pitch = 1.15
 	_dist = 0.17
 	_pan = Vector3.ZERO
+	if board.parts.any(func(d): return d.kind == "keypad"):
+		_pan.x = -0.03  # it lies to the left, where the list of parts would cover it
+		_dist = 0.21
 	_place_cam()
 	cam.make_current()
 	selected = -1
+	_need = {}
 	_pick_tool("select")
 	_show_inspector()
 	grab_focus()
@@ -108,6 +143,10 @@ func close() -> void:
 func _build_ui() -> void:
 	var left := Ui.panel(self, PRESET_LEFT_WIDE)
 	Ui.label(left, "Parts", 18)
+	_owned.text = "Only what I have"
+	_owned.focus_mode = FOCUS_NONE
+	_owned.toggled.connect(func(_on): _count())
+	left.add_child(_owned)
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -194,6 +233,14 @@ func _lay(pick: OptionButton, i: int) -> void:
 	if board.parts.size() + board.wires.size() > 0:
 		main.toast("Clear this board first: there is work on it.")
 		return
+	var plan := Builds.plan(pick.get_item_text(i))
+	_need = main.bank.missing(plan[0])
+	if not _need.is_empty():
+		_select(-1)
+		main.toast("You don't have all the parts for that one yet.")
+		return
+	for d in plan[0]:
+		main.bank.take(d.kind)
 	Builds.lay(board, pick.get_item_text(i))
 	Sounds.play("tap", board.global_position)
 
@@ -391,7 +438,7 @@ func key(e: InputEventKey) -> bool:
 			turn_part()
 		KEY_DELETE, KEY_X:
 			if selected > 0:
-				board.remove(selected)
+				_take_off(selected)
 				_select(-1)
 		KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6:
 			_pick_tool(TOOLS[e.physical_keycode - KEY_1][0])
@@ -502,7 +549,7 @@ func click(p: Vector3) -> void:
 		"delete":
 			var id := thing_at(p)
 			if id > 0:
-				board.remove(id)
+				_take_off(id)
 				Sounds.play("tap", board.global_position, -14.0, 1.3)
 				_select(-1)
 
@@ -521,8 +568,8 @@ func _release() -> void:
 func toggle_cable(id: int) -> void:
 	if board.cables.has(id):
 		board.unplug(id)
-	elif not board.plug(id, main.laptop):
-		main.toast("The laptop is too far away for the cable. Bring them closer together.")
+	elif not board.plug(id, main.nearest_computer(board.usb_point(id))):
+		main.toast("No computer is close enough for the cable. Bring them closer together.")
 		return
 	Sounds.play("click", board.global_position, -8.0, 0.6)
 	_show_inspector()
@@ -552,8 +599,13 @@ func _place(h: Vector2i) -> void:
 		d.merge({"c": _first.x, "y": _first.y, "c2": h.x, "y2": h.y}, true)
 	else:
 		d.rot = _rot
+	if not main.bank.has(kind):
+		main.toast("You have no %s left. Buy one at the Parts Bin, in a computer's Browser." % info.name)
+		return
 	var id := board.add_part(d)
 	_first = Vector2i(-1, -1)
+	if id > 0:
+		main.bank.take(kind)
 	if id < 0:
 		main.toast("It doesn't fit there: a pin would miss the board or land in a full hole.")
 	else:
@@ -770,6 +822,8 @@ func _show_inspector() -> void:
 		var info: Dictionary = Parts.INFO[kind]
 		Ui.label(_inspect, info.name, 18)
 		Ui.wrapped(_inspect, info.about, 270)
+		if not main.bank.has(kind):
+			_offer({kind: 1})
 		_options({"value": _value, "color": _part_color}, info, func(k, v):
 			if k == "value": _value = v
 			else: _part_color = v
@@ -784,12 +838,14 @@ func _show_inspector() -> void:
 			board.parts.size(), board.wires.size(), board.payload_mass() * 1000.0,
 			"Everything is soldered." if loose == 0 else "%d not soldered yet." % loose], 270)
 		if all > 0:
-			Ui.button(_inspect, "Clear the board", _clear_board)
+			Ui.button(_inspect, "Clear the board", _clear_board, "Everything goes back into the drawers")
+		elif not _need.is_empty():
+			_offer(_need)
 		return
 	if not d.has("kind"):
 		Ui.label(_inspect, "Wire", 18)
 		Ui.wrapped(_inspect, "%s to %s. %s" % [Parts.hole_name(d.c, d.y), Parts.hole_name(d.c2, d.y2), _joint(d)], 270)
-		Ui.button(_inspect, "Remove", func(): board.remove(selected); _select(-1))
+		Ui.button(_inspect, "Remove", func(): _take_off(selected); _select(-1))
 		return
 	var info: Dictionary = Parts.INFO[d.kind]
 	Ui.label(_inspect, info.name, 18)
@@ -827,21 +883,49 @@ func _show_inspector() -> void:
 				Sounds.play("click", board.global_position))
 			_inspect.add_child(sw)
 			if d.kind == "batt9v":
-				Ui.button(_inspect, "Swap for a fresh one", func(): board.sim.set_charge(d.id, 1.0))
+				Ui.button(_inspect, "Swap for a fresh one", func():
+					if _from_drawer("batt9v"):
+						board.sim.set_charge(d.id, 1.0))
 	if ProtoBoard.HANDS.has(d.kind):
 		Ui.wrapped(_inspect, "Hold the mouse on it to %s." % ProtoBoard.HANDS[d.kind], 270, 14, Ui.ACCENT)
 	if board.looks.get(d.id, {}).get("broken", false):
+		if not main.bank.has(d.kind):
+			_offer({d.kind: 1})
 		Ui.button(_inspect, "Fit a new one", func():
+			if not _from_drawer(d.kind):
+				return
 			_select(board.replace_part(d.id))
 			Sounds.play("tap", board.global_position))
 	if info.get("chip", false):
-		Ui.button(_inspect, "Unplug USB" if board.cables.has(d.id) else "Plug USB into the laptop", toggle_cable.bind(d.id))
+		Ui.button(_inspect, "Unplug USB" if board.cables.has(d.id) else "Plug USB into the computer", toggle_cable.bind(d.id))
 		Ui.button(_inspect, "Press reset", func():
 			board.sim.reset_chip(d.id)
 			Sounds.play("click", board.global_position, -12.0))
 	if d.loose:
 		Ui.button(_inspect, "Push it back in", func(): board.reseat(d.id); _show_inspector())
-	Ui.button(_inspect, "Remove", func(): board.remove(selected); _select(-1))
+	Ui.button(_inspect, "Remove", func(): _take_off(selected); _select(-1))
+
+
+## Takes one of these out of its drawer. False, and a word about it, when the drawer is empty.
+func _from_drawer(k: String) -> bool:
+	if not main.bank.has(k):
+		main.toast("You have no %s left. Buy one at the Parts Bin, in a computer's Browser." % Parts.INFO[k].name)
+		return false
+	main.bank.take(k)
+	return true
+
+
+## Says which parts are missing, and puts them in the shop's basket on request.
+func _offer(need: Dictionary) -> void:
+	var cost := 0.0
+	for k in need:
+		cost += ceili(float(need[k]) / Goods.pack(k)) * Goods.price(k)
+	Ui.wrapped(_inspect, "You still need %s." % Goods.list(need), 270, 14, Ui.ACCENT)
+	Ui.button(_inspect, "Put in the shop's basket (%s)" % Bank.dollars(cost), func():
+		main.bank.want(need)
+		_need = {}
+		_show_inspector()
+		main.toast("In the basket. Order at the Parts Bin, in a computer's Browser."))
 
 
 ## A button that pushes a part for as long as the mouse holds it.
@@ -858,6 +942,9 @@ func _joint(d: Dictionary) -> String:
 func _clear_board() -> void:
 	for id in board.cables.keys():
 		board.unplug(id)
+	for d in board.parts:
+		if not board.looks.get(d.id, {}).get("broken", false):
+			main.bank.give(d.kind)
 	board.parts = []
 	board.wires = []
 	board.rebuild()
@@ -884,6 +971,8 @@ func _options(now: Dictionary, info: Dictionary, set_: Callable) -> void:
 func _process(_delta: float) -> void:
 	if board == null:
 		return
+	if _stale:
+		_count()
 	if tool == "meter":
 		_meter.text = "- - - -" if is_nan(board.meter) or _probes.size() < 2 else "%.3f V" % board.meter if absf(board.meter) < 10.0 else "%.2f V" % board.meter
 	if _live and selected > 0:

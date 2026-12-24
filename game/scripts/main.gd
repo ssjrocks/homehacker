@@ -5,7 +5,13 @@ const FLY_ALONG := "Press C to fly along."
 
 var world: World
 var player: Player
-var laptop: Laptop
+var laptop: Laptop  ## the one the garage came with; `computers` has them all
+var computers: Array[Laptop] = []
+var miners: Array[Miner] = []
+var parcels: Array[Parcel] = []
+var bank := Bank.new()
+var mint: Mint
+var _using: Laptop  ## the computer the player sits at
 var rocket: RocketNode
 var _pad_ring := MeshInstance3D.new()
 var _pad_sign := Label3D.new()
@@ -20,6 +26,10 @@ var _prompt: Label
 var _toast: Label
 var _cross: Control
 var _flight: Label
+var _purse: Label
+var _purse_until := 0.0
+var _purse_sum := 0.0
+var _free: CheckButton
 var _gauge: Label3D
 var _chase := Camera3D.new()
 var _toast_until := 0.0
@@ -30,14 +40,17 @@ var _updates: Updates
 
 func _ready() -> void:
 	add_child(Sounds.new())
+	add_child(Photo.new())
+	mint = Mint.new()
+	mint.main = self
+	add_child(mint)
+	bank.moved.connect(_money_moved)
 	world = World.new()
 	add_child(world)
 	player = Player.new()
 	player.position = Vector3(0.0, 0.02, -0.6)
 	add_child(player)
-	laptop = Laptop.new()
-	add_child(laptop)
-	laptop.desk.main = self
+	laptop = add_computer("laptop")
 	rocket = RocketNode.new()
 	add_child(rocket)
 	rocket.message.connect(toast)
@@ -57,7 +70,7 @@ func _ready() -> void:
 		add_child(c)
 	elif not _load():
 		_fresh_start()
-	laptop.desk.ide.refresh_ports()
+	refresh_ports()
 	_set_mode("walk")
 
 
@@ -76,8 +89,114 @@ func add_board() -> ProtoBoard:
 	var b := ProtoBoard.new()
 	add_child(b)
 	boards.append(b)
-	b.changed.connect(func(): laptop.desk.ide.refresh_ports.call_deferred())
+	b.changed.connect(refresh_ports, CONNECT_DEFERRED)
 	return b
+
+
+func refresh_ports() -> void:
+	for c in computers:
+		c.desk.ide.refresh_ports()
+
+
+func add_computer(model: String) -> Laptop:
+	var c := Laptop.new(model)
+	c.desk = Desk.new()
+	c.desk.main = self
+	add_child(c)
+	computers.append(c)
+	return c
+
+
+func add_miner(model: String) -> Miner:
+	var m := Miner.new(model)
+	add_child(m)
+	miners.append(m)
+	return m
+
+
+func add_parcel(goods: Dictionary, fresh := true) -> Parcel:
+	var p := Parcel.new(goods)
+	p.fresh = fresh
+	add_child(p)
+	parcels.append(p)
+	return p
+
+
+## The computer a cable from `at` would go to.
+func nearest_computer(at: Vector3) -> Laptop:
+	var best := laptop
+	for c in computers:
+		if c.usb_point().distance_to(at) < best.usb_point().distance_to(at):
+			best = c
+	return best
+
+
+# ---- deliveries
+
+## The van has been: puts an order's parcels on the doormat. Parts come together in one box, every
+## machine in its own.
+func deliver(goods: Dictionary) -> void:
+	var boxes := []
+	var small := {}
+	for g in goods:
+		if Goods.is_machine(g):
+			for i in goods[g]:
+				boxes.append({g: 1})
+		else:
+			small[g] = goods[g]
+	if not small.is_empty():
+		boxes.append(small)
+	for b in boxes:
+		var p := add_parcel(b)
+		p.put_down(_free_spot(p.size), 0.0)
+	Sounds.tell("bell", -10.0)
+	toast("Ding dong! Your %s at the front door of the house, next to the garage." % ("parcel is" if boxes.size() == 1 else "%d parcels are" % boxes.size()), 9.0)
+
+
+## A place at the front door that no other parcel stands on: the step first, then the path.
+func _free_spot(size: Vector3) -> Vector3:
+	for row in 5:
+		for x in [0.0, 0.85, -0.85]:
+			var at := World.DOOR_AT + Vector3(x, 0.02, 0.5 + row * 0.6)
+			if parcels.all(func(p): return p.global_position == Vector3.ZERO or Vector2(p.global_position.x - at.x, p.global_position.z - at.z).length() > (p.size.x + size.x) / 2):
+				return at
+	return World.DOOR_AT + Vector3(0, 0.8, 0.5)
+
+
+## Parts go to the drawers. A machine stands where its box stood, or where you look with the box in hand.
+func open_parcel(p: Parcel) -> void:
+	var in_hand := player.held == p
+	var at: Variant = player.spot() if in_hand else p.global_position
+	if in_hand:
+		player.held = null
+	var parts := {}
+	for g in p.goods:
+		if Goods.is_machine(g):
+			var thing: Carryable = add_miner(g) if Goods.MACHINES[g].form in ["stick", "box", "rig"] else add_computer(g)
+			thing.global_transform = p.global_transform
+			if at == null:
+				thing.let_go(Vector3.ZERO)
+			else:
+				thing.put_down(at, player.rotation.y if in_hand else p.global_rotation.y)
+			refresh_ports.call_deferred()
+		else:
+			parts[g] = p.goods[g] * Goods.pack(g)
+			bank.give(g, parts[g])
+	Sounds.play("rip", p.global_position)
+	toast("In your drawers: %s." % Goods.list(parts) if parts else "Unpacked: %s. Pick it up with E." % Goods.title(p.goods.keys()[0]), 7.0)
+	parcels.erase(p)
+	p.queue_free()
+
+
+# ---- money on screen
+
+func _money_moved(amount: float, why: String) -> void:
+	var now := Time.get_ticks_msec() / 1000.0
+	_purse_sum = amount if now > _purse_until else _purse_sum + amount
+	_purse.text = "%s   %s%s  %s" % [Bank.dollars(bank.money), "+" if _purse_sum > 0.0 else "", Bank.dollars(_purse_sum), why]
+	_purse.add_theme_color_override("font_color", Ui.GOOD if _purse_sum > 0.0 else Ui.ACCENT)
+	_purse.visible = true
+	_purse_until = now + 4.0
 
 
 ## Shows the way to the pad while the rocket is in hand.
@@ -187,6 +306,10 @@ func load_board(r: RocketNode) -> void:
 	if not r.design.nose_cone:
 		toast("Fit the nose cone first: the board rides in it.")
 		return
+	for d in b.parts:
+		if d.kind in ["uno", "keypad"]:
+			toast("The %s is too big for the nose of the rocket." % Parts.INFO[d.kind].name)
+			return
 	player.held = null
 	r.load_board(b)
 	Sounds.play("click", r.global_position)
@@ -218,11 +341,12 @@ func open_bench(b: ProtoBoard) -> void:
 	_editor.open(b)
 
 
-func open_laptop() -> void:
+func open_laptop(which: Laptop = laptop) -> void:
+	_using = which
 	_set_mode("laptop")
 	_toast.visible = false  # it would cover the screen
-	laptop.desk.ide.refresh_ports()
-	laptop.start()
+	which.desk.ide.refresh_ports()
+	which.start()
 
 
 func open_rocket(r: RocketNode) -> void:
@@ -231,7 +355,7 @@ func open_rocket(r: RocketNode) -> void:
 
 
 func close_laptop() -> void:
-	laptop.stop()
+	_using.stop()
 	_set_mode("walk")
 
 
@@ -241,7 +365,7 @@ func _input(e: InputEvent) -> void:
 			if e.pressed:
 				close_laptop()
 		else:
-			laptop.send(e)
+			_using.send(e)
 		get_viewport().set_input_as_handled()
 	elif mode == "bench" and e is InputEventKey and e.pressed and not e.echo:
 		if _editor.key(e):
@@ -298,6 +422,9 @@ func aims_at_pad() -> bool:
 ## F: use what you look at.
 func interact() -> void:
 	var t: Node3D = player.target
+	if player.held is Parcel:
+		open_parcel(player.held)
+		return
 	if t and t.has_method("use"):
 		if player.held and t is Carryable and not (t is RocketNode and player.held is ProtoBoard):
 			toast("Put down the %s first." % player.held.title)
@@ -365,6 +492,7 @@ func _build_hud() -> void:
 	_toast = _line(Control.PRESET_CENTER_TOP, 60, 18, wide)
 	_toast.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_flight = _line(Control.PRESET_BOTTOM_LEFT, 24, 16)
+	_purse = _line(Control.PRESET_TOP_RIGHT, 24, 18, over)
 
 
 ## A small white cross with a dark edge, to show on bright and dark things alike. It has no size of
@@ -383,7 +511,9 @@ func _line(preset: Control.LayoutPreset, margin: int, size: int, parent: Control
 	var l := Ui.label(parent if parent else _hud, "", size)
 	l.set_anchors_and_offsets_preset(preset, Control.PRESET_MODE_MINSIZE, margin)
 	l.grow_horizontal = Control.GROW_DIRECTION_END if preset == Control.PRESET_BOTTOM_LEFT else Control.GROW_DIRECTION_BOTH
-	l.grow_vertical = Control.GROW_DIRECTION_END if preset == Control.PRESET_CENTER_TOP else Control.GROW_DIRECTION_BEGIN
+	if preset == Control.PRESET_TOP_RIGHT:
+		l.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	l.grow_vertical = Control.GROW_DIRECTION_END if preset in [Control.PRESET_CENTER_TOP, Control.PRESET_TOP_RIGHT] else Control.GROW_DIRECTION_BEGIN
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.add_theme_stylebox_override("normal", Ui.box(Color(0.03, 0.04, 0.05, 0.72), 6, Color.TRANSPARENT, Vector2(14, 7)))
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -420,6 +550,13 @@ func _build_menu() -> Control:
 	Ui.button(v, "Window or full screen", func():
 		var full := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_MAXIMIZED if full else DisplayServer.WINDOW_MODE_FULLSCREEN))
+	_free = CheckButton.new()
+	_free.text = "Free parts: build without buying"
+	_free.focus_mode = Control.FOCUS_NONE
+	_free.toggled.connect(func(on):
+		bank.free_parts = on
+		bank.changed.emit())
+	v.add_child(_free)
 	Ui.button(v, "Look for updates", func(): _updates.check(true))
 	Ui.button(v, "Save and quit", quit)
 	return back
@@ -427,6 +564,7 @@ func _build_menu() -> Control:
 
 func _open_menu() -> void:
 	_set_mode("menu")
+	_free.set_pressed_no_signal(bank.free_parts)
 	_menu.visible = true
 
 
@@ -437,6 +575,12 @@ func _close_menu() -> void:
 
 func _process(delta: float) -> void:
 	Game.clock = fmod(Game.clock + delta, 86400.0)
+	Game.walker = player.global_position
+	Game.walk_speed = Vector2(player.velocity.x, player.velocity.z).length()
+	for goods in bank.arrivals(delta):
+		deliver(goods)
+	if _purse.visible and Time.get_ticks_msec() / 1000.0 > _purse_until:
+		_purse.visible = false
 	if _toast.visible and Time.get_ticks_msec() / 1000.0 > _toast_until:
 		_toast.visible = false
 	_gauge.text = "%.1f bar" % rocket.design.pressure if rocket.on_pad else "no rocket"
@@ -473,6 +617,8 @@ func _show_prompt() -> void:
 			text = "E  clamp the rocket on the launch pad" if aims_at_pad() else text + "      the launch pad is out in the field"
 		if t is RocketNode and player.held is ProtoBoard:
 			text += "      F  put it in the rocket's nose"
+		elif player.held is Parcel:
+			text += "      F  open it"
 		elif t is Usable:
 			text += "      F  %s" % t.use_hint()
 	elif t:
@@ -500,10 +646,17 @@ static func _to_xf(a: Array) -> Transform3D:
 
 
 func save() -> void:
-	laptop.desk.ide.save()
+	for c in computers:
+		c.desk.ide.save()
 	var d := {"version": 1, "boards": [], "clock": Game.clock, "laptop": _xf(laptop), "rocket": rocket.to_save(),
 		"rocket_at": _xf(rocket), "on_pad": rocket.on_pad, "player": _xf(player), "in_rocket": boards.find(rocket.board),
-		"held": "rocket" if player.held == rocket else "laptop" if player.held == laptop else str(boards.find(player.held)) if player.held else ""}
+		"held": _held_name(), "bank": bank.to_save(), "computers": [], "miners": [], "parcels": [], "price": mint.price, "prices": Array(mint.history)}
+	for c in computers:
+		d.computers.append({"model": c.model, "at": _xf(c), "mining": c.mining})
+	for m in miners:
+		d.miners.append({"model": m.model, "at": _xf(m), "mining": m.mining})
+	for p in parcels:
+		d.parcels.append({"goods": p.goods, "at": _xf(p), "fresh": p.fresh})
 	for b in boards:
 		d.boards.append({"at": _xf(b), "layout": b.to_save()})
 		b.sim.save()
@@ -515,6 +668,23 @@ func save() -> void:
 	f.store_string(JSON.stringify(d, " "))
 	f.close()
 	DirAccess.rename_absolute(Paths.save_file() + ".new", Paths.save_file())
+
+
+## What is in the player's hands, as the save file calls it. Boards are just their number.
+func _held_name() -> String:
+	var h := player.held
+	if h == null:
+		return ""
+	if h == rocket:
+		return "rocket"
+	if h == laptop:
+		return "laptop"
+	var lists := {"computer": computers, "miner": miners, "parcel": parcels}
+	for kind in lists:
+		var at: int = lists[kind].find(h)
+		if at >= 0:
+			return "%s:%d" % [kind, at]
+	return str(boards.find(h))
 
 
 func _load() -> bool:
@@ -537,6 +707,27 @@ func _load() -> bool:
 		var b := add_board()
 		b.global_transform = _to_xf(s.at)
 		b.from_save(s.layout)
+	# A garage from before there was a shop starts with the same money and drawers as a new one.
+	bank.from_save(d.get("bank", {}))
+	mint.price = d.get("price", Mint.FAIR)
+	if d.has("prices"):
+		mint.history = PackedFloat64Array(d.prices)
+	for i in d.get("computers", []).size():
+		var s: Dictionary = d.computers[i]
+		if Goods.is_machine(s.model):
+			var c := laptop if i == 0 else add_computer(s.model)
+			c.global_transform = _to_xf(s.at)
+			c.mining = s.mining
+	for s in d.get("miners", []):
+		if Goods.is_machine(s.model):
+			var m := add_miner(s.model)
+			m.global_transform = _to_xf(s.at)
+			m.mining = s.mining
+	for s in d.get("parcels", []):
+		var goods := Bank._whole(s.goods)
+		if not goods.is_empty():
+			var p := add_parcel(goods, s.fresh)
+			p.global_transform = _to_xf(s.at)
 	# Chips that were thrown away leave their memory behind; it is no use to anyone now.
 	for n in _chip_files():
 		if not boards.any(func(b): return b.parts.any(func(p): return p.id == n)):
@@ -548,6 +739,11 @@ func _load() -> bool:
 		player.pick_up(rocket)
 	elif hand == "laptop":
 		player.pick_up(laptop)
+	elif hand.contains(":"):
+		var all: Array = {"computer": computers, "miner": miners, "parcel": parcels}[hand.get_slice(":", 0)]
+		var at := hand.get_slice(":", 1).to_int()
+		if at < all.size():
+			player.pick_up(all[at])
 	elif hand.is_valid_int() and hand.to_int() in range(boards.size()):
 		player.pick_up(boards[hand.to_int()])
 	return true

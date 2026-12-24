@@ -32,11 +32,13 @@ game played by script. The order puts what other steps need first. It can change
 **You can** order parts in the laptop's browser, wait for the parcel and put them in the drawers. Parts are counted: a
 burnt one is gone.
 
-- Money, prices, a made-up web shop, delivery to the door, drawers as the inventory. A sandbox switch keeps parts free.
-- Many more parts, chosen so that common Arduino tutorials work: DHT22, DS18B20, HC-SR04, light and gas sensors, relay,
-  transistors and MOSFETs, diodes, voltage regulators, DC and stepper motors with drivers, WS2812 LED strips, 7-segment
-  and character displays, colour TFT, keypad, rotary encoder, shift register, SD card, real-time clock, joystick.
-- More boards: Uno, Nano Every, ESP32-S3, Raspberry Pi Pico if a good emulator exists.
+- [x] Money, prices, a made-up web shop, delivery to the door, drawers as the inventory. A sandbox switch keeps parts free.
+- [x] 28 more parts: DHT22, SHT31, HC-SR04, PIR, light and gas sensors, relay, transistor and MOSFET, diode, motor, WS2812
+  strip, 7-segment and character displays, keypad, rotary encoder, real-time clock, joystick and others
+- [x] More boards: Uno, ESP32-S3, ESP32-C6 and the two XIAO boards
+- [x] From later versions, in a first form: webcam videos and an upload page (0.7), more computers (0.8), mining (0.9)
+- DS18B20, voltage regulators, stepper motors with drivers, colour TFT, shift register, SD card.
+- Nano Every, and Raspberry Pi Pico if a good emulator exists.
 - Library manager in Sketchbook, using arduino-cli.
 - Several protoboards joined by connectors and ribbon cables; half and full sizes; undo.
 - Bench power supply and an oscilloscope that shows the real pin edges.

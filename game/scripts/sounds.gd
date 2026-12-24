@@ -20,6 +20,12 @@ func _ready() -> void:
 	_clips.whoosh = _make(1.4, func(t, n): return clampf((n * 1.6 * exp(-t * 3.5) + sin(t * 260.0 + n) * 0.6 * exp(-t * 18.0)), -1.0, 1.0), 0.45)
 	_clips.thud = _make(0.4, func(t, n): return (sin(t * 330.0 * exp(-t * 4.0)) * 0.9 + n * 0.35) * exp(-t * 14.0), 0.7)
 	_clips.wrong = _make(0.18, func(t, _n): return sin(t * 900.0) * 0.4 * exp(-t * 8.0))
+	_clips.bell = _make(1.5, func(t, _n):
+		var u: float = t if t < 0.55 else t - 0.55
+		var hz := 4100.0 if t < 0.55 else 3250.0
+		return (sin(u * hz) * 0.6 + sin(u * hz * 2.0) * 0.18) * exp(-u * 3.2))
+	_clips.coin = _make(0.35, func(t, _n): return (sin(t * (6200.0 if t < 0.07 else 8300.0))) * 0.4 * exp(-t * 9.0))
+	_clips.rip = _make(0.4, func(t, n): return n * 0.55 * exp(-t * 5.0) * (0.55 + 0.45 * sin(t * 260.0)))
 	_clips.fizz = _make(0.9, func(t, n): return n * exp(-t * 5.0) * (1.0 if fmod(t * 37.0, 1.0) < 0.4 else 0.3))
 
 
@@ -54,4 +60,24 @@ static func play(clip: String, at: Vector3, db := -8.0, pitch := 1.0, reach := 4
 	p.finished.connect(p.queue_free)
 	_it.add_child(p)
 	p.global_position = at
+	p.play()
+
+
+## A fan, going round and round for ever.
+static func fan() -> AudioStreamWAV:
+	if not _it._clips.has("fan"):
+		var w := _it._make(1.5, func(t, n): return n * 0.55 + sin(t * TAU * 120.0) * 0.12 + sin(t * TAU * 240.0) * 0.05, 0.8)
+		w.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		w.loop_end = w.data.size() / 2
+		_it._clips.fan = w
+	return _it._clips.fan
+
+
+## A sound that is heard the same wherever the player is.
+static func tell(clip: String, db := -12.0) -> void:
+	var p := AudioStreamPlayer.new()
+	p.stream = _it._clips[clip]
+	p.volume_db = db
+	_it.add_child(p)
+	p.finished.connect(p.queue_free)
 	p.play()

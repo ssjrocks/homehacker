@@ -230,6 +230,8 @@ func refresh_ports() -> void:
 	if desk and desk.main:
 		for b in desk.main.boards:
 			for id in b.cables:
+				if b.cables[id].laptop != desk.laptop:
+					continue  # that cable goes to another computer
 				var kind: String = b.find(id).kind
 				var info: Dictionary = Parts.INFO[kind]
 				_targets.append({"kind": kind, "board": b, "id": id})

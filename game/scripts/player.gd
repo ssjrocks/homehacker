@@ -6,6 +6,9 @@ const WALK := 2.6
 const RUN := 6.5
 const REACH := 2.6
 const EYE := 1.66
+## The player's own body is on a layer of its own, which only webcams and the flying camera draw.
+const BODY_LAYER := 1 << 18
+const SELF_HIDDEN := 0xFFFFF & ~BODY_LAYER
 
 var cam := Camera3D.new()
 var held: Carryable
@@ -32,8 +35,54 @@ func _ready() -> void:
 	cam.fov = 72.0
 	cam.near = 0.02
 	cam.far = 1500.0
+	cam.cull_mask = SELF_HIDDEN
 	add_child(cam)
 	cam.make_current()
+	_build_body()
+
+
+## What a webcam sees of the player: somebody in an orange hoodie.
+func _build_body() -> void:
+	var b := Node3D.new()
+	b.name = "body"
+	add_child(b)
+	var hoodie := MeshKit.mat(Color(0.85, 0.42, 0.1), 0.9)
+	var jeans := MeshKit.mat(Color(0.12, 0.18, 0.32), 0.9)
+	var skin := MeshKit.mat(Color(0.78, 0.56, 0.42), 0.7)
+	var hair := MeshKit.mat(Color(0.16, 0.1, 0.07), 0.9)
+	var white := MeshKit.mat(Color(0.9, 0.9, 0.88), 0.7)
+	var black := MeshKit.mat(Color(0.05, 0.05, 0.06), 0.2)
+	for s in [-1, 1]:
+		MeshKit.cyl(b, 0.07, 0.84, jeans, Vector3(s * 0.09, 0.46, 0), Vector3.ZERO, 0.085, 16)
+		MeshKit.box(b, Vector3(0.1, 0.07, 0.26), white, Vector3(s * 0.09, 0.035, -0.05))
+		# Shoulder, elbow and hand are balls, with the arm between them.
+		var shoulder := Vector3(s * 0.185, 1.375, 0)
+		var elbow := Vector3(s * 0.25, 1.12, 0.02)
+		var hand := Vector3(s * 0.17, 1.03, -0.22)
+		MeshKit.ball(b, 0.066, hoodie, shoulder)
+		_limb(b, shoulder, elbow, 0.062, 0.05, hoodie)
+		MeshKit.ball(b, 0.05, hoodie, elbow)
+		_limb(b, elbow, hand, 0.05, 0.04, hoodie)
+		MeshKit.ball(b, 0.044, skin, hand + Vector3(0, -0.005, -0.03))
+		MeshKit.ball(b, 0.012, black, Vector3(s * 0.036, 1.66, -0.098))
+		MeshKit.ball(b, 0.024, skin, Vector3(s * 0.108, 1.64, 0.0))
+	# The body: hips, a chest that gets wider, and round shoulders on top.
+	MeshKit.cyl(b, 0.165, 0.50, hoodie, Vector3(0, 1.12, 0), Vector3.ZERO, 0.15, 24)
+	MeshKit.ball(b, 0.168, hoodie, Vector3(0, 1.365, 0), 0.5)
+	MeshKit.ball(b, 0.152, jeans, Vector3(0, 0.875, 0), 0.5)
+	MeshKit.box(b, Vector3(0.17, 0.085, 0.02), MeshKit.mat(Color(0.75, 0.36, 0.08), 0.9), Vector3(0, 1.02, -0.15))
+	MeshKit.cyl(b, 0.05, 0.12, skin, Vector3(0, 1.5, 0), Vector3.ZERO, -1, 12)
+	MeshKit.ball(b, 0.11, skin, Vector3(0, 1.645, 0), 1.2)
+	MeshKit.ball(b, 0.118, hair, Vector3(0, 1.69, 0.018), 1.05)
+	MeshKit.box(b, Vector3(0.05, 0.008, 0.006), MeshKit.mat(Color(0.55, 0.25, 0.22), 0.6), Vector3(0, 1.597, -0.104))
+	for m in b.get_children():
+		m.layers = BODY_LAYER
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+static func _limb(parent: Node3D, a: Vector3, b: Vector3, ra: float, rb: float, m: Material) -> void:
+	var c := MeshKit.cyl(parent, rb, a.distance_to(b), m, (a + b) / 2, Vector3.ZERO, ra, 14)
+	c.quaternion = Quaternion(Vector3.UP, (a - b).normalized())
 
 
 func look(yaw: float, pitch: float) -> void:

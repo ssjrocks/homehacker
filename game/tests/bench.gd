@@ -121,35 +121,8 @@ func at(c: int, y: int) -> Vector2:
 	return main._editor.cam.unproject_position(b.to_global(b.hole_pos(c, y)))
 
 
-func mouse(p: Vector2, button := MOUSE_BUTTON_LEFT, down := true) -> void:
-	var e := InputEventMouseButton.new()
-	e.button_index = button
-	e.pressed = down
-	e.position = p
-	e.global_position = p
-	e.button_mask = MOUSE_BUTTON_MASK_LEFT if down else 0
-	Input.parse_input_event(e)
-
-
-func move(p: Vector2, held := false) -> void:
-	var e := InputEventMouseMotion.new()
-	e.position = p
-	e.global_position = p
-	e.button_mask = MOUSE_BUTTON_MASK_LEFT if held else 0
-	Input.parse_input_event(e)
-
-
 func click(c: int, y: int) -> void:
 	await click_at(at(c, y))
-
-
-func click_at(p: Vector2) -> void:
-	move(p)
-	await frames(2)
-	mouse(p)
-	await frames(2)
-	mouse(p, MOUSE_BUTTON_LEFT, false)
-	await frames(2)
 
 
 func drag(from: Vector2i, to: Vector2i) -> void:
@@ -161,20 +134,3 @@ func drag(from: Vector2i, to: Vector2i) -> void:
 	await frames(3)
 	mouse(at(to.x, to.y), MOUSE_BUTTON_LEFT, false)
 	await frames(2)
-
-
-## Clicks a control on the laptop's desktop, through the 3D screen.
-func desk_click(c: Control) -> void:
-	var on := c.get_global_rect().get_center() / Vector2(Laptop.DESK)
-	var l: Laptop = main.laptop
-	await click_at(l.cam.unproject_position(l._glass.to_global(Vector3((on.x - 0.5) * Laptop.SCREEN.x, (0.5 - on.y) * Laptop.SCREEN.y, 0))))
-
-
-func type_text(t: String) -> void:
-	for ch in t:
-		for down in [true, false]:
-			var e := InputEventKey.new()
-			e.unicode = ch.unicode_at(0)
-			e.keycode = OS.find_keycode_from_string(ch.to_upper()) if ch != " " else KEY_SPACE
-			e.pressed = down
-			Input.parse_input_event(e)

@@ -128,6 +128,7 @@ func steps() -> void:
 	await wait(0.2)
 	check(ed._live.text.contains("connect a battery"), "a dark chip says what it needs: " + ed._live.text.replace("\n", " / "))
 	# Placing the battery with the mouse: the tip names the lead and warns about bad pins.
+	main.bank.give("lipo")
 	ed._pick_part("lipo")
 	await _point(ed, b, Vector2i(1, 3))
 	check(ed._tip.text.begins_with("plus (+)") and ed._tip.text.contains("Wrong way round"), "plus over GND: " + ed._tip.text.replace("\n", " / "))

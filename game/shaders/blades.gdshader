@@ -10,7 +10,10 @@ bool bare(vec2 p) {
 	bool garage = abs(p.x) < 4.0 && p.y > -3.6 && p.y < 3.4;
 	bool drive = abs(p.x) < 1.95 && p.y > 0.0 && p.y < 15.2;
 	bool pad = length(p - vec2(0.0, 22.0)) < 0.75;
-	return garage || drive || pad;
+	bool house = p.x > 3.7 && p.x < 10.9 && p.y > -4.8 && p.y < 2.8;
+	bool step_ = p.x > 3.75 && p.x < 6.85 && p.y > 2.0 && p.y < 4.65;
+	bool path = p.x > 1.7 && p.x < 4.0 && p.y > 3.55 && p.y < 4.5;
+	return garage || drive || pad || house || step_ || path;
 }
 
 void vertex() {

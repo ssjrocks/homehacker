@@ -27,8 +27,14 @@ Follow the hose to the pump, hold F to about 5 bar, then press F at the orange b
 
 [font_size=20][b]4.  Read the flight[/b][/font_size]
 Find the rocket. On the garage Wi-Fi the logger has a page of its own: open the Browser, press Devices, and download flight.csv. Or plug in USB and send [b]d[/b] in the serial monitor, then Save as CSV.
-The recording takes 25 seconds, then it is saved to the chip's flash, where it survives a flat battery. Then it is ready for the next launch.
-The parachute opens at the top. To open it later, change CHUTE_DELAY_MS in the sketch: 2000 is two seconds after the top.
+When the rocket lies still, the flight is saved to the chip's flash, where it survives a flat battery. Then it is ready for the next launch.
+The parachute opens at the top. To open it later, change CHUTE_DELAY at the start of the sketch: 2 is two seconds after the top.
+
+[font_size=20][b]Money[/b][/font_size]
+You start with $100 and a few parts in the drawers. The [b]Parts Bin[/b] in the Browser sells everything else. An order arrives at the front door of the house, next to the garage, in under a minute. Press F at the parcel: the parts go to your drawers, a computer or a miner stands where the box stood.
+[b]Videos:[/b] open Camera, press Record, and show the webcam what you made. It goes on recording when you walk away. A running board earns more than an empty garage, and a rocket launch the most. In the Browser, [b]TinkerTube[/b] has one button that uploads everything new, and the ads pay at once.
+[b]Mining:[/b] the Miner program turns electricity into garagecoins. The price moves, so pick your moment to sell. Miners from the shop earn more than this old laptop, and heat up the garage.
+Want to build without buying? Switch on [b]Free parts[/b] in the Esc menu.
 
 [font_size=20][b]Good to know[/b][/font_size]
 The laptop goes anywhere: E picks it up and puts it down, F opens it.
