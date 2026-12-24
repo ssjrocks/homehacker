@@ -9,6 +9,11 @@ name="homehacker-$version-linux-x86_64"
 out="release/$name"
 rm -rf "$out" "release/$name.tar.gz"
 mkdir -p "$out"
+# Messages in the library name source files; keep this computer's folders out of them.
+home_src="$HOME/.cargo/registry/src"
+export RUSTFLAGS="--remap-path-prefix=$home_src=crates --remap-path-prefix=$PWD=homehacker --remap-path-prefix=$HOME=~"
+export CFLAGS="-ffile-prefix-map=$PWD=homehacker"
+export CARGO_TARGET_DIR="$PWD/native/target/release-pack"
 tools/build_native.sh release
 tools/third_party.sh > "$out/THIRD_PARTY.txt"
 godot --headless --path game --export-release Linux "$PWD/$out/homehacker.x86_64" > release/export.log 2>&1 \
@@ -20,6 +25,7 @@ cp README.md "$out/README.txt"
 cp game/icon.svg "$out/homehacker.svg"
 echo "$version" > "$out/VERSION"
 strip --strip-debug "$out"/libhomehacker.linux.release.x86_64.so
+if grep -rlF "$HOME" "$out"; then echo "these files name folders of this computer"; exit 1; fi
 tar -C release -czf "release/$name.tar.gz" "$name"
 (cd release && sha256sum "$name.tar.gz" > SHA256SUMS.txt)
 # The check runs on what was packed, unpacked somewhere new, with a garage of its own.
