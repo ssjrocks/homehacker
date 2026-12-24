@@ -37,6 +37,15 @@ You start with $100 and a few parts in the drawers. The [b]Parts Bin[/b] in the 
 [b]Furniture:[/b] tables, benches, chairs, shelves, a parasol and a work light go anywhere, indoors or in the yard. F at the parcel puts the piece in your hands, R or the mouse wheel turns it, E puts it down. What stands on a table comes along when you move it. F at a seat sits you down.
 Want to build without buying? Switch on [b]Free parts[/b] in the Esc menu.
 
+[font_size=20][b]Measuring[/b][/font_size]
+The [b]multimeter[/b] shows a steady voltage. For anything faster there is the [b]oscilloscope[/b]: stand it on the bench next to the board, open the board, pick [b]Scope[/b] and click a hole. It finds good settings by itself. Hook the second probe in to compare two places.
+     On a servo's signal pin you see one short pulse every 20 ms, and its width sets the angle
+     On SDA and SCL you see the chip talk to its sensors
+The [b]bench power supply[/b] gives any voltage up to 30 V. Set its limit to 20 mA while you try things out: a wrong wire then harms nothing.
+
+[font_size=20][b]More room[/b][/font_size]
+Boards come in three sizes. A [b]ribbon cable[/b] joins two of them: place a socket on each, then click both with the Cables tool. Ctrl+Z undoes a mistake on the board.
+
 [font_size=20][b]Good to know[/b][/font_size]
 The laptop goes anywhere: E picks it up and puts it down, F opens it.
 Sketches are real files in a real folder. Open folder shows them, so any editor works.

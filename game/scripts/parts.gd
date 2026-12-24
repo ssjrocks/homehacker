@@ -42,8 +42,8 @@ const SHELVES := {
 	"Clocks and meters": {
 		"ds3231": [3.5, 1], "ads1115": [4.0, 1], "ina219": [3.0, 1],
 	},
-	"Batteries": {
-		"lipo": [6.0, 1], "batt9v": [3.0, 1],
+	"Power": {
+		"lipo": [6.0, 1], "batt9v": [3.0, 1], "psu": [32.0, 1],
 	},
 }
 
@@ -308,6 +308,10 @@ static var INFO := {
 	"batt9v": {
 		"name": "9 V battery", "leads": ["+", "-"], "min": 1, "mass": 0.045, "value": 500.0, "far": true,
 		"about": "Heavy, but enough for a Nano or DevKit on VIN. Never on a 3V3 or 5V pin.",
+	},
+	"psu": {
+		"name": "Bench power supply", "leads": ["+", "-"], "min": 1, "mass": 1.1, "far": true,
+		"about": "Gives any voltage from 0 to 30 V, and never more current than you allow: set the limit low and a mistake burns nothing. Click a hole for plus, then one for minus, then click the supply to set it.",
 	},
 }
 

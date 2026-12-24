@@ -9,3 +9,4 @@ pub mod esp;
 pub mod mcu;
 pub mod pb;
 pub mod rocket;
+pub mod scope;

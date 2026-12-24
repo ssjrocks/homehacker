@@ -10,6 +10,8 @@ var sim := BoardSim.new()
 var boards: Array[ProtoBoard] = []
 var ribbons: Array[Dictionary] = []  ## of {a, b: the ids of the two sockets, cable, from, to}
 
+var picture := {}  ## what an oscilloscope on it shows
+
 var _carry := 0.0
 
 
@@ -172,6 +174,7 @@ func advance(delta: float) -> void:
 ## Fetches what happened and tells every board.
 func poll() -> void:
 	var s := sim.poll()
+	picture = s.get("scope", {})
 	for b in boards.duplicate():
 		b.hear(s)
 

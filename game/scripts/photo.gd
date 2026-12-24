@@ -66,7 +66,7 @@ static func model(goods: String) -> Node3D:
 		PartModels.keypad_body(n, Vector3.ZERO)
 	elif goods == "motor":
 		PartModels.motor_body(n, Vector3.ZERO)
-	elif goods in ["lipo", "batt9v"]:
+	elif goods in ["lipo", "batt9v", "psu"]:
 		ProtoBoard.battery_body(n, goods, Vector3.ZERO)
 	else:
 		n.add_child(Parts.build({"kind": goods, "c": 0, "y": 0, "c2": 4, "y2": 0, "rot": 0, "value": Parts.INFO[goods].get("value", 220.0), "color": "red"}))

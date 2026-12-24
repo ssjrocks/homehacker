@@ -57,6 +57,109 @@ pub struct PulseLink {
     pub slot: PulseSlot,
 }
 
+/// A moment a pad changed, for the oscilloscope.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Edge {
+    /// Nanoseconds.
+    pub at: u64,
+    pub gpio: u8,
+    /// Where the pad is pulled; None when it is let go.
+    pub level: Option<bool>,
+    /// The chip itself did it, not a bus or a device wired to it.
+    pub own: bool,
+}
+
+/// Collects a chip's edges while an oscilloscope looks. The emulators handle I2C and serial devices
+/// byte by byte, so the bits of those are drawn here.
+#[derive(Default)]
+pub struct Trace {
+    pub on: bool,
+    edges: Vec<Edge>,
+    /// When the last drawn bit ends.
+    bus: u64,
+    line: u64,
+}
+
+impl Trace {
+    pub fn set(&mut self, on: bool) {
+        if on != self.on {
+            *self = Self { on, ..Default::default() };
+        }
+    }
+
+    pub fn clear(&mut self) {
+        *self = Self { on: self.on, ..Default::default() };
+    }
+
+    pub fn own(&mut self, at: u64, gpio: u8, level: Option<bool>) {
+        if self.on {
+            self.edges.push(Edge { at, gpio, level, own: true });
+        }
+    }
+
+    pub fn device(&mut self, at: u64, gpio: u8, level: Option<bool>) {
+        if self.on {
+            self.edges.push(Edge { at, gpio, level, own: false });
+        }
+    }
+
+    /// Edges before a moment, in order. Those of answers that are still running stay.
+    pub fn take(&mut self, until: u64) -> Vec<Edge> {
+        self.edges.sort_by_key(|e| e.at);
+        let n = self.edges.partition_point(|e| e.at < until);
+        self.edges.drain(..n).collect()
+    }
+
+    /// A quarter of an I2C bit: 100 kHz, or 400 kHz when that can't keep up.
+    fn quarter(&self, now: u64) -> u64 {
+        if self.bus > now + 1_000_000 { 625 } else { 2500 }
+    }
+
+    pub fn i2c_start(&mut self, now: u64, scl: u8, sda: u8) {
+        let q = self.quarter(now);
+        let t = self.bus.max(now);
+        self.device(t, sda, None);
+        self.device(t + q, scl, None);
+        self.device(t + 2 * q, sda, Some(false));
+        self.device(t + 3 * q, scl, Some(false));
+        self.bus = t + 4 * q;
+    }
+
+    pub fn i2c_byte(&mut self, now: u64, scl: u8, sda: u8, byte: u8, ack: bool) {
+        let q = self.quarter(now);
+        for bit in (0..8).rev().map(|i| byte >> i & 1 == 1).chain([!ack]) {
+            let t = self.bus.max(now);
+            self.device(t, sda, if bit { None } else { Some(false) });
+            self.device(t + q, scl, None);
+            self.device(t + 3 * q, scl, Some(false));
+            self.bus = t + 4 * q;
+        }
+    }
+
+    pub fn i2c_stop(&mut self, now: u64, scl: u8, sda: u8) {
+        let q = self.quarter(now);
+        let t = self.bus.max(now);
+        self.device(t, sda, Some(false));
+        self.device(t + q, scl, None);
+        self.device(t + 2 * q, sda, None);
+        self.bus = t + 4 * q;
+    }
+
+    /// Bytes on a serial line at 9600 baud: a start bit, eight bits from the lowest, a stop bit.
+    pub fn serial(&mut self, now: u64, gpio: u8, bytes: &[u8]) {
+        const BIT: u64 = 1_000_000_000 / 9600;
+        for &b in if self.on { bytes } else { &[] } {
+            let t = self.line.max(now);
+            self.device(t, gpio, Some(false));
+            for i in 0..8 {
+                self.device(t + BIT * (i + 1), gpio, Some(b >> i & 1 == 1));
+            }
+            self.device(t + BIT * 9, gpio, Some(true));
+            self.line = t + BIT * 10;
+        }
+    }
+}
+
 /// One thing to write into flash: offset and bytes.
 pub type FlashPart = (u32, Vec<u8>);
 
@@ -64,6 +167,12 @@ pub trait Mcu: Send {
     /// Runs the chip for `ns` of its own time.
     fn run(&mut self, ns: u64);
     fn pin(&self, gpio: u8) -> Pin;
+    /// Where the chip itself pulls a pin; None when it leaves it alone.
+    fn pad(&self, gpio: u8) -> Option<bool>;
+    /// Starts or stops collecting edges for `edges`.
+    fn trace(&mut self, on: bool);
+    /// What happened on the pins in the last run, in order. Times count from its start.
+    fn edges(&mut self) -> Vec<Edge>;
     /// The voltage the circuit puts on a pin the chip isn't driving.
     fn set_volts(&mut self, gpio: u8, volts: f64);
     /// Power on or off. Power on boots the chip.

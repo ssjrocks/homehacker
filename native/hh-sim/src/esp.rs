@@ -78,6 +78,7 @@ pub struct EspChip {
     now: u64,
     step_start: u64,
     next_regs: u64,
+    regs_at: u64,
     told_port_2: bool,
     powered: bool,
     dead: bool,
@@ -93,6 +94,7 @@ pub struct EspChip {
     uart_link: Option<UartLink>,
     /// Unattached pads the sketch uses for something of its own, bit N = GPIO N.
     uart_busy: u64,
+    trace: Trace,
 }
 
 unsafe extern "C" {
@@ -119,8 +121,14 @@ fn spawn_from_lasting_thread(cmd: Command) -> std::io::Result<Child> {
     rx.recv().map_err(|_| gone())?
 }
 
-fn free_port() -> std::io::Result<u16> {
-    Ok(TcpListener::bind("127.0.0.1:0")?.local_addr()?.port())
+/// Four different ports that nothing listens on. Another program can still be quicker to take one.
+fn free_ports() -> std::io::Result<[u16; 4]> {
+    let held = [(); 4].map(|_| TcpListener::bind("127.0.0.1:0"));
+    let mut out = [0; 4];
+    for (port, l) in out.iter_mut().zip(held) {
+        *port = l?.local_addr()?.port();
+    }
+    Ok(out)
 }
 
 fn connect(port: u16) -> std::io::Result<TcpStream> {
@@ -218,6 +226,11 @@ const ESP32_RTC: [(u8, usize, u32); 14] = [
 
 impl EspChip {
     pub fn new(model: Model, cfg: EspConfig) -> std::io::Result<Self> {
+        // When several chips start at once, one can lose a port it was promised.
+        Self::start(model, cfg.clone()).or_else(|_| Self::start(model, cfg.clone())).or_else(|_| Self::start(model, cfg))
+    }
+
+    fn start(model: Model, cfg: EspConfig) -> std::io::Result<Self> {
         if !cfg.flash.exists() {
             // A new chip: erased flash.
             if let Some(dir) = cfg.flash.parent() {
@@ -225,8 +238,7 @@ impl EspChip {
             }
             std::fs::write(&cfg.flash, vec![0xffu8; cfg.flash_mb << 20])?;
         }
-        let (bus_port, ctl_port, gdb_port, web_port) =
-            (free_port()?, free_port()?, free_port()?, free_port()?);
+        let [bus_port, ctl_port, gdb_port, web_port] = free_ports()?;
         let net = NEXT_NET.fetch_add(1, Ordering::Relaxed) % 240;
         let mut cmd = Command::new(&cfg.emulator);
         cmd.args(["--chip", model.name(), "--firmware"])
@@ -270,14 +282,21 @@ impl EspChip {
                 s.drain(..extra);
             }
         });
-        let bus = connect(bus_port)?;
+        let (bus, control) = match connect(bus_port).and_then(|b| Ok((b, connect(ctl_port)?))) {
+            Ok(both) => both,
+            Err(e) => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err(e);
+            }
+        };
         let mut chip = Self {
             stdin: child.stdin.take(),
             child,
             serial,
             bus,
             buf: Vec::new(),
-            control: BufReader::new(connect(ctl_port)?),
+            control: BufReader::new(control),
             gdb: None,
             bus_port,
             web_port,
@@ -285,6 +304,7 @@ impl EspChip {
             now: 0,
             step_start: 0,
             next_regs: 0,
+            regs_at: 0,
             told_port_2: false,
             powered: false,
             dead: false,
@@ -297,6 +317,7 @@ impl EspChip {
             uart: None,
             uart_link: None,
             uart_busy: 0,
+            trace: Trace::default(),
             model,
             cfg,
         };
@@ -440,6 +461,9 @@ impl EspChip {
         }
         p.level = level;
         p.since = t;
+        if p.pwm.0 == 0 {
+            self.trace.own(t, pin as u8, Some(level));
+        }
         self.show_edge(pin as u8, level, t);
         let p = &mut self.pins[pin];
         let known = p.mode == PinMode::Output;
@@ -468,6 +492,13 @@ impl EspChip {
                 let m = Out::new().int(1, answer as u64).int(2, r.first as u64).bytes(3, &widths.0);
                 self.send(Out::new().int(1, t + r.after as u64).msg(14, m));
                 self.pins[answer as usize].driven = Some(end);
+                let (mut at, mut level) = (t + r.after as u64, r.first);
+                for w in r.widths.iter().chain(&[0]) {
+                    self.trace.device(at, answer, Some(level));
+                    at += *w as u64;
+                    level = !level;
+                }
+                self.trace.device(at, answer, None);
             }
         }
     }
@@ -479,10 +510,12 @@ impl EspChip {
         let Some(l) = self.pulses.iter().find(|l| l.listen == pin && l.answer.is_none()) else { return };
         let mut s = l.slot.lock().unwrap();
         s.edge(t, level);
+        self.trace.own(t, pin, Some(level));
         for w in pb::packed(pb::bytes(m, 3)) {
             t += w;
             level = !level;
             s.edge(t, level);
+            self.trace.own(t, pin, Some(level));
         }
         drop(s);
         if let Some(p) = self.pins.get_mut(pin as usize) {
@@ -500,9 +533,11 @@ impl EspChip {
         self.now = 0;
         self.step_start = 0;
         self.next_regs = 30_000_000;
+        self.regs_at = 0;
         self.told_port_2 = false;
         self.uart_busy = 0;
         self.waiting = None;
+        self.trace.clear();
         for p in &mut self.pins {
             let kept = (p.driven, p.millivolts);
             *p = PinState { level: true, driven: kept.0, millivolts: kept.1, ..Default::default() };
@@ -522,6 +557,11 @@ impl EspChip {
                         let mut s = l.slot.lock().unwrap();
                         s.alive.then(|| i2c_transaction(&mut *s.dev, body))
                     });
+                    if self.trace.on
+                        && let Some((scl, sda)) = self.i2c.first().map(|l| (l.scl, l.sda))
+                    {
+                        self.draw_i2c(t, scl, sda, body, answer.as_deref());
+                    }
                     if let Some(data) = answer {
                         reply = reply.int(2, 1).bytes(3, &data);
                     }
@@ -533,6 +573,29 @@ impl EspChip {
             }
             self.send(Out::new().int(1, t).msg(8, reply));
         }
+    }
+
+    /// Draws the bits of an I2C transaction. All devices are taken to be on the same two pins.
+    fn draw_i2c(&mut self, t: u64, scl: u8, sda: u8, body: &[u8], read: Option<&[u8]>) {
+        let (addr, write, len) = (pb::int(body, 2) as u8, pb::bytes(body, 3), pb::int(body, 4));
+        let first = pb::int(body, 5) == 0;
+        let (w, ok) = (&mut self.trace, read.is_some());
+        if first && (!write.is_empty() || len == 0) {
+            w.i2c_start(t, scl, sda);
+            w.i2c_byte(t, scl, sda, addr << 1, ok);
+            for &b in if ok { write } else { &[] } {
+                w.i2c_byte(t, scl, sda, b, true);
+            }
+        }
+        if first && len > 0 && (ok || write.is_empty()) {
+            w.i2c_start(t, scl, sda);
+            w.i2c_byte(t, scl, sda, addr << 1 | 1, ok);
+        }
+        let data = read.unwrap_or_default();
+        for (i, &b) in data.iter().enumerate() {
+            w.i2c_byte(t, scl, sda, b, i + 1 < data.len());
+        }
+        w.i2c_stop(t, scl, sda);
     }
 
     fn gdb_send(&mut self, body: &[u8]) {
@@ -596,6 +659,7 @@ impl EspChip {
             for (p, m) in self.pins.iter_mut().zip(modes) {
                 p.mode = m;
             }
+            self.regs_at = self.now;
         }
     }
 
@@ -831,6 +895,43 @@ impl Mcu for EspChip {
         pin
     }
 
+    fn pad(&self, gpio: u8) -> Option<bool> {
+        let p = self.pins.get(gpio as usize)?;
+        if p.pwm.0 > 0 {
+            return Some(self.now % p.pwm.0 < p.pwm.1);
+        }
+        // An input shows as an output that is high. A pin that moved since the registers were read
+        // is taken for an output.
+        (p.mode == PinMode::Output || !p.level || p.since > self.regs_at).then_some(p.level)
+    }
+
+    fn trace(&mut self, on: bool) {
+        self.trace.set(on);
+    }
+
+    fn edges(&mut self) -> Vec<Edge> {
+        let start = self.step_start;
+        for gpio in 0..PINS as u8 {
+            let (period, high) = self.pins[gpio as usize].pwm;
+            // Over a megahertz it would be a blur on any picture.
+            if period < 1000 || high == 0 || high >= period || !self.trace.on {
+                continue;
+            }
+            let mut t = start / period * period;
+            while t < self.now {
+                for (at, level) in [(t, true), (t + high, false)] {
+                    if at >= start && at < self.now {
+                        self.trace.own(at, gpio, Some(level));
+                    }
+                }
+                t += period;
+            }
+        }
+        let mut out = self.trace.take(self.now);
+        out.iter_mut().for_each(|e| e.at = e.at.saturating_sub(start));
+        out
+    }
+
     fn set_volts(&mut self, gpio: u8, volts: f64) {
         let Some(&p) = self.pins.get(gpio as usize) else { return };
         if !self.powered || p.mode == PinMode::Output {
@@ -939,7 +1040,8 @@ impl Mcu for EspChip {
     }
 
     fn uart_feed(&mut self, data: &[u8]) {
-        if self.uart.is_some() && self.powered {
+        if let (Some((pin, _)), true) = (self.uart, self.powered) {
+            self.trace.serial(self.now, pin, data);
             self.send(Out::new().int(1, self.now).msg(11, Out::new().bytes(1, data)));
         }
     }

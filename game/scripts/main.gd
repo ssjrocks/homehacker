@@ -128,7 +128,7 @@ func add_miner(model: String) -> Miner:
 
 
 func add_furniture(model: String) -> Furniture:
-	var f := Furniture.new(model)
+	var f: Furniture = Oscilloscope.new() if model == "scope" else Furniture.new(model)
 	add_child(f)
 	furniture.append(f)
 	return f
@@ -345,7 +345,7 @@ func load_board(r: RocketNode) -> void:
 		toast("The large protoboard is too long for the nose. Use a smaller one.")
 		return
 	for d in b.parts:
-		if d.kind in ["uno", "keypad"]:
+		if d.kind in ["uno", "keypad", "psu"]:
 			toast("The %s is too big for the nose of the rocket." % Parts.INFO[d.kind].name)
 			return
 	b.pull_ribbons()
@@ -710,6 +710,8 @@ func save() -> void:
 		d.parcels.append({"goods": p.goods, "at": _xf(p), "fresh": p.fresh})
 	for f in furniture:
 		d.furniture.append({"model": f.model, "at": _xf(f), "lit": f.lit})
+		if f is Oscilloscope:
+			d.furniture[-1].scope = f.to_save(boards)
 	if player.chair:
 		var up := player.feet()
 		d.player = [up.x, up.y, up.z] + d.player.slice(3)
@@ -793,6 +795,8 @@ func _load() -> bool:
 			f.global_transform = _to_xf(s.at)
 			if s.lit:
 				f.shine(true)
+			if f is Oscilloscope and s.has("scope"):
+				f.from_save(s.scope, boards)
 	for s in d.get("parcels", []):
 		var goods := Bank._whole(s.goods)
 		if not goods.is_empty():

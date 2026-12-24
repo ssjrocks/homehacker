@@ -49,7 +49,8 @@ missing if it can't.
 | R or mouse wheel | turn the furniture you carry |
 | C | fly along with the rocket |
 | Esc | leave, menu |
-| 1 to 6, R, Del | on the protoboard: tools, rotate, remove |
+| 1 to 7, R, Del | on the protoboard: tools, rotate, remove |
+| Ctrl+Z, Ctrl+Y | on the protoboard: undo and redo |
 
 The Notes app on the laptop walks through the first LED, the first flight and earning money.
 

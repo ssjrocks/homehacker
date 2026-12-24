@@ -36,9 +36,9 @@ typedef struct shim_t {
 	uint64_t quantum_start;
 	avr_irq_t *twi_in, *uart_in;
 	int xon;
-	uint32_t log_pins;    // pins whose every edge is kept, for LED strips
+	uint32_t log_pins;    // pins whose every edge is kept, for LED strips and the oscilloscope
 	uint32_t logged;
-	uint64_t log[LOG];    // cycle << 1 | level
+	uint64_t log[LOG];    // cycle << 7 | pin << 2 | the chip drives it << 1 | level
 	void *user;
 	i2c_cb i2c;
 	uart_cb uart;
@@ -56,7 +56,13 @@ static void on_pin(struct avr_irq_t *irq, uint32_t value, void *param) {
 	uint64_t now = r->s->avr->cycle;
 	uint8_t v = value & 1;
 	if (v == p->level) return;
-	if ((r->s->log_pins >> r->i & 1) && r->s->logged < LOG) r->s->log[r->s->logged++] = now << 1 | v;
+	if ((r->s->log_pins >> r->i & 1) && r->s->logged < LOG) {
+		avr_ioport_state_t st;
+		memset(&st, 0, sizeof(st));
+		avr_ioctl(r->s->avr, AVR_IOCTL_IOPORT_GETSTATE('B' + r->i / 8), &st);
+		int out = st.ddr >> (r->i % 8) & 1;
+		r->s->log[r->s->logged++] = now << 7 | r->i << 2 | out << 1 | v;
+	}
 	if (p->level) {
 		p->high += now - p->since;
 		p->pulse = now - p->last_rise;

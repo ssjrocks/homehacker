@@ -73,10 +73,15 @@ const FURNITURE := {
 		"name": "Work light on a tripod", "price": 28.0, "mass": 4.0, "box": Vector3(0.7, 0.18, 0.24),
 		"about": "Bright light wherever you need it. F switches it on and off.",
 	},
+	"scope": {
+		"name": "Two-channel oscilloscope", "price": 85.0, "mass": 2.4, "box": Vector3(0.4, 0.22, 0.24),
+		"about": "Draws voltage over time: watch PWM, serial buses and capacitors at work, down to a millionth of a second. Stand it next to a protoboard and hook its probes in with the Scope tool.",
+	},
 }
 const SHELVES := {
 	"Computers": ["laptop_silver", "desktop", "workstation"],
 	"Mining": ["miner_stick", "miner_box", "miner_rig"],
+	"Bench tools": ["scope"],
 	"Furniture": ["table_fold", "table_picnic", "bench_work", "bench_steel", "bench_garden", "stool", "chair_camp", "shelf_steel", "parasol", "light_work"],
 }
 

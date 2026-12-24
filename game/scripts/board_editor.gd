@@ -11,6 +11,7 @@ const TOOLS := [
 	["meter", "Multimeter", "Click a hole for the red probe, then one for the black. Right-click takes them away."],
 	["cable", "Cables", "Click a chip board to plug it into the computer, or a ribbon socket to join it to the nearest other board. Again to unplug."],
 	["delete", "Delete", "Click a part or a wire to take it off the board."],
+	["scope", "Scope", "Click a hole to hook a probe of the oscilloscope into it, and again to take it out. It has two."],
 ]
 
 var main: Node
@@ -49,6 +50,7 @@ var _inspect: VBoxContainer
 var _live: Label
 var _wire_row: HBoxContainer
 var _meter: Label
+var _scope_said: Array[Label] = []  ## what the oscilloscope measured, by probe
 var _meter_box: PanelContainer
 
 
@@ -302,6 +304,8 @@ func _local(at: Vector2) -> Vector3:
 
 ## The part or wire under a point: a pin first, then a wire's run, then a part's body.
 func thing_at(p: Vector3) -> int:
+	if board.beside_at(p) > 0:
+		return board.beside_at(p)
 	var g := board.grid(p)
 	var h := board.hole_at(p)
 	var used := board.taken()
@@ -355,7 +359,7 @@ func _joined(h: Vector2i) -> String:
 	if tool == "place" and Parts.INFO[kind].has("leads"):
 		var leads: Array = Parts.INFO[kind].leads
 		text = "%s goes here\n%s" % [{"+": "plus (+)", "-": "minus (-)", "A": "leg A, where the current goes in", "K": "leg K, where it comes out"}.get(leads[0 if _first.x < 0 else 1], "this end"), text]
-		if kind in ["lipo", "batt9v"]:
+		if kind in ["lipo", "batt9v", "psu"]:
 			text += _battery_advice(h)
 	return text
 
@@ -390,10 +394,10 @@ func _why_dark(d: Dictionary) -> String:
 		if at.has(g):
 			back = back or board.net_at(at[g]).any(func(n): return n[1] == "-")
 	if not back:
-		return "\nThe battery's minus isn't connected to GND."
+		return "\nMinus isn't connected to GND, so no current flows."
 	if plus.all(func(n): return n[0].get("input", 1.0) < 0.5):
-		return "\nThe battery is switched off."
-	return "\nThe battery is too weak or empty."
+		return "\nThe %s is switched off." % ("power supply" if plus[0][0].kind == "psu" else "battery")
+	return "\nThe battery is too weak or empty." if plus[0][0].kind != "psu" else "\nThe power supply gives too little: click it to set it."
 
 
 # ---- input
@@ -454,7 +458,7 @@ func key(e: InputEventKey) -> bool:
 			if selected > 0:
 				_take_off(selected)
 				_select(-1)
-		KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6:
+		KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7:
 			_pick_tool(TOOLS[e.physical_keycode - KEY_1][0])
 		_:
 			return false
@@ -596,6 +600,17 @@ func click(p: Vector3) -> void:
 			else:
 				board.sim.probe(-1, -1)
 			_draw_aids()
+		"scope":
+			var s := near_scope()
+			if s and h.x >= 0:
+				var was := s.board
+				for other in _scopes():
+					if other != s and other.board and other.board.rig == board.rig:
+						other.take_off()
+				s.clip(board, h)
+				Sounds.play("tap", board.global_position, -14.0, 1.5)
+				if was != s.board:
+					_show_inspector()
 		"cable":
 			var id := thing_at(p)
 			if board.chips().any(func(d): return d.id == id):
@@ -701,7 +716,7 @@ func _place(h: Vector2i) -> void:
 		main.toast("It doesn't fit there: a pin would miss the board or land in a full hole.")
 	else:
 		Sounds.play("tap", board.global_position, -10.0, 1.2)
-		if info.get("chip", false) or not info.has("leads"):
+		if info.get("chip", false) or not info.has("leads") or kind == "psu":
 			_pick_tool("select")
 			_select(id)
 	_draw_aids()
@@ -807,7 +822,7 @@ func _draw_aids() -> void:
 	_ghost = null
 	if board == null:
 		return
-	if hover.x >= 0 and tool in ["place", "wire", "meter", "select"]:
+	if hover.x >= 0 and tool in ["place", "wire", "meter", "select", "scope"]:
 		# The copper strip this hole belongs to.
 		var row: int = Parts.ROWS[hover.y]
 		var strip := []
@@ -885,9 +900,9 @@ func _on_event(id: int, what: String) -> void:
 	main.toast({
 		"led_burnt": "The %s burnt out. It needs a resistor, or a larger one." % who,
 		"chip_burnt": "The %s let its smoke out: too much voltage. Click it to fit a new one." % who,
-		"chip_reversed": "The battery is the wrong way round, and that killed the %s. Minus goes to GND. Click it to fit a new one." % who,
-		"no_ground": "The %s has no ground, so no current flows. Connect the battery's minus to its GND pin." % who,
-		"weak_battery": "This battery is too weak to start the %s: VIN wants 5 V or more. Use the 9 V battery, or an ESP32-C3." % who,
+		"chip_reversed": "Plus and minus were the wrong way round, and that killed the %s. Minus goes to GND. Click it to fit a new one." % who,
+		"no_ground": "The %s has no ground, so no current flows. Connect minus to its GND pin." % who,
+		"weak_battery": "That is too little voltage to start the %s: VIN wants 5 V or more. Use the 9 V battery, a power supply, or an ESP32-C3." % who,
 		"module_burnt": "The %s died: that was too much voltage for it." % who,
 		"pin_overload": "Something draws too much current from a pin of the %s. Let a transistor or MOSFET do the switching." % who,
 		"transistor_burnt": "The %s burnt out: too much current. It needs a resistor at B, and less load." % who,
@@ -909,6 +924,7 @@ func _show_inspector() -> void:
 		_inspect.remove_child(c)
 		c.queue_free()
 	_live = null
+	_scope_said = []
 	if board == null:
 		return
 	if tool == "place":
@@ -921,6 +937,9 @@ func _show_inspector() -> void:
 			if k == "value": _value = v
 			else: _part_color = v
 			_draw_aids())
+		return
+	if tool == "scope":
+		_show_scope()
 		return
 	var d := board.find(selected) if selected > 0 else {}
 	if d.is_empty():
@@ -980,6 +999,8 @@ func _show_inspector() -> void:
 				Ui.button(_inspect, "Swap for a fresh one", func():
 					if _from_drawer("batt9v"):
 						board.sim.set_charge(d.id, 1.0))
+		"psu":
+			_show_supply(d)
 	if ProtoBoard.HANDS.has(d.kind):
 		Ui.wrapped(_inspect, "Hold the mouse on it to %s." % ProtoBoard.HANDS[d.kind], 270, 14, Ui.ACCENT)
 	if board.looks.get(d.id, {}).get("broken", false):
@@ -1000,6 +1021,113 @@ func _show_inspector() -> void:
 	if d.loose:
 		Ui.button(_inspect, "Push it back in", func(): board.reseat(d.id); _show_inspector())
 	Ui.button(_inspect, "Remove", func(): _take_off(selected); _select(-1))
+
+
+## The switch and the two knobs of a bench supply.
+func _show_supply(d: Dictionary) -> void:
+	var sw := CheckButton.new()
+	sw.text = "Switched on"
+	sw.focus_mode = FOCUS_NONE
+	sw.button_pressed = d.input > 0.5
+	sw.toggled.connect(func(on):
+		board.set_input(d.id, 1.0 if on else 0.0)
+		Sounds.play("click", board.global_position))
+	_inspect.add_child(sw)
+	var v := Ui.label(_inspect, "", 14)
+	var vs := Ui.slider(_inspect, 0.0, 30.0, 0.1, d.volts, func(_v): pass)
+	var row := HBoxContainer.new()
+	_inspect.add_child(row)
+	for at in [3.3, 5.0, 9.0, 12.0]:
+		Ui.button(row, "%s V" % String.num(at, 1), func(): vs.value = at).size_flags_horizontal = SIZE_EXPAND_FILL
+	var a := Ui.label(_inspect, "", 14)
+	# Steps of a hundredth of the way, finer at the low end.
+	var as_ := Ui.slider(_inspect, 0.0, 1.0, 0.005, sqrt(d.amps / 3.0), func(_v): pass)
+	var set_ := func(_x := 0.0) -> void:
+		var most := maxf(snappedf(as_.value * as_.value * 3.0, 0.005), 0.005)
+		v.text = "Voltage: %.1f V" % vs.value
+		a.text = "Never more than: %d mA" % roundi(most * 1000.0)
+		board.set_supply(d.id, vs.value, most)
+	vs.value_changed.connect(set_)
+	as_.value_changed.connect(set_)
+	v.text = "Voltage: %.1f V" % d.volts
+	a.text = "Never more than: %d mA" % roundi(d.amps * 1000.0)
+
+
+# ---- the oscilloscope
+
+func _scopes() -> Array:
+	return main.furniture.filter(func(f): return f is Oscilloscope)
+
+
+## The oscilloscope this board would use: the one already on it, or the nearest whose leads reach.
+func near_scope() -> Oscilloscope:
+	var best: Oscilloscope
+	for s: Oscilloscope in _scopes():
+		if s.board == board:
+			return s
+		var far := s.global_position.distance_to(board.global_position)
+		if not s.held and far < Oscilloscope.REACH and (best == null or far < best.global_position.distance_to(board.global_position)):
+			best = s
+	return best
+
+
+func _show_scope() -> void:
+	Ui.label(_inspect, "Oscilloscope", 18)
+	var s := near_scope()
+	if s == null:
+		if _scopes().is_empty():
+			Ui.wrapped(_inspect, Goods.about("scope"), 270)
+			_offer({"scope": 1})
+		else:
+			Ui.wrapped(_inspect, "Its leads don't reach this board. Stand it on the bench next to it.", 270, 14, Ui.ACCENT)
+		return
+	var screen := ScopeScreen.new()
+	screen.scope = s
+	screen.custom_minimum_size = Vector2(450, 322)
+	_inspect.add_child(screen)
+	if s.board != board:
+		return
+	var grid := GridContainer.new()
+	grid.columns = 4
+	_inspect.add_child(grid)
+	var values: Array[Label] = []
+	for k in [["Time a square", s.step_time], ["Volts a square", s.step_volts]]:
+		var step: Callable = k[1]
+		Ui.label(grid, k[0], 14, Ui.DIM).custom_minimum_size.x = 150
+		Ui.button(grid, "  -  ", func(): step.call(-1))
+		var l := Ui.label(grid, "", 15)
+		l.custom_minimum_size.x = 80
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		values.append(l)
+		Ui.button(grid, "  +  ", func(): step.call(1))
+	var row := HBoxContainer.new()
+	_inspect.add_child(row)
+	Ui.button(row, "Fit the signal", s.fit, "Looks at the signal and picks the time and volts for you")
+	var hold := Ui.button(row, "", func(): s.set_hold(not s.hold), "A held picture can still be stretched with the time buttons")
+	var edge := Ui.button(row, "", func():
+		s.rising = not s.rising
+		s.changed.emit(), "What the picture is lined up on, at the second line from the left")
+	var wait := CheckButton.new()
+	wait.text = "Only show a new picture when that happens"
+	wait.focus_mode = FOCUS_NONE
+	wait.toggled.connect(func(on):
+		s.wait = on
+		s.changed.emit())
+	_inspect.add_child(wait)
+	var said: Array[Label] = []
+	for i in 2:
+		var l := Ui.wrapped(_inspect, "", 450, 14, Oscilloscope.COLORS[i])
+		said.append(l)
+	var show := func() -> void:
+		values[0].text = Oscilloscope.seconds(Oscilloscope.TIMES[s.time])
+		values[1].text = "%s V" % String.num(Oscilloscope.VOLTS[s.volts], 1)
+		hold.text = "Run on" if s.hold else "Hold"
+		edge.text = "Starts where it goes up" if s.rising else "Starts where it goes down"
+		wait.set_pressed_no_signal(s.wait)
+	show.call()
+	s.changed.connect(show)
+	screen.tree_exited.connect(func(): s.changed.disconnect(show))
+	_scope_said = said
 
 
 ## Takes one of these out of its drawer. False, and a word about it, when the drawer is empty.
@@ -1073,6 +1201,12 @@ func _process(_delta: float) -> void:
 		_count()
 	if tool == "meter":
 		_meter.text = "- - - -" if is_nan(board.meter) or _probes.size() < 2 else "%.3f V" % board.meter if absf(board.meter) < 10.0 else "%.2f V" % board.meter
+	for i in _scope_said.size():
+		var s := near_scope()
+		var on := s != null and s.board == board and s.probes[i] != Oscilloscope.NO_HOLE
+		_scope_said[i].visible = on
+		if on:
+			_scope_said[i].text = "%s: %s" % [_joined(s.probes[i]).get_slice(":", 0), s.words(i)]
 	if _live and selected > 0:
 		var l: Dictionary = board.looks.get(selected, {})
 		var d := board.find(selected)
@@ -1083,6 +1217,8 @@ func _process(_delta: float) -> void:
 			t = "Broken."
 		elif d.kind in ["lipo", "batt9v"]:
 			t = "%.2f V   %.0f mA   %d %% charged" % [l.volts, l.amps * 1000.0, roundi(l.level * 100)]
+		elif d.kind == "psu":
+			t = "Off" if not l.powered else "%.2f V   %.0f mA%s" % [l.volts, l.amps * 1000.0, "\nAt its current limit" if l.level > 0.5 else ""]
 		elif d.kind == "servo":
 			t = "%.0f degrees" % l.level
 		elif d.kind == "buzzer":

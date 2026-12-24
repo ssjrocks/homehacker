@@ -52,6 +52,7 @@ var sim: BoardSim:
 var fed_by_rocket := false
 var hand := ""  ## the kind of part the player's hand is at, or empty
 
+var _beside := {}  ## the ground that each thing beside the board covers, by id
 var _models := {}
 var _bits := {}  ## part id to {name: node}, so moving bits aren't searched for every frame
 var _axes := {}  ## part id to {axis: value}, for joysticks and knobs
@@ -162,6 +163,8 @@ func add_part(d: Dictionary) -> int:
 	d.merge({"soldered": false, "loose": false})
 	if d.kind in ["lipo", "batt9v"]:
 		d.merge({"input": 1.0})  # switched on
+	elif d.kind == "psu":
+		d.merge({"input": 0.0, "volts": 5.0, "amps": 0.5})
 	elif d.kind == "pot":
 		d.merge({"input": 0.5})
 	elif d.kind == "switch":
@@ -269,6 +272,9 @@ func rebuild() -> void:
 		if d.has("charge"):
 			sim.set_charge(d.id, d.charge)
 			d.erase("charge")
+		if d.has("amps"):
+			sim.set_axis(d.id, 1, d.volts)
+			sim.set_axis(d.id, 2, d.amps)
 		for a in _axes.get(d.id, {}):
 			sim.set_axis(d.id, a, _axes[d.id][a])
 	_redraw()
@@ -290,6 +296,16 @@ func set_axis(id: int, axis: int, v: float) -> void:
 		_axes[id] = {}
 	_axes[id][axis] = v
 	sim.set_axis(id, axis, v)
+
+
+## Sets a bench supply: volts, and the most amps it may give.
+func set_supply(id: int, volts: float, amps: float) -> void:
+	var d := find(id)
+	if d:
+		d.volts = volts
+		d.amps = amps
+		sim.set_axis(id, 1, volts)
+		sim.set_axis(id, 2, amps)
 
 
 func axis(id: int, which: int) -> float:
@@ -629,6 +645,10 @@ func _show_looks(delta: float) -> void:
 			"keypad":
 				for i in range(1, 17):
 					_bit(id, "key%d" % i).position.y = (1.6 if i == roundi(l.level) else 2.5) * MM
+			"psu":
+				_bit(id, "volts").text = "%5.2f V" % l.volts if l.powered else "-- off --"
+				_bit(id, "amps").text = "%5.3f A" % l.amps if l.powered else ""
+				_bit(id, "limit").visible = l.powered and l.level > 0.5
 			"ribbon":
 				_bit(id, "plug").visible = not ribbon_of(id).is_empty()
 			"relay":
@@ -741,14 +761,13 @@ func _redraw() -> void:
 	_models.clear()
 	_bits.clear()
 	_tones.clear()
-	var far := 0
+	_beside.clear()
 	for d in parts:
 		var m := Parts.build(d)
 		add_child(m)
 		m.position = hole_pos(d.c, d.y)
 		if Parts.INFO[d.kind].get("far", false):
-			_draw_battery(m, d, far)
-			far += 1
+			_draw_battery(m, d)
 		match d.kind:
 			"servo": _draw_servo(m, d)
 			"uno": _draw_uno(m)
@@ -780,11 +799,14 @@ func _draw_joints(m: Node3D, holes: Array, origin: Vector2i, rot: int) -> void:
 		MeshKit.cyl(m, 0.00095, 0.0009, MeshKit.mat(Color(0.82, 0.83, 0.85), 0.18, 0.95), Vector3(off.x * P, 0.0004, off.y * P), Vector3.ZERO, 0.0004, 10)
 
 
-const BESIDE := {"lipo": Vector3(35, 6, 22), "batt9v": Vector3(48, 17, 26), "motor": Vector3(21, 6, 21)}  # mm
+const BESIDE := {"lipo": Vector3(35, 6, 22), "batt9v": Vector3(48, 17, 26), "psu": Vector3(96, 42, 74), "motor": Vector3(21, 6, 21)}  # mm
 
 
 ## A battery around the point `at`.
 static func battery_body(m: Node3D, kind: String, at: Vector3) -> void:
+	if kind == "psu":
+		PartModels.psu_body(m, at - Vector3(0, BESIDE.psu.y / 2, 0) * MM)
+		return
 	var size: Vector3 = BESIDE[kind] * MM
 	MeshKit.box(m, size, MeshKit.mat(Color(0.72, 0.74, 0.76), 0.35, 0.6) if kind == "lipo" else MeshKit.mat(Color(0.08, 0.08, 0.1), 0.4), at).name = "battery"
 	if kind == "lipo":
@@ -795,27 +817,49 @@ static func battery_body(m: Node3D, kind: String, at: Vector3) -> void:
 		MeshKit.label(m, "9V", at + Vector3(-5, 8.8, 0) * MM, 12.0, Color(0.95, 0.95, 0.95))
 
 
-func _draw_battery(m: Node3D, d: Dictionary, nth: int) -> void:
+func _draw_battery(m: Node3D, d: Dictionary) -> void:
 	# Lies beside the board with its leads running to the holes. So does a motor.
 	var body: Vector3 = BESIDE[d.kind] * MM
-	var at := Vector3(-0.02 + nth * 0.055, body.y / 2, size.z / 2 + body.z / 2 + 0.004) - m.position
+	var left := -0.038
+	for r in _beside.values():
+		if r.position.y > 0.0:
+			left = maxf(left, r.end.x + 0.007)
+	var place := Rect2(left, size.z / 2 + 0.004, body.x, body.z)
+	if d.kind == "psu":
+		# Behind the board: in front, it would be in the way of the work.
+		var gap := 0.075 if parts.any(func(o): return o.kind == "uno") else 0.014
+		place.position = Vector2(-body.x / 2, -size.z / 2 - gap - body.z)
+	_beside[d.id] = place
+	var at := Vector3(place.get_center().x, body.y / 2, place.get_center().y) - m.position
 	if d.kind == "motor":
 		PartModels.motor_body(m, at - Vector3(0, body.y / 2, 0))
 		_draw_leads(m, d, at + Vector3(0, 0.002, -0.01))
 		return
 	battery_body(m, d.kind, at)
-	_draw_leads(m, d, at + Vector3(-body.x / 4, 0, -body.z / 2))
+	if d.kind == "psu":
+		_draw_leads(m, d, at + Vector3(-0.024, 0.012 - body.y / 2, body.z / 2 + 0.006), 0.008)
+	else:
+		_draw_leads(m, d, at + Vector3(-body.x / 4, 0, -body.z / 2))
+
+
+## The battery, supply or motor beside the board that covers a point, or -1.
+func beside_at(local: Vector3) -> int:
+	for id in _beside:
+		if _beside[id].has_point(Vector2(local.x, local.z)):
+			return id
+	return -1
 
 
 ## A red and a black lead from a thing beside the board to its two holes.
-func _draw_leads(m: Node3D, d: Dictionary, from: Vector3) -> void:
+func _draw_leads(m: Node3D, d: Dictionary, from: Vector3, apart := 0.002) -> void:
 	var ends := [Vector3.ZERO, Vector3((d.c2 - d.c) * P, 0, (d.y2 - d.y) * P)]
 	for i in 2:
-		var a := from + Vector3(0.002 * i, 0, 0)
+		var a := from + Vector3(apart * i, 0, 0)
+		var out := 0.012 if apart > 0.002 else -0.012
 		var b: Vector3 = ends[i]
 		var pts := PackedVector3Array()
 		for k in 17:
-			pts.append(a.bezier_interpolate(a + Vector3(0, 0.004, -0.012), b + Vector3(0, 0.018, 0.004), b, k / 16.0))
+			pts.append(a.bezier_interpolate(a + Vector3(0, 0.004, out), b + Vector3(0, 0.018, 0.004), b, k / 16.0))
 		MeshKit.add(m, MeshKit.tube(pts, 0.0007, 8), MeshKit.mat(WIRE_COLORS["red" if i == 0 else "black"], 0.5))
 
 

@@ -147,3 +147,30 @@ fn esp32s3_runs_a_sketch() {
 fn esp32c6_runs_a_sketch() {
     esp(Model::Esp32C6, "c6", 1, 3, 4, 6, 7, 10);
 }
+
+#[test]
+fn many_chips_start_at_once() {
+    let dir = root().join("build/board-test/many");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::thread::scope(|s| {
+        for i in 0..16 {
+            let flash = dir.join(format!("{i}.bin"));
+            s.spawn(move || {
+                let cfg = EspConfig {
+                    emulator: root().join("vendor/esp-emu/esp-emu"),
+                    flash,
+                    ssid: "garage".into(),
+                    password: "solderfumes".into(),
+                    own_usb: false,
+                    flash_mb: 4,
+                };
+                let model = if i % 2 == 0 { Model::Esp32C3 } else { Model::Esp32 };
+                let mut c = EspChip::new(model, cfg).unwrap();
+                c.set_power(true);
+                (0..20).for_each(|_| c.run(1_000_000));
+                assert!(c.web().is_some());
+            });
+        }
+    });
+    let _ = std::fs::remove_dir_all(&dir);
+}

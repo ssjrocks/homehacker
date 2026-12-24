@@ -71,6 +71,26 @@ static func build(n: Node3D, d: Dictionary) -> void:
 			MeshKit.label(n, "R100", mid + Vector3(0, 2.05, -1) * MM, 1.7, Color(0.9, 0.9, 0.9))
 
 
+## A small bench supply standing on `at`, its display on top where one sees it from above.
+static func psu_body(n: Node3D, at: Vector3) -> void:
+	var shell := MeshKit.mat(Color(0.2, 0.23, 0.27), 0.5)
+	MeshKit.slab(n, Vector3(96, 38, 74) * MM, 5 * MM, shell, at + Vector3(0, 4, 0) * MM)
+	for x in [-1, 1]:
+		for z in [-1, 1]:
+			MeshKit.cyl(n, 5 * MM, 4 * MM, MeshKit.mat(BLACK, 0.8), at + Vector3(x * 38, 2, z * 28) * MM)
+	MeshKit.box(n, Vector3(58, 0.6, 40) * MM, MeshKit.mat(Color(0.02, 0.03, 0.04), 0.2), at + Vector3(-14, 42.1, -10) * MM)
+	MeshKit.label(n, "-- off --", at + Vector3(-14, 42.6, -20) * MM, 13.0, Color(0.35, 1.0, 0.55)).name = "volts"
+	MeshKit.label(n, "", at + Vector3(-14, 42.6, -4) * MM, 13.0, Color(1.0, 0.65, 0.25)).name = "amps"
+	var limit := MeshKit.label(n, "LIMIT", at + Vector3(-14, 42.6, 16) * MM, 7.0, Color(1.0, 0.3, 0.2))
+	limit.name = "limit"
+	limit.visible = false
+	for i in 2:
+		MeshKit.cyl(n, 8 * MM, 9 * MM, MeshKit.mat(Color(0.75, 0.76, 0.78), 0.35, 0.6), at + Vector3(32, 46, -20 + i * 24) * MM, Vector3.ZERO, 7 * MM, 28)
+		MeshKit.label(n, ["V", "A"][i], at + Vector3(32, 42.4, -8 + i * 24) * MM, 5.0, Color(0.8, 0.82, 0.85))
+	for i in 2:
+		MeshKit.cyl(n, 3.6 * MM, 8 * MM, MeshKit.mat([Color(0.8, 0.1, 0.08), Color(0.06, 0.06, 0.07)][i], 0.4), at + Vector3(-24 + i * 8, 12, 39) * MM, Vector3(90, 0, 0))
+
+
 ## A module's board behind its row of pins, with names, a title and a little power lamp. Returns
 ## the middle of its top side.
 static func _breakout(n: Node3D, kind: String, size: Vector2, color: Color, text: String) -> Vector3:

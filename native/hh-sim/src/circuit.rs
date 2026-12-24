@@ -15,6 +15,8 @@ pub enum Elem {
     Resistor { a: Node, b: Node, ohms: f64 },
     /// An ideal source of `volts` behind `ohms`.
     Source { p: Node, n: Node, volts: f64, ohms: f64 },
+    /// A bench supply: holds `volts` until that takes more than `amps`, then holds the current.
+    Supply { p: Node, n: Node, volts: f64, amps: f64, mode: Mode },
     Capacitor { a: Node, b: Node, farads: f64, v: f64 },
     /// Diode or LED: saturation current, emission coefficient and series resistance.
     Diode { a: Node, k: Node, is: f64, n: f64, rs: f64 },
@@ -23,6 +25,17 @@ pub enum Elem {
     /// N-channel MOSFET as a gate-controlled resistor, plus its body diode's blocking ignored.
     Nmos { d: Node, g: Node, s: Node, vth: f64, ron: f64 },
 }
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum Mode {
+    /// Something else holds it up, or it is switched off.
+    #[default]
+    Idle,
+    Volts,
+    Amps,
+}
+
+const SUPPLY_OHMS: f64 = 0.02;
 
 #[derive(Default, Clone)]
 pub struct Circuit {
@@ -93,6 +106,25 @@ impl Circuit {
         }
     }
 
+    pub fn set_supply(&mut self, id: ElemId, new_v: f64, new_i: f64) {
+        if let Elem::Supply { volts, amps, mode, .. } = &mut self.elems[id]
+            && (*volts != new_v || *amps != new_i)
+        {
+            (*volts, *amps) = (new_v, new_i);
+            *mode = if new_i > 0.0 { Mode::Volts } else { Mode::Idle };
+            self.dirty = true;
+        }
+    }
+
+    /// Whether a bench supply is at its limit.
+    pub fn limiting(&self, id: ElemId) -> bool {
+        matches!(self.elems[id], Elem::Supply { mode: Mode::Amps, .. })
+    }
+
+    pub fn has_cap(&self) -> bool {
+        self.has_cap
+    }
+
     pub fn set_ohms(&mut self, id: ElemId, r: f64) {
         if let Elem::Resistor { ohms, .. } = &mut self.elems[id]
             && *ohms != r
@@ -117,6 +149,11 @@ impl Circuit {
         match self.elems[id] {
             Elem::Resistor { a, b, ohms } => (self.v[a] - self.v[b]) / ohms,
             Elem::Source { p, n, volts, ohms } => (volts - (self.v[p] - self.v[n])) / ohms,
+            Elem::Supply { p, n, volts, amps, mode } => match mode {
+                Mode::Idle => 0.0,
+                Mode::Volts => (volts - (self.v[p] - self.v[n])) / SUPPLY_OHMS,
+                Mode::Amps => amps,
+            },
             Elem::Capacitor { .. } => 0.0,
             Elem::Diode { a, k, is, n, rs } => diode(self.v[a] - self.v[k], is, n, rs).0,
             Elem::Current { amps, .. } => amps,
@@ -137,7 +174,7 @@ impl Circuit {
             return;
         }
         let nonlinear =
-            self.elems.iter().any(|e| matches!(e, Elem::Diode { .. } | Elem::Nmos { .. }));
+            self.elems.iter().any(|e| matches!(e, Elem::Diode { .. } | Elem::Nmos { .. } | Elem::Supply { .. }));
         self.converged = !nonlinear;
         for iter in 0..80 {
             self.stamp(m, dt);
@@ -157,7 +194,24 @@ impl Circuit {
                 // Late iterations are damped, for the rare circuit that would oscillate.
                 self.v[i + 1] += if iter < 25 { d } else { d * 0.4 };
             }
-            if !nonlinear || worst < 1e-6 {
+            let mut switched = false;
+            for e in &mut self.elems {
+                if let Elem::Supply { p, n, volts, amps, mode } = e
+                    && *amps > 0.0
+                {
+                    let over = self.v[*p] - self.v[*n] - *volts;
+                    let next = match *mode {
+                        Mode::Volts if -over / SUPPLY_OHMS > *amps => Mode::Amps,
+                        Mode::Volts if over > 1e-9 => Mode::Idle,
+                        Mode::Amps if over > 0.0 => Mode::Volts,
+                        Mode::Idle if over < 0.0 => Mode::Volts,
+                        same => same,
+                    };
+                    switched |= next != *mode;
+                    *mode = next;
+                }
+            }
+            if !nonlinear || worst < 1e-6 && !switched {
                 self.converged = true;
                 break;
             }
@@ -196,6 +250,11 @@ impl Circuit {
             match *e {
                 Elem::Resistor { a, b, ohms } => g(a, b, 1.0 / ohms, 0.0),
                 Elem::Source { p, n, volts, ohms } => g(p, n, 1.0 / ohms, volts / ohms),
+                Elem::Supply { p, n, volts, amps, mode } => match mode {
+                    Mode::Idle => {}
+                    Mode::Volts => g(p, n, 1.0 / SUPPLY_OHMS, volts / SUPPLY_OHMS),
+                    Mode::Amps => g(p, n, 0.0, amps),
+                },
                 Elem::Capacitor { a, b, farads, v } => {
                     let c = farads / dt;
                     g(a, b, c, c * v);
@@ -334,6 +393,39 @@ mod tests {
         c.solve(1e-3);
         assert!(c.converged);
         near(c.current(load), 0.495, 0.002);
+    }
+
+    #[test]
+    fn bench_supply_holds_volts_then_amps() {
+        let mut c = Circuit::new();
+        let (p, a) = (c.node(), c.node());
+        let s = c.add(Elem::Supply { p, n: 0, volts: 0.0, amps: 0.0, mode: Mode::Idle });
+        let r = c.add(Elem::Resistor { a: p, b: 0, ohms: 100.0 });
+        c.solve(1e-3);
+        near(c.v(p), 0.0, 1e-6);
+        c.set_supply(s, 5.0, 0.1);
+        c.solve(1e-3);
+        near(c.v(p), 5.0, 0.01);
+        near(c.current(s), 0.05, 1e-4);
+        c.set_ohms(r, 10.0);
+        c.solve(1e-3);
+        near(c.v(p), 1.0, 1e-3);
+        near(c.current(s), 0.1, 1e-6);
+        assert!(c.limiting(s));
+        c.set_ohms(r, 1000.0);
+        c.solve(1e-3);
+        near(c.v(p), 5.0, 0.01);
+        // An LED straight across it: the current limit keeps it alive.
+        c.add(Elem::Diode { a: p, k: 0, is: led_is(1.95, 2.0, 6.0), n: 2.0, rs: 6.0 });
+        c.set_supply(s, 5.0, 0.015);
+        c.solve(1e-3);
+        assert!(c.converged && c.limiting(s));
+        near(c.v(p), 1.93, 0.1);
+        // A stronger battery on the same rail: it gives nothing, and takes nothing.
+        c.add(Elem::Source { p: a, n: 0, volts: 9.0, ohms: 0.1 });
+        c.add(Elem::Resistor { a, b: p, ohms: 0.1 });
+        c.solve(1e-3);
+        near(c.current(s), 0.0, 1e-9);
     }
 
     #[test]

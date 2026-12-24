@@ -41,8 +41,8 @@ burnt one is gone.
 - DS18B20, voltage regulators, stepper motors with drivers, colour TFT, shift register, SD card.
 - Nano Every, and Raspberry Pi Pico if a good emulator exists.
 - Library manager in Sketchbook, using arduino-cli.
-- Several protoboards joined by connectors and ribbon cables; half and full sizes; undo.
-- Bench power supply and an oscilloscope that shows the real pin edges.
+- [x] Several protoboards joined by ribbon cables; three sizes; undo
+- [x] Bench power supply, and an oscilloscope that shows the real pin edges
 
 **Done when** an unmodified library example for each new part runs, and a new game can earn its first order.
 **Watch out for** parts with tight timing (WS2812, DHT22): the emulator passes pin edges, and that must hold at speed.

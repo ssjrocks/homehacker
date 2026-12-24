@@ -6,6 +6,7 @@ use crate::circuit::*;
 use crate::devices::*;
 use crate::esp::{EspChip, EspConfig, Model, upload_parts};
 use crate::mcu::*;
+use crate::scope::{Picture, Scope, Settings};
 use serde::Deserialize;
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
@@ -211,7 +212,7 @@ fn part_pins(kind: &str) -> &'static [&'static str] {
         "button" => &["A1", "A2", "B1", "B2"],
         "pot" => &["1", "W", "3"],
         "switch" => &["1", "C", "3"],
-        "buzzer" | "lipo" | "batt9v" | "motor" => &["+", "-"],
+        "buzzer" | "lipo" | "batt9v" | "psu" | "motor" => &["+", "-"],
         "servo" => &["VCC", "GND", "SIG"],
         "npn" => &["E", "B", "C"],
         "mosfet" => &["G", "D", "S"],
@@ -370,6 +371,7 @@ pub struct Board {
     envs: Vec<Env>,
     /// Parts that arrived from another circuit and get their place with the next layout.
     arrived: Vec<(u32, Memory)>,
+    scope: Option<Scope>,
     pub time: f64,
 }
 
@@ -411,6 +413,7 @@ impl Board {
             noise: Noise::new(4242),
             envs: Vec::new(),
             arrived: Vec::new(),
+            scope: None,
             time: 0.0,
         }
     }
@@ -457,7 +460,11 @@ impl Board {
         for pd in def.parts {
             let mut mem = old.remove(&pd.id).unwrap_or_else(|| Memory {
                 charge: 1.0,
-                input: [if pd.kind == "pot" { 0.5 } else { 0.0 }, 0.0, 0.0],
+                input: match pd.kind.as_str() {
+                    "pot" => [0.5, 0.0, 0.0],
+                    "psu" => [0.0, 5.0, 0.5],
+                    _ => [0.0; 3],
+                },
                 angle: if pd.kind == "servo" { 90.0 } else { 0.0 },
                 ..Default::default()
             });
@@ -533,7 +540,7 @@ impl Board {
                 "mosfet" => &[("D", "S")],
                 "npn" => &[("C", "E")],
                 "ina219" => &[("VIN+", "VIN-")],
-                "lipo" | "batt9v" => &[("+", "-")],
+                "lipo" | "batt9v" | "psu" => &[("+", "-")],
                 _ => &[("GND", "GND2"), ("GND", "GND3"), ("GND", "GND4")],
             };
             for (a, b) in ends {
@@ -545,7 +552,7 @@ impl Board {
         let batteries: Vec<(Node, u32)> = self
             .parts
             .iter()
-            .filter(|p| matches!(p.def.kind.as_str(), "lipo" | "batt9v"))
+            .filter(|p| matches!(p.def.kind.as_str(), "lipo" | "batt9v" | "psu"))
             .map(|p| (p.nodes["+"], p.def.id))
             .collect();
         // Another chip board can pass its supply on, from its USB cable for one.
@@ -724,6 +731,7 @@ impl Board {
             "lipo" | "batt9v" => {
                 e.push(c.add(Elem::Source { p: n("+"), n: n("-"), volts: 0.0, ohms: OFF }))
             }
+            "psu" => e.push(c.add(Elem::Supply { p: n("+"), n: n("-"), volts: 0.0, amps: 0.0, mode: Mode::Idle })),
             "servo" => {
                 e.push(c.add(Elem::Resistor { a: n("VCC"), b: n("GND"), ohms: 600.0 }));
                 c.add(Elem::Resistor { a: n("SIG"), b: n("GND"), ohms: 100_000.0 });
@@ -856,6 +864,7 @@ impl Board {
     fn energised(&self) -> bool {
         self.parts.iter().any(|p| match p.def.kind.as_str() {
             "lipo" | "batt9v" => p.mem.input[0] > 0.5 && p.mem.charge > 0.0,
+            "psu" => p.mem.input[0] > 0.5 && p.mem.input[1] > 0.0,
             _ => p.mem.usb,
         })
     }
@@ -885,6 +894,7 @@ impl Board {
         self.envs.extend_from_slice(envs);
         if !self.energised() {
             self.dark(envs);
+            self.record(false);
             return;
         }
         self.set_sources();
@@ -942,9 +952,146 @@ impl Board {
             if let Some(chip) = &mut p.mem.chip
                 && p.mem.alive
             {
+                chip.trace(self.scope.is_some());
                 chip.run(STEP_NS);
             }
         }
+        self.record(true);
+    }
+
+    /// Puts the oscilloscope's probes on the board, or takes them away.
+    pub fn set_scope(&mut self, set: Option<Settings>) {
+        match (set, &mut self.scope) {
+            (Some(s), Some(old)) => old.change(s),
+            (Some(s), none) => *none = Some(Scope::new(s)),
+            (None, _) => self.scope = None,
+        }
+    }
+
+    pub fn picture(&mut self) -> Option<&Picture> {
+        self.scope.as_mut().map(|s| s.picture())
+    }
+
+    /// Shows the oscilloscope the millisecond the chips just ran: a copy of the circuit is solved
+    /// at each moment one of their pins really changed.
+    fn record(&mut self, live: bool) {
+        /// Long enough to settle a circuit, too short to charge a capacitor.
+        const BLINK: f64 = 1e-7;
+        /// With more edges than this the capacitors are taken to stand still.
+        const FEW: usize = 16;
+        struct Pad {
+            key: (u32, u8),
+            src: ElemId,
+            high: f64,
+            ohms: f64,
+            free: (f64, f64),
+            own: Option<bool>,
+            device: Option<bool>,
+            after: Option<bool>,
+        }
+        let Some(mut scope) = self.scope.take() else { return };
+        if scope.set.hold {
+            self.scope = Some(scope);
+            return;
+        }
+        let t0 = self.time;
+        if !live {
+            scope.push(t0, [0.0; 2]);
+            scope.push(t0 + STEP, [0.0; 2]);
+            scope.trim();
+            self.scope = Some(scope);
+            return;
+        }
+        let mut c = self.circuit.clone();
+        let mut pads: Vec<Pad> = Vec::new();
+        let mut cuts: Vec<(u64, usize, bool, Option<bool>)> = Vec::new();
+        for p in &mut self.parts {
+            let (Some(cb), true) = (chip_board(&p.def.kind), p.mem.alive) else { continue };
+            let Some(chip) = &mut p.mem.chip else { continue };
+            let vio = (c.v(p.nodes[cb.supply_pin]) - c.v(p.nodes["GND"])).max(0.0);
+            let edges = chip.edges();
+            for x in &p.pins {
+                let key = (p.def.id, x.gpio);
+                let after = chip.pad(x.gpio);
+                let first = edges.iter().find(|e| e.gpio == x.gpio && e.own);
+                let (own, device) = scope.pads.get(&key).copied().unwrap_or((first.map_or(after, |e| e.level.map(|l| !l)), None));
+                let n = pads.len();
+                cuts.extend(edges.iter().filter(|e| e.gpio == x.gpio).map(|e| (e.at, n, e.own, e.level)));
+                let free = match chip.pin(x.gpio).mode {
+                    PinMode::PullUp => (vio, cb.pull_ohms),
+                    PinMode::PullDown => (0.0, cb.pull_ohms),
+                    _ => (0.0, OFF),
+                };
+                pads.push(Pad { key, src: x.src, high: vio, ohms: cb.pin_ohms, free, own, device, after });
+            }
+        }
+        cuts.sort_by_key(|e| e.0);
+        let ground = scope.set.ground.and_then(|h| self.strips.get(&strip(h)).copied()).or_else(|| {
+            let of = |pin: &'static str| self.parts.iter().find_map(move |p| p.nodes.get(pin).copied());
+            self.parts.iter().find(|p| p.mem.chip.is_some()).map(|p| p.nodes["GND"]).or_else(|| of("-"))
+        });
+        let ends = scope.set.probes.map(|h| h.and_then(|h| self.strips.get(&strip(h)).copied()));
+        let read = |c: &Circuit| ends.map(|n| n.map_or(0.0, |n| c.v(n) - ground.map_or(0.0, |g| c.v(g))));
+        let pull = |c: &mut Circuit, p: &Pad| {
+            let (v, r) = match (p.device, p.own) {
+                (Some(l), _) => (if l { p.high } else { 0.0 }, 1.0),
+                (None, Some(l)) => (if l { p.high } else { 0.0 }, p.ohms),
+                _ => p.free,
+            };
+            c.set_source(p.src, v, r);
+        };
+        for p in &pads {
+            pull(&mut c, p);
+        }
+        c.solve(BLINK);
+        scope.push(t0, read(&c));
+        let many = cuts.len() > FEW;
+        let mut known: HashMap<Vec<u8>, [f64; 2]> = HashMap::new();
+        let mut moving: Vec<usize> = cuts.iter().map(|e| e.1).collect();
+        moving.sort_unstable();
+        moving.dedup();
+        let mut now = read(&c);
+        let (mut t, mut i) = (0u64, 0);
+        loop {
+            let next = cuts.get(i).map_or(STEP_NS, |e| e.0.min(STEP_NS));
+            if next > t {
+                let (from, long) = (t0 + t as f64 * 1e-9, (next - t) as f64 * 1e-9);
+                if c.has_cap() && !many {
+                    for (a, b) in [(0.0, 0.06), (0.06, 0.25), (0.25, 1.0)] {
+                        c.solve(long * (b - a));
+                        now = read(&c);
+                        scope.push(from + long * b, now);
+                    }
+                } else {
+                    scope.push(from + long, now);
+                }
+                t = next;
+            }
+            if i >= cuts.len() {
+                break;
+            }
+            while i < cuts.len() && cuts[i].0.min(STEP_NS) <= t {
+                let (_, n, own, level) = cuts[i];
+                if own { pads[n].own = level } else { pads[n].device = level }
+                i += 1;
+            }
+            let solve = |c: &mut Circuit| {
+                moving.iter().for_each(|&n| pull(c, &pads[n]));
+                c.solve(BLINK);
+                read(c)
+            };
+            now = if many {
+                let state = |o: Option<bool>| o.map_or(2, |l| l as u8);
+                let key = moving.iter().map(|&n| state(pads[n].own) * 3 + state(pads[n].device)).collect();
+                *known.entry(key).or_insert_with(|| solve(&mut c))
+            } else {
+                solve(&mut c)
+            };
+            scope.push(t0 + t as f64 * 1e-9, now);
+        }
+        scope.pads = pads.iter().map(|p| (p.key, (p.after, p.device))).collect();
+        scope.trim();
+        self.scope = Some(scope);
     }
 
     /// Nothing is powered: chips off, everything still.
@@ -1134,6 +1281,11 @@ impl Board {
                         (6.0 + 3.2 * p.mem.charge, 1.7)
                     };
                     if on { c.set_source(p.elems[0], v, r) } else { c.set_source(p.elems[0], 0.0, OFF) }
+                }
+                "psu" => {
+                    let [on, volts, amps] = p.mem.input;
+                    let on = on > 0.5 && volts > 0.0;
+                    c.set_supply(p.elems[0], if on { volts.min(30.0) } else { 0.0 }, if on { amps.clamp(0.001, 3.0) } else { 0.0 });
                 }
                 _ => {}
             }
@@ -1518,6 +1670,11 @@ impl Board {
                     "mq2" => l.level = p.mem.angle,
                     "lipo" | "batt9v" => {
                         l.level = p.mem.charge;
+                        l.powered = p.mem.input[0] > 0.5;
+                        l.volts = across("+", "-");
+                    }
+                    "psu" => {
+                        l.level = self.circuit.limiting(p.elems[0]) as u8 as f64;
                         l.powered = p.mem.input[0] > 0.5;
                         l.volts = across("+", "-");
                     }

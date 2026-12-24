@@ -5,6 +5,7 @@ use godot::prelude::*;
 use hh_sim::board::{BOARDS, Board, BoardDef, Config, HOLES, Look, Luggage};
 use hh_sim::devices::Env;
 use hh_sim::rocket::{Design, Phase, Quat, Rocket};
+use hh_sim::scope::{Picture, Settings};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
@@ -61,6 +62,7 @@ enum Cmd {
     Send(u32, Vec<u8>),
     Flash { id: u32, dir: PathBuf, sketch: String, boot_app0: PathBuf },
     Probe(Option<(u16, u16)>),
+    Scope(Option<Settings>),
     Save(Sender<()>),
     Close,
 }
@@ -73,6 +75,7 @@ struct Shared {
     /// Finished uploads: chip, and what went wrong (empty when it worked).
     flashed: Vec<(u32, String)>,
     volts: Option<f64>,
+    picture: Option<Picture>,
 }
 
 fn work(cfg: Config, rx: Receiver<Cmd>, shared: Arc<Mutex<Shared>>, backlog: Arc<AtomicI64>) {
@@ -108,6 +111,7 @@ fn work(cfg: Config, rx: Receiver<Cmd>, shared: Arc<Mutex<Shared>>, backlog: Arc
                 shared.lock().unwrap().flashed.push((id, r.err().unwrap_or_default()));
             }
             Cmd::Probe(p) => probe = p,
+            Cmd::Scope(s) => board.set_scope(s),
             Cmd::Save(done) => {
                 board.save();
                 let _ = done.send(());
@@ -123,7 +127,9 @@ fn work(cfg: Config, rx: Receiver<Cmd>, shared: Arc<Mutex<Shared>>, backlog: Arc
             .filter(|(_, s)| !s.is_empty())
             .collect();
         let events = board.take_events();
+        let picture = board.picture().cloned();
         let mut s = shared.lock().unwrap();
+        s.picture = picture;
         s.looks = looks;
         s.volts = volts;
         s.serial.extend(serial);
@@ -287,6 +293,25 @@ impl BoardSim {
         self.cmd(Cmd::Probe((red >= 0 && black >= 0).then_some((red as u16, black as u16))));
     }
 
+    /// Puts the oscilloscope's probes in two holes, -1 for none; its ground clip too, where -1 is
+    /// the ground of the first chip or battery. `span` is in seconds, `source` the probe that the
+    /// picture is lined up on. `wait` shows only pictures with an edge in them.
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn scope(&self, a: i64, b: i64, ground: i64, span: f64, source: i64, rising: bool, wait: bool, hold: bool) {
+        let hole = |h: i64| (h >= 0).then_some(h as u16);
+        let set = Settings {
+            probes: [hole(a), hole(b)],
+            ground: hole(ground),
+            span,
+            source: source as usize,
+            rising,
+            wait,
+            hold,
+        };
+        self.cmd(Cmd::Scope((a >= 0 || b >= 0).then_some(set)));
+    }
+
     /// Writes the chips' flash to disk and waits for it.
     #[func]
     fn save(&self) {
@@ -295,10 +320,13 @@ impl BoardSim {
         let _ = rx.recv_timeout(std::time::Duration::from_secs(5));
     }
 
-    /// Everything that changed: parts by id, serial output, events, finished uploads, volts.
+    /// Everything that changed: parts by id, serial output, events, finished uploads, volts. The
+    /// oscilloscope's picture is under "scope": "caught" when there was an edge to line it up on,
+    /// "lanes" with the lowest and highest volts of each column by probe, and "stats" with the
+    /// minimum, maximum, average, frequency and duty.
     #[func]
     fn poll(&self) -> VarDictionary {
-        let (looks, serial, events, flashed, volts) = {
+        let (looks, serial, events, flashed, volts, picture) = {
             let mut s = self.shared.lock().unwrap();
             (
                 s.looks.clone(),
@@ -306,6 +334,7 @@ impl BoardSim {
                 std::mem::take(&mut s.events),
                 std::mem::take(&mut s.flashed),
                 s.volts,
+                s.picture.clone(),
             )
         };
         let mut parts = VarDictionary::new();
@@ -344,6 +373,20 @@ impl BoardSim {
         out.set("flashed", &fl);
         if let Some(v) = volts {
             out.set("meter", v);
+        }
+        if let Some(p) = picture {
+            let (mut lanes, mut stats) = (VarArray::new(), VarArray::new());
+            for i in 0..2 {
+                let flat: Vec<f32> = p.lanes[i].iter().flat_map(|c| [c.0, c.1]).collect();
+                lanes.push(&PackedFloat32Array::from(flat).to_variant());
+                let s = p.stats[i].map_or(vec![], |s| vec![s.min, s.max, s.mean, s.hz, s.duty]);
+                stats.push(&PackedFloat64Array::from(s).to_variant());
+            }
+            let mut d = VarDictionary::new();
+            d.set("caught", p.triggered);
+            d.set("lanes", &lanes);
+            d.set("stats", &stats);
+            out.set("scope", &d);
         }
         out
     }

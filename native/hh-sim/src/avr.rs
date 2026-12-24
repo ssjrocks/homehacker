@@ -46,12 +46,38 @@ unsafe extern "C" {
 struct Io {
     i2c: Vec<I2cLink>,
     serial: Vec<u8>,
+    trace: Trace,
+    shim: Option<*mut Shim>,
 }
+
+/// The I2C pins, A5 and A4.
+const SCL: u8 = 19;
+const SDA: u8 = 18;
 
 extern "C" fn on_i2c(user: *mut c_void, op: i32, addr: u8, data: u8) -> i32 {
     // SAFETY: `user` is the chip's boxed Io, alive as long as the chip, and only touched from
     // inside hh_avr_run_until, while `run` holds the chip exclusively.
     let io = unsafe { &mut *(user as *mut Io) };
+    let answer = i2c(io, op, addr, data);
+    if io.trace.on
+        && let Some(shim) = io.shim
+    {
+        // SAFETY: only reads the cycle counter.
+        let now = unsafe { hh_avr_cycle(shim) } * 125 / 2;
+        match op {
+            0 | 1 => {
+                io.trace.i2c_start(now, SCL, SDA);
+                io.trace.i2c_byte(now, SCL, SDA, addr << 1 | op as u8, answer != 0);
+            }
+            2 => io.trace.i2c_byte(now, SCL, SDA, data, answer != 0),
+            3 => io.trace.i2c_stop(now, SCL, SDA),
+            _ => io.trace.i2c_byte(now, SCL, SDA, answer as u8, true),
+        }
+    }
+    answer
+}
+
+fn i2c(io: &mut Io, op: i32, addr: u8, data: u8) -> i32 {
     let Some(link) = io.i2c.iter().find(|l| l.addr == addr) else { return if op == 4 { 0xff } else { 0 } };
     let mut slot = link.slot.lock().unwrap();
     if !slot.alive {
@@ -88,6 +114,10 @@ pub struct AvrChip {
     heard: Vec<bool>,
     /// Levels still to be put on pins: cycle, pin, level.
     due: VecDeque<(u64, u8, bool)>,
+    /// The pin of an LED strip, as a bit of the shim's log mask.
+    strip: u32,
+    /// When the last run began, in nanoseconds.
+    began: u64,
 }
 
 /// Room for the shim's log of edges.
@@ -107,13 +137,25 @@ fn index(pin: u8) -> i32 {
     }
 }
 
+fn pin_of(index: u8) -> u8 {
+    match index {
+        16.. => index - 16,
+        8..=15 => index - 8 + 14,
+        _ => index + 8,
+    }
+}
+
 impl AvrChip {
     pub fn new(flash_file: Option<PathBuf>) -> Self {
         let io = Box::into_raw(Box::<Io>::default());
         // SAFETY: plain constructor; `io` outlives the shim (see Drop).
         let shim = unsafe { hh_avr_new(HZ as u32, io as *mut c_void, on_i2c, on_uart) };
         assert!(!shim.is_null(), "simavr has no ATmega328P core");
+        // SAFETY: nothing else has it yet.
+        unsafe { (*io).shim = Some(shim) };
         let mut chip = Self {
+            strip: 0,
+            began: 0,
             shim,
             io,
             powered: false,
@@ -171,14 +213,17 @@ impl AvrChip {
                 }
             }
         }
-        if self.pulses.iter().any(|l| l.answer.is_none()) {
+        if self.strip != 0 || self.io().trace.on {
             let mut log = vec![0u64; LOG];
             let n = unsafe { hh_avr_take_log(self.shim, log.as_mut_ptr()) } as usize;
-            if let Some(l) = self.pulses.iter().find(|l| l.answer.is_none()) {
-                let mut s = l.slot.lock().unwrap();
-                for e in &log[..n] {
-                    s.edge((e >> 1) * 125 / 2, e & 1 == 1);
+            for e in &log[..n] {
+                let (at, i, out, level) = ((e >> 7) * 125 / 2, (e >> 2 & 31) as u8, e & 2 != 0, e & 1 == 1);
+                if self.strip >> i & 1 == 1
+                    && let Some(l) = self.pulses.iter().find(|l| l.answer.is_none())
+                {
+                    l.slot.lock().unwrap().edge(at, level);
                 }
+                self.io().trace.own(at, pin_of(i), out.then_some(level));
             }
         }
     }
@@ -207,9 +252,11 @@ impl AvrChip {
             let (mut at, mut level) = (now + r.after as u64 * 2 / 125, r.first);
             for w in r.widths.iter().chain(&[0]) {
                 self.due.push_back((at, answer, level));
+                self.io().trace.device(at * 125 / 2, answer, Some(level));
                 at += *w as u64 * 2 / 125;
                 level = !level;
             }
+            self.io().trace.device(at * 125 / 2, answer, None);
         }
     }
 
@@ -240,6 +287,7 @@ impl Mcu for AvrChip {
             }
             self.rx.pop_front();
         }
+        self.began = unsafe { hh_avr_cycle(self.shim) } * 125 / 2;
         let target = unsafe { hh_avr_cycle(self.shim) } + ns * (HZ / 1_000_000) / 1000;
         self.run_to(target);
         // SAFETY: calls into the simulator with exclusive access.
@@ -277,6 +325,29 @@ impl Mcu for AvrChip {
 
     fn pin(&self, gpio: u8) -> Pin {
         self.pins.get(gpio as usize).copied().unwrap_or_default()
+    }
+
+    fn pad(&self, gpio: u8) -> Option<bool> {
+        let p = self.pin(gpio);
+        (p.mode == PinMode::Output).then_some(p.level)
+    }
+
+    fn trace(&mut self, on: bool) {
+        if on != self.io().trace.on {
+            self.io().trace.set(on);
+            // SAFETY: as in run_to.
+            unsafe { hh_avr_log(self.shim, if on { !0 } else { self.strip }) };
+        }
+    }
+
+    fn edges(&mut self) -> Vec<Edge> {
+        // SAFETY: only reads the cycle counter.
+        let now = unsafe { hh_avr_cycle(self.shim) } * 125 / 2;
+        let began = self.began;
+        let mut out = self.io().trace.take(now);
+        out.retain(|e| e.gpio < 20);
+        out.iter_mut().for_each(|e| e.at = e.at.saturating_sub(began));
+        out
     }
 
     fn set_volts(&mut self, gpio: u8, volts: f64) {
@@ -342,8 +413,8 @@ impl Mcu for AvrChip {
         let links: Vec<PulseLink> = links.into_iter().filter(|l| l.listen < 20 && l.answer.is_none_or(|a| a < 20)).collect();
         self.heard = links.iter().map(|l| l.answer == Some(l.listen)).collect();
         // One LED strip at a time: the log doesn't say which pin an edge was on.
-        let strip = links.iter().find(|l| l.answer.is_none()).map_or(0, |l| 1 << index(l.listen));
-        unsafe { hh_avr_log(self.shim, strip) };
+        self.strip = links.iter().find(|l| l.answer.is_none()).map_or(0, |l| 1 << index(l.listen));
+        unsafe { hh_avr_log(self.shim, if self.io().trace.on { !0 } else { self.strip }) };
         self.pulses = links;
         self.due.clear();
     }
@@ -376,6 +447,8 @@ impl Mcu for AvrChip {
 
     fn uart_feed(&mut self, data: &[u8]) {
         // Only the hardware serial port on D0; SoftwareSerial isn't simulated yet.
+        let now = unsafe { hh_avr_cycle(self.shim) } * 125 / 2;
+        self.io().trace.serial(now, 0, data);
         self.rx.extend(data);
     }
 }
