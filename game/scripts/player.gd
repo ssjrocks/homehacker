@@ -6,6 +6,7 @@ const WALK := 2.6
 const RUN := 6.5
 const REACH := 2.6
 const EYE := 1.66
+const SITTING := 0.78  ## the eyes above the seat
 ## The player's own body is on a layer of its own, which only webcams and the flying camera draw.
 const BODY_LAYER := 1 << 18
 const SELF_HIDDEN := 0xFFFFF & ~BODY_LAYER
@@ -15,10 +16,12 @@ var held: Carryable
 var target: Node3D  ## what the player is looking at within reach
 var active := true
 var sensitivity := 0.0022
+var chair: Furniture  ## what the player sits on, or null
 
 var _pitch := 0.0
 var _bob := 0.0
 var _step := 0.0
+var _seat := []  ## of Furniture.seats()
 
 
 func _ready() -> void:
@@ -102,6 +105,19 @@ func _physics_process(delta: float) -> void:
 		go = Vector2(
 			float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A)),
 			float(Input.is_physical_key_pressed(KEY_S)) - float(Input.is_physical_key_pressed(KEY_W))).normalized()
+	if chair:
+		if go != Vector2.ZERO or active and Input.is_physical_key_pressed(KEY_SPACE):
+			stand_up()
+		else:
+			velocity = Vector3.ZERO
+			global_position = chair.to_global(_seat[0]) - Vector3(0, EYE - SITTING, 0)
+			if active:
+				_find_target()
+			else:
+				target = null
+			return
+	if held is Furniture:
+		held.aim(cam.global_position, -cam.global_basis.z, rotation.y)
 	var speed := RUN if Input.is_physical_key_pressed(KEY_SHIFT) else WALK
 	var want := basis * Vector3(go.x, 0, go.y) * speed
 	var grip := 12.0 if is_on_floor() else 2.0
@@ -128,7 +144,9 @@ func _process(delta: float) -> void:
 	var speed := Vector2(velocity.x, velocity.z).length() if is_on_floor() else 0.0
 	_bob += speed * delta * 4.6
 	cam.position.y = EYE + sin(_bob) * minf(speed, 4.0) * 0.0045
-	if held:
+	if held is Furniture:
+		held.follow(delta)
+	elif held:
 		var t := cam.global_transform * Transform3D(Basis.from_euler(held.hold_turn * PI / 180.0), held.hold_offset)
 		held.global_transform = held.global_transform.interpolate_with(t, 1.0 - exp(-delta * 22.0))
 
@@ -153,7 +171,50 @@ func spot() -> Variant:
 	return null
 
 
+# ---- sitting
+
+## Sits down on the seat nearest to where the player looks.
+func sit(on: Furniture) -> void:
+	var look_at_: Vector3 = _ray(3).get("position", on.global_position)
+	var best := []
+	for s in on.seats():
+		if best.is_empty() or on.to_global(s[0]).distance_to(look_at_) < on.to_global(best[0]).distance_to(look_at_):
+			best = s
+	chair = on
+	_seat = best
+	if not is_nan(best[1]):
+		look(on.global_rotation.y + best[1], -0.12)
+
+
+func stand_up() -> void:
+	global_position = feet()
+	velocity = Vector3.ZERO
+	chair = null
+
+
+## Where the player stands, or would stand after getting up: beside the seat, where there is room.
+func feet() -> Vector3:
+	if chair == null:
+		return global_position
+	var ways: Array = [_seat[2]]
+	for i in 8:
+		ways.append(_seat[0] * Vector3(1, 0, 1) + Vector3(cos(TAU * i / 8), 0, sin(TAU * i / 8)) * 0.95)
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = CapsuleShape3D.new()
+	q.shape.radius = 0.24
+	q.shape.height = 1.7
+	q.collision_mask = 1
+	for w in ways:
+		var at := chair.to_global(w) + Vector3(0, 0.03, 0)
+		q.transform = Transform3D(Basis(), at + Vector3(0, 0.89, 0))
+		if get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty():
+			return at
+	return chair.to_global(_seat[2]) + Vector3(0, 0.03, 0)
+
+
 func pick_up(thing: Carryable) -> void:
+	if thing == chair:
+		stand_up()
 	held = thing
 	thing.pick_up()
 	Sounds.play("tap", thing.global_position, -16.0)
@@ -162,7 +223,10 @@ func pick_up(thing: Carryable) -> void:
 func put_down(at: Variant = spot()) -> void:
 	var thing := held
 	held = null
-	if at == null:
+	if thing is Furniture:
+		thing.put_down(thing.goal.origin, thing.goal.basis.get_euler().y)
+		Sounds.play("thud", thing.global_position, -14.0, 1.1)
+	elif at == null:
 		thing.let_go(-cam.global_basis.z * 1.5 + velocity)
 	else:
 		thing.put_down(at, rotation.y)

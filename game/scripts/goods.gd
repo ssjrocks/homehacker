@@ -1,5 +1,5 @@
 class_name Goods
-## Everything the shop sells: the parts of Parts.SHELVES, and the machines listed here.
+## Everything the shop sells: the parts of Parts.SHELVES, and the machines and furniture listed here.
 
 ## hash is in megahashes a second, lens is how good its webcam is (ads pay that many times as much).
 const MACHINES := {
@@ -31,36 +31,89 @@ const MACHINES := {
 		"about": "Six graphics cards in an open frame. Watch the electricity bill, and the thermometer.",
 	},
 }
+## tall is the height of the top, box the size of the flat pack it comes in.
+const FURNITURE := {
+	"table_fold": {
+		"name": "Folding table", "price": 25.0, "mass": 7.0, "box": Vector3(0.66, 0.1, 0.64),
+		"about": "Light, quick to put up, and just right as a field desk next to the launch pad.",
+	},
+	"bench_work": {
+		"name": "Pine workbench", "price": 75.0, "mass": 32.0, "box": Vector3(1.0, 0.16, 0.5),
+		"about": "As high as the bench in the garage, with a shelf below. Build outside when the sun is out.",
+	},
+	"bench_steel": {
+		"name": "Steel workbench with drawers", "price": 180.0, "mass": 58.0, "box": Vector3(1.05, 0.22, 0.55),
+		"about": "Two metres of steel frame, a thick top, a pegboard at the back and four drawers.",
+	},
+	"table_picnic": {
+		"name": "Picnic table", "price": 60.0, "mass": 38.0, "box": Vector3(1.0, 0.2, 0.5),
+		"about": "A table with a bench on either side. Sit down with your laptop and code in the garden.",
+	},
+	"bench_garden": {
+		"name": "Garden bench", "price": 35.0, "mass": 18.0, "box": Vector3(0.9, 0.14, 0.45),
+		"about": "Oak slats and iron sides. The best seat for watching a parachute come down.",
+	},
+	"stool": {
+		"name": "Shop stool", "price": 12.0, "mass": 4.0, "box": Vector3(0.38, 0.16, 0.38),
+		"about": "A round seat at the right height for a workbench.",
+	},
+	"chair_camp": {
+		"name": "Camping chair", "price": 15.0, "mass": 3.0, "box": Vector3(0.6, 0.14, 0.16),
+		"about": "Folds up small. Has no cup holder, but it does have a view.",
+	},
+	"shelf_steel": {
+		"name": "Steel shelf", "price": 40.0, "mass": 15.0, "box": Vector3(0.95, 0.12, 0.44),
+		"about": "Four boards for parcels, projects and mining gear.",
+	},
+	"parasol": {
+		"name": "Parasol", "price": 30.0, "mass": 14.0, "box": Vector3(1.0, 0.16, 0.2),
+		"about": "Shade, so you can read the screen outside.",
+	},
+	"light_work": {
+		"name": "Work light on a tripod", "price": 28.0, "mass": 4.0, "box": Vector3(0.7, 0.18, 0.24),
+		"about": "Bright light wherever you need it. F switches it on and off.",
+	},
+}
 const SHELVES := {
 	"Computers": ["laptop_silver", "desktop", "workstation"],
 	"Mining": ["miner_stick", "miner_box", "miner_rig"],
+	"Furniture": ["table_fold", "table_picnic", "bench_work", "bench_steel", "bench_garden", "stool", "chair_camp", "shelf_steel", "parasol", "light_work"],
 }
 
 
 static func known(goods: String) -> bool:
-	return Parts.INFO.has(goods) or MACHINES.has(goods)
+	return Parts.INFO.has(goods) or is_thing(goods)
 
 
 static func is_machine(goods: String) -> bool:
 	return MACHINES.has(goods)
 
 
+## True for what stands about in the world. Everything else goes into the drawers.
+static func is_thing(goods: String) -> bool:
+	return MACHINES.has(goods) or FURNITURE.has(goods)
+
+
+static func _thing(goods: String) -> Dictionary:
+	return MACHINES[goods] if MACHINES.has(goods) else FURNITURE[goods]
+
+
 static func title(goods: String) -> String:
-	return MACHINES[goods].name if MACHINES.has(goods) else Parts.INFO[goods].name
+	return _thing(goods).name if is_thing(goods) else Parts.INFO[goods].name
 
 
 static func about(goods: String) -> String:
-	return MACHINES[goods].get("about", "") if MACHINES.has(goods) else Parts.INFO[goods].about
+	return _thing(goods).get("about", "") if is_thing(goods) else Parts.INFO[goods].about
 
 
 ## Dollars for one pack.
 static func price(goods: String) -> float:
-	return MACHINES[goods].get("price", 0.0) if MACHINES.has(goods) else Parts.pack(goods)[0]
+	return _thing(goods).get("price", 0.0) if is_thing(goods) else Parts.pack(goods)[0]
 
 
 ## How many there are in a pack.
 static func pack(goods: String) -> int:
-	return 1 if MACHINES.has(goods) else Parts.pack(goods)[1]
+	return 1 if is_thing(goods) else Parts.pack(goods)[1]
 
 
 ## The shop's shelves in order: name to goods.

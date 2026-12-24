@@ -9,6 +9,8 @@ var _view := SubViewport.new()
 var _cam := Camera3D.new()
 var _model: Node3D
 var _now := ""
+var _asked := -1  ## the frame in which pictures were last asked for
+var _first := 0  ## how many were asked for in that frame and are still to be taken
 var _wait := 0
 
 
@@ -44,7 +46,11 @@ static func of(goods: String) -> Texture2D:
 		var blank := Image.create_empty(_it._view.size.x, _it._view.size.y, false, Image.FORMAT_RGB8)
 		blank.fill(Color(0.96, 0.96, 0.95))
 		_it._shots[goods] = ImageTexture.create_from_image(blank)
-		_it._queue.append(goods)
+		if Engine.get_process_frames() != _it._asked:  # a new page goes before what is left of the last one
+			_it._asked = Engine.get_process_frames()
+			_it._first = 0
+		_it._queue.insert(_it._first, goods)
+		_it._first += 1
 	return _it._shots[goods]
 
 
@@ -52,6 +58,8 @@ static func model(goods: String) -> Node3D:
 	var n := Node3D.new()
 	if Goods.is_machine(goods):
 		Machines.build(n, goods)
+	elif Goods.is_thing(goods):
+		Furniture.build(n, goods)
 	elif goods == "uno":
 		PartModels.uno_body(n, Vector3.ZERO, Vector3(0.012, 0.012, 0.05))
 	elif goods == "keypad":
@@ -86,7 +94,8 @@ func _process(_d: float) -> void:
 	if _now == "":
 		if _queue.is_empty():
 			return
-		_now = _queue.pop_back()  # what was asked for last is what the player looks at
+		_now = _queue.pop_front()
+		_first = maxi(_first - 1, 0)
 		_model = model(_now)
 		_view.add_child(_model)
 		var b := bounds(_model)

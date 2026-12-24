@@ -123,7 +123,7 @@ func _refresh() -> void:
 	_stale = false
 	_money.text = "You have " + Bank.dollars(bank().money)
 	for g in _left:
-		_left[g].text = "" if Goods.is_machine(g) else "%d in your drawers" % bank().count(g)
+		_left[g].text = "" if Goods.is_thing(g) else "%d in your drawers" % bank().count(g)
 	PageKit.clear(_basket)
 	PageKit.label(_basket, "Basket", 20)
 	if _note != "":

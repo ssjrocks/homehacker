@@ -15,6 +15,7 @@ var stand := 0.0
 
 
 func _init() -> void:
+	add_to_group("carryable")
 	# Static, not kinematic: a kinematic body's last position is written back to the node a tick
 	# later, which undid putting things down and left them hanging in the air.
 	freeze_mode = RigidBody3D.FREEZE_MODE_STATIC

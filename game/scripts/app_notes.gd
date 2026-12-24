@@ -34,6 +34,7 @@ The parachute opens at the top. To open it later, change CHUTE_DELAY at the star
 You start with $100 and a few parts in the drawers. The [b]Parts Bin[/b] in the Browser sells everything else. An order arrives at the front door of the house, next to the garage, in under a minute. Press F at the parcel: the parts go to your drawers, a computer or a miner stands where the box stood.
 [b]Videos:[/b] open Camera, press Record, and show the webcam what you made. It goes on recording when you walk away. A running board earns more than an empty garage, and a rocket launch the most. In the Browser, [b]TinkerTube[/b] has one button that uploads everything new, and the ads pay at once.
 [b]Mining:[/b] the Miner program turns electricity into garagecoins. The price moves, so pick your moment to sell. Miners from the shop earn more than this old laptop, and heat up the garage.
+[b]Furniture:[/b] tables, benches, chairs, shelves, a parasol and a work light go anywhere, indoors or in the yard. F at the parcel puts the piece in your hands, R or the mouse wheel turns it, E puts it down. What stands on a table comes along when you move it. F at a seat sits you down.
 Want to build without buying? Switch on [b]Free parts[/b] in the Esc menu.
 
 [font_size=20][b]Good to know[/b][/font_size]

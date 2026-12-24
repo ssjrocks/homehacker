@@ -29,7 +29,7 @@ func prices() -> void:
 				check(false, "%s has a price, a name and a description" % g)
 			var m := Photo.model(g)
 			var size := Photo.bounds(m).size
-			if size.length() < 0.002 or size.length() > 2.0:
+			if size.length() < 0.002 or size.length() > (4.5 if Goods.FURNITURE.has(g) else 2.0):
 				check(false, "%s has a model of a sensible size (%s)" % [g, size])
 			m.free()
 	for k in Parts.ORDER:

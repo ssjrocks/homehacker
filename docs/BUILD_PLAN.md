@@ -37,6 +37,7 @@ burnt one is gone.
   strip, 7-segment and character displays, keypad, rotary encoder, real-time clock, joystick and others
 - [x] More boards: Uno, ESP32-S3, ESP32-C6 and the two XIAO boards
 - [x] From later versions, in a first form: webcam videos and an upload page (0.7), more computers (0.8), mining (0.9)
+- [x] Furniture for the yard and the garage: tables, benches, chairs, shelves, a parasol, a work light
 - DS18B20, voltage regulators, stepper motors with drivers, colour TFT, shift register, SD card.
 - Nano Every, and Raspberry Pi Pico if a good emulator exists.
 - Library manager in Sketchbook, using arduino-cli.

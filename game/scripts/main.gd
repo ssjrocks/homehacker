@@ -9,6 +9,7 @@ var laptop: Laptop  ## the one the garage came with; `computers` has them all
 var computers: Array[Laptop] = []
 var miners: Array[Miner] = []
 var parcels: Array[Parcel] = []
+var furniture: Array[Furniture] = []
 var bank := Bank.new()
 var mint: Mint
 var _using: Laptop  ## the computer the player sits at
@@ -114,6 +115,13 @@ func add_miner(model: String) -> Miner:
 	return m
 
 
+func add_furniture(model: String) -> Furniture:
+	var f := Furniture.new(model)
+	add_child(f)
+	furniture.append(f)
+	return f
+
+
 func add_parcel(goods: Dictionary, fresh := true) -> Parcel:
 	var p := Parcel.new(goods)
 	p.fresh = fresh
@@ -134,12 +142,12 @@ func nearest_computer(at: Vector3) -> Laptop:
 # ---- deliveries
 
 ## The van has been: puts an order's parcels on the doormat. Parts come together in one box, every
-## machine in its own.
+## machine and every piece of furniture in its own.
 func deliver(goods: Dictionary) -> void:
 	var boxes := []
 	var small := {}
 	for g in goods:
-		if Goods.is_machine(g):
+		if Goods.is_thing(g):
 			for i in goods[g]:
 				boxes.append({g: 1})
 		else:
@@ -163,7 +171,8 @@ func _free_spot(size: Vector3) -> Vector3:
 	return World.DOOR_AT + Vector3(0, 0.8, 0.5)
 
 
-## Parts go to the drawers. A machine stands where its box stood, or where you look with the box in hand.
+## Parts go to the drawers. A machine stands where its box stood, or where you look with the box in
+## hand. Furniture goes into your hands, to find a place for it.
 func open_parcel(p: Parcel) -> void:
 	var in_hand := player.held == p
 	var at: Variant = player.spot() if in_hand else p.global_position
@@ -171,7 +180,11 @@ func open_parcel(p: Parcel) -> void:
 		player.held = null
 	var parts := {}
 	for g in p.goods:
-		if Goods.is_machine(g):
+		if Goods.FURNITURE.has(g):
+			var f := add_furniture(g)
+			f.global_transform = Transform3D(Basis(Vector3.UP, player.rotation.y), p.global_position)
+			player.pick_up(f)
+		elif Goods.is_machine(g):
 			var thing: Carryable = add_miner(g) if Goods.MACHINES[g].form in ["stick", "box", "rig"] else add_computer(g)
 			thing.global_transform = p.global_transform
 			if at == null:
@@ -183,7 +196,10 @@ func open_parcel(p: Parcel) -> void:
 			parts[g] = p.goods[g] * Goods.pack(g)
 			bank.give(g, parts[g])
 	Sounds.play("rip", p.global_position)
-	toast("In your drawers: %s." % Goods.list(parts) if parts else "Unpacked: %s. Pick it up with E." % Goods.title(p.goods.keys()[0]), 7.0)
+	if player.held is Furniture:
+		toast("%s: carry it to its place and press E. R or the mouse wheel turns it." % Goods.title(p.goods.keys()[0]), 8.0)
+	else:
+		toast("In your drawers: %s." % Goods.list(parts) if parts else "Unpacked: %s. Pick it up with E." % Goods.title(p.goods.keys()[0]), 7.0)
 	parcels.erase(p)
 	p.queue_free()
 
@@ -361,7 +377,7 @@ func close_laptop() -> void:
 
 func _input(e: InputEvent) -> void:
 	if mode == "laptop":
-		if e is InputEventKey and e.physical_keycode == KEY_ESCAPE:
+		if e is InputEventKey and e.physical_keycode == KEY_ESCAPE and not _using.list_open():
 			if e.pressed:
 				close_laptop()
 		else:
@@ -373,6 +389,9 @@ func _input(e: InputEvent) -> void:
 
 
 func _unhandled_input(e: InputEvent) -> void:
+	if mode == "walk" and player.held is Furniture and e is InputEventMouseButton and e.pressed:
+		if e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+			player.held.turn += deg_to_rad(7.5 if e.button_index == MOUSE_BUTTON_WHEEL_UP else -7.5)
 	if not (e is InputEventKey and e.pressed and not e.echo):
 		return
 	match e.physical_keycode:
@@ -392,6 +411,9 @@ func _unhandled_input(e: InputEvent) -> void:
 		KEY_F:
 			if mode == "walk":
 				interact()
+		KEY_R:
+			if mode == "walk" and player.held is Furniture:
+				player.held.turn += PI / 4
 		KEY_C:
 			if mode == "walk" and (rocket.flying or _chase.current):
 				_toggle_chase()
@@ -401,6 +423,8 @@ func _unhandled_input(e: InputEvent) -> void:
 func grab() -> void:
 	if player.held is RocketNode and aims_at_pad():
 		player.put_down(World.PAD_AT)
+	elif player.held is Furniture and player.held.trouble != "":
+		Sounds.play("tap", player.global_position, -10.0, 0.5)  # the prompt already says why not
 	elif player.held:
 		player.put_down()
 	elif player.target is Carryable and player.target.can_carry():
@@ -430,6 +454,8 @@ func interact() -> void:
 			toast("Put down the %s first." % player.held.title)
 			return
 		t.use(self)
+		if player.chair == t:
+			toast("Walk or jump to get up again.", 3.0)
 
 
 func _toggle_chase() -> void:
@@ -543,7 +569,7 @@ func _build_menu() -> Control:
 	v.get_parent().grow_vertical = Control.GROW_DIRECTION_BOTH
 	v.custom_minimum_size.x = 340
 	Ui.label(v, "Homehacker " + str(ProjectSettings.get_setting("application/config/version")), 24)
-	Ui.wrapped(v, "WASD walk, Shift run, Space jump\nE pick up and put down\nF use, Esc leave\nC fly along with the rocket", 340)
+	Ui.wrapped(v, "WASD walk, Shift run, Space jump\nE pick up and put down, R or mouse wheel turn furniture\nF use, Esc leave\nC fly along with the rocket", 340)
 	Ui.button(v, "Carry on", _close_menu)
 	Ui.label(v, "Mouse speed", 14, Ui.DIM)
 	Ui.slider(v, 0.0006, 0.006, 0.0002, 0.0022, func(x): player.sensitivity = x)
@@ -613,7 +639,9 @@ func _show_prompt() -> void:
 	var t: Node3D = player.target
 	if player.held:
 		text = "E  put down the %s" % player.held.title
-		if player.held is RocketNode:
+		if player.held is Furniture:
+			text = ("E  put the %s here" % player.held.title if player.held.trouble == "" else player.held.trouble) + "      R or mouse wheel  turn it"
+		elif player.held is RocketNode:
 			text = "E  clamp the rocket on the launch pad" if aims_at_pad() else text + "      the launch pad is out in the field"
 		if t is RocketNode and player.held is ProtoBoard:
 			text += "      F  put it in the rocket's nose"
@@ -624,7 +652,7 @@ func _show_prompt() -> void:
 	elif t:
 		var name_: String = t.title
 		if t is Carryable and t.can_carry():
-			text = "%s:   E  pick up      F  %s" % [name_, t.use_hint()]
+			text = "%s:   E  pick up" % name_ + ("      F  %s" % t.use_hint() if t.use_hint() != "" else "")
 		elif t is Usable:
 			text = "%s:   F  %s" % [name_, t.use_hint()]
 	_prompt.visible = text != "" and not _chase.current
@@ -650,13 +678,18 @@ func save() -> void:
 		c.desk.ide.save()
 	var d := {"version": 1, "boards": [], "clock": Game.clock, "laptop": _xf(laptop), "rocket": rocket.to_save(),
 		"rocket_at": _xf(rocket), "on_pad": rocket.on_pad, "player": _xf(player), "in_rocket": boards.find(rocket.board),
-		"held": _held_name(), "bank": bank.to_save(), "computers": [], "miners": [], "parcels": [], "price": mint.price, "prices": Array(mint.history)}
+		"held": _held_name(), "bank": bank.to_save(), "computers": [], "miners": [], "parcels": [], "furniture": [], "price": mint.price, "prices": Array(mint.history)}
 	for c in computers:
 		d.computers.append({"model": c.model, "at": _xf(c), "mining": c.mining})
 	for m in miners:
 		d.miners.append({"model": m.model, "at": _xf(m), "mining": m.mining})
 	for p in parcels:
 		d.parcels.append({"goods": p.goods, "at": _xf(p), "fresh": p.fresh})
+	for f in furniture:
+		d.furniture.append({"model": f.model, "at": _xf(f), "lit": f.lit})
+	if player.chair:
+		var up := player.feet()
+		d.player = [up.x, up.y, up.z] + d.player.slice(3)
 	for b in boards:
 		d.boards.append({"at": _xf(b), "layout": b.to_save()})
 		b.sim.save()
@@ -679,7 +712,7 @@ func _held_name() -> String:
 		return "rocket"
 	if h == laptop:
 		return "laptop"
-	var lists := {"computer": computers, "miner": miners, "parcel": parcels}
+	var lists := {"computer": computers, "miner": miners, "parcel": parcels, "furniture": furniture}
 	for kind in lists:
 		var at: int = lists[kind].find(h)
 		if at >= 0:
@@ -723,6 +756,12 @@ func _load() -> bool:
 			var m := add_miner(s.model)
 			m.global_transform = _to_xf(s.at)
 			m.mining = s.mining
+	for s in d.get("furniture", []):
+		if Goods.FURNITURE.has(s.model):
+			var f := add_furniture(s.model)
+			f.global_transform = _to_xf(s.at)
+			if s.lit:
+				f.shine(true)
 	for s in d.get("parcels", []):
 		var goods := Bank._whole(s.goods)
 		if not goods.is_empty():
@@ -740,7 +779,7 @@ func _load() -> bool:
 	elif hand == "laptop":
 		player.pick_up(laptop)
 	elif hand.contains(":"):
-		var all: Array = {"computer": computers, "miner": miners, "parcel": parcels}[hand.get_slice(":", 0)]
+		var all: Array = {"computer": computers, "miner": miners, "parcel": parcels, "furniture": furniture}[hand.get_slice(":", 0)]
 		var at := hand.get_slice(":", 1).to_int()
 		if at < all.size():
 			player.pick_up(all[at])

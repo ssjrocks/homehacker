@@ -13,7 +13,7 @@ storage and Wi-Fi connect to a simulated circuit and a simulated world.
 |---|---|
 | ![A protoboard with an ESP32-C3 and sensors](docs/images/protoboard.jpg) | ![Writing a sketch on the in-game laptop](docs/images/sketchbook.jpg) |
 | ![A bottle rocket under its parachute](docs/images/parachute.jpg) | ![Height and acceleration recorded by the logger](docs/images/telemetry.jpg) |
-| ![The web shop on the in-game laptop](docs/images/shop.jpg) | ![Parcels at the front door](docs/images/parcels.jpg) |
+| ![The web shop on the in-game laptop](docs/images/shop.jpg) | ![A picnic table, a parasol and a bench in the yard](docs/images/yard.jpg) |
 
 **Status: 0.2.** From the bench to a rocket flight, and now with money, a shop, videos and mining. What comes next is in
 [docs/BUILD_PLAN.md](docs/BUILD_PLAN.md), and how it all works is in [docs/DESIGN.md](docs/DESIGN.md).
@@ -45,7 +45,8 @@ missing if it can't.
 |---|---|
 | WASD, Shift, Space | walk, run, jump |
 | E | pick up, put down |
-| F | use: open the laptop, the protoboard, the rocket, the launch box |
+| F | use: open the laptop, the protoboard, the rocket, the launch box; unpack a parcel; sit down |
+| R or mouse wheel | turn the furniture you carry |
 | C | fly along with the rocket |
 | Esc | leave, menu |
 | 1 to 6, R, Del | on the protoboard: tools, rotate, remove |
@@ -58,6 +59,9 @@ You start with $100 and a few parts in the drawers. The Parts Bin, a web shop on
 to the front door. You earn by recording with the laptop's webcam and uploading it to TinkerTube: the ads pay more for a
 board that runs, and most for a rocket launch. Computers and miners turn electricity into garagecoins, which only exist in
 this game. A switch in the menu makes all parts free.
+
+The shop also has furniture for the yard and the garage: tables, benches, chairs, shelves, a parasol and a work light. Work
+on them, sit at them, and move a table with everything on it.
 
 ### What is on the bench
 

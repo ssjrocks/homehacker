@@ -13,6 +13,7 @@ static var rooms: Array[AABB] = [AABB(Vector3(-3.6, -0.1, -3.1), Vector3(7.2, 3.
 static var garage_heat := 0.0
 static var walker := Vector3.INF  ## where the player's feet are
 static var walk_speed := 0.0
+static var lamps: Array[Node3D] = []  ## work lights that are on
 
 static var _smoke: Array = []  ## of [where, parts per million, when]
 
@@ -28,9 +29,13 @@ static func air(p: Vector3) -> float:
 
 ## Light at a place in lux: a sunny field, or a garage with its door open.
 static func light(p: Vector3) -> float:
+	var lux := 0.0
+	for l in lamps:
+		var way := p - (l.global_position + l.global_basis.y * 1.5)
+		lux += 6000.0 * maxf(way.normalized().dot(l.global_basis.z), 0.0) / (0.4 + way.length_squared())
 	if open_sky(p):
-		return 30000.0
-	return 350.0 + 2500.0 * exp(-maxf(rooms[0].end.z - p.z, 0.0) / 0.9)
+		return 30000.0 + lux
+	return 350.0 + 2500.0 * exp(-maxf(rooms[0].end.z - p.z, 0.0) / 0.9) + lux
 
 
 static func puff(at: Vector3, ppm: float) -> void:

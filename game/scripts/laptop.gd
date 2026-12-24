@@ -110,6 +110,11 @@ func _process(delta: float) -> void:
 		f.rotate_object_local(Vector3.BACK, delta * (22.0 if mining else 5.0))
 
 
+## True while a drop-down list is open on the screen: Esc closes that first.
+func list_open() -> bool:
+	return _view.get_embedded_subwindows().any(func(w): return w.visible)
+
+
 ## Passes the player's mouse and keys to the screen.
 func send(e: InputEvent) -> void:
 	if e is InputEventMouse:
