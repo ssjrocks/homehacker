@@ -18,6 +18,13 @@ const WIRE_COLORS := {
 	"orange": Color(0.95, 0.45, 0.08), "purple": Color(0.5, 0.2, 0.7),
 }
 const CABLE_REACH := 1.8
+## What the player's hand can do to a sensor, by holding the mouse on it.
+const HANDS := {
+	"ldr": "cover it with your hand", "bh1750": "cover it with your hand",
+	"thermistor": "warm it with a finger", "tmp36": "warm it with a finger", "dht22": "breathe on it", "sht31": "breathe on it", "bmp280": "warm it with a finger",
+	"hcsr04": "put your hand in front of it", "mlx90614": "put your hand in front of it",
+	"pir": "wave at it", "mq2": "blow smoke at it",
+}
 
 static var next_id := 1
 
@@ -30,8 +37,12 @@ var cables := {}  ## chip id to {laptop, mesh}
 var sim: BoardSim
 ## Set while a rocket flies: it feeds the sensors itself.
 var fed_by_rocket := false
+var hand := ""  ## the kind of part the player's hand is at, or empty
 
 var _models := {}
+var _bits := {}  ## part id to {name: node}, so moving bits aren't searched for every frame
+var _axes := {}  ## part id to {axis: value}, for joysticks and knobs
+var _was := {}  ## relays, to hear them click
 var _tones := {}
 var _carry := 0.0
 var _track_pos := Vector3.ZERO
@@ -100,9 +111,9 @@ func fits(d: Dictionary) -> bool:
 			return false
 		seen[h] = true
 	# Big parts can't sit on top of each other either.
-	if Parts.INFO[d.kind].get("chip", false):
+	if Parts.INFO[d.kind].get("wide", false):
 		for o in parts:
-			if o.id != d.get("id", -1) and Parts.INFO[o.kind].get("chip", false) and footprint(o).intersects(footprint(d)):
+			if o.id != d.get("id", -1) and Parts.INFO[o.kind].get("wide", false) and footprint(o).intersects(footprint(d)):
 				return false
 	return true
 
@@ -128,6 +139,8 @@ func add_part(d: Dictionary) -> int:
 		d.merge({"input": 1.0})  # switched on
 	elif d.kind == "pot":
 		d.merge({"input": 0.5})
+	elif d.kind == "switch":
+		d.merge({"input": 0.0})
 	parts.append(d)
 	rebuild()
 	return d.id
@@ -264,6 +277,8 @@ func rebuild() -> void:
 		if d.has("charge"):
 			sim.set_charge(d.id, d.charge)
 			d.erase("charge")
+		for a in _axes.get(d.id, {}):
+			sim.set_axis(d.id, a, _axes[d.id][a])
 	_redraw()
 	changed.emit()
 
@@ -271,9 +286,22 @@ func rebuild() -> void:
 func set_input(id: int, v: float) -> void:
 	var d := find(id)
 	if d:
-		if d.kind != "button":
+		if not d.kind in ["button", "touch", "keypad"]:
 			d.input = v
 		sim.set_input(id, v)
+
+
+## Moves one direction of a joystick (0 across, 1 up and down, 2 pressed), or a knob (0 clicks
+## turned, 1 pressed).
+func set_axis(id: int, axis: int, v: float) -> void:
+	if not _axes.has(id):
+		_axes[id] = {}
+	_axes[id][axis] = v
+	sim.set_axis(id, axis, v)
+
+
+func axis(id: int, which: int) -> float:
+	return _axes.get(id, {}).get(which, 0.0)
 
 
 func chips() -> Array:
@@ -355,14 +383,14 @@ func _physics_process(delta: float) -> void:
 ## differentiating the jumps.
 func _follow(delta: float) -> void:
 	const W := 18.0
-	const HANDS := 15.0  # m/s2: people don't move things harder than this, however far they reach
+	const STRONG := 15.0  # m/s2: people don't move things harder than this, however far they reach
 	if global_position.distance_to(_track_pos) > 4.0:
 		_track_pos = global_position
 		_vel = Vector3.ZERO
 	_accel = (global_position - _track_pos) * W * W - _vel * 2.0 * W
 	var rocket := get_parent().get_parent() as RocketNode
 	if freeze if rocket == null else rocket.freeze:
-		_accel = _accel.limit_length(HANDS)
+		_accel = _accel.limit_length(STRONG)
 	_vel += _accel * delta
 	_track_pos += _vel * delta
 	var before := _track_rot
@@ -371,16 +399,63 @@ func _follow(delta: float) -> void:
 	_spin = turn.get_axis() * wrapf(turn.get_angle(), -PI, PI) / delta if absf(turn.w) < 1.0 - 1e-9 else Vector3.ZERO
 
 
-## The 14 numbers the sensors work from; see BoardSim.
+## The numbers the sensors work from, BoardSim.ENV of them; see there.
 func env() -> PackedFloat64Array:
-	var felt := (global_basis.orthonormalized().inverse() * (_accel + Vector3.UP * 9.81)) / 9.81
-	var spin := global_basis.orthonormalized().inverse() * _spin * 180.0 / PI
+	var here := global_position
+	var back := global_basis.orthonormalized().inverse()
+	var felt := (back * (_accel + Vector3.UP * 9.81)) / 9.81
+	var spin := back * _spin * 180.0 / PI
+	var field := back * Vector3(0, -43.0, -20.0)  # the Earth's, in microtesla: north, and down into the ground
 	var flat := Vector2(_vel.x, _vel.z)
+	var sky := Game.open_sky(here)
+	var warm := Game.air(here)
+	var light := Game.light(here)
+	var damp := 48.0 if sky else 41.0
+	var near := Game.walker.is_finite() and here.distance_to(Game.walker + Vector3(0, 1, 0)) < 6.0
+	var moves := near and Game.walk_speed > 0.3
+	var smoke := Game.smoke(here)
+	var ahead := _ahead()
+	match hand:
+		"ldr", "bh1750": light *= 0.015
+		"thermistor", "tmp36", "bmp280": warm = 31.0
+		"dht22", "sht31":
+			warm += 6.0
+			damp = 88.0
+		"hcsr04", "mlx90614": ahead = [0.12, 33.0]
+		"pir": moves = true
+		"mq2": smoke += 2500.0
 	return PackedFloat64Array([
-		global_position.y, Game.temperature, felt.x, -felt.z, felt.y, spin.x, -spin.z, spin.y,
-		global_position.x, -global_position.z, flat.length(), fposmod(rad_to_deg(atan2(flat.x, -flat.y)), 360.0),
-		Game.clock, 1.0 if Game.open_sky(global_position) else 0.0,
+		here.y, warm, felt.x, -felt.z, felt.y, spin.x, -spin.z, spin.y,
+		here.x, -here.z, flat.length(), fposmod(rad_to_deg(atan2(flat.x, -flat.y)), 360.0),
+		Game.clock, float(sky), light, damp, float(moves), smoke, ahead[0], ahead[1], field.x, -field.z, field.y,
 	])
+
+
+## How far away, and how warm, whatever the board's distance sensor or heat eye looks at is.
+func _ahead() -> Array:
+	const FAR := 5.0
+	for d in parts:
+		if not d.kind in ["hcsr04", "mlx90614"] or not _models.has(d.id):
+			continue
+		var m: Node3D = _models[d.id]
+		var dir := m.global_basis.z.normalized()
+		var from := m.to_global(Vector3(1.5 * P, 0.014, 0.012))
+		var best := [FAR, Game.temperature]
+		var q := PhysicsRayQueryParameters3D.create(from, from + dir * FAR, 1, [get_rid()])
+		var hit := get_world_3d().direct_space_state.intersect_ray(q)
+		if hit:
+			var warm: float = hit.collider.heat() if hit.collider.has_method("heat") else Game.air(hit.position)
+			best = [from.distance_to(hit.position), warm]
+		# The player has no body a ray can hit; a person is about 25 cm thick and 1.8 m tall.
+		if Game.walker.is_finite():
+			var to := Game.walker - from
+			var along := Vector3(to.x, 0, to.z).dot(dir) / maxf(1.0 - dir.y * dir.y, 0.01)
+			var at := from + dir * along
+			var off := Vector2(at.x - Game.walker.x, at.z - Game.walker.z).length()
+			if along > 0.2 and along - 0.2 < best[0] and off < 0.3 and at.y > Game.walker.y and at.y < Game.walker.y + 1.8:
+				best = [along - 0.2, 31.0]
+		return best
+	return [FAR, Game.temperature]
 
 
 func _process(delta: float) -> void:
@@ -395,10 +470,12 @@ func _process(delta: float) -> void:
 	for e in s.events:
 		if e[1] == "battery_short":
 			find(e[0]).input = 0.0  # its protection has cut it off
+		elif e[1].ends_with("burnt") or e[1] == "chip_reversed":
+			Game.puff(global_position, 1200.0)
 		event.emit(e[0], e[1])
 	for e in s.flashed:
 		flashed.emit(e[0], e[1])
-	_show_looks()
+	_show_looks(delta)
 	_charge_tick += delta
 	if _charge_tick > 1.0:
 		_charge_tick = 0.0
@@ -407,40 +484,117 @@ func _process(delta: float) -> void:
 				sim.set_charge(d.id, looks[d.id].level + 0.02)
 
 
-func _show_looks() -> void:
+## A named bit of a part's model, or null.
+func _bit(id: int, name_: String) -> Node3D:
+	if not _bits.has(id):
+		_bits[id] = {}
+	var b: Dictionary = _bits[id]
+	if not b.has(name_):
+		b[name_] = _models[id].find_child(name_, true, false)
+	return b[name_]
+
+
+func _glow(id: int, name_: String, strength: float) -> void:
+	var b := _bit(id, name_)
+	if b:
+		b.material_override.emission_energy_multiplier = strength
+
+
+## Color LEDs: three bytes for each, on lenses called `names` with their number behind.
+func _pixels(id: int, names: Array, frame: PackedByteArray) -> void:
+	for i in names.size():
+		var m: StandardMaterial3D = _bit(id, names[i]).material_override
+		var c := Color8(frame[i * 3], frame[i * 3 + 1], frame[i * 3 + 2]) if frame.size() >= i * 3 + 3 else Color.BLACK
+		m.emission = c
+		m.albedo_color = Color(0.75, 0.75, 0.72).lerp(c, minf(c.get_luminance() * 4.0, 0.8))
+
+
+func _show_looks(delta: float) -> void:
 	for d in parts:
 		var l: Dictionary = looks.get(d.id, {})
-		var m: Node3D = _models.get(d.id)
-		if l.is_empty() or m == null:
+		var id: int = d.id
+		if l.is_empty() or not _models.has(id):
+			continue
+		var m: Node3D = _models[id]
+		var frame: PackedByteArray = l.get("frame", PackedByteArray())
+		if Parts.INFO[d.kind].get("chip", false):
+			_glow(id, "led", l.level * 5.0)
+			_glow(id, "power", 3.0 if l.powered else 0.0)
+			if d.kind in ["esp32s3", "esp32c6"]:
+				_pixels(id, ["rgb"], frame)
 			continue
 		match d.kind:
 			"led":
-				var lens: MeshInstance3D = m.find_child("lens", true, false)
-				lens.material_override.emission_energy_multiplier = l.level * 5.0
+				_glow(id, "lens", l.level * 5.0)
 				if l.broken:
-					lens.material_override.albedo_color = Color(0.08, 0.07, 0.06, 0.95)
-				var light: OmniLight3D = m.find_child("light", true, false)
+					_bit(id, "lens").material_override.albedo_color = Color(0.08, 0.07, 0.06, 0.95)
+				var light: OmniLight3D = _bit(id, "light")
 				light.visible = l.level > 0.03
 				light.light_energy = l.level * 0.06
-			"esp32c3", "esp32", "nano":
-				m.find_child("led", true, false).material_override.emission_energy_multiplier = l.level * 5.0
-				m.find_child("power", true, false).material_override.emission_energy_multiplier = 3.0 if l.powered else 0.0
-			"bmp280", "mpu6050":
-				m.find_child("power", true, false).material_override.emission_energy_multiplier = 2.0 if l.powered else 0.0
+			"rgbled":
+				var c := Color.BLACK if frame.size() < 3 else Color8(frame[0], frame[1], frame[2])
+				_bit(id, "lens").material_override.emission = c
+				var light: OmniLight3D = _bit(id, "light")
+				light.visible = c.get_luminance() > 0.02
+				light.light_color = c
+				light.light_energy = 0.07
+			"seg7":
+				for i in mini(frame.size(), 8):
+					_glow(id, "seg%d" % i, frame[i] / 255.0 * 4.0)
+			"ws2812":
+				_pixels(id, range(8).map(func(i): return "px%d" % i), frame)
 			"gps":
 				# The module's lamp blinks once a second when it knows where it is.
 				var on: bool = l.powered and l.level > 0.5 and fmod(Time.get_ticks_msec() / 1000.0, 1.0) < 0.12
-				m.find_child("power", true, false).material_override.emission_energy_multiplier = 4.0 if on else 0.0
+				_glow(id, "power", 4.0 if on else 0.0)
 			"oled":
-				_show_screen(m.find_child("screen", true, false), l.get("frame", PackedByteArray()))
+				_show_screen(_bit(id, "screen"), frame)
+			"lcd1602":
+				_show_lcd(_bit(id, "screen"), frame)
 			"servo":
-				m.find_child("horn", true, false).rotation_degrees.y = l.level - 90.0
+				_bit(id, "horn").rotation_degrees.y = l.level - 90.0
+			"motor":
+				_bit(id, "prop").rotate_y(clampf(l.level * delta, -0.4, 0.4) * TAU)
+				_buzz(id, m, absf(l.level) * 3.0, -26.0)
 			"pot":
-				m.find_child("knob", true, false).rotation_degrees.y = 135.0 - l.level * 270.0
+				_bit(id, "knob").rotation_degrees.y = 135.0 - l.level * 270.0
+			"encoder":
+				_bit(id, "knob").rotation_degrees.y = -18.0 * l.level
+				_glow(id, "power", 2.0 if l.powered else 0.0)
+			"joystick":
+				_bit(id, "stick").rotation_degrees = Vector3(axis(id, 1) * -22.0, 0, axis(id, 0) * -22.0)
+				_glow(id, "power", 2.0 if l.powered else 0.0)
 			"button":
-				m.find_child("cap", true, false).position.y = (4.0 if l.level > 0.5 else 4.7) * MM
+				_bit(id, "cap").position.y = (4.0 if l.level > 0.5 else 4.7) * MM
+			"switch":
+				_bit(id, "slider").position.x = P + (1.3 if d.get("input", 0.0) > 0.5 else -1.3) * MM
+			"keypad":
+				for i in range(1, 17):
+					_bit(id, "key%d" % i).position.y = (1.6 if i == roundi(l.level) else 2.5) * MM
+			"relay":
+				_glow(id, "power", 2.0 if l.powered else 0.0)
+				_glow(id, "on", l.level * 3.0)
+				if _was.get(id, 0.0) != l.level:
+					_was[id] = l.level
+					Sounds.play("click", m.global_position, -14.0, 1.4)
 			"buzzer":
-				_buzz(d.id, m, l.level)
+				_buzz(id, m, l.level)
+			_:
+				_glow(id, "power", 2.0 if l.powered else 0.0)
+
+
+## The character display hands over its picture as it looks, back light and all.
+func _show_lcd(quad: MeshInstance3D, frame: PackedByteArray) -> void:
+	const W := 96
+	const H := 18
+	var h := hash(frame)
+	if quad.get_meta("hash", -1) == h:
+		return
+	quad.set_meta("hash", h)
+	var m: StandardMaterial3D = quad.material_override
+	var lit := frame.size() == W * H * 3
+	m.albedo_texture = ImageTexture.create_from_image(Image.create_from_data(W, H, false, Image.FORMAT_RGB8, frame)) if lit else null
+	m.albedo_color = Color.WHITE if lit else Color(0.03, 0.05, 0.14)
 
 
 func _show_screen(quad: MeshInstance3D, frame: PackedByteArray) -> void:
@@ -471,7 +625,7 @@ func _show_screen(quad: MeshInstance3D, frame: PackedByteArray) -> void:
 	m.albedo_color = Color.WHITE
 
 
-func _buzz(id: int, at: Node3D, hz: float) -> void:
+func _buzz(id: int, at: Node3D, hz: float, db := -14.0) -> void:
 	if not _tones.has(id):
 		if hz <= 0.0:
 			return
@@ -482,8 +636,8 @@ func _buzz(id: int, at: Node3D, hz: float) -> void:
 		p.stream = g
 		# Shrill and small: no louder than this up close, yet heard across the field, and clearly
 		# more in one ear than the other, so a lost rocket can be found by its beeping.
-		p.volume_db = -14.0
-		p.max_db = -4.0
+		p.volume_db = db
+		p.max_db = db + 10.0
 		p.unit_size = 12.0
 		p.max_distance = 200.0
 		p.attenuation_filter_db = 0.0
@@ -525,6 +679,7 @@ func _redraw() -> void:
 	for m in _models.values():
 		m.queue_free()
 	_models.clear()
+	_bits.clear()
 	_tones.clear()
 	var far := 0
 	for d in parts:
@@ -534,8 +689,10 @@ func _redraw() -> void:
 		if Parts.INFO[d.kind].get("far", false):
 			_draw_battery(m, d, far)
 			far += 1
-		if d.kind == "servo":
-			_draw_servo(m, d)
+		match d.kind:
+			"servo": _draw_servo(m, d)
+			"uno": _draw_uno(m)
+			"keypad": _draw_keypad(m)
 		if d.loose:
 			m.position.y += 0.004
 			m.rotation_degrees += Vector3(9, 5, 12)
@@ -564,9 +721,13 @@ func _draw_joints(m: Node3D, holes: Array, origin: Vector2i, rot: int) -> void:
 
 
 func _draw_battery(m: Node3D, d: Dictionary, nth: int) -> void:
-	# Lies beside the board with its leads running to the holes.
-	var size := Vector3(35, 6, 22) * MM if d.kind == "lipo" else Vector3(48, 17, 26) * MM
+	# Lies beside the board with its leads running to the holes. So does a motor.
+	var size: Vector3 = {"lipo": Vector3(35, 6, 22), "batt9v": Vector3(48, 17, 26), "motor": Vector3(21, 6, 21)}[d.kind] * MM
 	var at := Vector3(-0.02 + nth * 0.055, size.y / 2, SIZE.z / 2 + size.z / 2 + 0.004) - m.position
+	if d.kind == "motor":
+		PartModels.motor_body(m, at - Vector3(0, size.y / 2, 0))
+		_draw_leads(m, d, at + Vector3(0, 0.002, -0.01))
+		return
 	var body := MeshKit.box(m, size, MeshKit.mat(Color(0.72, 0.74, 0.76), 0.35, 0.6) if d.kind == "lipo" else MeshKit.mat(Color(0.08, 0.08, 0.1), 0.4), at)
 	body.name = "battery"
 	if d.kind == "lipo":
@@ -575,7 +736,11 @@ func _draw_battery(m: Node3D, d: Dictionary, nth: int) -> void:
 	else:
 		MeshKit.box(m, Vector3(14, 17.2, 26.2) * MM, MeshKit.mat(Color(0.8, 0.5, 0.1), 0.4, 0.5), at + Vector3(17.1, 0, 0) * MM)
 		MeshKit.label(m, "9V", at + Vector3(-5, 8.8, 0) * MM, 12.0, Color(0.95, 0.95, 0.95))
-	var from := at + Vector3(-size.x / 4, 0, -size.z / 2)
+	_draw_leads(m, d, at + Vector3(-size.x / 4, 0, -size.z / 2))
+
+
+## A red and a black lead from a thing beside the board to its two holes.
+func _draw_leads(m: Node3D, d: Dictionary, from: Vector3) -> void:
 	var ends := [Vector3.ZERO, Vector3((d.c2 - d.c) * P, 0, (d.y2 - d.y) * P)]
 	for i in 2:
 		var a := from + Vector3(0.002 * i, 0, 0)
@@ -602,6 +767,40 @@ func _draw_servo(m: Node3D, d: Dictionary) -> void:
 			pts.append(back * a.bezier_interpolate(a + Vector3(0.002, 0.014, 0), b + Vector3(-0.012, 0.006, 0), b, k / 16.0))
 		MeshKit.add(m, MeshKit.tube(pts, 0.00065, 8), MeshKit.mat(colors[i], 0.5))
 		i += 1
+
+
+## The Uno lies behind the board, on its ribbon.
+func _draw_uno(m: Node3D) -> void:
+	var flat := Node3D.new()
+	flat.transform = m.transform.affine_inverse()
+	m.add_child(flat)
+	PartModels.uno_body(flat, Vector3(0, 0, -SIZE.z / 2 - 0.034), m.transform * Vector3(6.5 * P, 9.0 * MM, 3 * P))
+
+
+const KEYPAD_AT := Vector3(-SIZE.x / 2 - 0.03, 0, 0.004)
+
+
+## The keypad lies to the left of the board, on a flat cable.
+func _draw_keypad(m: Node3D) -> void:
+	var flat := Node3D.new()
+	flat.transform = m.transform.affine_inverse()
+	m.add_child(flat)
+	PartModels.keypad_body(flat, KEYPAD_AT)
+	for i in 8:
+		var a := KEYPAD_AT + Vector3(0.023, 0.002, (i - 3.5) * 0.0013)
+		var b := m.transform * Vector3(i * P, 3.0 * MM, 0)
+		flat.add_child(PartModels._cord(a, b, 0.02, 0.0006, Color(0.35, 0.35, 0.37) if i else Color(0.8, 0.2, 0.15)))
+
+
+## The keypad and its key, 1 to 16, at a point on the board's plane, or nothing.
+func key_at(p: Vector3) -> Array:
+	for d in parts:
+		if d.kind == "keypad":
+			var c := roundi((p.x - KEYPAD_AT.x) / (11 * MM) + 1.5)
+			var r := roundi((p.z - KEYPAD_AT.z) / (12 * MM) + 1.5)
+			if c >= 0 and c < 4 and r >= 0 and r < 4:
+				return [d.id, r * 4 + c + 1]
+	return []
 
 
 # ---- saving

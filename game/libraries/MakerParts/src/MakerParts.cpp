@@ -304,6 +304,7 @@ void showDigit(const int pins[7], int digit) {
 void keypadBegin(const int pins[8]) {
   for (int i = 0; i < 4; i++) pinMode(pins[i], INPUT);
   for (int i = 4; i < 8; i++) pinMode(pins[i], INPUT_PULLUP);
+  delay(5);  // the columns need a moment to rise
 }
 
 char keypadRead(const int pins[8]) {
@@ -312,7 +313,7 @@ char keypadRead(const int pins[8]) {
   for (int row = 0; row < 4; row++) {
     pinMode(pins[row], OUTPUT);
     digitalWrite(pins[row], LOW);  // pull one row low; a pressed key pulls its column low too
-    delay(2);
+    delay(4);
     for (int col = 0; col < 4; col++)
       if (digitalRead(pins[4 + col]) == LOW) found = keys[row * 4 + col];
     pinMode(pins[row], INPUT);

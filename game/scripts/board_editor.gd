@@ -5,7 +5,7 @@ extends Control
 signal done
 
 const TOOLS := [
-	["select", "Select", "Click a part to see and change it. Drag to move it, R turns it, Del removes it. Hold the mouse on a push button to press it."],
+	["select", "Select", "Click a part to see and change it. Drag to move it, R turns it, Del removes it. Hold the mouse on buttons, keys and sensors to touch them."],
 	["wire", "Wire", "Click one hole, then another. Holes in a strip of five are already joined."],
 	["solder", "Solder", "Hold the mouse and sweep over parts and wires. What isn't soldered shakes loose in a launch."],
 	["meter", "Multimeter", "Click a hole for the red probe, then one for the black. Right-click takes them away."],
@@ -38,6 +38,7 @@ var _aids := Node3D.new()
 var _ghost: Node3D
 var _tool_buttons := {}
 var _part_buttons := {}
+var _part_heads := {}
 var _hint: Label
 var _tip: Label
 var _inspect: VBoxContainer
@@ -116,11 +117,15 @@ func _build_ui() -> void:
 	list.size_flags_horizontal = SIZE_EXPAND_FILL
 	list.add_theme_constant_override("separation", 4)
 	scroll.add_child(list)
-	for k in Parts.ORDER:
-		var b := Ui.button(list, Parts.INFO[k].name, _pick_part.bind(k), Parts.INFO[k].about)
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.toggle_mode = true
-		_part_buttons[k] = b
+	for shelf in Parts.SHELVES:
+		var head := Ui.label(list, shelf, 13, Ui.DIM)
+		_part_heads[shelf] = head
+		for k in Parts.SHELVES[shelf]:
+			var b := Ui.button(list, Parts.INFO[k].name, _pick_part.bind(k), Parts.INFO[k].about)
+			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			b.toggle_mode = true
+			_part_buttons[k] = b
 	Ui.label(left, "Ready-made boards", 15, Ui.DIM)
 	var pick := OptionButton.new()
 	pick.focus_mode = FOCUS_NONE
@@ -270,6 +275,9 @@ func _body(d: Dictionary) -> Rect2:
 	var f := board.footprint(d)
 	if d.has("c2") or d.get("rot", 0) != 0:
 		return f
+	var cover: Array = Parts.INFO[d.kind].get("cover", [])
+	if cover:
+		return f.grow_individual(cover[0], cover[1], cover[2], cover[3])
 	match d.kind:
 		"bmp280", "mpu6050": return f.grow_side(SIDE_TOP, 4.0)
 		"gps": return f.grow_individual(3, 9, 3, 0)
@@ -284,15 +292,15 @@ func _joined(h: Vector2i) -> String:
 	var out := []
 	for n in board.net_at(h):
 		var pin: String = n[1]
-		out.append("%s %s" % [Parts.INFO[n[0].kind].name.get_slice(" ", 0), pin.trim_suffix("2") if pin in ["GND2", "RST2"] else pin])
+		out.append("%s %s" % [Parts.INFO[n[0].kind].name.get_slice(" ", 0), Parts.pin_label(pin)])
 	var name_ := Parts.hole_name(h.x, h.y)
 	if row in [0, 1, 12, 13]:
 		name_ = ("top " if row < 2 else "bottom ") + ("plus rail" if row in [0, 12] else "minus rail")
 	var text := name_ + ("" if out.is_empty() else ":  " + ", ".join(out.slice(0, 6)))
 	if tool == "place" and Parts.INFO[kind].has("leads"):
 		var leads: Array = Parts.INFO[kind].leads
-		text = "%s goes here\n%s" % [{"+": "plus (+)", "-": "minus (-)", "A": "long leg (A)", "K": "short leg (K)"}.get(leads[0 if _first.x < 0 else 1], "this end"), text]
-		if Parts.INFO[kind].get("far", false):
+		text = "%s goes here\n%s" % [{"+": "plus (+)", "-": "minus (-)", "A": "leg A, where the current goes in", "K": "leg K, where it comes out"}.get(leads[0 if _first.x < 0 else 1], "this end"), text]
+		if kind in ["lipo", "batt9v"]:
 			text += _battery_advice(h)
 	return text
 
@@ -304,7 +312,7 @@ func _battery_advice(h: Vector2i) -> String:
 		var who: String = Parts.INFO[n[0].kind].name
 		if not Parts.INFO[n[0].kind].get("chip", false):
 			continue
-		var power: String = "VIN" if n[0].kind != "esp32c3" else "5V"
+		var power := Parts.power_pin(n[0].kind)
 		if _first.x < 0:
 			if pin.begins_with("GND"):
 				return "\nWrong way round: plus on GND kills the %s." % who
@@ -318,12 +326,12 @@ func _battery_advice(h: Vector2i) -> String:
 ## What a chip board without power is missing, as far as its wiring shows.
 func _why_dark(d: Dictionary) -> String:
 	var at := Parts.pins_of(d)
-	var power: String = "VIN" if d.kind != "esp32c3" else "5V"
+	var power := Parts.power_pin(d.kind)
 	var plus := board.net_at(at[power]).filter(func(n): return n[1] == "+")
 	if plus.is_empty():
 		return "\nPlug in USB, or connect a battery: plus to %s, minus to GND." % power
 	var back := false
-	for g in ["GND", "GND2"]:
+	for g in ["GND", "GND2", "GND3", "GND4"]:
 		if at.has(g):
 			back = back or board.net_at(at[g]).any(func(n): return n[1] == "-")
 	if not back:
@@ -434,14 +442,22 @@ func click(p: Vector3) -> void:
 	var h := board.hole_at(p)
 	match tool:
 		"select":
-			var id := thing_at(p)
+			var key_ := board.key_at(p)
+			var id: int = key_[0] if key_ else thing_at(p)
 			_select(id)
 			if id > 0:
 				var d := board.find(id)
-				if d.has("kind") and d.kind == "button":
+				var what: String = d.get("kind", "")
+				if key_ or what in ["button", "touch"]:
 					_pressing = id
-					board.set_input(id, 1.0)
+					board.set_input(id, key_[1] if key_ else 1.0)
 					Sounds.play("click", board.global_position, -12.0)
+				elif what == "switch":
+					board.set_input(id, 0.0 if d.get("input", 0.0) > 0.5 else 1.0)
+					Sounds.play("click", board.global_position, -10.0, 0.9)
+				board.hand = what if ProtoBoard.HANDS.has(what) else ""
+				if key_:
+					return
 				if h.x >= 0:
 					var end := 0
 					if d.has("c2"):
@@ -496,6 +512,8 @@ func _release() -> void:
 		board.set_input(_pressing, 0.0)
 		Sounds.play("click", board.global_position, -16.0, 0.8)
 	_pressing = -1
+	if board:
+		board.hand = ""
 	_drag = {}
 	_soldering = false
 
@@ -548,7 +566,7 @@ func _place(h: Vector2i) -> void:
 
 func _drag_to(h: Vector2i) -> void:
 	var d := board.find(_drag.id)
-	if d.is_empty() or (d.has("kind") and d.kind == "button" and _pressing > 0 and h == _drag.at):
+	if d.is_empty() or (_pressing > 0 and h == _drag.at):
 		return
 	var by: Vector2i = h - _drag.at
 	var n := d.duplicate()
@@ -720,19 +738,21 @@ func _on_event(id: int, what: String) -> void:
 	var d := board.find(id)
 	var who: String = Parts.INFO[d.kind].name if d.has("kind") else "part"
 	main.toast({
-		"led_burnt": "The LED burnt out. It needs a resistor, or a larger one.",
+		"led_burnt": "The %s burnt out. It needs a resistor, or a larger one." % who,
 		"chip_burnt": "The %s let its smoke out: too much voltage. Click it to fit a new one." % who,
 		"chip_reversed": "The battery is the wrong way round, and that killed the %s. Minus goes to GND. Click it to fit a new one." % who,
 		"no_ground": "The %s has no ground, so no current flows. Connect the battery's minus to its GND pin." % who,
 		"weak_battery": "This battery is too weak to start the %s: VIN wants 5 V or more. Use the 9 V battery, or an ESP32-C3." % who,
-		"module_burnt": "The %s died: it takes 3.3 V, not more." % who,
+		"module_burnt": "The %s died: that was too much voltage for it." % who,
+		"pin_overload": "Something draws too much current from a pin of the %s. Let a transistor or MOSFET do the switching." % who,
+		"transistor_burnt": "The %s burnt out: too much current. It needs a resistor at B, and less load." % who,
 		"battery_short": "The battery is shorted! You switched it off just in time.",
 		"resistor_hot": "A resistor is getting very hot.",
 		"pin_overvoltage": "Too much voltage on a pin of the %s." % who,
 		"cable_pulled": "The USB cable came out.",
 	}.get(what, what))
 	if what.ends_with("burnt") or what == "chip_reversed":
-		_show_inspector()
+		_show_inspector.call_deferred()  # a poll later, when it is known to be broken
 		Sounds.play("fizz", board.global_position)
 		var m := board.model(id)
 		if m:
@@ -782,6 +802,21 @@ func _show_inspector() -> void:
 	match d.kind:
 		"pot":
 			Ui.slider(_inspect, 0, 1, 0.01, d.get("input", 0.5), func(v): board.set_input(d.id, v))
+		"joystick":
+			var pad := StickPad.new()
+			pad.moved.connect(func(at: Vector2):
+				board.set_axis(d.id, 0, at.x)
+				board.set_axis(d.id, 1, at.y))
+			_inspect.add_child(pad)
+			_hold(_inspect, "Press it", d.id, 2)
+		"encoder":
+			var row := HBoxContainer.new()
+			_inspect.add_child(row)
+			for by in [-1, 1]:
+				Ui.button(row, "Turn left" if by < 0 else "Turn right", func():
+					board.set_axis(d.id, 0, board.axis(d.id, 0) + by)
+					Sounds.play("click", board.global_position, -18.0, 1.6)).size_flags_horizontal = SIZE_EXPAND_FILL
+			_hold(_inspect, "Press it", d.id, 1)
 		"lipo", "batt9v":
 			var sw := CheckButton.new()
 			sw.text = "Switched on"
@@ -793,6 +828,8 @@ func _show_inspector() -> void:
 			_inspect.add_child(sw)
 			if d.kind == "batt9v":
 				Ui.button(_inspect, "Swap for a fresh one", func(): board.sim.set_charge(d.id, 1.0))
+	if ProtoBoard.HANDS.has(d.kind):
+		Ui.wrapped(_inspect, "Hold the mouse on it to %s." % ProtoBoard.HANDS[d.kind], 270, 14, Ui.ACCENT)
 	if board.looks.get(d.id, {}).get("broken", false):
 		Ui.button(_inspect, "Fit a new one", func():
 			_select(board.replace_part(d.id))
@@ -805,6 +842,13 @@ func _show_inspector() -> void:
 	if d.loose:
 		Ui.button(_inspect, "Push it back in", func(): board.reseat(d.id); _show_inspector())
 	Ui.button(_inspect, "Remove", func(): board.remove(selected); _select(-1))
+
+
+## A button that pushes a part for as long as the mouse holds it.
+func _hold(parent: Node, text: String, id: int, axis: int) -> void:
+	var b := Ui.button(parent, text, func(): pass)
+	b.button_down.connect(func(): board.set_axis(id, axis, 1.0))
+	b.button_up.connect(func(): board.set_axis(id, axis, 0.0))
 
 
 func _joint(d: Dictionary) -> String:
@@ -862,6 +906,10 @@ func _process(_delta: float) -> void:
 				t += _why_dark(d)
 			elif l.get("ip", "") != "":
 				t += "\nWi-Fi: " + l.ip
-		elif not l.powered and d.kind in ["bmp280", "mpu6050", "gps", "oled"]:
+		elif d.kind == "motor":
+			t = "%.0f turns a second   %.0f mA" % [absf(l.level), absf(l.amps) * 1000.0]
+		elif d.kind == "switch":
+			t = "C joined to 3" if d.get("input", 0.0) > 0.5 else "C joined to 1"
+		elif not l.powered and Parts.INFO[d.kind].has("pins") and Parts.INFO[d.kind].pins.any(func(p): return p[0] == "VCC"):
 			t = "No power"
 		_live.text = t

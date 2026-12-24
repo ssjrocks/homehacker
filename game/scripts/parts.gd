@@ -17,14 +17,42 @@ const LED_COLORS := {
 	"yellow": Color(1.0, 0.75, 0.05), "white": Color(0.95, 0.97, 1.0),
 }
 
-const ORDER := [
-	"esp32c3", "esp32", "nano", "resistor", "capacitor", "led", "button", "pot", "buzzer", "servo",
-	"bmp280", "mpu6050", "gps", "oled", "lipo", "batt9v",
-]
+## The drawers of the parts cabinet, which are also the shelves of the shop: kind, then what a pack
+## costs in dollars and how many are in it.
+const SHELVES := {
+	"Dev boards": {
+		"esp32c3": [4.5, 1], "xiao_c3": [6.0, 1], "esp32": [7.0, 1], "esp32c6": [9.0, 1], "esp32s3": [11.0, 1], "xiao_s3": [9.5, 1],
+		"nano": [5.0, 1], "uno": [14.0, 1],
+	},
+	"Basics": {
+		"resistor": [1.0, 10], "capacitor": [1.0, 5], "diode": [0.8, 10], "npn": [0.9, 5], "mosfet": [1.5, 1],
+	},
+	"Buttons and knobs": {
+		"button": [1.0, 5], "switch": [1.2, 3], "pot": [0.8, 1], "touch": [0.9, 1], "encoder": [1.8, 1], "joystick": [2.0, 1], "keypad": [2.5, 1],
+	},
+	"Lights and displays": {
+		"led": [0.75, 5], "rgbled": [1.2, 3], "seg7": [1.0, 1], "ws2812": [3.0, 1], "oled": [4.5, 1], "lcd1602": [5.0, 1],
+	},
+	"Sound and motion": {
+		"buzzer": [1.0, 1], "servo": [3.5, 1], "motor": [2.0, 1], "relay": [2.0, 1],
+	},
+	"Sensors": {
+		"ldr": [0.9, 3], "thermistor": [0.9, 3], "tmp36": [1.5, 1], "dht22": [5.0, 1], "sht31": [5.5, 1], "bmp280": [2.5, 1], "bh1750": [2.5, 1],
+		"hcsr04": [2.5, 1], "pir": [2.0, 1], "mq2": [2.5, 1], "mpu6050": [3.0, 1], "compass": [4.0, 1], "gps": [11.0, 1], "mlx90614": [9.0, 1],
+	},
+	"Clocks and meters": {
+		"ds3231": [3.5, 1], "ads1115": [4.0, 1], "ina219": [3.0, 1],
+	},
+	"Batteries": {
+		"lipo": [6.0, 1], "batt9v": [3.0, 1],
+	},
+}
+
+static var ORDER := _order()
 
 static var INFO := {
 	"esp32c3": {
-		"name": "ESP32-C3 SuperMini", "wide": true, "size": Vector2(8, 7), "chip": true, "mass": 0.003,
+		"name": "ESP32-C3 SuperMini", "wide": true, "size": Vector2(8, 7), "chip": true, "mass": 0.003, "power": "5V",
 		"about": "Tiny RISC-V board with Wi-Fi. Runs straight off a lithium cell on its 5V pin. The LED is on GPIO 8 and lights when the pin is LOW.",
 		"pins": _two_rows(["5V", "GND", "3V3", "4", "3", "2", "1", "0"], ["5", "6", "7", "8", "9", "10", "20", "21"], 6),
 		"fqbn": "esp32:esp32:nologo_esp32c3_super_mini", "port": "ttyACM",
@@ -97,6 +125,178 @@ static var INFO := {
 		"about": "Small SSD1306 screen. I2C address 0x3C.",
 		"pins": [["GND", 0, 0], ["VCC", 1, 0], ["SCL", 2, 0], ["SDA", 3, 0]],
 	},
+	"esp32s3": {
+		"name": "ESP32-S3 DevKitC-1", "wide": true, "size": Vector2(26, 10), "chip": true, "mass": 0.012, "power": "5V",
+		"about": "Fast dual-core chip with Wi-Fi and lots of pins. The LED on the board can take any color: rgbLedWrite(RGB_BUILTIN, red, green, blue).",
+		"pins": _two_rows(
+			["GND2", "TX", "RX", "1", "2", "42", "41", "40", "39", "38", "37", "36", "35", "0", "45", "48", "47", "21", "20", "19", "GND3", "GND4"],
+			["3V3", "3V32", "RST", "4", "5", "6", "7", "15", "16", "17", "18", "8", "3", "46", "9", "10", "11", "12", "13", "14", "5V", "GND"], 9),
+		"fqbn": "esp32:esp32:esp32s3", "port": "ttyUSB",
+	},
+	"esp32c6": {
+		"name": "ESP32-C6 DevKitC-1", "wide": true, "size": Vector2(20, 10), "chip": true, "mass": 0.010, "power": "5V",
+		"about": "Newest of the small ESP32s, with Wi-Fi 6. The LED on the board can take any color: rgbLedWrite(RGB_BUILTIN, red, green, blue).",
+		"pins": _two_rows(
+			["GND2", "TX", "RX", "15", "23", "22", "21", "20", "19", "18", "9", "GND3", "13", "12", "GND4", "NC2"],
+			["3V3", "RST", "4", "5", "6", "7", "0", "1", "8", "10", "11", "2", "3", "5V", "GND", "NC"], 9),
+		"fqbn": "esp32:esp32:esp32c6:CDCOnBoot=cdc", "port": "ttyACM",
+	},
+	"xiao_c3": {
+		"name": "XIAO ESP32-C3", "wide": true, "size": Vector2(7, 7), "chip": true, "mass": 0.003, "power": "5V",
+		"about": "The size of a thumbnail, with Wi-Fi. Use its pins by their names in your sketch: D0, D1 and so on. It has no LED of its own.",
+		"pins": _two_rows(["5V", "GND", "3V3", "D10", "D9", "D8", "D7"], ["D0", "D1", "D2", "D3", "D4", "D5", "D6"], 6),
+		"fqbn": "esp32:esp32:XIAO_ESP32C3", "port": "ttyACM",
+	},
+	"xiao_s3": {
+		"name": "XIAO ESP32-S3", "wide": true, "size": Vector2(7, 7), "chip": true, "mass": 0.003, "power": "5V",
+		"about": "Thumbnail size, but with the fast dual-core chip. Use its pins by their names: D0, D1 and so on. LED_BUILTIN lights when it is LOW.",
+		"pins": _two_rows(["5V", "GND", "3V3", "D10", "D9", "D8", "D7"], ["D0", "D1", "D2", "D3", "D4", "D5", "D6"], 6),
+		"fqbn": "esp32:esp32:XIAO_ESP32S3:USBMode=hwcdc", "port": "ttyACM",
+	},
+	"uno": {
+		"name": "Arduino Uno", "wide": true, "size": Vector2(14, 7), "chip": true, "mass": 0.030, "beside": true,
+		"about": "The board most people learn on: 5 V pins, very hard to break. It lies behind the protoboard, on a ribbon cable. LED on D13. No Wi-Fi.",
+		"pins": _two_rows(
+			["D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10", "D11", "D12", "D13"],
+			["VIN", "GND2", "GND", "5V", "3V3", "RST", "REF", "NC", "A0", "A1", "A2", "A3", "A4", "A5"], 6),
+		"fqbn": "arduino:avr:uno", "port": "ttyACM",
+	},
+	"diode": {
+		"name": "Diode", "leads": ["A", "K"], "min": 3, "mass": 0.0004,
+		"about": "Lets current through one way only, from its first leg to the one by the white ring. It takes 0.7 V for that.",
+	},
+	"npn": {
+		"name": "Transistor 2N2222", "size": Vector2(3, 1), "mass": 0.0004,
+		"about": "A switch without moving parts: a little current into B lets a lot flow from C to E. Put 1 k between a chip's pin and B.",
+		"pins": [["E", 0, 0], ["B", 1, 0], ["C", 2, 0]],
+	},
+	"mosfet": {
+		"name": "MOSFET IRLZ44N", "size": Vector2(3, 1), "mass": 0.002,
+		"about": "A strong switch for motors and strips. A chip's pin goes to G, the motor's minus to D, and S to GND.",
+		"pins": [["G", 0, 0], ["D", 1, 0], ["S", 2, 0]],
+	},
+	"switch": {
+		"name": "Slide switch", "size": Vector2(3, 1), "mass": 0.001,
+		"about": "Joins its middle pin to one side or the other, and stays there. Click it to move it.",
+		"pins": [["1", 0, 0], ["C", 1, 0], ["3", 2, 0]],
+	},
+	"touch": {
+		"name": "Touch button", "size": Vector2(3, 1), "mass": 0.001, "cover": [2, 3, 2, 0],
+		"about": "SIG goes HIGH while a finger is on it. Click and hold it.",
+		"pins": [["GND", 0, 0], ["VCC", 1, 0], ["SIG", 2, 0]],
+	},
+	"encoder": {
+		"name": "Rotary encoder", "size": Vector2(5, 1), "mass": 0.008, "cover": [2, 9, 2, 0],
+		"about": "A knob that turns for ever and clicks. CLK and DT tell which way it turns, SW is its push button.",
+		"pins": [["CLK", 0, 0], ["DT", 1, 0], ["SW", 2, 0], ["VCC", 3, 0], ["GND", 4, 0]],
+	},
+	"joystick": {
+		"name": "Joystick", "size": Vector2(5, 1), "mass": 0.012, "cover": [3, 12, 3, 0],
+		"about": "Two knobs in one: VRX and VRY go to analog inputs, and sit at half the voltage when you let go. Press it for SW.",
+		"pins": [["GND", 0, 0], ["VCC", 1, 0], ["VRX", 2, 0], ["VRY", 3, 0], ["SW", 4, 0]],
+	},
+	"keypad": {
+		"name": "Keypad 4x4", "size": Vector2(8, 1), "mass": 0.015, "beside": true,
+		"about": "16 keys on 8 pins: each key joins its row to its column. Lies next to the board on a flat cable.",
+		"pins": [["R1", 0, 0], ["R2", 1, 0], ["R3", 2, 0], ["R4", 3, 0], ["C1", 4, 0], ["C2", 5, 0], ["C3", 6, 0], ["C4", 7, 0]],
+	},
+	"rgbled": {
+		"name": "RGB LED", "size": Vector2(4, 1), "mass": 0.0005,
+		"about": "Red, green and blue in one. K goes to GND, and each color needs its own resistor.",
+		"pins": [["R", 0, 0], ["K", 1, 0], ["G", 2, 0], ["B", 3, 0]],
+	},
+	"seg7": {
+		"name": "7-segment digit", "wide": true, "size": Vector2(5, 7), "mass": 0.003,
+		"about": "Seven LEDs in the shape of an 8, and a point. COM goes to GND, and each segment needs a resistor.",
+		"pins": _two_rows(["G", "F", "COM2", "A", "B"], ["E", "D", "COM", "C", "DP"], 6),
+	},
+	"ws2812": {
+		"name": "Color LED strip, 8", "size": Vector2(3, 1), "mass": 0.004, "cover": [9, 4, 9, 0],
+		"about": "Eight LEDs of any color on one pin. The sketch strip_rainbow shows how.",
+		"pins": [["GND", 0, 0], ["DIN", 1, 0], ["VCC", 2, 0]],
+	},
+	"lcd1602": {
+		"name": "LCD, 2 lines of 16", "size": Vector2(4, 1), "mass": 0.035, "cover": [7, 14, 22, 0],
+		"about": "Shows two lines of text. I2C address 0x27. The sketch weather_station writes on it.",
+		"pins": [["GND", 0, 0], ["VCC", 1, 0], ["SDA", 2, 0], ["SCL", 3, 0]],
+	},
+	"motor": {
+		"name": "Motor with propeller", "leads": ["+", "-"], "min": 1, "mass": 0.020, "far": true,
+		"about": "Wants ten times more current than a pin can give: switch it with a transistor or MOSFET. Swap its wires and it turns the other way.",
+	},
+	"relay": {
+		"name": "Relay module", "size": Vector2(6, 1), "mass": 0.015, "cover": [1, 12, 1, 0],
+		"about": "A real switch, moved by a magnet. IN HIGH joins COM to NO, LOW joins it to NC. Needs around 5 V.",
+		"pins": [["VCC", 0, 0], ["GND", 1, 0], ["IN", 2, 0], ["NC", 3, 0], ["COM", 4, 0], ["NO", 5, 0]],
+	},
+	"ldr": {
+		"name": "Light resistor", "leads": ["1", "2"], "min": 1, "mass": 0.0003,
+		"about": "Its resistance falls when light falls on it. Put it between 3V3 and an analog input, and 10 k from that input to GND.",
+	},
+	"thermistor": {
+		"name": "Thermistor 10k", "leads": ["1", "2"], "min": 1, "mass": 0.0003,
+		"about": "Its resistance falls when it gets warmer: 10 k at 25 degrees. Wire it like a light resistor.",
+	},
+	"tmp36": {
+		"name": "TMP36 thermometer", "size": Vector2(3, 1), "mass": 0.0003,
+		"about": "The simplest thermometer. Temperature = (volts at OUT - 0.5) x 100.",
+		"pins": [["VCC", 0, 0], ["OUT", 1, 0], ["GND", 2, 0]],
+	},
+	"dht22": {
+		"name": "DHT22 climate sensor", "size": Vector2(3, 1), "mass": 0.004, "cover": [2, 10, 2, 0],
+		"about": "Temperature and humidity on one wire. readDHT22 in the MakerParts library asks it.",
+		"pins": [["VCC", 0, 0], ["DATA", 1, 0], ["GND", 2, 0]],
+	},
+	"sht31": {
+		"name": "SHT31 climate sensor", "size": Vector2(4, 1), "mass": 0.001, "cover": [1, 3, 1, 0],
+		"about": "Temperature and humidity, more exact than a DHT22. I2C address 0x44.",
+		"pins": [["VCC", 0, 0], ["GND", 1, 0], ["SCL", 2, 0], ["SDA", 3, 0]],
+	},
+	"bh1750": {
+		"name": "BH1750 light meter", "size": Vector2(5, 1), "mass": 0.001, "cover": [1, 4, 1, 0],
+		"about": "Measures light in lux. I2C address 0x23.",
+		"pins": [["VCC", 0, 0], ["GND", 1, 0], ["SCL", 2, 0], ["SDA", 3, 0], ["ADDR", 4, 0]],
+	},
+	"hcsr04": {
+		"name": "HC-SR04 distance sensor", "size": Vector2(4, 1), "mass": 0.009, "cover": [7, 1, 7, 5],
+		"about": "Measures up to 4 m with sound you can't hear. It looks away from the board's front edge: R turns it. distanceCm in the MakerParts library asks it.",
+		"pins": [["VCC", 0, 0], ["TRIG", 1, 0], ["ECHO", 2, 0], ["GND", 3, 0]],
+	},
+	"pir": {
+		"name": "PIR motion sensor", "size": Vector2(3, 1), "mass": 0.002, "cover": [1, 5, 1, 0],
+		"about": "OUT goes HIGH for a few seconds when somebody moves within 6 m.",
+		"pins": [["VCC", 0, 0], ["OUT", 1, 0], ["GND", 2, 0]],
+	},
+	"mq2": {
+		"name": "MQ-2 smoke sensor", "size": Vector2(4, 1), "mass": 0.007, "cover": [2, 11, 2, 0],
+		"about": "Smells smoke. AO is a voltage that rises with it, DO goes LOW when there is a lot. Needs 5 V, and quite some current for its heater.",
+		"pins": [["VCC", 0, 0], ["GND", 1, 0], ["DO", 2, 0], ["AO", 3, 0]],
+	},
+	"compass": {
+		"name": "HMC5883L compass", "size": Vector2(5, 1), "mass": 0.001, "cover": [1, 5, 1, 0],
+		"about": "Feels the Earth's magnetic field. I2C address 0x1E. Its x points along the board's long side.",
+		"pins": [["VCC", 0, 0], ["GND", 1, 0], ["SCL", 2, 0], ["SDA", 3, 0], ["DRDY", 4, 0]],
+	},
+	"mlx90614": {
+		"name": "MLX90614 heat eye", "size": Vector2(4, 1), "mass": 0.002, "cover": [1, 5, 1, 0],
+		"about": "Tells how warm something is without touching it. It looks the way a distance sensor would. I2C address 0x5A.",
+		"pins": [["VCC", 0, 0], ["GND", 1, 0], ["SCL", 2, 0], ["SDA", 3, 0]],
+	},
+	"ds3231": {
+		"name": "DS3231 clock", "size": Vector2(6, 1), "mass": 0.008, "cover": [5, 8, 5, 0],
+		"about": "Knows the date and time, and keeps them when the power is off. I2C address 0x68, the same as an MPU-6050: use one or the other.",
+		"pins": [["32K", 0, 0], ["SQW", 1, 0], ["SCL", 2, 0], ["SDA", 3, 0], ["VCC", 4, 0], ["GND", 5, 0]],
+	},
+	"ads1115": {
+		"name": "ADS1115 analog inputs", "size": Vector2(10, 1), "mass": 0.002, "cover": [1, 6, 1, 0],
+		"about": "Four more analog inputs, sixteen times finer than a chip's own. I2C address 0x48.",
+		"pins": [["VCC", 0, 0], ["GND", 1, 0], ["SCL", 2, 0], ["SDA", 3, 0], ["ADDR", 4, 0], ["ALRT", 5, 0], ["A0", 6, 0], ["A1", 7, 0], ["A2", 8, 0], ["A3", 9, 0]],
+	},
+	"ina219": {
+		"name": "INA219 current meter", "size": Vector2(6, 1), "mass": 0.002, "cover": [2, 7, 2, 0],
+		"about": "Measures how much current something draws. Lead its plus wire through VIN+ and VIN-. I2C address 0x40.",
+		"pins": [["VCC", 0, 0], ["GND", 1, 0], ["SCL", 2, 0], ["SDA", 3, 0], ["VIN-", 4, 0], ["VIN+", 5, 0]],
+	},
 	"lipo": {
 		"name": "LiPo cell 500 mAh", "leads": ["+", "-"], "min": 1, "mass": 0.010, "value": 500.0, "far": true,
 		"about": "One lithium cell, 3.0 to 4.2 V, with a switch in its lead. Plus goes to an ESP32-C3's 5V pin, minus to its GND. Click a hole for plus, then one for minus. Charges while any board next to it is on USB.",
@@ -106,6 +306,31 @@ static var INFO := {
 		"about": "Heavy, but enough for a Nano or DevKit on VIN. Never on a 3V3 or 5V pin.",
 	},
 }
+
+
+static func _order() -> Array:
+	var out := []
+	for s in SHELVES.values():
+		out.append_array(s.keys())
+	return out
+
+
+## What a pack costs, and how many are in it.
+static func pack(kind: String) -> Array:
+	for s in SHELVES.values():
+		if s.has(kind):
+			return s[kind]
+	return [0.0, 1]
+
+
+## A pin's name as printed on the board, where several pins can have the same one.
+static func pin_label(pin: String) -> String:
+	return pin.left(-1) if pin in ["GND2", "GND3", "GND4", "RST2", "3V32", "NC2", "COM2"] else pin
+
+
+## The pin that takes a battery's plus.
+static func power_pin(kind: String) -> String:
+	return INFO[kind].get("power", "VIN")
 
 
 static func _two_rows(top: Array, bottom: Array, apart: int) -> Array:
@@ -186,6 +411,7 @@ static func build(d: Dictionary) -> Node3D:
 		"mpu6050": _module(n, 8, Vector2(21, 15.5), Color(0.06, 0.2, 0.5), "GY-521", 4.0)
 		"gps": _gps(n)
 		"oled": _oled(n)
+		_: PartModels.build(n, d)
 	return n
 
 
@@ -200,7 +426,7 @@ static func _pcb(n: Node3D, size: Vector2, color: Color, centre: Vector3) -> voi
 static func _pin_labels(n: Node3D, kind: String, y: float, inset: float) -> void:
 	for p in INFO[kind].pins:
 		var z: float = p[2] * P + (inset if p[2] == 0 else -inset) * MM
-		var l := MeshKit.label(n, String(p[0]).trim_suffix("2") if String(p[0]) in ["GND2", "RST2"] else p[0], Vector3(p[1] * P, y, z), 1.5, Color(0.95, 0.95, 0.95), Vector3(-90, 90, 0))
+		var l := MeshKit.label(n, pin_label(p[0]), Vector3(p[1] * P, y, z), 1.5, Color(0.95, 0.95, 0.95), Vector3(-90, 90, 0))
 		l.name = "pin_%s" % p[0]
 
 
@@ -360,6 +586,21 @@ static func _leaded(n: Node3D, d: Dictionary, span: Vector3, legs: Material) -> 
 				MeshKit.cyl(holder, 0.3 * MM, 5 * MM, legs, Vector3(s * half, 0, 0), Vector3.ZERO, -1, 6)
 			MeshKit.cyl(holder, 2.5 * MM, 9 * MM, MeshKit.mat(Color(0.1, 0.12, 0.3), 0.35), Vector3(0, 7 * MM, 0))
 			MeshKit.cyl(holder, 2.2 * MM, 0.2 * MM, MeshKit.mat(Color(0.8, 0.8, 0.82), 0.3, 0.9), Vector3(0, 11.6 * MM, 0))
+		"diode":
+			for s in [-1, 1]:
+				MeshKit.cyl(holder, 0.35 * MM, 4.5 * MM, legs, Vector3(s * half, -0.5 * MM, 0), Vector3.ZERO, -1, 6)
+			MeshKit.cyl(holder, 0.35 * MM, half * 2, legs, Vector3(0, 1.7 * MM, 0), Vector3(0, 0, 90), -1, 6)
+			MeshKit.cyl(holder, 1.35 * MM, 5 * MM, MeshKit.mat(Color(0.06, 0.06, 0.07), 0.4), Vector3(0, 1.7 * MM, 0), Vector3(0, 0, 90), -1, 14)
+			MeshKit.cyl(holder, 1.38 * MM, 0.8 * MM, MeshKit.mat(Color(0.85, 0.85, 0.85), 0.4), Vector3(1.6 * MM, 1.7 * MM, 0), Vector3(0, 0, 90), -1, 14)
+		"ldr", "thermistor":
+			for s in [-1, 1]:
+				MeshKit.cyl(holder, 0.3 * MM, 8 * MM, legs, Vector3(s * half, 1 * MM, 0), Vector3.ZERO, -1, 6)
+			if d.kind == "ldr":
+				MeshKit.cyl(holder, 2.6 * MM, 1.9 * MM, MeshKit.mat(Color(0.93, 0.9, 0.8), 0.6), Vector3(0, 6 * MM, 0))
+				for i in 5:
+					MeshKit.box(holder, Vector3(3.4, 0.1, 0.35) * MM, MeshKit.mat(Color(0.7, 0.28, 0.1), 0.5), Vector3(0.25 * (1 if i % 2 else -1), 7.0, (i - 2) * 0.75) * MM)
+			else:
+				MeshKit.ball(holder, 2.4 * MM, MeshKit.mat(Color(0.06, 0.06, 0.07), 0.35), Vector3(0, 6.5 * MM, 0))
 		"led":
 			for s in [-1, 1]:
 				MeshKit.cyl(holder, 0.3 * MM, 9 * MM, legs, Vector3(s * half, 1.5 * MM, 0), Vector3.ZERO, -1, 6)

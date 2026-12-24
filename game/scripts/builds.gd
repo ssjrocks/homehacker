@@ -2,15 +2,23 @@ class_name Builds
 ## Finished boards that can be laid out in one go, to learn from or take apart.
 
 const LIST := {
-	"Blink": "An LED on GPIO 4 through a resistor. Sketch: blink.",
+	"Blink": "An LED on GPIO 4 through a resistor. Sketches: blink, web_switch.",
 	"Blink on a battery": "The same, running without the laptop from a LiPo cell: plus on 5V, minus on GND. Sketch: blink.",
 	"Button and buzzer": "A button that beeps, and a knob for the pitch. Sketch: beeper.",
+	"Night light": "A light resistor that switches an LED on in the dark. Sketch: night_light.",
+	"Parking sensor": "Beeps faster when something comes closer. Sketch: parking_sensor.",
+	"Burglar alarm": "A motion sensor, a siren and a light. Sketch: burglar_alarm.",
+	"Weather station": "Temperature and humidity on an LCD. Sketch: weather_station.",
+	"Rainbow strip": "Eight color LEDs and a knob. Sketch: strip_rainbow.",
+	"Fan": "A knob that sets the speed of a motor, through a MOSFET. Sketch: fan_speed.",
+	"Code lock": "A keypad and a servo that opens the lock. Sketch: code_lock.",
 	"Rocket logger": "Barometer, motion sensor and a battery. Records the flight. Sketch: rocket_logger.",
-	"Rocket logger, parachute and GPS": "The same, plus a servo that lets the parachute out at the top and a GPS to find it by. Sketch: rocket_logger.",
+	"Rocket logger, parachute and GPS": "The same, plus a servo that lets the parachute out at the top, and a GPS and a buzzer to find it by. Sketch: rocket_logger.",
 }
 
 
-static func lay(board: ProtoBoard, which: String) -> void:
+## The parts and wires of one of them: [parts, wires].
+static func plan(which: String) -> Array:
 	var parts := []
 	var wires := []
 	match which:
@@ -34,6 +42,83 @@ static func lay(board: ProtoBoard, which: String) -> void:
 				[1, 4, 1, 1, "black"], [2, 4, 2, 0, "red"], [3, 4, 11, 4, "yellow"], [13, 6, 13, 1, "black"],
 				[17, 4, 17, 1, "black"], [18, 4, 6, 4, "green"], [19, 4, 19, 0, "red"], [22, 4, 4, 3, "blue"], [25, 4, 25, 1, "black"],
 			]
+		"Night light":
+			parts = [
+				{"kind": "esp32c3", "c": 0, "y": 6, "rot": 0},
+				{"kind": "resistor", "c": 3, "y": 4, "c2": 10, "y2": 4, "value": 220.0},
+				{"kind": "led", "c": 10, "y": 5, "c2": 11, "y2": 5, "color": "white"},
+				{"kind": "ldr", "c": 15, "y": 4, "c2": 17, "y2": 4},
+				{"kind": "resistor", "c": 17, "y": 5, "c2": 21, "y2": 5, "value": 10000.0},
+			]
+			wires = [
+				[1, 4, 1, 1, "black"], [2, 4, 2, 0, "red"], [11, 4, 11, 1, "black"],
+				[15, 3, 15, 0, "red"], [21, 4, 21, 1, "black"], [6, 4, 17, 3, "green"],
+			]
+		"Parking sensor":
+			parts = [
+				{"kind": "esp32c3", "c": 0, "y": 6, "rot": 0},
+				{"kind": "hcsr04", "c": 14, "y": 14, "rot": 0},
+				{"kind": "buzzer", "c": 20, "y": 5, "rot": 0},
+			]
+			wires = [
+				[1, 4, 1, 1, "black"], [2, 4, 14, 13, "red"], [1, 3, 17, 13, "black"],
+				[0, 13, 15, 12, "yellow"], [1, 13, 16, 12, "blue"], [4, 4, 20, 4, "green"], [23, 4, 23, 1, "black"],
+			]
+		"Burglar alarm":
+			parts = [
+				{"kind": "esp32c3", "c": 0, "y": 6, "rot": 0},
+				{"kind": "resistor", "c": 3, "y": 4, "c2": 10, "y2": 4, "value": 220.0},
+				{"kind": "led", "c": 10, "y": 5, "c2": 11, "y2": 5, "color": "red"},
+				{"kind": "pir", "c": 15, "y": 7, "rot": 0},
+				{"kind": "buzzer", "c": 21, "y": 5, "rot": 0},
+			]
+			wires = [
+				[1, 4, 1, 1, "black"], [2, 4, 2, 0, "red"], [11, 4, 11, 1, "black"],
+				[15, 3, 15, 0, "red"], [16, 3, 6, 4, "yellow"], [17, 3, 17, 1, "black"], [21, 4, 4, 3, "blue"], [24, 4, 24, 1, "black"],
+			]
+		"Weather station":
+			parts = [
+				{"kind": "esp32c3", "c": 0, "y": 6, "rot": 0},
+				{"kind": "lcd1602", "c": 10, "y": 3, "rot": 0},
+				{"kind": "dht22", "c": 21, "y": 14, "rot": 2},
+			]
+			wires = [
+				[1, 4, 10, 4, "black"], [2, 4, 11, 4, "red"], [1, 13, 12, 4, "blue"], [2, 13, 13, 4, "yellow"],
+				[2, 5, 21, 12, "red"], [5, 13, 20, 12, "green"], [1, 5, 19, 12, "black"],
+			]
+		"Rainbow strip":
+			parts = [
+				{"kind": "esp32c3", "c": 0, "y": 6, "rot": 0},
+				{"kind": "ws2812", "c": 13, "y": 3, "rot": 0},
+				{"kind": "encoder", "c": 20, "y": 14, "rot": 2},
+			]
+			wires = [
+				[1, 4, 13, 4, "black"], [3, 4, 14, 4, "green"], [2, 4, 15, 4, "red"],
+				[1, 13, 20, 12, "yellow"], [2, 13, 19, 12, "blue"], [2, 5, 17, 12, "red"], [1, 5, 16, 12, "black"],
+			]
+		"Fan":
+			parts = [
+				{"kind": "esp32c3", "c": 0, "y": 6, "rot": 0},
+				{"kind": "mosfet", "c": 11, "y": 5, "rot": 0},
+				{"kind": "diode", "c": 12, "y": 7, "c2": 16, "y2": 7},
+				{"kind": "motor", "c": 16, "y": 6, "c2": 12, "y2": 6},
+				{"kind": "pot", "c": 21, "y": 5, "rot": 0, "value": 10000.0},
+			]
+			wires = [
+				[1, 4, 1, 1, "black"], [2, 4, 2, 0, "red"], [3, 4, 11, 4, "yellow"], [13, 4, 13, 1, "black"], [0, 4, 16, 4, "orange"],
+				[21, 4, 21, 1, "black"], [22, 4, 6, 4, "green"], [23, 4, 23, 0, "red"],
+			]
+		"Code lock":
+			parts = [
+				{"kind": "esp32c3", "c": 0, "y": 6, "rot": 0},
+				{"kind": "keypad", "c": 10, "y": 5, "rot": 0},
+				{"kind": "servo", "c": 26, "y": 6, "rot": 0},
+			]
+			wires = [
+				[7, 4, 10, 4, "white"], [6, 4, 11, 4, "white"], [5, 4, 12, 4, "white"], [4, 4, 13, 4, "white"],
+				[0, 13, 14, 4, "purple"], [1, 13, 15, 4, "purple"], [2, 13, 16, 4, "purple"], [5, 13, 17, 4, "purple"],
+				[1, 4, 1, 1, "black"], [26, 5, 26, 1, "black"], [27, 5, 0, 4, "red"], [28, 5, 3, 4, "orange"],
+			]
 		"Rocket logger", "Rocket logger, parachute and GPS":
 			parts = [
 				{"kind": "esp32c3", "c": 0, "y": 6, "rot": 0},
@@ -42,7 +127,7 @@ static func lay(board: ProtoBoard, which: String) -> void:
 				{"kind": "lipo", "c": 0, "y": 3, "c2": 1, "y2": 3, "value": 500.0},
 			]
 			wires = [
-				[2, 3, 8, 16, "red"], [1, 4, 8, 17, "black"],
+				[2, 3, 12, 16, "red"], [1, 4, 12, 17, "black"],
 				[10, 13, 10, 16, "red"], [11, 13, 11, 17, "black"], [14, 13, 14, 16, "red"], [15, 13, 15, 17, "black"],
 				[2, 13, 12, 12, "yellow"], [1, 13, 13, 12, "blue"],
 				[18, 13, 18, 16, "red"], [19, 13, 19, 17, "black"], [20, 12, 12, 14, "yellow"], [21, 12, 13, 14, "blue"], [24, 13, 24, 17, "black"],
@@ -50,17 +135,23 @@ static func lay(board: ProtoBoard, which: String) -> void:
 			if which.ends_with("GPS"):
 				parts.append({"kind": "servo", "c": 26, "y": 6, "rot": 0})
 				parts.append({"kind": "gps", "c": 14, "y": 3, "rot": 0})
+				parts.append({"kind": "buzzer", "c": 7, "y": 14, "rot": 1})
 				wires.append_array([
 					[2, 4, 2, 0, "red"], [1, 5, 1, 1, "black"],
 					[26, 5, 26, 1, "black"], [27, 5, 0, 4, "red"], [28, 5, 3, 4, "orange"],
 					[14, 5, 13, 0, "red"], [17, 5, 18, 1, "black"], [16, 5, 4, 4, "green"],
 				])
+	return [parts, wires]
+
+
+static func lay(board: ProtoBoard, which: String) -> void:
+	var p := plan(which)
 	board.parts = []
 	board.wires = []
-	for d in parts:
+	for d in p[0]:
 		var id := board.add_part(d)
 		assert(id > 0, "%s doesn't fit" % d.kind)
-	for w in wires:
+	for w in p[1]:
 		var id := board.add_wire(Vector2i(w[0], w[1]), Vector2i(w[2], w[3]), w[4])
 		assert(id > 0, "wire %s doesn't fit" % [w])
 	board.rebuild()

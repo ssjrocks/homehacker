@@ -1,5 +1,5 @@
 class_name Game
-## Facts shared by everything: the house Wi-Fi, the weather, the clock.
+## Facts shared by everything: the house Wi-Fi, the weather, the clock, who is walking where.
 
 const WIFI_SSID := "garage"
 const WIFI_PASSWORD := "solderfumes"
@@ -7,9 +7,41 @@ const WIFI_PASSWORD := "solderfumes"
 static var temperature := 19.0
 static var clock := 13.0 * 3600.0  ## seconds since midnight
 static var wind := Vector3(1.2, 0, 0.5)
-## Inside of the garage, for whether a GPS can see the sky.
-static var indoors := AABB(Vector3(-3.6, -0.1, -3.1), Vector3(7.2, 3.2, 6.2))
+## Insides, for whether a GPS can see the sky and how light it is. The garage comes first.
+static var rooms: Array[AABB] = [AABB(Vector3(-3.6, -0.1, -3.1), Vector3(7.2, 3.2, 6.2))]
+## Degrees the garage is warmer than outside, from machines that run hot.
+static var garage_heat := 0.0
+static var walker := Vector3.INF  ## where the player's feet are
+static var walk_speed := 0.0
+
+static var _smoke: Array = []  ## of [where, parts per million, when]
 
 
 static func open_sky(p: Vector3) -> bool:
-	return not indoors.has_point(p)
+	return not rooms.any(func(r): return r.has_point(p))
+
+
+## Warmth of the air at a place.
+static func air(p: Vector3) -> float:
+	return temperature + (garage_heat if rooms[0].has_point(p) else 0.0)
+
+
+## Light at a place in lux: a sunny field, or a garage with its door open.
+static func light(p: Vector3) -> float:
+	if open_sky(p):
+		return 30000.0
+	return 350.0 + 2500.0 * exp(-maxf(rooms[0].end.z - p.z, 0.0) / 0.9)
+
+
+static func puff(at: Vector3, ppm: float) -> void:
+	_smoke.append([at, ppm, Time.get_ticks_msec() / 1000.0])
+
+
+## Smoke in the air at a place, in parts per million. It spreads and is gone after a minute or so.
+static func smoke(at: Vector3) -> float:
+	var now := Time.get_ticks_msec() / 1000.0
+	_smoke = _smoke.filter(func(s): return now - s[2] < 90.0)
+	var sum := 0.0
+	for s in _smoke:
+		sum += s[1] * exp(-(now - s[2]) / 18.0) / (1.0 + at.distance_squared_to(s[0]) * 1.5)
+	return sum

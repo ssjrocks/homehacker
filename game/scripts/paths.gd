@@ -20,6 +20,10 @@ static func builds() -> String:
 	return _dir("builds")
 
 
+static func library() -> String:
+	return _dir("libraries/MakerParts")
+
+
 static func downloads() -> String:
 	return _dir("downloads")
 

@@ -3,8 +3,10 @@ extends VBoxContainer
 ## Sketchbook: edits real Arduino sketches on disk, compiles them with arduino-cli and flashes
 ## the result into whichever board is on the USB cable.
 
-const EXAMPLES := ["blink", "beeper", "rocket_logger"]
-const KINDS := ["esp32c3", "esp32", "nano"]
+const EXAMPLES := ["blink", "beeper", "web_switch", "night_light", "parking_sensor", "burglar_alarm", "weather_station", "strip_rainbow", "fan_speed", "code_lock", "rocket_logger"]
+const EXTRA_FILES := {"rocket_logger": ["rocket_tools.h"]}  # besides the sketch itself
+const LIBRARY := ["library.properties", "src/MakerParts.h", "src/MakerParts.cpp"]
+const KINDS := ["esp32c3", "xiao_c3", "esp32", "esp32c6", "esp32s3", "xiao_s3", "nano", "uno"]
 
 var desk: Desk
 var busy := false
@@ -122,7 +124,7 @@ func _highlighter() -> CodeHighlighter:
 		h.add_keyword_color(w, Color(0.92, 0.50, 0.42))
 	for w in "void int float double bool char byte long short unsigned signed String uint8_t int8_t uint16_t int16_t uint32_t int32_t uint64_t size_t File WebServer".split(" "):
 		h.add_keyword_color(w, Color(0.40, 0.80, 0.72))
-	for w in "HIGH LOW INPUT OUTPUT INPUT_PULLUP LED_BUILTIN Serial Serial1 Wire WiFi LittleFS SERIAL_8N1".split(" "):
+	for w in "HIGH LOW INPUT OUTPUT INPUT_PULLUP LED_BUILTIN RGB_BUILTIN NAN Serial Serial1 Wire WiFi LittleFS SERIAL_8N1".split(" "):
 		h.add_keyword_color(w, Color(0.86, 0.74, 0.40))
 	h.add_color_region("//", "", Color(0.45, 0.55, 0.50), true)
 	h.add_color_region("/*", "*/", Color(0.45, 0.55, 0.50))
@@ -135,7 +137,10 @@ func _highlighter() -> CodeHighlighter:
 # ---- sketches
 
 ## Earlier versions of the examples, by checksum. A copy the player never edited is brought up to date.
-const OLD_EXAMPLES := ["a2a3a098f36664fd21b9c9a9ec30bdf2"]  # rocket_logger up to 0.1.3: opened the parachute too early
+const OLD_EXAMPLES := [
+	"a2a3a098f36664fd21b9c9a9ec30bdf2",  # rocket_logger up to 0.1.3: opened the parachute too early
+	"9f5fdcfae52bb0ad3cd2472a043a7ac4",  # rocket_logger up to 0.1.6: hard to read
+]
 
 
 func _install_examples() -> void:
@@ -144,7 +149,15 @@ func _install_examples() -> void:
 		var file := to.path_join(e + ".ino")
 		if not DirAccess.dir_exists_absolute(to) or FileAccess.get_md5(file) in OLD_EXAMPLES:
 			DirAccess.make_dir_recursive_absolute(to)
-			_write(file, FileAccess.get_file_as_string("res://examples/%s/%s.ino" % [e, e]))
+			for f in [e + ".ino"] + EXTRA_FILES.get(e, []):
+				_write(to.path_join(f), FileAccess.get_file_as_string("res://examples".path_join(e).path_join(f)))
+	# The compiler needs the parts library as real files.
+	for f in LIBRARY:
+		var text := FileAccess.get_file_as_string("res://libraries/MakerParts".path_join(f))
+		var to := Paths.library().path_join(f)
+		if not FileAccess.file_exists(to) or FileAccess.get_file_as_string(to) != text:
+			DirAccess.make_dir_recursive_absolute(to.get_base_dir())
+			_write(to, text)
 
 
 func _write(path: String, text: String) -> void:
@@ -278,7 +291,7 @@ func compile(then_upload: bool) -> void:
 	_upload.disabled = true
 	_begun = Time.get_ticks_msec()
 	var dir := Paths.builds().path_join(sketch + "-" + t.kind)
-	var args := ["compile", "--no-color", "--fqbn", Parts.INFO[t.kind].fqbn, "--build-path", dir, "--jobs", str(maxi(2, OS.get_processor_count() / 3)), Paths.sketches().path_join(sketch)]
+	var args := ["compile", "--no-color", "--fqbn", Parts.INFO[t.kind].fqbn, "--library", Paths.library(), "--build-path", dir, "--jobs", str(maxi(2, OS.get_processor_count() / 3)), Paths.sketches().path_join(sketch)]
 	_say("Compiling %s for %s..." % [sketch, Parts.INFO[t.kind].name], Ui.DIM)
 	_thread = Thread.new()
 	_thread.start(func():

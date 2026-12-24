@@ -165,7 +165,7 @@ func _physics_process(delta: float) -> void:
 	var before := global_position + global_basis.y * CG
 	var felt := sim.advance(ms, 0.0, Game.temperature, Game.clock)
 	for i in ms:
-		_peak = maxf(_peak, Vector3(felt[i * 14 + 2], felt[i * 14 + 3], felt[i * 14 + 4]).length())
+		_peak = maxf(_peak, Vector3(felt[i * BoardSim.ENV + 2], felt[i * BoardSim.ENV + 3], felt[i * BoardSim.ENV + 4]).length())
 	if board:
 		board.sim.advance(ms, felt)
 	var q := sim.rotation()
