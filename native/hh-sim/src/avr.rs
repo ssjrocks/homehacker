@@ -25,6 +25,9 @@ unsafe extern "C" {
     fn hh_avr_load(s: *mut Shim, code: *const u8, len: u32, addr: u32);
     fn hh_avr_erase(s: *mut Shim);
     fn hh_avr_reset(s: *mut Shim);
+    fn hh_avr_begin(s: *mut Shim);
+    fn hh_avr_log(s: *mut Shim, pins: u32);
+    fn hh_avr_take_log(s: *mut Shim, out: *mut u64) -> u32;
     fn hh_avr_run_until(s: *mut Shim, cycle: u64) -> i32;
     fn hh_avr_cycle(s: *mut Shim) -> u64;
     #[allow(clippy::too_many_arguments)]
@@ -80,7 +83,17 @@ pub struct AvrChip {
     rx: VecDeque<u8>,
     flash_file: Option<PathBuf>,
     blank: bool,
+    pulses: Vec<PulseLink>,
+    /// Whether each pulse device's line was high when last looked at.
+    heard: Vec<bool>,
+    /// Levels still to be put on pins: cycle, pin, level.
+    due: VecDeque<(u64, u8, bool)>,
 }
+
+/// Room for the shim's log of edges.
+const LOG: usize = 8192;
+/// How often pulse devices look at their line, in cycles: every 4 microseconds.
+const LOOK: u64 = 64;
 
 // SAFETY: the simulator state is only reached through &mut self.
 unsafe impl Send for AvrChip {}
@@ -111,6 +124,9 @@ impl AvrChip {
             rx: VecDeque::new(),
             flash_file,
             blank: true,
+            pulses: Vec::new(),
+            heard: Vec::new(),
+            due: VecDeque::new(),
         };
         unsafe { hh_avr_erase(shim) };
         if let Some(code) = chip.flash_file.as_ref().and_then(|p| std::fs::read(p).ok()) {
@@ -123,6 +139,78 @@ impl AvrChip {
         self.blank = code.iter().all(|&b| b == 0xff);
         // SAFETY: the shim bounds-checks the range against the flash size.
         unsafe { hh_avr_load(self.shim, code.as_ptr(), code.len() as u32, addr) };
+    }
+
+    /// Runs to a cycle, letting the pulse devices watch their lines and answer on time.
+    fn run_to(&mut self, target: u64) {
+        // SAFETY: calls into the simulator with exclusive access.
+        unsafe {
+            hh_avr_begin(self.shim);
+            loop {
+                let now = hh_avr_cycle(self.shim);
+                while let Some(&(at, pin, level)) = self.due.front()
+                    && at <= now
+                {
+                    self.due.pop_front();
+                    self.driven[pin as usize] = Some(level);
+                    hh_avr_drive(self.shim, index(pin), level as i32);
+                }
+                if now >= target || self.crashed {
+                    break;
+                }
+                let mut to = target;
+                if self.pulses.iter().any(|l| l.answer.is_some()) {
+                    to = to.min(now + LOOK);
+                }
+                if let Some(&(at, ..)) = self.due.front() {
+                    to = to.min(at);
+                }
+                self.crashed = hh_avr_run_until(self.shim, to) != 0;
+                for i in 0..self.pulses.len() {
+                    self.look(i);
+                }
+            }
+        }
+        if self.pulses.iter().any(|l| l.answer.is_none()) {
+            let mut log = vec![0u64; LOG];
+            let n = unsafe { hh_avr_take_log(self.shim, log.as_mut_ptr()) } as usize;
+            if let Some(l) = self.pulses.iter().find(|l| l.answer.is_none()) {
+                let mut s = l.slot.lock().unwrap();
+                for e in &log[..n] {
+                    s.edge((e >> 1) * 125 / 2, e & 1 == 1);
+                }
+            }
+        }
+    }
+
+    /// Shows a pulse device its line, and plans its answer.
+    fn look(&mut self, i: usize) {
+        let (pin, Some(answer)) = (self.pulses[i].listen, self.pulses[i].answer) else { return };
+        let (mut ddr, mut port, mut level) = (0, 0, 0);
+        let (mut high, mut span, mut pulse, mut period, mut quiet) = (0, 0, 0, 0, 0);
+        // SAFETY: as in run_to.
+        let now = unsafe {
+            hh_avr_pin(
+                self.shim, index(pin), &mut ddr, &mut port, &mut level, &mut high, &mut span,
+                &mut pulse, &mut period, &mut quiet,
+            );
+            hh_avr_cycle(self.shim)
+        };
+        // A line the chip lets go of is pulled up; one it never drove (a trigger) stays low.
+        let line = if ddr == 1 { port == 1 } else { answer == pin };
+        if self.heard[i] == line {
+            return;
+        }
+        self.heard[i] = line;
+        let reply = self.pulses[i].slot.lock().unwrap().edge(now * 125 / 2, line);
+        if let Some(r) = reply {
+            let (mut at, mut level) = (now + r.after as u64 * 2 / 125, r.first);
+            for w in r.widths.iter().chain(&[0]) {
+                self.due.push_back((at, answer, level));
+                at += *w as u64 * 2 / 125;
+                level = !level;
+            }
+        }
     }
 
     fn io(&mut self) -> &mut Io {
@@ -152,10 +240,10 @@ impl Mcu for AvrChip {
             }
             self.rx.pop_front();
         }
+        let target = unsafe { hh_avr_cycle(self.shim) } + ns * (HZ / 1_000_000) / 1000;
+        self.run_to(target);
         // SAFETY: calls into the simulator with exclusive access.
         unsafe {
-            let target = hh_avr_cycle(self.shim) + ns * (HZ / 1_000_000) / 1000;
-            self.crashed = hh_avr_run_until(self.shim, target) != 0;
             for n in 0..20u8 {
                 let (mut ddr, mut port, mut level) = (0, 0, 0);
                 let (mut high, mut span, mut pulse, mut period, mut quiet) = (0, 0, 0, 0, 0);
@@ -192,6 +280,9 @@ impl Mcu for AvrChip {
     }
 
     fn set_volts(&mut self, gpio: u8, volts: f64) {
+        if self.due.iter().any(|d| d.1 == gpio) {
+            return; // a device is in the middle of an answer on it
+        }
         let n = gpio as usize;
         if n >= 20 || !self.powered {
             return;
@@ -235,6 +326,8 @@ impl Mcu for AvrChip {
 
     fn reset(&mut self) {
         self.crashed = false;
+        self.due.clear();
+        self.heard.iter_mut().zip(&self.pulses).for_each(|(h, l)| *h = l.answer == Some(l.listen));
         self.driven = [None; 20];
         self.pins = Default::default();
         unsafe { hh_avr_reset(self.shim) };
@@ -243,6 +336,16 @@ impl Mcu for AvrChip {
     fn wire(&mut self, _pins: &[u8], i2c: Vec<I2cLink>, _uart: Option<UartLink>) {
         // The ATmega's I2C is fixed to A4 (SDA) and A5 (SCL).
         self.io().i2c = i2c.into_iter().filter(|l| l.sda == 18 && l.scl == 19).collect();
+    }
+
+    fn wire_pulses(&mut self, links: Vec<PulseLink>) {
+        let links: Vec<PulseLink> = links.into_iter().filter(|l| l.listen < 20 && l.answer.is_none_or(|a| a < 20)).collect();
+        self.heard = links.iter().map(|l| l.answer == Some(l.listen)).collect();
+        // One LED strip at a time: the log doesn't say which pin an edge was on.
+        let strip = links.iter().find(|l| l.answer.is_none()).map_or(0, |l| 1 << index(l.listen));
+        unsafe { hh_avr_log(self.shim, strip) };
+        self.pulses = links;
+        self.due.clear();
     }
 
     fn flash(&mut self, parts: &[FlashPart]) -> Result<(), String> {

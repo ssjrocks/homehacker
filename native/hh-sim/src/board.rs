@@ -82,8 +82,29 @@ struct ChipBoard {
     input_max: f64,
     led_gpio: u8,
     led_active_low: bool,
+    /// A colour LED on the board, on this pin.
+    rgb_gpio: Option<u8>,
     pin_ohms: f64,
     pull_ohms: f64,
+}
+
+/// No plain LED on the board.
+const NO_LED: u8 = 255;
+
+fn is_avr(kind: &str) -> bool {
+    matches!(kind, "nano" | "uno")
+}
+
+/// The chip on an ESP board, whether its USB socket is the chip's own, and megabytes of flash.
+fn esp_model(kind: &str) -> Option<(Model, bool, usize)> {
+    Some(match kind {
+        "esp32c3" | "xiao_c3" => (Model::Esp32C3, true, 4),
+        "esp32" => (Model::Esp32, false, 4),
+        "esp32s3" => (Model::Esp32S3, false, 4),
+        "xiao_s3" => (Model::Esp32S3, true, 8),
+        "esp32c6" => (Model::Esp32C6, true, 4),
+        _ => return None,
+    })
 }
 
 fn chip_board(kind: &str) -> Option<ChipBoard> {
@@ -99,6 +120,7 @@ fn chip_board(kind: &str) -> Option<ChipBoard> {
         input_max: 6.5,
         led_gpio: 8,
         led_active_low: true,
+        rgb_gpio: None,
         pin_ohms: 30.0,
         pull_ohms: 45_000.0,
     };
@@ -115,7 +137,11 @@ fn chip_board(kind: &str) -> Option<ChipBoard> {
             led_active_low: false,
             ..esp
         },
-        "nano" => ChipBoard {
+        "esp32s3" => ChipBoard { dropout: 0.4, load_ohms: 40.0, led_gpio: NO_LED, rgb_gpio: Some(48), ..esp },
+        "esp32c6" => ChipBoard { dropout: 0.4, led_gpio: NO_LED, rgb_gpio: Some(8), ..esp },
+        "xiao_c3" => ChipBoard { led_gpio: NO_LED, ..esp },
+        "xiao_s3" => ChipBoard { load_ohms: 40.0, led_gpio: 21, ..esp },
+        "nano" | "uno" => ChipBoard {
             dropout: 1.1,
             regulator_from: "VIN",
             supply_pin: "5V",
@@ -129,9 +155,79 @@ fn chip_board(kind: &str) -> Option<ChipBoard> {
             pin_ohms: 25.0,
             pull_ohms: 35_000.0,
             led_active_low: false,
+            rgb_gpio: None,
         },
         _ => return None,
     })
+}
+
+/// A part that needs power to work: what it draws, and the volts it lives between.
+struct Module {
+    ohms: f64,
+    min: f64,
+    max: f64,
+}
+
+fn module(kind: &str) -> Option<Module> {
+    let (ohms, min, max) = match kind {
+        // The bare barometer module has no regulator: 5 V kills it.
+        "bmp280" => (900.0, 2.4, 4.3),
+        "mpu6050" => (900.0, 2.4, 6.0),
+        "oled" => (220.0, 2.4, 6.0),
+        "gps" => (75.0, 2.7, 6.0),
+        "sht31" | "bh1750" | "ds3231" => (3000.0, 2.4, 6.0),
+        "compass" | "mlx90614" => (2000.0, 2.4, 6.0),
+        "ads1115" => (5000.0, 2.2, 6.0),
+        "ina219" => (3000.0, 2.7, 6.0),
+        "lcd1602" => (160.0, 2.7, 7.0),
+        "hcsr04" => (330.0, 2.8, 6.0),
+        "dht22" => (2000.0, 2.8, 6.5),
+        "ws2812" => (3000.0, 2.9, 6.5),
+        "pir" => (5000.0, 2.7, 13.0),
+        "mq2" => (33.0, 4.0, 6.5),
+        "touch" => (5000.0, 2.2, 6.0),
+        "tmp36" => (60_000.0, 2.6, 6.0),
+        "relay" => (4000.0, 3.9, 7.0),
+        _ => return None,
+    };
+    Some(Module { ohms, min, max })
+}
+
+/// Pins a part has to have; any the layout leaves out get a node of their own.
+fn part_pins(kind: &str) -> &'static [&'static str] {
+    match kind {
+        "resistor" | "capacitor" | "ldr" | "thermistor" => &["1", "2"],
+        "led" | "diode" => &["A", "K"],
+        "button" => &["A1", "A2", "B1", "B2"],
+        "pot" => &["1", "W", "3"],
+        "switch" => &["1", "C", "3"],
+        "buzzer" | "lipo" | "batt9v" | "motor" => &["+", "-"],
+        "servo" => &["VCC", "GND", "SIG"],
+        "npn" => &["E", "B", "C"],
+        "mosfet" => &["G", "D", "S"],
+        "rgbled" => &["R", "K", "G", "B"],
+        "seg7" => &["A", "B", "C", "D", "E", "F", "G", "DP", "COM", "COM2"],
+        "keypad" => &["R1", "R2", "R3", "R4", "C1", "C2", "C3", "C4"],
+        "joystick" => &["GND", "VCC", "VRX", "VRY", "SW"],
+        "encoder" => &["CLK", "DT", "SW", "VCC", "GND"],
+        "relay" => &["VCC", "GND", "IN", "NC", "COM", "NO"],
+        "tmp36" | "pir" => &["VCC", "GND", "OUT"],
+        "mq2" => &["VCC", "GND", "DO", "AO"],
+        "touch" => &["VCC", "GND", "SIG"],
+        "ina219" => &["VCC", "GND", "VIN+", "VIN-"],
+        "ads1115" => &["VCC", "GND", "A0", "A1", "A2", "A3"],
+        _ => &["VCC", "GND"],
+    }
+}
+
+/// A light resistor of the common 5528 kind: 15 k in dim light, a few hundred ohms in sunshine.
+fn ldr_ohms(lux: f64) -> f64 {
+    (15_000.0 * (10.0 / lux.max(0.01)).powf(0.7)).clamp(100.0, 1e6)
+}
+
+/// 10 k at 25 degrees, B 3950.
+fn thermistor_ohms(c: f64) -> f64 {
+    1e4 * (3950.0 * (1.0 / (c + 273.15) - 1.0 / 298.15)).exp()
 }
 
 /// Chip pin number behind a board's pin label, if it is an input/output pin.
@@ -145,6 +241,19 @@ pub fn gpio(kind: &str, label: &str) -> Option<u8> {
         ("esp32", "RX2") => 16,
         ("nano", "RX0") => 0,
         ("nano", "TX1") => 1,
+        ("esp32s3", "TX") => 43,
+        ("esp32s3", "RX") => 44,
+        ("esp32c6", "TX") => 16,
+        ("esp32c6", "RX") => 17,
+        ("xiao_c3" | "xiao_s3", _) => {
+            let n: usize = label.strip_prefix('D')?.parse().ok()?;
+            let map: [u8; 11] = if kind == "xiao_c3" {
+                [2, 3, 4, 5, 6, 7, 21, 20, 8, 9, 10]
+            } else {
+                [1, 2, 3, 4, 5, 6, 43, 44, 7, 8, 9]
+            };
+            return map.get(n).copied();
+        }
         ("nano", "A6" | "A7") => return None, // analog only, on converter channels simavr lacks pads for
         _ => {
             if let Some(a) = label.strip_prefix('A') {
@@ -161,6 +270,7 @@ struct ChipPin {
     node: Node,
     src: ElemId,
     volts: f64,
+    amps: f64,
     /// Nothing else is on this pin's strip.
     alone: bool,
 }
@@ -171,11 +281,12 @@ struct Memory {
     chip: Option<Box<dyn Mcu>>,
     chip_error: Option<String>,
     slot: Option<I2cSlot>,
+    pulse: Option<PulseSlot>,
     gps: Option<Gps>,
     broken: bool,
     usb: bool,
-    /// Button pressed, knob position, or battery switch.
-    input: f64,
+    /// Button pressed, knob position, or battery switch. Some parts have more than one.
+    input: [f64; 3],
     /// Battery charge left, 0 to 1.
     charge: f64,
     heat: f64,
@@ -190,6 +301,9 @@ struct Memory {
     /// How long it has been fed and still not running, and whether the player was told why.
     dark_for: f64,
     hinted: bool,
+    /// How long a pin has been giving more than it can, and whether the player was told.
+    strained: f64,
+    strain_told: bool,
 }
 
 struct Part {
@@ -201,6 +315,8 @@ struct Part {
     /// Averages over the last step.
     amps: f64,
     led_amps: f64,
+    /// Current through each LED of a part that has several.
+    glow: Vec<f64>,
 }
 
 /// What a part shows, for drawing it.
@@ -209,10 +325,11 @@ pub struct Look {
     pub powered: bool,
     pub broken: bool,
     /// Brightness of an LED (0 to 1), servo angle in degrees, buzzer pitch in hertz, or battery
-    /// charge, by kind.
+    /// charge, by kind. A motor's turns a second.
     pub level: f64,
     pub volts: f64,
     pub amps: f64,
+    /// A display's picture, or the brightness of each LED of a part that has several.
     pub frame: Option<Vec<u8>>,
     pub web: Option<(u16, String)>,
 }
@@ -225,6 +342,7 @@ pub struct Board {
     strips: HashMap<u16, Node>,
     events: Vec<Event>,
     noise: Noise,
+    env: Env,
     pub time: f64,
 }
 
@@ -264,6 +382,7 @@ impl Board {
             strips: HashMap::new(),
             events: Vec::new(),
             noise: Noise::new(4242),
+            env: Env::default(),
             time: 0.0,
         }
     }
@@ -310,8 +429,8 @@ impl Board {
         for pd in def.parts {
             let mut mem = old.remove(&pd.id).unwrap_or_else(|| Memory {
                 charge: 1.0,
-                input: if pd.kind == "pot" { 0.5 } else { 0.0 },
-                angle: 90.0,
+                input: [if pd.kind == "pot" { 0.5 } else { 0.0 }, 0.0, 0.0],
+                angle: if pd.kind == "servo" { 90.0 } else { 0.0 },
                 ..Default::default()
             });
             let seed = pd.id as u64 + 1;
@@ -319,6 +438,18 @@ impl Board {
                 "bmp280" if mem.slot.is_none() => mem.slot = Some(slot(Bmp280::new(seed))),
                 "mpu6050" if mem.slot.is_none() => mem.slot = Some(slot(Mpu6050::new(seed))),
                 "oled" if mem.slot.is_none() => mem.slot = Some(slot(Ssd1306::new())),
+                "sht31" if mem.slot.is_none() => mem.slot = Some(slot(Sht31::new(seed))),
+                "bh1750" if mem.slot.is_none() => mem.slot = Some(slot(Bh1750::default())),
+                "mlx90614" if mem.slot.is_none() => mem.slot = Some(slot(Mlx90614::new(seed))),
+                "compass" if mem.slot.is_none() => mem.slot = Some(slot(Hmc5883::new(seed))),
+                "ds3231" if mem.slot.is_none() => mem.slot = Some(slot(Ds3231::new())),
+                "ads1115" if mem.slot.is_none() => mem.slot = Some(slot(Ads1115::new(seed))),
+                "ina219" if mem.slot.is_none() => mem.slot = Some(slot(Ina219::new(seed))),
+                "lcd1602" if mem.slot.is_none() => mem.slot = Some(slot(Lcd1602::new())),
+                "hcsr04" if mem.pulse.is_none() => mem.pulse = Some(pulse_slot(HcSr04::new(seed))),
+                "dht22" if mem.pulse.is_none() => mem.pulse = Some(pulse_slot(Dht22::new(seed))),
+                "ws2812" if mem.pulse.is_none() => mem.pulse = Some(pulse_slot(Ws2812::new(8))),
+                "esp32s3" | "esp32c6" if mem.pulse.is_none() => mem.pulse = Some(pulse_slot(Ws2812::new(1))),
                 "gps" if mem.gps.is_none() => mem.gps = Some(Gps::new(seed)),
                 _ => {}
             }
@@ -334,6 +465,7 @@ impl Board {
                 pins: Vec::new(),
                 amps: 0.0,
                 led_amps: 0.0,
+                glow: Vec::new(),
                 def: pd.clone(),
             };
             if let Some(cb) = chip_board(&pd.kind) {
@@ -364,15 +496,21 @@ impl Board {
             }
         };
         for p in &self.parts {
-            let ends = match p.def.kind.as_str() {
-                "resistor" if p.def.value <= 100.0 => ("1", "2"),
-                "button" => ("A1", "B1"),
-                "lipo" | "batt9v" => ("+", "-"),
-                _ if p.nodes.contains_key("GND2") => ("GND", "GND2"),
-                _ => continue,
+            let ends: &[(&str, &str)] = match p.def.kind.as_str() {
+                "resistor" if p.def.value <= 100.0 => &[("1", "2")],
+                "button" => &[("A1", "B1")],
+                "switch" => &[("1", "C"), ("C", "3")],
+                "relay" => &[("NC", "COM"), ("COM", "NO")],
+                "mosfet" => &[("D", "S")],
+                "npn" => &[("C", "E")],
+                "ina219" => &[("VIN+", "VIN-")],
+                "lipo" | "batt9v" => &[("+", "-")],
+                _ => &[("GND", "GND2"), ("GND", "GND3"), ("GND", "GND4")],
             };
-            if let (Some(&a), Some(&b)) = (p.nodes.get(ends.0), p.nodes.get(ends.1)) {
-                join(a, b);
+            for (a, b) in ends {
+                if let (Some(&a), Some(&b)) = (p.nodes.get(*a), p.nodes.get(*b)) {
+                    join(a, b);
+                }
             }
         }
         let batteries: Vec<(Node, u32)> = self
@@ -404,15 +542,17 @@ impl Board {
             p.nodes.entry(pin.into()).or_insert_with(|| c.node());
         }
         let (gnd, vin, vcc) = (p.nodes["GND"], p.nodes[cb.regulator_from], p.nodes[cb.supply_pin]);
-        // A second ground pin on the chip board is the same copper.
-        if let Some(&g2) = p.nodes.get("GND2") {
-            c.add(Elem::Resistor { a: gnd, b: g2, ohms: 0.01 });
+        // Further pins for ground or 3.3 V on the chip board are the same copper.
+        for (name, to) in [("GND2", gnd), ("GND3", gnd), ("GND4", gnd), ("3V32", p.nodes["3V3"])] {
+            if let Some(&n) = p.nodes.get(name) {
+                c.add(Elem::Resistor { a: to, b: n, ohms: 0.01 });
+            }
         }
         // 0: USB supply behind its diode. 1: regulator output. 2: what the regulator draws.
         // 3: the chip. 4: 3.3 V output of a 5 V board. 5: on-board LED.
         let usb = c.node();
         p.elems.push(c.add(Elem::Source { p: usb, n: gnd, volts: 0.0, ohms: OFF }));
-        let usb_to = if p.def.kind == "nano" { vcc } else { vin };
+        let usb_to = if is_avr(&p.def.kind) { vcc } else { vin };
         c.add(Elem::Diode { a: usb, k: usb_to, is: 1e-5, n: 1.05, rs: 0.05 });
         p.elems.push(c.add(Elem::Source { p: vcc, n: gnd, volts: 0.0, ohms: OFF }));
         p.elems.push(c.add(Elem::Current { from: vin, to: gnd, amps: 0.0 }));
@@ -429,7 +569,7 @@ impl Board {
             let Some(g) = gpio(&kind, &label) else { continue };
             let node = p.nodes[&label];
             let src = c.add(Elem::Source { p: node, n: gnd, volts: 0.0, ohms: OFF });
-            p.pins.push(ChipPin { gpio: g, node, src, volts: 0.0, alone: alone(&label) });
+            p.pins.push(ChipPin { gpio: g, node, src, volts: 0.0, amps: 0.0, alone: alone(&label) });
         }
         let led_pin = p.pins.iter().find(|x| x.gpio == cb.led_gpio).map(|x| x.node);
         if let Some(n) = led_pin {
@@ -441,25 +581,23 @@ impl Board {
         }
         if p.mem.chip.is_none() && p.mem.chip_error.is_none() {
             let file = self.cfg.save_dir.join(format!("chip-{}.bin", p.def.id));
-            let esp = |model| {
-                EspChip::new(
+            let made = match esp_model(&kind) {
+                None => {
+                    let _ = std::fs::create_dir_all(&self.cfg.save_dir);
+                    Ok(Box::new(AvrChip::new(Some(file.clone()))) as Box<dyn Mcu>)
+                }
+                Some((model, own_usb, flash_mb)) => EspChip::new(
                     model,
                     EspConfig {
                         emulator: self.cfg.emulator.clone(),
                         flash: file.clone(),
                         ssid: self.cfg.ssid.clone(),
                         password: self.cfg.password.clone(),
+                        own_usb,
+                        flash_mb,
                     },
                 )
-                .map(|c| Box::new(c) as Box<dyn Mcu>)
-            };
-            let made = match kind.as_str() {
-                "nano" => {
-                    let _ = std::fs::create_dir_all(&self.cfg.save_dir);
-                    Ok(Box::new(AvrChip::new(Some(file.clone()))) as Box<dyn Mcu>)
-                }
-                "esp32" => esp(Model::Esp32),
-                _ => esp(Model::Esp32C3),
+                .map(|c| Box::new(c) as Box<dyn Mcu>),
             };
             match made {
                 Ok(chip) => p.mem.chip = Some(chip),
@@ -470,10 +608,10 @@ impl Board {
 
     fn build_part(&mut self, p: &mut Part) {
         let c = &mut self.circuit;
-        for n in ["1", "2", "3", "A", "K", "A1", "A2", "B1", "B2", "W", "+", "-", "VCC", "GND", "SIG"] {
-            if !p.nodes.contains_key(n) {
+        for n in part_pins(&p.def.kind) {
+            if !p.nodes.contains_key(*n) {
                 let free = c.node();
-                p.nodes.insert(n.into(), free);
+                p.nodes.insert((*n).into(), free);
             }
         }
         let n = |name: &str| p.nodes[name];
@@ -493,8 +631,61 @@ impl Board {
             "button" => {
                 c.add(Elem::Resistor { a: n("A1"), b: n("A2"), ohms: 0.01 });
                 c.add(Elem::Resistor { a: n("B1"), b: n("B2"), ohms: 0.01 });
-                let ohms = if p.mem.input > 0.5 { 0.05 } else { OFF };
+                let ohms = if p.mem.input[0] > 0.5 { 0.05 } else { OFF };
                 e.push(c.add(Elem::Resistor { a: n("A1"), b: n("B1"), ohms }));
+            }
+            // Closed and opened in set_sources, as are the switches of the parts below.
+            "switch" => {
+                e.push(c.add(Elem::Resistor { a: n("1"), b: n("C"), ohms: OFF }));
+                e.push(c.add(Elem::Resistor { a: n("C"), b: n("3"), ohms: OFF }));
+            }
+            "ldr" | "thermistor" => e.push(c.add(Elem::Resistor { a: n("1"), b: n("2"), ohms: 1e4 })),
+            "keypad" => {
+                for (row, col) in (0..16).map(|k| (k / 4 + 1, k % 4 + 1)) {
+                    let (a, b) = (p.nodes[&format!("R{row}")], p.nodes[&format!("C{col}")]);
+                    e.push(c.add(Elem::Resistor { a, b, ohms: OFF }));
+                }
+            }
+            "joystick" => {
+                for axis in ["VRX", "VRY"] {
+                    e.push(c.add(Elem::Resistor { a: n("VCC"), b: n(axis), ohms: 5000.0 }));
+                    e.push(c.add(Elem::Resistor { a: n(axis), b: n("GND"), ohms: 5000.0 }));
+                }
+                e.push(c.add(Elem::Resistor { a: n("SW"), b: n("GND"), ohms: OFF }));
+            }
+            "encoder" => {
+                for line in ["CLK", "DT", "SW"] {
+                    c.add(Elem::Resistor { a: n("VCC"), b: n(line), ohms: 10_000.0 });
+                    e.push(c.add(Elem::Resistor { a: n(line), b: n("GND"), ohms: OFF }));
+                }
+            }
+            "diode" => {
+                e.push(c.add(Elem::Diode { a: n("A"), k: n("K"), is: 1e-9, n: 1.8, rs: 0.05 }));
+            }
+            "npn" if !broken => {
+                // Lets current through once its base is at 0.6 V, and the base takes some itself.
+                e.push(c.add(Elem::Nmos { d: n("C"), g: n("B"), s: n("E"), vth: 0.55, ron: 0.05 }));
+                e.push(c.add(Elem::Diode { a: n("B"), k: n("E"), is: 1e-14, n: 1.0, rs: 1.0 }));
+            }
+            "mosfet" => {
+                e.push(c.add(Elem::Nmos { d: n("D"), g: n("G"), s: n("S"), vth: 1.5, ron: 0.03 }));
+                c.add(Elem::Diode { a: n("S"), k: n("D"), is: 1e-9, n: 1.5, rs: 0.05 });
+            }
+            "motor" => e.push(c.add(Elem::Source { p: n("+"), n: n("-"), volts: 0.0, ohms: 4.0 })),
+            "rgbled" if !broken => {
+                for (leg, color) in [("R", "red"), ("G", "blue"), ("B", "blue")] {
+                    let is = led_is(led_volts(color), LED_N, LED_RS);
+                    e.push(c.add(Elem::Diode { a: n(leg), k: n("K"), is, n: LED_N, rs: LED_RS }));
+                }
+                p.glow = vec![0.0; 3];
+            }
+            "seg7" if !broken => {
+                c.add(Elem::Resistor { a: n("COM"), b: n("COM2"), ohms: 0.01 });
+                let is = led_is(led_volts("red"), LED_N, LED_RS);
+                for leg in ["A", "B", "C", "D", "E", "F", "G", "DP"] {
+                    e.push(c.add(Elem::Diode { a: n(leg), k: n("COM"), is, n: LED_N, rs: LED_RS }));
+                }
+                p.glow = vec![0.0; 8];
             }
             "pot" => {
                 e.push(c.add(Elem::Resistor { a: n("1"), b: n("W"), ohms: 1.0 }));
@@ -508,19 +699,54 @@ impl Board {
                 e.push(c.add(Elem::Resistor { a: n("VCC"), b: n("GND"), ohms: 600.0 }));
                 c.add(Elem::Resistor { a: n("SIG"), b: n("GND"), ohms: 100_000.0 });
             }
-            "bmp280" | "mpu6050" | "oled" if !broken => {
-                let ohms = if p.def.kind == "oled" { 220.0 } else { 900.0 };
-                e.push(c.add(Elem::Resistor { a: n("VCC"), b: n("GND"), ohms }));
-                for line in ["SCL", "SDA"] {
-                    if let Some(&l) = p.nodes.get(line) {
-                        c.add(Elem::Resistor { a: p.nodes["VCC"], b: l, ohms: 4700.0 });
+            kind if !broken && module(kind).is_some() => {
+                let (vcc, gnd) = (n("VCC"), n("GND"));
+                e.push(c.add(Elem::Resistor { a: vcc, b: gnd, ohms: module(kind).unwrap().ohms }));
+                if p.mem.slot.is_some() {
+                    for line in ["SCL", "SDA"] {
+                        if let Some(&l) = p.nodes.get(line) {
+                            c.add(Elem::Resistor { a: vcc, b: l, ohms: 4700.0 });
+                        }
                     }
                 }
-            }
-            "gps" if !broken => {
-                e.push(c.add(Elem::Resistor { a: n("VCC"), b: n("GND"), ohms: 75.0 }));
-                if let Some(&tx) = p.nodes.get("TX") {
-                    c.add(Elem::Resistor { a: p.nodes["VCC"], b: tx, ohms: 300.0 });
+                // What it puts on its output pins, set in set_sources.
+                let mut out = |pin: &str, ohms: f64| {
+                    let p = p.nodes.get(pin).copied().unwrap_or_else(|| c.node());
+                    e.push(c.add(Elem::Source { p, n: gnd, volts: 0.0, ohms }));
+                };
+                match kind {
+                    "gps" => {
+                        if let Some(&tx) = p.nodes.get("TX") {
+                            c.add(Elem::Resistor { a: vcc, b: tx, ohms: 300.0 });
+                        }
+                    }
+                    "tmp36" => out("OUT", 200.0),
+                    "pir" => out("OUT", 1000.0),
+                    "touch" => out("SIG", 1000.0),
+                    "hcsr04" => out("ECHO", 1000.0),
+                    "mq2" => {
+                        out("AO", 1000.0);
+                        out("DO", 1000.0);
+                    }
+                    "dht22" => {
+                        if let Some(&d) = p.nodes.get("DATA") {
+                            c.add(Elem::Resistor { a: vcc, b: d, ohms: 10_000.0 });
+                        }
+                    }
+                    "ws2812" => e.push(c.add(Elem::Current { from: vcc, to: gnd, amps: 0.0 })),
+                    "relay" => {
+                        c.add(Elem::Resistor { a: n("IN"), b: gnd, ohms: 10_000.0 });
+                        e.push(c.add(Elem::Resistor { a: vcc, b: gnd, ohms: OFF }));
+                        e.push(c.add(Elem::Resistor { a: n("COM"), b: n("NC"), ohms: 0.05 }));
+                        e.push(c.add(Elem::Resistor { a: n("COM"), b: n("NO"), ohms: OFF }));
+                    }
+                    "ina219" => e.push(c.add(Elem::Resistor { a: n("VIN+"), b: n("VIN-"), ohms: 0.1 })),
+                    "ads1115" => {
+                        for pin in ["A0", "A1", "A2", "A3"] {
+                            c.add(Elem::Resistor { a: n(pin), b: gnd, ohms: 1e7 });
+                        }
+                    }
+                    _ => {}
                 }
             }
             _ => {}
@@ -531,9 +757,18 @@ impl Board {
     fn link_buses(&mut self) {
         let mut i2c = Vec::new();
         let mut uarts = Vec::new();
+        let mut pulses = Vec::new();
         for p in &self.parts {
             if p.mem.broken {
                 continue;
+            }
+            let wires = match p.def.kind.as_str() {
+                "hcsr04" => ("TRIG", Some("ECHO")),
+                "dht22" => ("DATA", Some("DATA")),
+                _ => ("DIN", None),
+            };
+            if let (Some(s), Some(&listen)) = (&p.mem.pulse, p.nodes.get(wires.0)) {
+                pulses.push((s.clone(), listen, wires.1.map(|w| p.nodes.get(w).copied())));
             }
             if let Some(s) = &p.mem.slot
                 && let (Some(&scl), Some(&sda)) = (p.nodes.get("SCL"), p.nodes.get("SDA"))
@@ -553,14 +788,32 @@ impl Board {
                     Some(I2cLink { addr, scl: at(*scl)?, sda: at(*sda)?, slot: s.clone() })
                 })
                 .collect();
-            let led = chip_board(&p.def.kind).map(|b| b.led_gpio);
+            let cb = chip_board(&p.def.kind);
+            let led = cb.as_ref().map(|b| b.led_gpio);
+            let rgb = cb.as_ref().and_then(|b| b.rgb_gpio);
+            let mut quick: Vec<PulseLink> = pulses
+                .iter()
+                .filter_map(|(s, listen, answer)| {
+                    let answer = match answer {
+                        None => None,
+                        Some(node) => Some(at((*node)?)?),
+                    };
+                    Some(PulseLink { listen: at(*listen)?, answer, slot: s.clone() })
+                })
+                .collect();
+            if let (Some(listen), Some(s)) = (rgb, &p.mem.pulse) {
+                quick.push(PulseLink { listen, answer: None, slot: s.clone() });
+            }
             let free = p.pins.iter().filter(|x| x.alone && Some(x.gpio) != led).fold(0, |m, x| m | 1u64 << x.gpio);
             let uart = uarts.iter().find_map(|(tx, rx)| {
                 Some(UartLink { to_chip: at(*tx)?, from_chip: rx.and_then(at), free })
             });
             let mut pins: Vec<u8> = p.pins.iter().map(|x| x.gpio).collect();
+            pins.extend(led.filter(|l| *l != NO_LED).into_iter().chain(rgb));
             pins.sort();
+            pins.dedup();
             if let Some(chip) = &mut p.mem.chip {
+                chip.wire_pulses(quick);
                 chip.wire(&pins, links, uart);
             }
         }
@@ -573,7 +826,7 @@ impl Board {
     /// Anything that could push current?
     fn energised(&self) -> bool {
         self.parts.iter().any(|p| match p.def.kind.as_str() {
-            "lipo" | "batt9v" => p.mem.input > 0.5 && p.mem.charge > 0.0,
+            "lipo" | "batt9v" => p.mem.input[0] > 0.5 && p.mem.charge > 0.0,
             _ => p.mem.usb,
         })
     }
@@ -581,6 +834,7 @@ impl Board {
     /// Advances one millisecond.
     pub fn step(&mut self, env: &Env) {
         self.time += STEP;
+        self.env = *env;
         if !self.energised() {
             self.dark(env);
             return;
@@ -601,8 +855,9 @@ impl Board {
         for p in &mut self.parts {
             p.amps = 0.0;
             p.led_amps = 0.0;
+            p.glow.fill(0.0);
             for x in &mut p.pins {
-                x.volts = 0.0;
+                (x.volts, x.amps) = (0.0, 0.0);
             }
         }
         for w in cuts.windows(2) {
@@ -618,9 +873,13 @@ impl Board {
             }
             self.circuit.solve(STEP * share);
             for p in &mut self.parts {
-                let gnd = p.nodes["GND"];
+                for (g, &e) in p.glow.iter_mut().zip(&p.elems) {
+                    *g += share * self.circuit.current(e).max(0.0);
+                }
+                let gnd = p.nodes.get("GND").map_or(0.0, |&n| self.circuit.v(n));
                 for x in &mut p.pins {
-                    x.volts += share * (self.circuit.v(x.node) - self.circuit.v(gnd));
+                    x.volts += share * (self.circuit.v(x.node) - gnd);
+                    x.amps += share * self.circuit.current(x.src).abs();
                 }
                 let main = if p.pins.is_empty() { p.elems.first() } else { None };
                 if let Some(&e) = main {
@@ -645,6 +904,15 @@ impl Board {
         for p in &mut self.parts {
             p.amps = 0.0;
             p.led_amps = 0.0;
+            p.glow.fill(0.0);
+            if p.def.kind == "motor" {
+                p.mem.angle *= 0.995;
+            }
+            if let Some(s) = &p.mem.pulse {
+                let mut s = s.lock().unwrap();
+                s.alive = false;
+                s.dev.step(env, STEP);
+            }
             if p.mem.alive {
                 p.mem.alive = false;
                 if let Some(chip) = &mut p.mem.chip {
@@ -661,6 +929,7 @@ impl Board {
     }
 
     fn set_sources(&mut self) {
+        let env = self.env;
         for i in 0..self.parts.len() {
             let c = &mut self.circuit;
             let p = &mut self.parts[i];
@@ -691,7 +960,7 @@ impl Board {
                     c.set_amps(p.elems[2], 0.0);
                 }
                 c.set_ohms(p.elems[3], if p.mem.alive { cb.load_ohms } else { 1e4 });
-                if p.def.kind == "nano" {
+                if is_avr(&p.def.kind) {
                     if vcc > 3.6 && grounded {
                         c.set_source(p.elems[4], 3.3, 2.0);
                     } else {
@@ -717,15 +986,96 @@ impl Board {
                 }
                 continue;
             }
+            let closed = |on: bool| if on { 0.05 } else { OFF };
+            let vcc = match (p.nodes.get("VCC"), p.nodes.get("GND")) {
+                (Some(&a), Some(&b)) => (c.v(a) - c.v(b)).max(0.0),
+                _ => 0.0,
+            };
             match p.def.kind.as_str() {
-                "button" => c.set_ohms(p.elems[0], if p.mem.input > 0.5 { 0.05 } else { OFF }),
+                "button" => c.set_ohms(p.elems[0], closed(p.mem.input[0] > 0.5)),
+                "switch" => {
+                    c.set_ohms(p.elems[0], closed(p.mem.input[0] < 0.5));
+                    c.set_ohms(p.elems[1], closed(p.mem.input[0] > 0.5));
+                }
+                "ldr" => c.set_ohms(p.elems[0], ldr_ohms(env.light)),
+                "thermistor" => c.set_ohms(p.elems[0], thermistor_ohms(env.temperature)),
+                "keypad" => {
+                    for k in 0..16 {
+                        c.set_ohms(p.elems[k], closed(p.mem.input[0] as usize == k + 1));
+                    }
+                }
+                "joystick" => {
+                    for axis in 0..2 {
+                        let at = (0.5 + p.mem.input[axis].clamp(-1.0, 1.0) * 0.5) * 10_000.0;
+                        c.set_ohms(p.elems[axis * 2], (10_000.0 - at).max(20.0));
+                        c.set_ohms(p.elems[axis * 2 + 1], at.max(20.0));
+                    }
+                    c.set_ohms(p.elems[4], closed(p.mem.input[2] > 0.5));
+                }
+                "encoder" => {
+                    // Four steps a click, 3 ms each, as quick fingers turn it.
+                    let want = p.mem.input[0].round() * 4.0;
+                    p.mem.heat += STEP;
+                    if p.mem.heat >= 0.003 && p.mem.angle != want {
+                        p.mem.heat = 0.0;
+                        p.mem.angle += (want - p.mem.angle).signum();
+                    }
+                    let at = (p.mem.angle as i64).rem_euclid(4);
+                    c.set_ohms(p.elems[0], closed(matches!(at, 1 | 2)));
+                    c.set_ohms(p.elems[1], closed(matches!(at, 2 | 3)));
+                    c.set_ohms(p.elems[2], closed(p.mem.input[1] > 0.5));
+                }
+                "motor" => {
+                    // Spinning, it makes a voltage of its own: 25 mV for each turn a second.
+                    let rps = p.mem.angle;
+                    p.mem.angle += (-p.amps * 1000.0 - 0.0214 * rps * rps.abs() - rps * 0.2) * STEP;
+                    c.set_source(p.elems[0], p.mem.angle * 0.025, 4.0);
+                }
+                _ if p.mem.broken => {}
+                "tmp36" => {
+                    c.set_source(p.elems[1], if p.mem.alive { 0.5 + env.temperature * 0.01 } else { 0.0 }, 200.0)
+                }
+                "pir" => {
+                    p.mem.heat = if env.motion && p.mem.alive { 2.5 } else { (p.mem.heat - STEP).max(0.0) };
+                    c.set_source(p.elems[1], if p.mem.heat > 0.0 && p.mem.alive { 3.0 } else { 0.0 }, 1000.0)
+                }
+                "touch" => {
+                    let on = p.mem.input[0] > 0.5 && p.mem.alive;
+                    c.set_source(p.elems[1], if on { vcc } else { 0.0 }, 1000.0)
+                }
+                "mq2" => {
+                    // The hot pellet follows the air with a delay of a second or two.
+                    let want = if p.mem.alive {
+                        0.12 + 0.75 * (1.0 - (-(env.smoke.max(0.0) / 900.0).powf(0.6)).exp())
+                    } else {
+                        0.0
+                    };
+                    p.mem.angle += (want - p.mem.angle) * STEP / 1.5;
+                    c.set_source(p.elems[1], vcc * p.mem.angle, 1000.0);
+                    c.set_source(p.elems[2], if p.mem.angle < 0.3 { vcc } else { 0.0 }, 1000.0);
+                }
+                "ws2812" => {
+                    let s = p.mem.pulse.as_ref().unwrap().lock().unwrap();
+                    let sum: f64 = if s.alive {
+                        s.dev.pixels().unwrap_or_default().iter().map(|&v| v as f64).sum()
+                    } else {
+                        0.0
+                    };
+                    c.set_amps(p.elems[1], sum / 255.0 * 0.012);
+                }
+                "relay" => {
+                    let on = p.mem.angle > 0.5;
+                    c.set_ohms(p.elems[1], if on { 70.0 } else { OFF });
+                    c.set_ohms(p.elems[2], closed(!on));
+                    c.set_ohms(p.elems[3], closed(on));
+                }
                 "pot" => {
-                    let at = p.mem.input.clamp(0.0, 1.0);
+                    let at = p.mem.input[0].clamp(0.0, 1.0);
                     c.set_ohms(p.elems[0], (p.def.value * at).max(20.0));
                     c.set_ohms(p.elems[1], (p.def.value * (1.0 - at)).max(20.0));
                 }
                 "lipo" | "batt9v" => {
-                    let on = p.mem.input > 0.5 && p.mem.charge > 0.0;
+                    let on = p.mem.input[0] > 0.5 && p.mem.charge > 0.0;
                     let (v, r) = if p.def.kind == "lipo" {
                         (lipo_volts(p.mem.charge), 0.08)
                     } else {
@@ -783,6 +1133,13 @@ impl Board {
                         events.push(Event { part: id, what: if grounded { "weak_battery" } else { "no_ground" } });
                     }
                 }
+                if let Some(s) = &p.mem.pulse {
+                    let mut s = s.lock().unwrap();
+                    if on && !s.alive {
+                        s.dev.power_on();
+                    }
+                    s.alive = on;
+                }
                 if let Some(chip) = &mut p.mem.chip {
                     if on != p.mem.alive {
                         chip.set_power(on);
@@ -790,6 +1147,20 @@ impl Board {
                     }
                     if on {
                         chip.set_supply(vcc);
+                        // Pins are good for 40 mA. A motor asks for more.
+                        let most = p.pins.iter().map(|x| x.amps).fold(0.0, f64::max);
+                        p.mem.strained = if most > 0.045 { p.mem.strained + STEP } else { 0.0 };
+                        if p.mem.strained > 0.4 && !p.mem.strain_told {
+                            p.mem.strain_told = true;
+                            events.push(Event { part: id, what: "pin_overload" });
+                        }
+                        // A colour LED on the board has power when the chip has; a plain one that
+                        // isn't on a header pin shows what the chip does with it.
+                        if p.elems.len() < 6 && cb.led_gpio != NO_LED {
+                            let pin = chip.pin(cb.led_gpio);
+                            let lit = if cb.led_active_low { 1.0 - pin.duty } else { pin.duty };
+                            p.led_amps = if pin.mode == PinMode::Output { lit * 0.002 } else { 0.0 };
+                        }
                         for x in &mut p.pins {
                             let mode = chip.pin(x.gpio).mode;
                             if x.alone {
@@ -825,6 +1196,24 @@ impl Board {
                         events.push(Event { part: id, what: "led_burnt" });
                     }
                 }
+                "rgbled" | "seg7" if !p.mem.broken => {
+                    let most = p.glow.iter().copied().fold(0.0, f64::max);
+                    p.mem.heat = (p.mem.heat + ((most / 0.03).powi(2) - 1.0) * STEP).clamp(0.0, 10.0);
+                    if p.mem.heat > 3.0 {
+                        p.mem.broken = true;
+                        rewire = true;
+                        events.push(Event { part: id, what: "led_burnt" });
+                    }
+                }
+                "npn" if !p.mem.broken => {
+                    let base = c.current(p.elems[1]);
+                    p.mem.heat = (p.mem.heat + (base / 0.06 - 1.0) * STEP).clamp(0.0, 1.0);
+                    if p.mem.heat > 0.3 {
+                        p.mem.broken = true;
+                        rewire = true;
+                        events.push(Event { part: id, what: "transistor_burnt" });
+                    }
+                }
                 "resistor" => {
                     // Quarter-watt parts.
                     let watts = p.amps * p.amps * p.def.value;
@@ -841,7 +1230,7 @@ impl Board {
                     if p.mem.heat > 0.05 {
                         // The pack's protection board cuts a short circuit off.
                         p.mem.heat = 0.0;
-                        p.mem.input = 0.0;
+                        p.mem.input[0] = 0.0;
                         events.push(Event { part: id, what: "battery_short" });
                     }
                 }
@@ -875,30 +1264,55 @@ impl Board {
                         }
                     }
                 }
-                "bmp280" | "mpu6050" | "oled" => {
+                kind if module(kind).is_some() => {
+                    let need = module(kind).unwrap();
                     let v = across("VCC", "GND");
-                    // The bare barometer module has no regulator: 5 V kills it.
-                    let max = if p.def.kind == "bmp280" { 4.3 } else { 6.0 };
-                    if !p.mem.broken && (v > max || v < -0.8) {
+                    if !p.mem.broken && (v > need.max || v < -0.8) {
                         p.mem.broken = true;
                         rewire = true;
                         events.push(Event { part: id, what: "module_burnt" });
                     }
-                    let on = !p.mem.broken && v > 2.4;
-                    let mut s = p.mem.slot.as_ref().unwrap().lock().unwrap();
-                    if on && !s.alive {
-                        s.dev.power_on();
+                    let on = !p.mem.broken && v > need.min;
+                    if kind == "relay" {
+                        // Pulls in at 2 V on its input, and lets go below 1.
+                        let input = across("IN", "GND");
+                        let holds = on && input > if p.mem.angle > 0.5 { 1.0 } else { 2.0 };
+                        p.mem.angle = holds as u8 as f64;
                     }
-                    s.alive = on;
+                    if let Some(s) = &p.mem.slot {
+                        let mut s = s.lock().unwrap();
+                        if on && !s.alive {
+                            s.dev.power_on();
+                        }
+                        s.alive = on;
+                        s.dev.step(env, STEP);
+                        match kind {
+                            "ads1115" => {
+                                let at = |n: &str| across(n, "GND");
+                                s.dev.analog(&[at("A0"), at("A1"), at("A2"), at("A3"), v]);
+                            }
+                            "ina219" if !p.mem.broken => {
+                                s.dev.analog(&[across("VIN+", "VIN-") / 0.1, across("VIN-", "GND")]);
+                            }
+                            _ => {}
+                        }
+                    }
+                    if let Some(s) = &p.mem.pulse {
+                        let mut s = s.lock().unwrap();
+                        if on && !s.alive {
+                            s.dev.power_on();
+                        }
+                        s.alive = on;
+                        s.dev.step(env, STEP);
+                    }
                     p.mem.alive = on;
-                    s.dev.step(env, STEP);
                 }
                 _ => {}
             }
         }
         for (node, bytes) in uart_bytes {
             for p in &mut self.parts {
-                let hit = p.pins.iter().any(|x| x.node == node && (p.def.kind != "nano" || x.gpio == 0));
+                let hit = p.pins.iter().any(|x| x.node == node && (!is_avr(&p.def.kind) || x.gpio == 0));
                 if let (true, true, Some(chip)) = (hit, p.mem.alive, &mut p.mem.chip) {
                     chip.uart_feed(&bytes);
                 }
@@ -939,8 +1353,15 @@ impl Board {
     }
 
     pub fn set_input(&mut self, id: u32, value: f64) {
-        if let Some(p) = self.part(id) {
-            p.mem.input = value;
+        self.set_axis(id, 0, value);
+    }
+
+    /// One of the inputs of a part that has several: a joystick's x, y and press.
+    pub fn set_axis(&mut self, id: u32, axis: usize, value: f64) {
+        if let Some(p) = self.part(id)
+            && let Some(v) = p.mem.input.get_mut(axis)
+        {
+            *v = value;
         }
     }
 
@@ -968,13 +1389,12 @@ impl Board {
         if !p.mem.alive {
             return Err("the board has no power".into());
         }
-        let parts = match p.def.kind.as_str() {
-            "nano" => {
+        let parts = match esp_model(&p.def.kind) {
+            Some((model, ..)) => upload_parts(model, dir, sketch, boot_app0)?,
+            None => {
                 let f = dir.join(format!("{sketch}.ino.hex"));
                 parse_hex(&std::fs::read_to_string(&f).map_err(|e| format!("{}: {e}", f.display()))?)?
             }
-            "esp32" => upload_parts(Model::Esp32, dir, sketch, boot_app0)?,
-            _ => upload_parts(Model::Esp32C3, dir, sketch, boot_app0)?,
         };
         p.mem.chip.as_mut().unwrap().flash(&parts)
     }
@@ -1020,7 +1440,8 @@ impl Board {
                 let mut l = Look {
                     powered: p.mem.alive,
                     broken: p.mem.broken,
-                    amps: p.amps,
+                    // A motor counts as a source, which delivers less than nothing.
+                    amps: if p.def.kind == "motor" { -p.amps } else { p.amps },
                     ..Default::default()
                 };
                 // Eyes see light roughly by the square root of the current.
@@ -1030,18 +1451,28 @@ impl Board {
                 };
                 match p.def.kind.as_str() {
                     "led" if !p.mem.broken => l.level = glow(p.amps, 0.02),
-                    "servo" | "buzzer" => l.level = p.mem.angle,
+                    "servo" | "buzzer" | "motor" | "relay" => l.level = p.mem.angle,
+                    "encoder" => l.level = p.mem.angle / 4.0,
+                    "rgbled" | "seg7" => {
+                        l.frame = Some(p.glow.iter().map(|&a| (glow(a, 0.02) * 255.0).min(255.0) as u8).collect());
+                    }
+                    "pir" => l.level = (p.mem.heat > 0.0) as u8 as f64,
+                    "mq2" => l.level = p.mem.angle,
                     "lipo" | "batt9v" => {
                         l.level = p.mem.charge;
-                        l.powered = p.mem.input > 0.5;
+                        l.powered = p.mem.input[0] > 0.5;
                         l.volts = across("+", "-");
                     }
-                    "button" | "pot" => l.level = p.mem.input,
+                    "button" | "pot" | "switch" | "touch" | "keypad" => l.level = p.mem.input[0],
                     "gps" => l.level = p.mem.gps.as_ref().is_some_and(|g| g.has_fix()) as u8 as f64,
                     kind => {
                         if let Some(s) = &p.mem.slot {
                             let s = s.lock().unwrap();
                             l.frame = if s.alive { s.dev.frame() } else { None };
+                        }
+                        if let Some(s) = &p.mem.pulse {
+                            let s = s.lock().unwrap();
+                            l.frame = if s.alive { s.dev.pixels() } else { None };
                         }
                         if let Some(cb) = chip_board(kind) {
                             l.level = glow(p.led_amps, 0.002);

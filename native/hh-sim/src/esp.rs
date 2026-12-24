@@ -15,6 +15,8 @@ use std::time::{Duration, Instant};
 pub enum Model {
     Esp32,
     Esp32C3,
+    Esp32C6,
+    Esp32S3,
 }
 
 /// The game's Wi-Fi network and where the emulator and its files live.
@@ -25,11 +27,21 @@ pub struct EspConfig {
     pub flash: PathBuf,
     pub ssid: String,
     pub password: String,
+    /// The board's USB socket is the chip's own USB port, not a converter on serial port 0.
+    pub own_usb: bool,
+    /// Megabytes of flash on the board.
+    pub flash_mb: usize,
 }
 
-const FLASH_SIZE: usize = 4 << 20;
 /// How often to look at the pin setup registers, in emulated time.
 const REG_PERIOD_NS: u64 = 400_000_000;
+/// While a pulse device waits for the chip to let go of the line, the chip runs in steps this
+/// short, so that the answer can still be planned ahead.
+const SLICE_NS: u64 = 15_000;
+/// How long that may go on.
+const WAIT_NS: u64 = 25_000_000;
+/// Most pins any of these chips has.
+const PINS: usize = 49;
 static NEXT_NET: AtomicU32 = AtomicU32::new(10);
 
 #[derive(Clone, Copy, Default)]
@@ -68,9 +80,13 @@ pub struct EspChip {
     told_port_2: bool,
     powered: bool,
     dead: bool,
-    pins: [PinState; 40],
+    pins: [PinState; PINS],
     wired: Vec<u8>,
     i2c: Vec<I2cLink>,
+    pulses: Vec<PulseLink>,
+    pulses_new: bool,
+    /// When a device's line went low, until its answer or WAIT_NS later.
+    waiting: Option<u64>,
     /// A serial device's pads: the one it talks on, and the one it listens on.
     uart: Option<(u8, u8)>,
     uart_link: Option<UartLink>,
@@ -106,6 +122,8 @@ impl Model {
         match self {
             Model::Esp32 => "esp32",
             Model::Esp32C3 => "esp32c3",
+            Model::Esp32C6 => "esp32c6",
+            Model::Esp32S3 => "esp32s3",
         }
     }
 
@@ -113,6 +131,8 @@ impl Model {
         match self {
             Model::Esp32 => matches!(gpio, 0 | 2 | 4 | 12..=15 | 25..=27 | 32..=39),
             Model::Esp32C3 => gpio <= 5,
+            Model::Esp32C6 => gpio <= 6,
+            Model::Esp32S3 => (1..=20).contains(&gpio),
         }
     }
 
@@ -121,6 +141,35 @@ impl Model {
         match self {
             Model::Esp32 => matches!(gpio, 6..=11 | 20 | 24 | 28..=31 | 37 | 38),
             Model::Esp32C3 => matches!(gpio, 11..=17),
+            Model::Esp32C6 => matches!(gpio, 24..=30),
+            Model::Esp32S3 => matches!(gpio, 22..=32),
+        }
+    }
+
+    /// Pads of the serial port that carries the console, when the USB socket leads there.
+    fn console_pads(self) -> (u8, u8) {
+        match self {
+            Model::Esp32 => (1, 3),
+            Model::Esp32C3 => (21, 20),
+            Model::Esp32C6 => (16, 17),
+            Model::Esp32S3 => (43, 44),
+        }
+    }
+
+    fn pads(self) -> usize {
+        match self {
+            Model::Esp32 => 40,
+            Model::Esp32C3 => 22,
+            Model::Esp32C6 => 31,
+            Model::Esp32S3 => 49,
+        }
+    }
+
+    /// Base addresses of the GPIO block and the IO_MUX of the chips newer than the ESP32.
+    fn blocks(self) -> (u32, u32) {
+        match self {
+            Model::Esp32C6 => (0x6009_1000, 0x6009_0004),
+            _ => (0x6000_4000, 0x6000_9004),
         }
     }
 }
@@ -153,7 +202,7 @@ impl EspChip {
             if let Some(dir) = cfg.flash.parent() {
                 std::fs::create_dir_all(dir)?;
             }
-            std::fs::write(&cfg.flash, vec![0xffu8; FLASH_SIZE])?;
+            std::fs::write(&cfg.flash, vec![0xffu8; cfg.flash_mb << 20])?;
         }
         let (bus_port, ctl_port, gdb_port, web_port) =
             (free_port()?, free_port()?, free_port()?, free_port()?);
@@ -162,8 +211,7 @@ impl EspChip {
         cmd.args(["--chip", model.name(), "--firmware"])
             .arg(&cfg.flash)
             .args(["--wifi-ssid", &cfg.ssid, "--wifi-password", &cfg.password])
-            // The C3 board's USB socket is the chip's own USB port; the DevKit's goes to UART0.
-            .args(["--console", if model == Model::Esp32C3 { "usb-jtag" } else { "uart0" }])
+            .args(["--console", if cfg.own_usb { "usb-jtag" } else { "uart0" }])
             // `restrict` keeps sketches off the player's real network and the internet.
             .arg("--net")
             .arg(format!(
@@ -218,9 +266,12 @@ impl EspChip {
             told_port_2: false,
             powered: false,
             dead: false,
-            pins: [PinState::default(); 40],
+            pins: [PinState::default(); PINS],
             wired: Vec::new(),
             i2c: Vec::new(),
+            pulses: Vec::new(),
+            pulses_new: false,
+            waiting: None,
             uart: None,
             uart_link: None,
             uart_busy: 0,
@@ -279,11 +330,15 @@ impl EspChip {
     /// Announces the game as the holder of the clock and as every device wired to the chip.
     fn register(&mut self) -> std::io::Result<()> {
         let mask = self.wired.iter().fold(0u64, |m, &p| m | 1 << p);
+        let (mut watch, mut edges) = (0u64, 0u64);
+        for l in &self.pulses {
+            *if l.answer.is_some() { &mut watch } else { &mut edges } |= 1 << l.listen;
+        }
         let mut reg = Out::new()
             .int(1, 1)
             .bytes(2, b"homehacker")
             .msg(3, Out::new().msg(23, Out::new()))
-            .msg(3, Out::new().msg(1, Out::new().int(3, mask)));
+            .msg(3, Out::new().msg(1, Out::new().int(2, watch).int(3, mask).int(4, edges)));
         for l in &self.i2c {
             let c = Out::new().int(1, l.addr as u64).int(2, l.scl as u64).int(3, l.sda as u64);
             reg = reg.msg(3, Out::new().msg(2, c));
@@ -329,6 +384,7 @@ impl EspChip {
                     let (pin, level) = (pb::int(v.bytes(), 1) as usize, pb::int(v.bytes(), 2) != 0);
                     self.on_level(pin, level, t);
                 }
+                15 => self.on_edges(v.bytes(), t),
                 7 => self.on_bus(v.bytes(), t),
                 8 => self.on_reset(),
                 12 => {
@@ -362,6 +418,8 @@ impl EspChip {
         }
         p.level = level;
         p.since = t;
+        self.show_edge(pin as u8, level, t);
+        let p = &mut self.pins[pin];
         let known = p.mode == PinMode::Output;
         // A chip reading back its own output sees the pad, so the game's drive has to follow it.
         if known && p.driven.is_some_and(|d| d != level) {
@@ -370,6 +428,44 @@ impl EspChip {
         }
         if !known && self.wired.contains(&(pin as u8)) {
             self.next_regs = self.next_regs.min(self.now + 2_000_000);
+        }
+    }
+
+    /// Lets the devices on a pin know that it changed, and plays what they answer.
+    fn show_edge(&mut self, pin: u8, level: bool, t: u64) {
+        for i in 0..self.pulses.len() {
+            let l = &self.pulses[i];
+            let (true, Some(answer)) = (l.listen == pin, l.answer) else { continue };
+            if answer == pin {
+                self.waiting = (!level).then_some(t);
+            }
+            let reply = l.slot.lock().unwrap().edge(t, level);
+            if let Some(r) = reply {
+                let widths = r.widths.iter().fold(Out::new(), |o, &w| o.raw(w as u64));
+                let end = r.first ^ (r.widths.len() % 2 == 1);
+                let m = Out::new().int(1, answer as u64).int(2, r.first as u64).bytes(3, &widths.0);
+                self.send(Out::new().int(1, t + r.after as u64).msg(14, m));
+                self.pins[answer as usize].driven = Some(end);
+            }
+        }
+    }
+
+    /// A run of edges of a pin with an LED strip on it.
+    fn on_edges(&mut self, m: &[u8], mut t: u64) {
+        let pin = pb::int(m, 1) as u8;
+        let mut level = pb::int(m, 2) != 0;
+        let Some(l) = self.pulses.iter().find(|l| l.listen == pin && l.answer.is_none()) else { return };
+        let mut s = l.slot.lock().unwrap();
+        s.edge(t, level);
+        for w in pb::packed(pb::bytes(m, 3)) {
+            t += w;
+            level = !level;
+            s.edge(t, level);
+        }
+        drop(s);
+        if let Some(p) = self.pins.get_mut(pin as usize) {
+            p.level = level;
+            p.since = t;
         }
     }
 
@@ -384,6 +480,7 @@ impl EspChip {
         self.next_regs = 30_000_000;
         self.told_port_2 = false;
         self.uart_busy = 0;
+        self.waiting = None;
         for p in &mut self.pins {
             let kept = (p.driven, p.millivolts);
             *p = PinState { level: true, driven: kept.0, millivolts: kept.1, ..Default::default() };
@@ -468,8 +565,8 @@ impl EspChip {
             return;
         }
         let modes = match self.model {
-            Model::Esp32C3 => self.c3_modes(),
             Model::Esp32 => self.esp32_modes(),
+            _ => self.newer_modes(),
         };
         self.route_uart();
         self.gdb_send(b"c");
@@ -509,11 +606,16 @@ impl EspChip {
     /// only talks is given a pad nothing is attached to.
     fn uart_pads(&self, u: UartLink) -> Option<(u8, u8)> {
         let ok = |p: u8| {
-            let console = self.model == Model::Esp32 && matches!(p, 1 | 3);
+            let (tx, rx) = self.model.console_pads();
+            let console = !self.cfg.own_usb && (p == tx || p == rx);
             p != u.to_chip && (u.free & !self.uart_busy) >> p & 1 == 1 && !console && !self.model.reserved(p)
         };
         let kept = self.uart.map(|(_, tx)| tx).filter(|&p| ok(p)); // no new connection without need
-        let top = if self.model == Model::Esp32 { 24 } else { 11 };
+        let top = match self.model {
+            Model::Esp32 | Model::Esp32C6 => 24,
+            Model::Esp32C3 => 11,
+            Model::Esp32S3 => 22,
+        };
         let tx = u.from_chip.or(kept).or_else(|| (0..top).rev().find(|&p| ok(p)))?;
         Some((u.to_chip, tx))
     }
@@ -525,8 +627,13 @@ impl EspChip {
         let Some((to_chip, spare)) = self.uart else { return };
         // Input selectors, the bit that says "through the matrix", output selectors, IO_MUX, and
         // for each port its signal number and the pad it has without the matrix.
+        let (base, io_mux) = self.model.blocks();
+        let own_mux = io_mux + 4 * spare as u32;
+        let (ins, outs) = (base + 0x154, base + 0x554);
         let (ins, via, outs, mux, gpio, ports): (u32, u32, u32, u32, u32, &[(u32, u8)]) = match self.model {
-            Model::Esp32C3 => (0x6000_4154, 6, 0x6000_4554, 0x6000_9004 + 4 * spare as u32, 1, &[(6, 20), (9, 255)]),
+            Model::Esp32C3 => (ins, 6, outs, own_mux, 1, &[(6, 20), (9, 255)]),
+            Model::Esp32C6 => (ins, 7, outs, own_mux, 1, &[(6, 17), (9, 255)]),
+            Model::Esp32S3 => (ins, 7, outs, own_mux, 1, &[(12, 44), (15, 18), (18, 255)]),
             Model::Esp32 => {
                 let mux = 0x3FF4_9000 + ESP32_MUX[spare as usize] as u32;
                 (0x3FF4_4130, 7, 0x3FF4_4530, mux, 2, &[(17, 255), (ESP32_PORT_2, 16)])
@@ -551,7 +658,7 @@ impl EspChip {
             }
             let at = outs + 4 * spare as u32;
             let Some(now) = self.read_words(at, 1).map(|v| v[0] & 0x1FF) else { return };
-            let plain = if self.model == Model::Esp32 { 0x100 } else { 0x80 };
+            let plain = if matches!(self.model, Model::Esp32 | Model::Esp32S3) { 0x100 } else { 0x80 };
             if now == signal {
                 return;
             }
@@ -567,14 +674,17 @@ impl EspChip {
         }
     }
 
-    fn c3_modes(&mut self) -> Option<Vec<PinMode>> {
-        // GPIO_ENABLE (0x20) and GPIO_PINn (0x74 + 4n), then IO_MUX.
-        let gpio = self.read_words(0x6000_4020, 43)?;
-        let mux = self.read_words(0x6000_9004, 22)?;
+    fn newer_modes(&mut self) -> Option<Vec<PinMode>> {
+        // GPIO_ENABLE (0x20), GPIO_ENABLE1 (0x2C) and GPIO_PINn (0x74 + 4n), then IO_MUX.
+        let (base, io_mux) = self.model.blocks();
+        let n = self.model.pads();
+        let gpio = self.read_words(base + 0x20, 21 + n)?;
+        let mux = self.read_words(io_mux, n)?;
+        let enable = gpio[0] as u64 | if n > 32 { (gpio[3] as u64) << 32 } else { 0 };
         Some(
-            (0..22)
+            (0..n)
                 .map(|n| {
-                    let out = gpio[0] >> n & 1 == 1;
+                    let out = enable >> n & 1 == 1;
                     mode(out, gpio[21 + n] >> 2 & 1 == 1, mux[n] >> 8 & 1 == 1, mux[n] >> 7 & 1 == 1)
                 })
                 .collect(),
@@ -661,10 +771,16 @@ impl Mcu for EspChip {
         for p in &mut self.pins {
             p.high = 0;
         }
-        self.send(Out::new().msg(40, Out::new().int(1, ns)));
-        while let Some(m) = self.recv() {
-            if self.on_message(&m) {
-                break;
+        let mut left = ns;
+        while left > 0 && !self.dead {
+            let waits = self.waiting.is_some_and(|t| self.now < t + WAIT_NS);
+            let part = if waits { SLICE_NS.min(left) } else { left };
+            left -= part;
+            self.send(Out::new().msg(40, Out::new().int(1, part)));
+            while let Some(m) = self.recv() {
+                if self.on_message(&m) {
+                    break;
+                }
             }
         }
         let (now, start) = (self.now, self.step_start);
@@ -726,7 +842,7 @@ impl Mcu for EspChip {
         self.dead |= self.command(if on { "en high" } else { "en low" }).is_err();
         self.on_reset();
         if !on {
-            self.pins = [PinState::default(); 40];
+            self.pins = [PinState::default(); PINS];
             self.save();
         }
     }
@@ -749,7 +865,7 @@ impl Mcu for EspChip {
         };
         self.uart_link = uart;
         let uart = uart.and_then(|u| self.uart_pads(u));
-        let same = pins == self.wired && key(&i2c) == key(&self.i2c) && uart == self.uart;
+        let same = !std::mem::take(&mut self.pulses_new) && pins == self.wired && key(&i2c) == key(&self.i2c) && uart == self.uart;
         // Two devices at one address can't both be claimed; the first one answers.
         let mut seen = BTreeMap::new();
         for l in i2c {
@@ -764,11 +880,21 @@ impl Mcu for EspChip {
         self.reconnect();
     }
 
+    fn wire_pulses(&mut self, links: Vec<PulseLink>) {
+        let max = self.model.pads() as u8;
+        let ok = |p: u8| p < max && !self.model.reserved(p);
+        let links: Vec<PulseLink> =
+            links.into_iter().filter(|l| ok(l.listen) && l.answer.is_none_or(ok)).collect();
+        let key = |v: &[PulseLink]| -> Vec<(u8, Option<u8>)> { v.iter().map(|l| (l.listen, l.answer)).collect() };
+        self.pulses_new |= key(&links) != key(&self.pulses);
+        self.pulses = links;
+    }
+
     fn flash(&mut self, parts: &[FlashPart]) -> Result<(), String> {
         let tmp = self.cfg.flash.with_extension("part");
         for (at, data) in parts {
-            if *at as usize + data.len() > FLASH_SIZE {
-                return Err("the image does not fit in 4 MB of flash".into());
+            if *at as usize + data.len() > self.cfg.flash_mb << 20 {
+                return Err("the image does not fit in the flash".into());
             }
             std::fs::write(&tmp, data).map_err(|e| e.to_string())?;
             self.command(&format!("write-region {at:#x} {}", tmp.display()))
@@ -805,7 +931,7 @@ impl Mcu for EspChip {
             return;
         }
         let tmp = self.cfg.flash.with_extension("new");
-        if self.command(&format!("read-region 0 {FLASH_SIZE:#x} {}", tmp.display())).is_ok() {
+        if self.command(&format!("read-region 0 {:#x} {}", self.cfg.flash_mb << 20, tmp.display())).is_ok() {
             let _ = std::fs::rename(&tmp, &self.cfg.flash);
         }
     }

@@ -17,7 +17,12 @@ struct Extension;
 unsafe impl ExtensionLibrary for Extension {}
 
 /// Numbers per millisecond of surroundings, in the order `env_from` reads them.
-const ENV: usize = 14;
+const ENV: usize = 23;
+
+/// Microtesla in the game's axes: x east, y up, z south.
+const EARTH_FIELD: [f64; 3] = [0.0, -43.0, -20.0];
+/// Lux outside.
+const DAYLIGHT: f64 = 30_000.0;
 
 fn env_from(v: &[f64]) -> Env {
     Env {
@@ -31,6 +36,13 @@ fn env_from(v: &[f64]) -> Env {
         heading: v[11],
         clock: v[12],
         sky: v[13] > 0.5,
+        light: v[14],
+        humidity: v[15],
+        motion: v[16] > 0.5,
+        smoke: v[17],
+        distance: v[18],
+        target: v[19],
+        mag: [v[20], v[21], v[22]],
     }
 }
 
@@ -39,7 +51,7 @@ enum Cmd {
     /// Steps with the same surroundings, or one set for each step.
     Advance(usize, Vec<f64>),
     Usb(u32, bool),
-    Input(u32, f64),
+    Input(u32, usize, f64),
     Charge(u32, f64),
     Reset(u32),
     Send(u32, Vec<u8>),
@@ -79,7 +91,7 @@ fn work(cfg: Config, rx: Receiver<Cmd>, shared: Arc<Mutex<Shared>>, backlog: Arc
                 backlog.fetch_sub(n as i64, Ordering::Relaxed);
             }
             Cmd::Usb(id, on) => board.set_usb(id, on),
-            Cmd::Input(id, v) => board.set_input(id, v),
+            Cmd::Input(id, axis, v) => board.set_axis(id, axis, v),
             Cmd::Charge(id, v) => board.set_charge(id, v),
             Cmd::Reset(id) => board.reset_chip(id),
             Cmd::Send(id, data) => board.serial_send(id, &data),
@@ -169,7 +181,7 @@ impl BoardSim {
         }
     }
 
-    /// Runs `ms` milliseconds. `env` holds 14 numbers, or 14 for each millisecond. When the
+    /// Runs `ms` milliseconds. `env` holds `ENV` numbers, or `ENV` for each millisecond. When the
     /// computer can't keep up, time with constant surroundings is skipped rather than queued.
     #[func]
     fn advance(&mut self, ms: i64, env: PackedFloat64Array) -> bool {
@@ -197,8 +209,18 @@ impl BoardSim {
 
     #[func]
     fn set_input(&self, id: i64, value: f64) {
-        self.cmd(Cmd::Input(id as u32, value));
+        self.cmd(Cmd::Input(id as u32, 0, value));
     }
+
+    /// One input of a part that has several, such as a joystick's x, y and press.
+    #[func]
+    fn set_axis(&self, id: i64, axis: i64, value: f64) {
+        self.cmd(Cmd::Input(id as u32, axis as usize, value));
+    }
+
+    /// How many numbers `advance` wants for each set of surroundings.
+    #[constant]
+    const ENV: i32 = ENV as i32;
 
     #[func]
     fn set_charge(&self, id: i64, value: f64) {
@@ -367,6 +389,7 @@ impl RocketSim {
             let (f, w, v) = (r.felt, r.spin, r.vel);
             let deg = w.map(f64::to_degrees);
             let g = 9.81;
+            let mag = r.rot.unrotate(EARTH_FIELD);
             out.extend([
                 r.pos[1] - ground,
                 temperature,
@@ -382,6 +405,15 @@ impl RocketSim {
                 v[0].atan2(-v[2]).to_degrees().rem_euclid(360.0),
                 clock + i as f64 * 1e-3,
                 1.0,
+                DAYLIGHT,
+                50.0,
+                0.0,
+                0.0,
+                10.0,
+                temperature,
+                mag[1],
+                -mag[0],
+                mag[2],
             ]);
         }
         PackedFloat64Array::from(out)

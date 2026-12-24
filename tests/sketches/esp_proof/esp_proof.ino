@@ -7,6 +7,9 @@
 #if CONFIG_IDF_TARGET_ESP32C3
 const int LED = 2, POT = 0, BTN = 3, PWM = 4, SDA_PIN = 8, SCL_PIN = 9, GPS = 10;
 #define GpsSerial Serial1
+#elif CONFIG_IDF_TARGET_ESP32C6 || CONFIG_IDF_TARGET_ESP32S3
+const int LED = 2, POT = 1, BTN = 3, PWM = 4, SDA_PIN = 6, SCL_PIN = 7, GPS = 10;
+#define GpsSerial Serial1
 #else
 const int LED = 2, POT = 34, BTN = 4, PWM = 18, SDA_PIN = 21, SCL_PIN = 22, GPS = 16;
 #define GpsSerial Serial1

@@ -11,6 +11,7 @@
 #include "avr_eeprom.h"
 
 #define PINS 24 // B0-7, C0-7, D0-7
+#define LOG 8192
 
 typedef struct pin_t {
 	uint8_t level;
@@ -35,6 +36,9 @@ typedef struct shim_t {
 	uint64_t quantum_start;
 	avr_irq_t *twi_in, *uart_in;
 	int xon;
+	uint32_t log_pins;    // pins whose every edge is kept, for LED strips
+	uint32_t logged;
+	uint64_t log[LOG];    // cycle << 1 | level
 	void *user;
 	i2c_cb i2c;
 	uart_cb uart;
@@ -52,6 +56,7 @@ static void on_pin(struct avr_irq_t *irq, uint32_t value, void *param) {
 	uint64_t now = r->s->avr->cycle;
 	uint8_t v = value & 1;
 	if (v == p->level) return;
+	if ((r->s->log_pins >> r->i & 1) && r->s->logged < LOG) r->s->log[r->s->logged++] = now << 1 | v;
 	if (p->level) {
 		p->high += now - p->since;
 		p->pulse = now - p->last_rise;
@@ -145,13 +150,27 @@ void hh_avr_reset(shim_t *s) {
 	s->xon = 1;
 }
 
-// Runs to an absolute cycle count. Returns 0 while the chip is alive.
-int hh_avr_run_until(shim_t *s, uint64_t cycle) {
+// Starts counting how long each pin is high.
+void hh_avr_begin(shim_t *s) {
 	s->quantum_start = s->avr->cycle;
 	for (int i = 0; i < PINS; i++) {
 		s->pin[i].high = 0;
 		if (s->pin[i].level) s->pin[i].since = s->avr->cycle;
 	}
+}
+
+void hh_avr_log(shim_t *s, uint32_t pins) { s->log_pins = pins; }
+
+// Hands over the logged edges and empties the log.
+uint32_t hh_avr_take_log(shim_t *s, uint64_t *out) {
+	uint32_t n = s->logged;
+	memcpy(out, s->log, n * sizeof(*out));
+	s->logged = 0;
+	return n;
+}
+
+// Runs to an absolute cycle count. Returns 0 while the chip is alive.
+int hh_avr_run_until(shim_t *s, uint64_t cycle) {
 	while (s->avr->cycle < cycle) {
 		int st = avr_run(s->avr);
 		if (st == cpu_Done || st == cpu_Crashed) return st;

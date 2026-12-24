@@ -1,6 +1,6 @@
 //! What every emulated chip looks like to the circuit.
 
-use crate::devices::I2cSlot;
+use crate::devices::{I2cSlot, PulseSlot};
 
 /// How a chip's pin is set up, and what it is doing.
 #[derive(Clone, Copy, Debug, PartialEq, Default)]
@@ -46,6 +46,17 @@ pub struct UartLink {
     pub free: u64,
 }
 
+/// A device that talks in pulses of microseconds, by the chip's pin numbers. Too quick for the
+/// circuit's steps, so the chip and the device deal with each other directly.
+#[derive(Clone)]
+pub struct PulseLink {
+    /// The pin whose edges the device watches.
+    pub listen: u8,
+    /// The pin it answers on, which may be the same one.
+    pub answer: Option<u8>,
+    pub slot: PulseSlot,
+}
+
 /// One thing to write into flash: offset and bytes.
 pub type FlashPart = (u32, Vec<u8>);
 
@@ -63,6 +74,8 @@ pub trait Mcu: Send {
     fn reset(&mut self);
     /// Tells the chip which wires exist: connected pins, I2C devices and serial devices.
     fn wire(&mut self, pins: &[u8], i2c: Vec<I2cLink>, uart: Option<UartLink>);
+    /// Tells the chip which pulse devices are on its pins. Call it before `wire`.
+    fn wire_pulses(&mut self, links: Vec<PulseLink>);
     fn flash(&mut self, parts: &[FlashPart]) -> Result<(), String>;
     /// Bytes the chip sent to its USB serial port since the last call.
     fn serial_take(&mut self) -> Vec<u8>;

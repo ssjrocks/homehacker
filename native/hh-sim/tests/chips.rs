@@ -60,6 +60,8 @@ fn esp(model: Model, dir: &str, adc: u8, btn: u8, pwm: u8, sda: u8, scl: u8, gps
         flash: flash.clone(),
         ssid: "garage".into(),
         password: "solderfumes".into(),
+        own_usb: matches!(model, Model::Esp32C3 | Model::Esp32C6),
+        flash_mb: 4,
     };
     let boot_app0 = std::env::home_dir()
         .unwrap()
@@ -134,4 +136,14 @@ fn esp32c3_runs_a_sketch() {
 #[test]
 fn esp32_runs_a_sketch() {
     esp(Model::Esp32, "esp32", 34, 4, 18, 21, 22, 16);
+}
+
+#[test]
+fn esp32s3_runs_a_sketch() {
+    esp(Model::Esp32S3, "s3", 1, 3, 4, 6, 7, 10);
+}
+
+#[test]
+fn esp32c6_runs_a_sketch() {
+    esp(Model::Esp32C6, "c6", 1, 3, 4, 6, 7, 10);
 }

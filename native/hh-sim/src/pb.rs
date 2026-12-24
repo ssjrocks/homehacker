@@ -22,6 +22,12 @@ impl Out {
         self
     }
 
+    /// One entry of a packed list.
+    pub fn raw(mut self, v: u64) -> Self {
+        self.varint(v);
+        self
+    }
+
     pub fn bytes(mut self, field: u32, v: &[u8]) -> Self {
         self.varint((field << 3 | 2) as u64);
         self.varint(v.len() as u64);
@@ -90,4 +96,9 @@ pub fn int(msg: &[u8], field: u32) -> u64 {
 
 pub fn bytes(msg: &[u8], field: u32) -> &[u8] {
     Fields(msg).find(|(f, _)| *f == field).map_or(&[], |(_, v)| v.bytes())
+}
+
+/// The entries of a packed list of integers.
+pub fn packed(mut b: &[u8]) -> Vec<u64> {
+    std::iter::from_fn(|| varint(&mut b)).collect()
 }

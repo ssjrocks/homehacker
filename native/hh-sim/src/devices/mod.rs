@@ -1,13 +1,21 @@
 //! Sensors and displays, modelled at their registers so that real driver code works with them.
 
 mod bmp280;
+mod climate;
 mod gps;
+mod lcd;
+mod meters;
 mod mpu6050;
+mod pulse;
 mod ssd1306;
 
 pub use bmp280::Bmp280;
+pub use climate::{Bh1750, Mlx90614, Sht31};
 pub use gps::Gps;
+pub use lcd::Lcd1602;
+pub use meters::{Ads1115, Ds3231, Hmc5883, Ina219};
 pub use mpu6050::Mpu6050;
+pub use pulse::{Dht22, HcSr04, PulseDevice, PulsePart, PulseSlot, Reply, Ws2812, pulse_slot};
 pub use ssd1306::Ssd1306;
 
 use std::sync::{Arc, Mutex};
@@ -32,6 +40,20 @@ pub struct Env {
     pub clock: f64,
     /// A GPS needs a view of the sky.
     pub sky: bool,
+    /// Lux.
+    pub light: f64,
+    /// Relative, in percent.
+    pub humidity: f64,
+    /// Somebody moves in front of the board.
+    pub motion: bool,
+    /// Smoke in parts per million.
+    pub smoke: f64,
+    /// Metres to whatever is in front of the board's distance sensor.
+    pub distance: f64,
+    /// Temperature of what is in front of it.
+    pub target: f64,
+    /// The Earth's magnetic field in microtesla, same axes as `accel`.
+    pub mag: [f64; 3],
 }
 
 impl Default for Env {
@@ -47,6 +69,13 @@ impl Default for Env {
             heading: 0.0,
             clock: 12.0 * 3600.0,
             sky: true,
+            light: 400.0,
+            humidity: 45.0,
+            motion: false,
+            smoke: 0.0,
+            distance: 10.0,
+            target: 21.0,
+            mag: [0.0, 20.0, -43.0],
         }
     }
 }
@@ -67,6 +96,8 @@ pub trait I2cDevice: Send {
     fn stop(&mut self) {}
     fn step(&mut self, _env: &Env, _dt: f64) {}
     fn power_on(&mut self) {}
+    /// Voltages or currents at the pins of a part that measures them.
+    fn analog(&mut self, _values: &[f64]) {}
     /// A 128x64 one-bit picture for displays: 1024 bytes, 8 rows per byte, lowest bit on top.
     fn frame(&self) -> Option<Vec<u8>> {
         None
