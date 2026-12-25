@@ -116,3 +116,14 @@ next to the main program and before it, and the sketch only says what they shoul
 
 **2026-12-25, zoom while you hold it.** Shift and the right mouse button, up to 24 times: enough to see a bottle rocket at
 250 m. The mouse slows down as much as the picture grows.
+
+**2026-12-25, jobs are offers, never duties.** Nobody waits, nothing runs out, and giving a job back costs nothing. A lawn
+takes two or three minutes and brings about as much as a decent video, and it needs a while to grow again, so it is
+something to do between two builds and not a way to get rich.
+
+**2026-12-25, a mishap costs, but can be made good.** Mown roses cost money and goodwill at once and stay in the neighbour's
+memory. Doing the job well the next time, or a bunch of flowers, settles it. A grudge for good would only make people load an
+old save.
+
+**2026-12-25, a push mower that wants a walk.** Running bends the grass instead of cutting it. Otherwise everybody would run,
+and mowing would be a race over the lawn instead of steering around flower beds.
