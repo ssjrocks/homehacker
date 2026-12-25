@@ -74,7 +74,7 @@ func _crate(at: Vector3) -> void:
 		MeshKit.box(n, Vector3(0.012, S.y, S.z), wood, Vector3(s * S.x / 2, S.y / 2, 0))
 	for i in 9:
 		var m := Node3D.new()
-		m.position = Vector3(-0.17 + i * 0.042, 0.19 + 0.02 * (i % 3), 0.05 * ((i * 7) % 5 - 2))
+		m.position = Vector3(-0.17 + i * 0.042, 0.24 + 0.02 * (i % 3), 0.05 * ((i * 7) % 5 - 2))
 		m.rotation_degrees = Vector3(62 + (i * 13) % 30, (i * 47) % 180, 8 * (i % 3))
 		n.add_child(m)
 		FrameLook.goods(m, ["tube_200", "plate_100", "tube_300", "wheel_65", "tube_200", "plate_60", "tube_100", "wheel_rc", "tube_200"][i])

@@ -15,7 +15,7 @@ var receiver := 0
 var _by: Vehicles
 var _eye := Camera3D.new()
 var _knobs := []
-var _box: Control
+var _said: Label
 var _layer: CanvasLayer
 var _full := false
 var _seen := Vector3.INF
@@ -93,6 +93,7 @@ func switch_off() -> void:
 	_layer.visible = false
 	for k in _knobs:
 		k.rotation = Vector3.ZERO
+	_by.main.player.cam.fov = Player.FOV
 	_by.main._set_mode("walk")
 	Sounds.play("click", global_position)
 
@@ -162,7 +163,7 @@ func _process(delta: float) -> void:
 	_knobs[1].rotation = Vector3(0, 0, -sticks[0] * 0.5)
 	_knobs[0].rotation = Vector3(-sticks[1] * 0.5, 0, 0)
 	_watch(delta)
-	_box.queue_redraw()
+	_said.text = state()
 
 
 ## Turns the head after what drives, or flies the camera behind it.
@@ -185,37 +186,25 @@ func _watch(delta: float) -> void:
 		var pitch := atan2(to.y, Vector2(to.x, to.z).length())
 		var p: Player = _by.main.player
 		p.look(lerp_angle(p.rotation.y, yaw, smooth), lerpf(p.cam.rotation.x, clampf(pitch, -1.3, 1.3), smooth))
+		# The eyes narrow on what is far away, as people's do.
+		eye.fov = lerpf(eye.fov, clampf(rad_to_deg(2.0 * atan(1.1 / to.length())), 12.0, 58.0), 1.0 - exp(-delta * 3.0))
 	_seen = at
 
 
-# ---- the picture of the sticks, in the corner of the screen
+# ---- on the screen
 
 func _show_panel() -> void:
 	_layer = CanvasLayer.new()
 	add_child(_layer)
-	_box = Control.new()
-	_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_box.theme = Ui.theme()
-	_layer.add_child(_box)
-	_box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_box.draw.connect(_paint)
-
-
-func _paint() -> void:
-	var font := _box.get_theme_default_font()
-	var low := _box.size.y - 36.0
-	var mid := _box.size.x / 2
-	var line := func(text: String, y: float, size_: int, color: Color) -> void:
-		_box.draw_string_outline(font, Vector2(0, y), text, HORIZONTAL_ALIGNMENT_CENTER, _box.size.x, size_, 6, Color(0, 0, 0, 0.7))
-		_box.draw_string(font, Vector2(0, y), text, HORIZONTAL_ALIGNMENT_CENTER, _box.size.x, size_, color)
-	for side in 2:
-		var c := Vector2(mid + (side * 2 - 1) * 60.0, low - 75.0)
-		_box.draw_rect(Rect2(c - Vector2(42, 42), Vector2(84, 84)), Color(0.05, 0.06, 0.08, 0.72))
-		_box.draw_line(c - Vector2(42, 0), c + Vector2(42, 0), Color(1, 1, 1, 0.15))
-		_box.draw_line(c - Vector2(0, 42), c + Vector2(0, 42), Color(1, 1, 1, 0.15))
-		_box.draw_circle(c + (Vector2(sticks[0], 0) if side else Vector2(0, -sticks[1])) * 34.0, 9.0, Color(0.95, 0.6, 0.15))
-	line.call(state(), low - 130.0, 18, Color(0.95, 0.95, 0.92))
-	line.call("W S  gas      A D  steer      Shift  full power      C  camera      Tab  next receiver      F  switch off", low, 15, Color(0.85, 0.86, 0.88))
+	var all := Control.new()
+	all.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	all.theme = Ui.theme()
+	_layer.add_child(all)
+	all.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var bar := Ui.panel(all, Control.PRESET_CENTER_BOTTOM)
+	_said = Ui.label(bar, "", 18)
+	_said.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	Ui.label(bar, "W S  gas      A D  steer      Shift  full power      C  camera      Tab  next receiver      F  switch off", 14, Ui.DIM)
 
 
 ## One line about what is being steered.

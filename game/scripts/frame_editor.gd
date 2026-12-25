@@ -7,6 +7,7 @@ extends Control
 signal done
 
 const ORANGE := Color(1.0, 0.6, 0.12)
+const LIFT := 0.75  ## metres it stands higher meanwhile, to look at it from below as well
 const STEP := 0.005  ## metres between the places for what is strapped or glued on
 const HINT := "Pick a piece on the left, or click one on the frame.      Right mouse button  look around      Wheel  closer"
 
@@ -18,6 +19,7 @@ var picked := 0  ## the piece the panel on the right is about
 
 var _new := false  ## goes into the player's hands afterwards
 var _home := Transform3D()  ## where it stood
+var _floor := 0.0  ## and how high that is
 var _hold := {}  ## the piece on the mouse: a piece of a frame without id and place, perhaps with "part" or "from"
 var _glue := false
 var _which := 0  ## of its holes
@@ -64,8 +66,9 @@ func open(f: Frame, b: ProtoBoard = null) -> void:
 		f.global_transform = Transform3D(Basis(), main.player.global_position + main.player.global_basis * Vector3(0, 0.95, -0.7))
 	frame = f
 	_home = f.global_transform
+	_floor = _lowest(_home)
 	f.editing = true
-	f.global_transform = Transform3D(Basis(Vector3.UP, f.global_rotation.y), f.global_position + Vector3(0, 0.0 if _new else 0.22, 0))
+	f.global_transform = Transform3D(Basis(Vector3.UP, f.global_rotation.y), f.global_position + Vector3(0, 0.0 if _new else LIFT, 0))
 	_yaw = f.global_rotation.y + 0.6
 	_pitch = 0.75
 	_pan = Vector3.ZERO
@@ -214,9 +217,11 @@ func _draw_stand() -> void:
 	var low := box.position.y
 	var grey := MeshKit.mat(Color(0.5, 0.52, 0.55, 0.55), 0.5)
 	if frame.pieces:
-		MeshKit.cyl(_stand, 0.004, 0.16, grey, Vector3(0, low - 0.08, 0))
-	MeshKit.cyl(_stand, 0.05, 0.004, grey, Vector3(0, low - 0.16, 0))
-	MeshKit.label(_stand, "FRONT", Vector3(0, low - 0.157, -0.062), 16.0, ORANGE)
+		MeshKit.cyl(_stand, 0.004, 0.13, grey, Vector3(0, low - 0.065, 0))
+	MeshKit.cyl(_stand, 0.012, LIFT - 0.13, grey, Vector3(0, low - 0.13 - (LIFT - 0.13) / 2, 0))
+	MeshKit.cyl(_stand, 0.1, 0.006, grey, Vector3(0, low - LIFT, 0))
+	var front := box.position.z if frame.pieces else -0.05
+	MeshKit.label(_stand, "FRONT", Vector3(0, low, front - 0.03), 16.0, ORANGE)
 
 
 # ---- the panel on the right
@@ -328,6 +333,7 @@ func _middle() -> Vector3:
 func _place_cam() -> void:
 	var to := _middle()
 	cam.global_position = to + Basis.from_euler(Vector3(-_pitch, _yaw, 0)) * Vector3(0, 0, _dist)
+	cam.global_position.y = maxf(cam.global_position.y, _floor + 0.03)
 	cam.look_at(to)
 
 
