@@ -1,7 +1,7 @@
 extends "res://tests/kit.gd"
 ## The gentle start, played the way a newcomer would: with keys and clicks only, following what the card
 ## points at, and with the mistakes that people make. Parts: play, from the empty garage to the first
-## flight; sensor and rocket, only from there on, to try them faster. keep, that it goes on after a break, can be left and skipped, and stays out of old garages.
+## flight; light, sensor and rocket, a third of that each, to try them faster. keep, that it goes on after a break, can be left and skipped, and stays out of old garages.
 
 var fs: FirstSteps
 var ed: BoardEditor
@@ -23,6 +23,10 @@ func steps() -> void:
 		await first_sketch()
 		await first_sensor()
 		await first_rocket()
+	if part == "light":
+		await welcome()
+		await first_light()
+		await first_sketch()
 	if part == "sensor":
 		fs.begin(2)
 		Builds.lay(main.boards[0], "Blink")
@@ -340,11 +344,13 @@ func first_sensor() -> void:
 
 
 func upload_night() -> void:
+	var ide: AppIde = main.laptop.desk.ide
 	for i in 4:  # Sketchbook, the sketch in the list, Upload
-		if not main.laptop.desk.ide.busy:
+		print("  DBG ", fs._point, fs._on_glass(fs._point.desk.get_global_rect().get_center()) if fs._point.get("desk") else "", ide.sketch, main.laptop.desk._apps.keys().filter(func(a): return main.laptop.desk._apps[a].visible), fs._card.get_global_rect(), root.get_visible_rect(), main._using.cam.position, main._using.cam.h_offset)
+		if step() == "night" and not ide.busy:
 			await follow()
-	check(main.laptop.desk.ide.busy, "night_light is on its way")
-	await arrives("cover", "night_light is in the chip", 100)
+	check(ide.sketch == "night_light", "night_light is open")
+	await arrives("cover", "night_light is in the chip", 60)
 
 
 func drag(from: Vector2i, to: Vector2i) -> void:
@@ -437,4 +443,59 @@ func first_rocket() -> void:
 # ---- breaks, and other garages
 
 func keep() -> void:
-	pass
+	check(fs._ask != null, "the question stands")
+	# Closed without an answer: it comes again.
+	main.save()
+	var other := await garage()
+	check(_steps_of(other)._ask != null and other.mode == "first_steps", "closed without an answer, the next start asks again")
+	await gone(other)
+
+	await tap(KEY_ESCAPE)
+	check(fs._ask == null and main.mode == "walk" and not fs.on and not fs._card.visible, "Esc says no, and nothing is left on the screen")
+	main.save()
+	other = await garage()
+	check(_steps_of(other)._ask == null and other.mode == "walk" and not _steps_of(other).on, "and it stays no")
+	await gone(other)
+
+	# Skipping and leaving, with the mouse.
+	fs.begin()
+	await wait(0.3)
+	check(step() == "bench" and not fs._buttons.visible and fs._keys.visible, "on foot the card names Esc")
+	await tap(KEY_ESCAPE)
+	await wait(0.3)
+	check(main.mode == "menu" and fs._buttons.visible, "in the menu it can be clicked")
+	await click_at(card("Skip step"))
+	check(step() == "chip", "Skip step goes on to the next")
+	await tap(KEY_ESCAPE)
+	await to_bench()
+	await click_at(card("Skip part"))
+	await wait(0.2)
+	check(step() == "sketchbook", "Skip part goes on to the first sketch")
+	await to_laptop()
+	await arrives("sketchbook", "the laptop is open")
+	await wait(0.3)
+	await click_at(card("Skip step"))
+	check(step() == "upload", "at the laptop the card takes clicks as well")
+	main.save()
+	other = await garage()
+	var again := _steps_of(other)
+	check(again.on and again._ask == null and again.lessons.steps[again.at].id == "upload", "after a break it goes on at the same step")
+	await gone(other)
+	await click_at(card("Leave"))
+	check(not fs.on and not fs._card.visible and main.mode == "laptop", "Leave takes the card away")
+	check(main.laptop.cam.h_offset == 0.0, "and the laptop's screen is large again")
+
+	# A garage from before there were first steps.
+	main.save()
+	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Paths.save_file()))
+	d.addons.erase("first_steps")
+	var f := FileAccess.open(Paths.save_file(), FileAccess.WRITE)
+	f.store_string(JSON.stringify(d))
+	f.close()
+	other = await garage()
+	check(_steps_of(other)._ask == null and not _steps_of(other).on and other.mode == "walk", "an older garage is never asked")
+	await gone(other)
+
+
+func card(text: String) -> Vector2:
+	return button(fs._card, text).get_global_rect().get_center()

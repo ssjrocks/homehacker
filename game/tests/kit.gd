@@ -37,6 +37,26 @@ func newcomer() -> bool:
 	return false
 
 
+## The garage as it was saved, a second time, next to the one there is. Afterwards: gone(it).
+func garage() -> Node:
+	var m: Node = load("res://scenes/main.tscn").instantiate()
+	root.add_child(m)
+	await frames(5)
+	return m
+
+
+func gone(m: Node) -> void:
+	for b in m.boards:
+		b.sim.close()
+	m.queue_free()
+	await frames(10)
+	for c in main.get_children():  # there is one of each, and the other garage had taken over
+		if c is Sounds:
+			Sounds._it = c
+		elif c is Photo:
+			Photo._it = c
+
+
 func frames(n: int) -> void:
 	for i in n:
 		await process_frame
