@@ -12,6 +12,7 @@ jobs:mishap jobs:mow
 shapes:starts shapes:drawing shapes:files
 cameras:onboard cameras:crash cameras:hands cameras:keep
 scooter:trip scooter:bumps scooter:finder scooter:keep scooter:look
+scrap:models scrap:strip scrap:used scrap:keep
 bench extras hands ears look shop yard yard_look joined scope updates"
 start=$SECONDS
 { tools/test_native.sh > "$out/simulator.txt" 2>&1; echo "code $?" >> "$out/simulator.txt"; } &
