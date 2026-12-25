@@ -142,6 +142,8 @@ func onboard() -> void:
 	if c.eye.recording:  # it may lie under the rocket
 		print("  it lies under the rocket: ", main.player.target)
 		c.stop()
+		if main.mode != "walk":  # F has opened the rocket's panel instead
+			await tap(KEY_ESCAPE)
 	check(c.films.size() == 1, "F stops it, one film is on its card")
 	var film := Film.find(c.films[0])
 	check(absf(film.top_height() - f.height) < 2.0, "the film says %.1f m up, the flight was %.1f m" % [film.top_height(), f.height])
