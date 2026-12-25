@@ -137,9 +137,11 @@ part `logger`.)
 
 **You can** buy a dead laptop cheaply and either fix it or strip it.
 
-- A small-ads site with honest and dishonest sellers; flea market; bins on collection day.
-- Laptops, phones, PCs, printers, toys and radios that open up, with boards, motors, screens and batteries inside.
-- Desoldering, testing and sorting; harvested parts have an age and may be faulty.
+- [x] A small-ads site with honest and dishonest sellers, and those who don't know themselves
+- [x] Laptops, phones, PCs, printers, toys and radios that open up, with boards, motors, screens and batteries inside
+- [x] Desoldering, testing and sorting; harvested parts have an age and may be faulty, and work in every circuit
+- Repairing: measuring inside an opened device, fitting other parts, using or selling what runs again
+- Flea market; bins on collection day.
 - PCs built from parts, which then really are your computers: more screens, faster compiling, mining.
 
 **Done when** a robot can be built entirely from scrap.

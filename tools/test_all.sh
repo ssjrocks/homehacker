@@ -11,6 +11,7 @@ pcb:plans pcb:editor pcb:keep pcb:mistakes pcb:logger pcb:packs pcb:drawn pcb:pl
 jobs:mishap jobs:mow
 shapes:starts shapes:drawing shapes:files printer:first printer:fails printer:keep
 cameras:onboard cameras:crash cameras:hands cameras:keep
+scrap:models scrap:strip scrap:used scrap:keep
 bench extras hands ears look shop yard yard_look joined scope updates"
 start=$SECONDS
 { tools/test_native.sh > "$out/simulator.txt" 2>&1; echo "code $?" >> "$out/simulator.txt"; } &

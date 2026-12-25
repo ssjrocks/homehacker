@@ -8,6 +8,7 @@ use crate::esp::{APP, EspChip, EspConfig, Model, upload_parts};
 use crate::mcu::*;
 use crate::ota;
 use crate::scope::{Picture, Scope, Settings};
+use crate::worn::{self, Worn};
 use serde::Deserialize;
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
@@ -529,6 +530,8 @@ struct BareState {
 }
 
 struct Part {
+    /// What is wrong with it, if it was used before.
+    wear: Worn,
     def: PartDef,
     mem: Memory,
     nodes: BTreeMap<String, Node>,
@@ -590,6 +593,8 @@ pub struct Board {
     envs: Vec<Env>,
     /// Parts that arrived from another circuit and get their place with the next layout.
     arrived: Vec<(u32, Memory)>,
+    /// What is wrong with the used parts among them.
+    worn: HashMap<u32, Worn>,
     scope: Option<Scope>,
     /// Finished uploads that took a while.
     flashed: Vec<(u32, Result<(), String>)>,
@@ -636,6 +641,7 @@ impl Board {
             noise: Noise::new(4242),
             envs: Vec::new(),
             arrived: Vec::new(),
+            worn: HashMap::new(),
             scope: None,
             flashed: Vec::new(),
             jumped: false,
@@ -645,6 +651,11 @@ impl Board {
 
     fn part(&mut self, id: u32) -> Option<&mut Part> {
         self.parts.iter_mut().find(|p| p.def.id == id)
+    }
+
+    /// Says which parts of the layouts to come are worn, and how.
+    pub fn set_worn(&mut self, worn: HashMap<u32, Worn>) {
+        self.worn = worn;
     }
 
     /// Applies a new layout. Parts that stay keep their state: a chip that is still powered
@@ -730,12 +741,16 @@ impl Board {
                 "gps" if mem.gps.is_none() => mem.gps = Some(Gps::new(seed)),
                 _ => {}
             }
-            let nodes: BTreeMap<String, Node> =
-                pd.pins.iter().map(|(n, h)| (n.clone(), self.strips[&strip(*h)])).collect();
+            let wear = self.worn.get(&pd.id).cloned().unwrap_or_default();
+            // A dead part sits in its holes, but its pins lead nowhere.
+            let nodes: BTreeMap<String, Node> = (pd.pins.iter())
+                .map(|(n, h)| (n.clone(), if wear.is("dead") { self.circuit.node() } else { self.strips[&strip(*h)] }))
+                .collect();
             let alone = |label: &str, root: &mut HashMap<u16, u16>| {
                 pd.pins.get(label).is_none_or(|h| users[&find(root, strip(*h))] < 2)
             };
             let mut part = Part {
+                wear,
                 mem,
                 nodes,
                 elems: Vec::new(),
@@ -750,6 +765,9 @@ impl Board {
                 self.build_chip(&mut part, &cb, |l| alone(l, &mut root));
             } else {
                 self.build_part(&mut part);
+            }
+            if let (true, Some((a, b))) = (part.wear.is("short"), worn::ends(&pd.kind)) {
+                self.circuit.add(Elem::Resistor { a: part.nodes[a], b: part.nodes[b], ohms: 0.5 });
             }
             self.parts.push(part);
         }
@@ -831,7 +849,7 @@ impl Board {
     fn look_around(&mut self, same_ground: impl Fn(Node, Node) -> bool) {
         let two = |p: &Part| Some((*p.nodes.get("1")?, *p.nodes.get("2")?));
         let caps: Vec<(Node, Node, f64)> =
-            self.parts.iter().filter(|p| p.def.kind == "capacitor").filter_map(|p| two(p).map(|(a, b)| (a, b, p.def.value))).collect();
+            self.parts.iter().filter(|p| p.def.kind == "capacitor").filter_map(|p| two(p).map(|(a, b)| (a, b, p.def.value * p.wear.left()))).collect();
         let farads = |a: Node, b: Node| -> f64 { caps.iter().filter(|c| (c.0, c.1) == (a, b) || (c.1, c.0) == (a, b)).map(|c| c.2).sum() };
         let crystals: Vec<(Node, Node)> = self.parts.iter().filter(|p| p.def.kind == "crystal" && !p.mem.broken).filter_map(two).collect();
         let small: Vec<(Node, Node)> =
@@ -975,10 +993,10 @@ impl Board {
         let e = &mut p.elems;
         match p.def.kind.as_str() {
             "resistor" => {
-                e.push(c.add(Elem::Resistor { a: n("1"), b: n("2"), ohms: p.def.value.max(0.01) }))
+                e.push(c.add(Elem::Resistor { a: n("1"), b: n("2"), ohms: p.def.value.max(0.01) / p.wear.left() }))
             }
             "capacitor" => {
-                e.push(c.add(Elem::Capacitor { a: n("1"), b: n("2"), farads: p.def.value.max(1e-12), v: p.mem.volts[0] }))
+                e.push(c.add(Elem::Capacitor { a: n("1"), b: n("2"), farads: p.def.value.max(1e-12) * p.wear.left(), v: p.mem.volts[0] }))
             }
             "led" if !broken => {
                 let is = led_is(led_volts(&p.def.color), LED_N, LED_RS);
@@ -1736,7 +1754,7 @@ impl Board {
                 _ => 0.0,
             };
             match p.def.kind.as_str() {
-                "button" => c.set_ohms(p.elems[0], closed(p.mem.input[0] > 0.5)),
+                "button" => c.set_ohms(p.elems[0], closed(p.mem.input[0] > 0.5 || p.wear.is("stuck"))),
                 "switch" => {
                     c.set_ohms(p.elems[0], closed(p.mem.input[0] < 0.5));
                     c.set_ohms(p.elems[1], closed(p.mem.input[0] > 0.5));
@@ -1773,7 +1791,12 @@ impl Board {
                     // Spinning, it makes a voltage of its own: 25 mV for each turn a second.
                     let rps = p.mem.angle;
                     p.mem.angle += (-p.amps * 1000.0 - 0.0214 * rps * rps.abs() - rps * 0.2) * STEP;
-                    c.set_source(p.elems[0], p.mem.angle * 0.025, 4.0);
+                    // Worn brushes conduct badly and dry bearings hold it back.
+                    p.mem.angle -= rps * 0.2 * (1.0 / p.wear.left() - 1.0) * STEP;
+                    if p.wear.is("stuck") {
+                        p.mem.angle = 0.0;
+                    }
+                    c.set_source(p.elems[0], p.mem.angle * 0.025, 4.0 / p.wear.left().powi(2));
                 }
                 _ if p.mem.broken => {}
                 "tmp36" => {
@@ -1854,9 +1877,9 @@ impl Board {
                 "lipo" | "batt9v" => {
                     let on = p.mem.input[0] > 0.5 && p.mem.charge > 0.0;
                     let (v, r) = if p.def.kind == "lipo" {
-                        (lipo_volts(p.mem.charge), 0.08)
+                        (lipo_volts(p.mem.charge), 0.08 + 4.0 * (1.0 - p.wear.left()))
                     } else {
-                        (6.0 + 3.2 * p.mem.charge, 1.7)
+                        (6.0 + 3.2 * p.mem.charge, 1.7 + 60.0 * (1.0 - p.wear.left()))
                     };
                     if on { c.set_source(p.elems[0], v, r) } else { c.set_source(p.elems[0], 0.0, OFF) }
                 }
@@ -2077,7 +2100,7 @@ impl Board {
                     }
                 }
                 "lipo" | "batt9v" => {
-                    let mah = if p.def.value > 0.0 { p.def.value } else { 500.0 };
+                    let mah = if p.def.value > 0.0 { p.def.value } else { 500.0 } * p.wear.left();
                     p.mem.charge = (p.mem.charge - p.amps.max(0.0) * STEP / 3.6 / mah).max(0.0);
                     p.mem.heat = (p.mem.heat + (p.amps / 4.0 - 1.0) * STEP).clamp(0.0, 1.0);
                     if p.mem.heat > 0.05 {
@@ -2511,7 +2534,7 @@ impl Board {
                     self.circuit.v(p.nodes[a]) - self.circuit.v(p.nodes[b])
                 };
                 match p.def.kind.as_str() {
-                    "led" if !p.mem.broken => l.level = glow(p.seen(0), 0.02),
+                    "led" if !p.mem.broken => l.level = glow(p.seen(0), 0.02) * p.wear.left(),
                     "servo" | "buzzer" | "motor" | "relay" => l.level = p.mem.angle,
                     "encoder" => l.level = p.mem.angle / 4.0,
                     "rgbled" | "seg7" => {
