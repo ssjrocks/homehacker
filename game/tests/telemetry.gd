@@ -20,7 +20,8 @@ func upload(to: ProtoBoard, c: int, sketch: String) -> void:
 ## in steps: height, what `watch` says, and the signal of the strongest access point.
 func fly(what: String, watch: Callable, strokes := 25) -> Array:
 	var r: RocketNode = main.rocket
-	r.design.merge({"water": 0.6, "fins": 3, "parachute": true}, true)
+	r.design.chute = "chute_bag"
+	r.fill(0.6)
 	r.restyle()
 	r.put_down(World.PAD_AT, 0.0)
 	await need(r.on_pad, "the rocket stands on the pad")

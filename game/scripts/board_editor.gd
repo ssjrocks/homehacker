@@ -687,7 +687,7 @@ func toggle_ribbon(id: int) -> void:
 		var from := board.ribbon_point(id).origin
 		var best := []
 		for b: ProtoBoard in main.boards:
-			if b == board or main.rocket.board in [b, board]:
+			if b == board or main.rockets.any(func(r): return r.board in [b, board]):
 				continue
 			for d in b.parts:
 				if d.kind == "ribbon" and b.ribbon_of(d.id).is_empty():
@@ -819,7 +819,7 @@ func _smoke(p: Vector3) -> void:
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	m.billboard_keep_scale = true
-	m.albedo_texture = main.rocket._dot()
+	m.albedo_texture = RocketNode.dot()
 	q.material = m
 	s.mesh = q
 	board.add_child(s)

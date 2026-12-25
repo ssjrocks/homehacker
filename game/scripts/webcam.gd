@@ -9,10 +9,10 @@ const MOST := 60.0  ## seconds in a video
 const LEAST := 3.0
 ## Dollars that seeing something adds to a video.
 const POINTS := {
-	"launch": 3.0, "smoke": 1.5, "parachute": 1.0, "display": 0.6, "lights": 0.5, "motion": 0.5, "mining": 0.4, "me": 0.4, "board": 0.3,
+	"launch": 3.0, "motor": 2.0, "stages": 2.0, "smoke": 1.5, "parachute": 1.0, "display": 0.6, "lights": 0.5, "motion": 0.5, "mining": 0.4, "me": 0.4, "board": 0.3,
 }
 const TITLES := {
-	"launch": "Water rocket launch", "smoke": "I let the magic smoke out", "parachute": "It floated down", "display": "My own display works",
+	"launch": "Water rocket launch", "motor": "Rocket motor launch", "stages": "One rocket on top of another", "smoke": "I let the magic smoke out", "parachute": "It floated down", "display": "My own display works",
 	"lights": "Blinking lights", "motion": "It moves", "mining": "My mining setup", "me": "Hello from my garage", "board": "This board runs my code", "garage": "My garage, uncut",
 }
 
@@ -128,6 +128,10 @@ func _watch() -> void:
 			_note("parachute")
 	if r.flying and seconds - _rocket < 1.0:  # it leaves the picture faster than a look around takes
 		_note("launch")
+		if r.last_flight.motors:
+			_note("motor")
+		if r.last_flight.stages > 1:
+			_note("stages")
 	if sees(main.player.global_position + Vector3(0, 1.45, 0), 9.0):
 		_note("me")
 	for m in main.miners:

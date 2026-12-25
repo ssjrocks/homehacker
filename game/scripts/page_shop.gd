@@ -110,12 +110,15 @@ func _fill() -> void:
 		cost.size_flags_horizontal = SIZE_EXPAND_FILL
 		cost.add_theme_constant_override("separation", 0)
 		low.add_child(cost)
-		var n := Goods.pack(g)
-		PageKit.label(cost, Bank.dollars(Goods.price(g)) + (" for %d" % n if n > 1 else ""), 17)
+		PageKit.label(cost, Bank.dollars(Goods.price(g)) + Goods.pack_text(g), 17)
 		_left[g] = PageKit.label(cost, "", 12, PageKit.SOFT)
-		PageKit.button(low, "Add", func():
-			_note = ""
-			bank().put_in_basket(g))
+		var locked := Club.locked(bank(), g)
+		if locked:
+			PageKit.button(low, locked, func(): desk.browser.go("http://rocketclub/"), Color(0.93, 0.93, 0.91)).add_theme_font_size_override("font_size", 12)
+		else:
+			PageKit.button(low, "Add", func():
+				_note = ""
+				bank().put_in_basket(g))
 	_refresh()
 
 
@@ -123,7 +126,7 @@ func _refresh() -> void:
 	_stale = false
 	_money.text = "You have " + Bank.dollars(bank().money)
 	for g in _left:
-		_left[g].text = "" if Goods.is_thing(g) else "%d in your drawers" % bank().count(g)
+		_left[g].text = "" if Goods.is_thing(g) else "%s in your drawers" % ("%s l" % String.num(bank().count(g) / 10.0, 1) if Rocketry.LIQUIDS.has(g) else str(bank().count(g)))
 	PageKit.clear(_basket)
 	PageKit.label(_basket, "Basket", 20)
 	if _note != "":

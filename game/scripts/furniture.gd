@@ -212,6 +212,7 @@ static func build(n: Node3D, which: String) -> Array:
 		"shelf_steel": return _shelf_steel(n)
 		"parasol": return _parasol(n)
 		"scope": return Oscilloscope.model_of(n)
+		"bench_rocket": return RocketBench.model_of(n)
 		"router", "ap_mast", "repeater", "switch": return NetGear.model_of(n, which)
 	return _light_work(n)
 

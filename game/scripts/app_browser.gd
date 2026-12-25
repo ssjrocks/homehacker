@@ -5,7 +5,7 @@ extends VBoxContainer
 
 const HOME := "http://router/"
 const SETTINGS := "http://router/settings"
-const SITES := {"partsbin": "Parts Bin, the shop", "tinkertube": "TinkerTube, your videos"}
+const SITES := {"partsbin": "Parts Bin, the shop", "tinkertube": "TinkerTube, your videos", "rocketclub": "The rocket club"}
 
 var desk: Desk
 var _bar := LineEdit.new()
@@ -31,6 +31,7 @@ func _ready() -> void:
 	Ui.button(top, "Devices", func(): go(HOME))
 	Ui.button(top, "Parts Bin", func(): go("http://partsbin/"), "The web shop")
 	Ui.button(top, "TinkerTube", func(): go("http://tinkertube/"), "Your video channel")
+	Ui.button(top, "Rocket Club", func(): go("http://rocketclub/"), "Your flights, and badges that open up motors")
 	_bar.size_flags_horizontal = SIZE_EXPAND_FILL
 	_bar.text_submitted.connect(func(t): go(t))
 	top.add_child(_bar)
@@ -151,7 +152,7 @@ func _no_answer(head: String, why: String) -> void:
 func _show_site(host: String) -> void:
 	_settings.visible = false
 	if SITES.has(host) and not _sites.has(host):
-		var p: PanelContainer = PageShop.new() if host == "partsbin" else PageTube.new()
+		var p: PanelContainer = PageShop.new() if host == "partsbin" else PageTube.new() if host == "tinkertube" else PageClub.new()
 		p.desk = desk
 		p.size_flags_vertical = SIZE_EXPAND_FILL
 		_sites[host] = p

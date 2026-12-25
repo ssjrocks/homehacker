@@ -73,6 +73,17 @@ static func fan() -> AudioStreamWAV:
 	return _it._clips.fan
 
 
+## A rocket motor, for as long as it burns.
+static func burn() -> AudioStreamWAV:
+	if not _it._clips.has("burn"):
+		var w := _it._make(1.2, func(t, n): return clampf(n * 1.5 + sin(t * TAU * 95.0 + n * 2.0) * 0.18, -1.0, 1.0), 0.55)
+		w.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		w.loop_begin = int(RATE * 0.05)
+		w.loop_end = w.data.size() / 2
+		_it._clips.burn = w
+	return _it._clips.burn
+
+
 ## A sound that is heard the same wherever the player is.
 static func tell(clip: String, db := -12.0) -> void:
 	var p := AudioStreamPlayer.new()

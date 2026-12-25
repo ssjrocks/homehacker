@@ -16,6 +16,9 @@ var basket := {}  ## goods to packs
 var orders: Array = []  ## of {goods, left}
 var videos: Array = []  ## of {id, title, subject, seconds, seen, lens, earned (0 until uploaded), views}
 var coins := 0.0
+var designs := {}  ## rockets the player has saved, by name
+var flights: Array = []  ## the rocket club's log
+var badges := 0  ## how many of Club.BADGES the player has
 
 
 func earn(amount: float, why: String) -> void:
@@ -44,17 +47,17 @@ func count(kind: String) -> int:
 
 
 func has(kind: String, n := 1) -> bool:
-	return free_parts or count(kind) >= n
+	return free_parts or Rocketry.is_free(kind) or count(kind) >= n
 
 
 func take(kind: String, n := 1) -> void:
-	if not free_parts:
+	if not free_parts and not Rocketry.is_free(kind):
 		stock[kind] = maxi(count(kind) - n, 0)
 		changed.emit()
 
 
 func give(kind: String, n := 1) -> void:
-	if not free_parts:
+	if not free_parts and not Rocketry.is_free(kind):
 		stock[kind] = count(kind) + n
 		changed.emit()
 
@@ -67,6 +70,15 @@ func missing(parts: Array) -> Dictionary:
 	var out := {}
 	for k in need:
 		if not has(k, need[k]):
+			out[k] = need[k] - count(k)
+	return out
+
+
+## How many are missing, for needs given as kind to number.
+func short_of(need: Dictionary) -> Dictionary:
+	var out := {}
+	for k in need:
+		if need[k] > 0 and not has(k, need[k]):
 			out[k] = need[k] - count(k)
 	return out
 
@@ -149,7 +161,8 @@ func upload_all() -> float:
 # ---- saving
 
 func to_save() -> Dictionary:
-	return {"money": money, "stock": stock, "free_parts": free_parts, "basket": basket, "orders": orders, "videos": videos, "coins": coins}
+	return {"money": money, "stock": stock, "free_parts": free_parts, "basket": basket, "orders": orders, "videos": videos, "coins": coins,
+		"designs": designs, "flights": flights, "badges": badges}
 
 
 func from_save(s: Dictionary) -> void:
@@ -157,6 +170,9 @@ func from_save(s: Dictionary) -> void:
 	free_parts = s.get("free_parts", false)
 	coins = s.get("coins", 0.0)
 	videos = s.get("videos", [])
+	designs = s.get("designs", {})
+	flights = s.get("flights", [])
+	badges = int(s.get("badges", 0))
 	stock = _whole(s.get("stock", DRAWERS))
 	basket = _whole(s.get("basket", {}))
 	orders = s.get("orders", [])

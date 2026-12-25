@@ -35,7 +35,7 @@ func _process(delta: float) -> void:
 # ---- signals
 
 func gain_of(b: ProtoBoard, kind: String) -> float:
-	return ANTENNAS.get(kind, -3.0) + (NOSE if main.rocket.board == b else 0.0)
+	return ANTENNAS.get(kind, -3.0) + (NOSE if main.rockets.any(func(r): return r.board == b) else 0.0)
 
 
 static func _log10(v: float) -> float:

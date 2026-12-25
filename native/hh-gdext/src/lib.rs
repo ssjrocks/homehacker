@@ -5,7 +5,7 @@ use godot::prelude::*;
 use hh_sim::air::{LAPTOPS, air, forward};
 use hh_sim::board::{BOARDS, Board, BoardDef, Config, HOLES, Look, Luggage};
 use hh_sim::devices::Env;
-use hh_sim::rocket::{Design, Phase, Quat, Rocket};
+use hh_sim::rocket::{Design, Liquid, Motor, Phase, Quat, Rocket, Stage};
 use hh_sim::scope::{Picture, Settings};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicI64, Ordering};
@@ -469,6 +469,46 @@ fn vec(v: [f64; 3]) -> Vector3 {
     Vector3::new(v[0] as f32, v[1] as f32, v[2] as f32)
 }
 
+/// `stages` from the ground up, each with length, diameter, shell, volume, density, flow, foam, fill,
+/// pressure, fins, fin_scale, wait, and for a motor `curve` (seconds and newtons), propellant, case,
+/// motor_length and delay; `nose` in metres, `payload` in kg, `chute` in metres.
+fn design_of(design: &VarDictionary) -> Design {
+    let num = |d: &VarDictionary, k: &str, or: f64| d.get(k).and_then(|v| v.try_to_relaxed().ok()).unwrap_or(or);
+    let stages = design.get("stages").and_then(|v| v.try_to::<VarArray>().ok()).unwrap_or_default();
+    let stage = |v: Variant| {
+        let d = v.try_to::<VarDictionary>().ok()?;
+        let n = |k: &str, or: f64| num(&d, k, or);
+        let curve = d.get("curve").and_then(|v| v.try_to::<PackedVector2Array>().ok()).unwrap_or_default();
+        let motor = (curve.len() > 1).then(|| Motor {
+            curve: curve.as_slice().iter().map(|p| (p.x as f64, p.y as f64)).collect(),
+            propellant: n("propellant", 0.0),
+            case: n("case", 0.0),
+            length: n("motor_length", 0.07),
+            delay: n("delay", 0.0),
+        });
+        Some(Stage {
+            length: n("length", 0.34),
+            diameter: n("diameter", 0.11),
+            shell: n("shell", 0.048),
+            volume: n("volume", 0.0),
+            liquid: Liquid { density: n("density", 997.0), flow: n("flow", 0.97), foam: n("foam", 0.0) },
+            fill: n("fill", 0.0),
+            pressure: n("pressure", 0.0),
+            fins: n("fins", 3.0) as u32,
+            fin_scale: n("fin_scale", 1.0),
+            motor,
+            wait: n("wait", 0.0),
+            ..Stage::default()
+        })
+    };
+    Design {
+        stages: stages.iter_shared().filter_map(stage).collect(),
+        nose: num(design, "nose", 0.0),
+        payload: num(design, "payload", 0.0),
+        chute: num(design, "chute", 0.0),
+    }
+}
+
 impl RocketSim {
     fn get<T: Default>(&self, f: impl Fn(&Rocket) -> T) -> T {
         self.r.as_ref().map(f).unwrap_or_default()
@@ -477,24 +517,48 @@ impl RocketSim {
 
 #[godot_api]
 impl RocketSim {
-    /// `design`: bottle and water in litres, pressure in bar, fins, nose_cone, payload in kg,
-    /// parachute.
+    /// See `design_of` for what a design holds. `pos` is where its lowest nozzle stands.
     #[func]
     fn setup(&mut self, design: VarDictionary, pos: Vector3, rot: Quaternion, wind: Vector3, seed: i64) {
-        let num = |k: &str, or: f64| design.get(k).and_then(|v| v.try_to_relaxed().ok()).unwrap_or(or);
-        let yes = |k: &str, or: bool| design.get(k).and_then(|v| v.try_to_relaxed().ok()).unwrap_or(or);
-        let d = Design {
-            bottle: num("bottle", 2.0),
-            water: num("water", 0.6),
-            pressure: num("pressure", 5.0),
-            fins: num("fins", 3.0) as u32,
-            nose_cone: yes("nose_cone", true),
-            payload: num("payload", 0.0),
-            parachute: yes("parachute", false),
-            ..Design::default()
-        };
         let q = Quat([rot.x as f64, rot.y as f64, rot.z as f64, rot.w as f64]);
-        self.r = Some(Rocket::new(d, v3(pos), q, v3(wind), seed as u64));
+        self.r = Some(Rocket::new(design_of(&design), v3(pos), q, v3(wind), seed as u64));
+    }
+
+    /// What it would do in still air: height, speed, time, peak_g, landing, exit, coast, eject; and stability as
+    /// a list, for all of it and then for what is left after each stage.
+    #[func]
+    fn forecast(design: VarDictionary) -> VarDictionary {
+        let d = design_of(&design);
+        let f = Rocket::forecast(&d);
+        let mut out = VarDictionary::new();
+        for (k, v) in [("height", f.height), ("speed", f.speed), ("time", f.time), ("peak_g", f.peak_g), ("landing", f.landing), ("exit", f.exit), ("coast", f.coast), ("eject", f.eject)] {
+            out.set(k, v);
+        }
+        out.set("stability", &PackedFloat64Array::from(Rocket::stabilities(&d)));
+        out
+    }
+
+    /// The stages that have dropped off since this was last asked, each flying on its own.
+    #[func]
+    fn dropped(&mut self) -> Array<Gd<RocketSim>> {
+        let all = self.r.as_mut().map(|r| std::mem::take(&mut r.dropped)).unwrap_or_default();
+        all.into_iter().map(|r| Gd::from_object(RocketSim { r: Some(r) })).collect()
+    }
+
+    #[func]
+    fn stage_count(&self) -> i64 {
+        self.get(|r| r.d.stages.len() as i64)
+    }
+
+    #[func]
+    fn chute_torn(&self) -> bool {
+        self.get(|r| r.chute_torn)
+    }
+
+    /// Where its lowest nozzle is.
+    #[func]
+    fn nozzle(&self) -> Vector3 {
+        self.get(|r| vec(r.nozzle()))
     }
 
     #[func]
@@ -576,13 +640,14 @@ impl RocketSim {
         self.get(|r| vec(r.rot.rotate(r.spin)))
     }
 
-    /// "pad", "water", "air", "coast" or "down".
+    /// "pad", "water", "air", "motor", "coast" or "down".
     #[func]
     fn phase(&self) -> GString {
         self.r.as_ref().map_or("pad", |r| match r.phase {
             Phase::Pad => "pad",
             Phase::Water => "water",
             Phase::Air => "air",
+            Phase::Burn => "motor",
             Phase::Coast => "coast",
             Phase::Down => "down",
         })

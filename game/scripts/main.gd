@@ -14,7 +14,9 @@ var bank := Bank.new()
 var network := Network.new()
 var mint: Mint
 var _using: Laptop  ## the computer the player sits at
-var rocket: RocketNode
+var rocket: RocketNode  ## the one that flies, stands on the pad, or was in hand last; `rockets` has them all
+var rockets: Array[RocketNode] = []
+var spent: Array[SpentStage] = []
 var _pad_ring := MeshInstance3D.new()
 var _pad_sign := Label3D.new()
 var boards: Array[ProtoBoard] = []
@@ -56,10 +58,7 @@ func _ready() -> void:
 	player.position = Vector3(0.0, 0.02, -0.6)
 	add_child(player)
 	laptop = add_computer("laptop")
-	rocket = RocketNode.new()
-	add_child(rocket)
-	rocket.message.connect(toast)
-	rocket.landed.connect(_landed)
+	rocket = add_rocket()
 	_chase.fov = 65.0
 	_chase.far = 1500.0
 	add_child(_chase)
@@ -103,6 +102,31 @@ func add_board(size := "half") -> ProtoBoard:
 	return b
 
 
+func add_rocket() -> RocketNode:
+	var r := RocketNode.new()
+	add_child(r)
+	rockets.append(r)
+	r.message.connect(toast)
+	r.landed.connect(_landed.bind(r))
+	r.burst.connect(_burst.bind(r))
+	r.dropped.connect(_dropped)
+	r.picked.connect(_look_after.bind(r))
+	return r
+
+
+## Makes a rocket the one that the keys and the flight view are about.
+func _look_after(r: RocketNode) -> void:
+	if rocket == null or not rocket.flying:
+		rocket = r
+
+
+func pad_rocket() -> RocketNode:
+	for r in rockets:
+		if r.on_pad:
+			return r
+	return null
+
+
 ## Puts a blank board back on its pile.
 func _put_back(b: ProtoBoard) -> void:
 	if b.parts.size() + b.wires.size() > 0:
@@ -137,7 +161,7 @@ func add_miner(model: String) -> Miner:
 
 
 func add_furniture(model: String) -> Furniture:
-	var f: Furniture = Oscilloscope.new() if model == "scope" else NetGear.new(model) if NetGear.KINDS.has(model) else Furniture.new(model)
+	var f: Furniture = RocketBench.new() if model == "bench_rocket" else Oscilloscope.new() if model == "scope" else NetGear.new(model) if NetGear.KINDS.has(model) else Furniture.new(model)
 	add_child(f)
 	furniture.append(f)
 	return f
@@ -220,7 +244,7 @@ func open_parcel(p: Parcel) -> void:
 	if player.held is Furniture:
 		toast("%s: carry it to its place and press E. R or the mouse wheel turns it." % Goods.title(p.goods.keys()[0]), 8.0)
 	else:
-		toast("In your drawers: %s." % Goods.list(parts) if parts else "Unpacked: %s. Pick it up with E." % Goods.title(p.goods.keys()[0]), 7.0)
+		toast("In your drawers: %s." % Goods.amounts(parts) if parts else "Unpacked: %s. Pick it up with E." % Goods.title(p.goods.keys()[0]), 7.0)
 	parcels.erase(p)
 	p.queue_free()
 
@@ -245,7 +269,7 @@ func _show_pad() -> void:
 		var there := aims_at_pad()
 		var m: StandardMaterial3D = _pad_ring.material_override
 		m.albedo_color = Color(0.3, 1.0, 0.45) if there else Color(1.0, 0.7, 0.2)
-		_pad_sign.text = "press E" if there else "launch pad\n%d m" % roundi(player.global_position.distance_to(World.PAD_AT))
+		_pad_sign.text = "taken" if pad_rocket() else "press E" if there else "launch pad\n%d m" % roundi(player.global_position.distance_to(World.PAD_AT))
 
 
 # ---- fixed things in the world
@@ -305,34 +329,83 @@ func _fixtures() -> void:
 
 
 func pump() -> void:
-	if not rocket.on_pad:
+	var r := pad_rocket()
+	if r == null:
 		toast("There is no rocket on the pad to pump up.")
-		return
-	_pump_wait = 0.32
-	Sounds.play("pump", player.global_position, -22.0, 0.9 + rocket.design.pressure * 0.04)
-	if not rocket.pump(0.2):
-		toast("The bottle burst! It held 9.6 bar. You fit a new one.")
+	elif not r.has_bottles():
+		toast("This rocket has a motor and no bottle. It needs no air.")
+	else:
+		_pump_wait = 0.32
+		Sounds.play("pump", player.global_position, -22.0, 0.9 + r.gauge() * 0.04)
+		r.pump(0.2)
+
+
+## A bottle that burst is replaced by another one like it, or else by one from the recycling bin.
+func _burst(stage: int, r: RocketNode) -> void:
+	var s: Dictionary = r.design.stages[stage]
+	var b: Dictionary = Rocketry.BODIES[s.body]
+	var text := "The %s burst! It held %s bar." % [b.name, String.num(b.bar, 1)]
+	if bank.has(s.body):
+		bank.take(s.body)
+		toast(text + " You fit another one.", 7.0)
+	else:
+		s.body = "bottle_2"
+		toast(text + " You have no other, so you fit a 2 l soda bottle.", 7.0)
 
 
 func launch() -> void:
-	if not rocket.on_pad:
-		toast("The pad is empty. Stand the rocket on it first.")
-	elif rocket.design.pressure < 0.5:
-		toast("No pressure. Use the pump next to this box first.")
-	else:
-		if rocket.board:
-			for id in rocket.board.cables.keys():
-				rocket.board.unplug(id)
-		rocket.launch()
-		toast(FLY_ALONG, 3.0)
+	var r := pad_rocket()
+	if r == null:
+		toast("The pad is empty. Stand a rocket on it first.")
+		return
+	var first: Dictionary = r.design.stages[0]
+	if Rocketry.is_tube(first):
+		if first.motor == "":
+			toast("There is no motor in the tube. Press F at the rocket to load one.")
+			return
+		if not bank.has("launch_kit"):
+			toast("Motors need the launch rail and igniter box from the Parts Bin.")
+			return
+	elif r.pressure_in(0) < 0.5:
+		toast("No pressure. Use the pump next to this box first." if Rocketry.fizz(first, 1e3) < 0.5 else "Not enough pressure yet. Give it a few seconds to fizz.")
+		return
+	for l in Rocketry.liquids_of(r.design):
+		bank.take(l, Rocketry.liquids_of(r.design)[l])
+	if r.board:
+		for id in r.board.cables.keys():
+			r.board.unplug(id)
+	rocket = r
+	r.launch()
+	toast(FLY_ALONG, 3.0)
 
 
-func _landed(where: Vector3) -> void:
-	var f := rocket.last_flight
+func _dropped(s: SpentStage) -> void:
+	spent.append(s)
+
+
+## Takes a stage that fell off back into the drawers.
+func pack_up(s: SpentStage) -> void:
+	var back := {"coupler": 1}
+	if not Rocketry.is_free(s.stage.body):
+		back[s.stage.body] = 1
+	for k in back:
+		bank.give(k)
+	Sounds.play("rip", s.global_position, -10.0)
+	toast("Back in your drawers: %s." % Goods.amounts(back))
+	if player.held == s:
+		player.held = null
+	spent.erase(s)
+	s.queue_free()
+
+
+func _landed(where: Vector3, r: RocketNode) -> void:
+	var f := r.last_flight
+	var club := Club.enter(bank, {"name": Rocketry.describe(r.plan), "height": f.height, "time": f.time, "peak_g": f.peak_g, "speed": f.speed, "chute": f.chute,
+		"stages": int(f.stages), "motors": f.motors, "clock": f.clock})
 	var way := where - player.global_position
 	var names := ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"]
 	var dir: String = names[roundi(fposmod(atan2(way.x, -way.z), TAU) / TAU * 8.0) % 8]
-	toast("%s after %.1f s, about %d m to the %s." % ["It floated down" if f.chute else "It came down", f.time, roundi(Vector2(way.x, way.z).length() / 5.0) * 5, dir], 9.0)
+	toast("%s after %.1f s, about %d m to the %s." % ["It floated down" if f.chute else "It came down", f.time, roundi(Vector2(way.x, way.z).length() / 5.0) * 5, dir] + (" " + club if club else ""), 12.0 if club else 9.0)
 	if _chase.current:
 		await get_tree().create_timer(2.0).timeout
 		if _chase.current:
@@ -349,6 +422,9 @@ func load_board(r: RocketNode) -> void:
 		return
 	if not r.design.nose_cone:
 		toast("Fit the nose cone first: the board rides in it.")
+		return
+	if not Rocketry.has_bay(r.design):
+		toast("This tube is too narrow for a board.")
 		return
 	if b.which == "full":
 		toast("The large protoboard is too long for the nose. Use a smaller one.")
@@ -398,8 +474,75 @@ func open_laptop(which: Laptop = laptop) -> void:
 
 
 func open_rocket(r: RocketNode) -> void:
+	_look_after(r)
+	for f in furniture:
+		if f is RocketBench and f.rocket_on_it([r]):
+			open_workshop(f)
+			return
 	_set_mode("rocket")
 	_panel.open(r)
+
+
+## The rocket workbench, with the rocket on its peg, the one in hand, the nearest one, or a new one.
+func open_workshop(b: RocketBench) -> void:
+	var r := b.rocket_on_it(rockets)
+	if player.held is RocketNode:
+		if r:
+			toast("There is already a rocket on the peg. Take it away first.")
+			return
+		r = player.held
+		player.held = null
+	elif player.held:
+		toast("Put down the %s first." % player.held.title)
+		return
+	if r == null:
+		for o in rockets:
+			var far := o.global_position.distance_to(b.peg())
+			if not o.flying and not o.on_pad and far < 4.0 and (r == null or far < r.global_position.distance_to(b.peg())):
+				r = o
+	var new := r == null
+	if new:
+		r = add_rocket()
+	_to_peg(r, b)
+	_set_mode("rocket")
+	_panel.open(r, b)
+	b.look_at_rocket(r.full_length())
+	if new:
+		toast("No rocket was close by, so you start a new one.")
+
+
+func _to_peg(r: RocketNode, b: RocketBench) -> void:
+	r.put_down(b.peg() - Vector3(0, r.stand, 0), b.global_rotation.y)
+	_look_after(r)
+
+
+## Moves the rocket on the peg aside and puts a new one there.
+func another_rocket(b: RocketBench) -> void:
+	var old := b.rocket_on_it(rockets)
+	if old:
+		var free := range(4).map(func(i): return b.to_global(Vector3(-0.55 + 0.34 * i + (0.1 if i > 0 else 0.0), 0.92, -0.2)))
+		free = free.filter(func(p): return rockets.all(func(o): return o == old or o.global_position.distance_to(p) > 0.16))
+		old.put_down(free[0] if free else b.to_global(Vector3(-0.95, 0.0, 0.0)), b.global_rotation.y)
+	var r := add_rocket()
+	_to_peg(r, b)
+	_panel.open(r, b)
+	b.look_at_rocket(r.full_length())
+
+
+## Takes a rocket apart: its parts go back into the drawers.
+func scrap_rocket(r: RocketNode, b: RocketBench) -> void:
+	if r.board:
+		toast("Take the board out of the nose first.")
+		return
+	var parts := Rocketry.parts_of(r.design)
+	for k in parts:
+		bank.give(k, parts[k])
+	rockets.erase(r)
+	r.queue_free()
+	_panel.close()
+	rocket = rockets[0]
+	toast("Taken apart." + (" In your drawers: %s." % Goods.amounts(parts) if parts else ""))
+	Sounds.play("rip", b.peg(), -10.0)
 
 
 func open_gear(g: NetGear) -> void:
@@ -461,6 +604,9 @@ func _unhandled_input(e: InputEvent) -> void:
 ## E: pick up what you look at, or put down what you hold.
 func grab() -> void:
 	if player.held is RocketNode and aims_at_pad():
+		if pad_rocket():
+			toast("There is already a rocket on the pad.")
+			return
 		player.put_down(World.PAD_AT)
 	elif player.held is Furniture and player.held.trouble != "":
 		Sounds.play("tap", player.global_position, -10.0, 0.5)  # the prompt already says why not
@@ -489,7 +635,7 @@ func interact() -> void:
 		open_parcel(player.held)
 		return
 	if t and t.has_method("use"):
-		if player.held and t is Carryable and not (t is RocketNode and player.held is ProtoBoard):
+		if player.held and t is Carryable and not (t is RocketNode and player.held is ProtoBoard) and not (t is RocketBench and player.held is RocketNode):
 			toast("Put down the %s first." % player.held.title)
 			return
 		t.use(self)
@@ -654,17 +800,22 @@ func _process(delta: float) -> void:
 		_purse.visible = false
 	if _toast.visible and Time.get_ticks_msec() / 1000.0 > _toast_until:
 		_toast.visible = false
-	_gauge.text = "%.1f bar" % rocket.design.pressure if rocket.on_pad else "no rocket"
+	var ready := pad_rocket()
+	_gauge.text = "no rocket" if ready == null else "%.1f bar" % ready.gauge() if ready.has_bottles() else "motor" if ready.design.stages[0].motor else "no motor"
+	if ready:
+		world.guide(Rocketry.is_tube(ready.design.stages[0]) and bank.has("launch_kit"), Rocketry.BODIES[ready.design.stages[0].body].wide / 2)
 	_show_pad()
 	if mode == "walk":
 		_show_prompt()
 		_pump_wait -= delta
 		var t := player.target as Usable
-		if t and t.title == "pump" and _pump_wait < 0.0 and Input.is_physical_key_pressed(KEY_F) and rocket.on_pad:
+		if t and t.title == "pump" and _pump_wait < 0.0 and Input.is_physical_key_pressed(KEY_F) and pad_rocket():
 			pump()
 	if rocket.flying:
 		_flight.visible = true
-		_flight.text = "%s   %.1f s" % [{"water": "water thrust", "air": "air thrust", "coast": "coasting"}.get(rocket.sim.phase(), ""), rocket.sim.flight_time()]
+		var what: String = {"water": "pushed by the " + Rocketry.LIQUIDS[rocket.design.stages[0].liquid].short.to_lower(), "air": "pushed by air", "motor": "motor burning", "coast": "coasting"}.get(rocket.sim.phase(), "")
+		var on := int(rocket.last_flight.stages)
+		_flight.text = "%s%s   %.1f s" % ["stage %d   " % (on - rocket.sim.stage_count() + 1) if on > 1 else "", what, rocket.sim.flight_time()]
 	else:
 		_flight.visible = false
 	if _chase.current:
@@ -688,6 +839,8 @@ func _show_prompt() -> void:
 			text = ("E  put the %s here" % player.held.title if player.held.trouble == "" else player.held.trouble) + "      R or mouse wheel  turn it"
 		elif player.held is RocketNode:
 			text = "E  clamp the rocket on the launch pad" if aims_at_pad() else text + "      the launch pad is out in the field"
+			if t is RocketBench:
+				text += "      F  work on it here"
 		if t is RocketNode and player.held is ProtoBoard:
 			text += "      F  put it in the rocket's nose"
 		elif player.held is Parcel:
@@ -723,7 +876,12 @@ func save() -> void:
 		c.desk.ide.save()
 	var d := {"version": 1, "boards": [], "clock": Game.clock, "laptop": _xf(laptop), "rocket": rocket.to_save(),
 		"rocket_at": _xf(rocket), "on_pad": rocket.on_pad, "player": _xf(player), "in_rocket": boards.find(rocket.board),
-		"held": _held_name(), "bank": bank.to_save(), "computers": [], "miners": [], "parcels": [], "furniture": [], "ribbons": [], "cables": network.to_save(), "price": mint.price, "prices": Array(mint.history)}
+		"held": _held_name(), "bank": bank.to_save(), "computers": [], "miners": [], "parcels": [], "furniture": [], "ribbons": [], "cables": network.to_save(), "price": mint.price, "prices": Array(mint.history), "more_rockets": [], "spent": []}
+	for r in rockets:
+		if r != rocket:
+			d.more_rockets.append({"rocket": r.to_save(), "at": _xf(r), "on_pad": r.on_pad, "board": boards.find(r.board)})
+	for s in spent:
+		d.spent.append({"stage": s.stage, "at": _xf(s)})
 	for c in computers:
 		d.computers.append({"model": c.model, "at": _xf(c), "mining": c.mining, "wifi": c.wifi.to_save()})
 	for m in miners:
@@ -760,8 +918,8 @@ func _held_name() -> String:
 	var h := player.held
 	if h == null:
 		return ""
-	if h == rocket:
-		return "rocket"
+	if h is RocketNode:
+		return "rocket"  # what is in hand is always the current one
 	if h == laptop:
 		return "laptop"
 	var lists := {"computer": computers, "miner": miners, "parcel": parcels, "furniture": furniture}
@@ -836,6 +994,19 @@ func _load() -> bool:
 			DirAccess.remove_absolute(Paths.chips().path_join(f))
 	if int(d.in_rocket) >= 0:
 		rocket.load_board(boards[int(d.in_rocket)])
+	for s in d.get("more_rockets", []):
+		var r := add_rocket()
+		r.from_save(s.rocket)
+		r.global_transform = _to_xf(s.at)
+		if s.on_pad:
+			r.mount(r.global_rotation.y)
+		if int(s.board) >= 0:
+			r.load_board(boards[int(s.board)])
+	for s in d.get("spent", []):
+		var old := SpentStage.new(Rocketry.read({"stages": [s.stage]}).stages[0])
+		add_child(old)
+		old.global_transform = _to_xf(s.at)
+		spent.append(old)
 	var hand := str(d.get("held", ""))
 	if hand == "rocket":
 		player.pick_up(rocket)

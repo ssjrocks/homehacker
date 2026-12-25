@@ -32,7 +32,7 @@ func steps() -> void:
 	await wait(1.0)
 	await shot("7_board")
 	main._editor.close()
-	main.rocket.design.water = 0.6
+	main.rocket.design.stages[0].fill = 0.6
 	main.rocket.restyle()
 	main.player.global_position = Vector3(1.05, 0.02, -0.75)
 	face(main.rocket.global_position + Vector3(0.2, 0.28, 0))

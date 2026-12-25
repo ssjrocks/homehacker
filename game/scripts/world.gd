@@ -28,6 +28,8 @@ func _ready() -> void:
 
 
 var env := Environment.new()
+var _tube: MeshInstance3D
+var _rail := Node3D.new()
 var _sock: Array[MeshInstance3D] = []
 var _sock_at := Vector3.ZERO
 var _sock_wind := Vector3.ZERO
@@ -354,8 +356,11 @@ func _launch_site() -> void:
 	MeshKit.cyl(self, 0.62, 0.05, MeshKit.shader_mat("res://shaders/concrete.gdshader", {"color": Color(0.5, 0.49, 0.47)}), PAD_AT + Vector3(0, 0.012, 0), Vector3.ZERO, -1, 40)
 	MeshKit.solid(self, Vector3(1.0, 0.037, 1.0), PAD_AT + Vector3(0, 0.0185, 0))
 	var steel := MeshKit.mat(Color(0.7, 0.71, 0.73), 0.3, 0.9)
-	# Launch tube, clamps and legs.
-	MeshKit.cyl(self, 0.0105, 0.36, MeshKit.mat(Color(0.9, 0.9, 0.88), 0.4), PAD_AT + Vector3(0, 0.29, 0))
+	# Launch tube for bottles, rail for motors, clamps and legs.
+	_tube = MeshKit.cyl(self, 0.0105, 0.36, MeshKit.mat(Color(0.9, 0.9, 0.88), 0.4), PAD_AT + Vector3(0, 0.29, 0))
+	RocketLook.rail(_rail)
+	_rail.visible = false
+	add_child(_rail)
 	MeshKit.cyl(self, 0.03, 0.06, MeshKit.mat(Color(0.9, 0.5, 0.05), 0.4), PAD_AT + Vector3(0, 0.12, 0))
 	for i in 3:
 		var a := i * TAU / 3 + 0.5
@@ -378,6 +383,14 @@ func _launch_site() -> void:
 		_sock.append(MeshKit.cyl(self, 0.16 - i * 0.02, 0.24, MeshKit.mat(Color(0.95, 0.4, 0.08) if i % 2 == 0 else Color(0.95, 0.95, 0.95), 0.8), Vector3.ZERO, Vector3.ZERO, 0.14 - i * 0.02))
 	_sock_at = pole + Vector3(0, 3.9, 0)
 	show_wind(10.0)
+
+
+## The pad as a rocket needs it: a tube that goes into a bottle's neck, or a rail beside a motor
+## rocket of this radius.
+func guide(motor: bool, radius: float) -> void:
+	_tube.visible = not motor
+	_rail.visible = motor
+	_rail.position = PAD_AT + Vector3(-radius - 0.012, 0.05, 0)
 
 
 ## Lets the windsock point where the wind goes, the flatter the harder it blows.

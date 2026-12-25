@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Plays the game by script, each test in a garage of its own: tools/test_game.sh [bench] [flight] [extras] [hands] [ears] [look] [shop_parts] [more_parts] [shop] [devkits] [yard] [yard_look] [joined] [scope] [libraries] [network] [telemetry]
+# Plays the game by script, each test in a garage of its own: tools/test_game.sh [bench] [flight] [extras] [hands] [ears] [look] [shop_parts] [more_parts] [shop] [devkits] [yard] [yard_look] [joined] [scope] [libraries] [network] [telemetry] [rocketry]
+# A test in parts can run them side by side: rocketry:at_bench rocketry:bottles rocketry:stages rocketry:motors
 # bench, extras, hands, look, shop, devkits, shop_parts and more_parts draw off-screen (no window, needs the GPU); flight and ears run without graphics.
 # Set HH_HEADLESS=1 to run everything without graphics or pictures, while the graphics card is busy.
 # Set HH_SOFTWARE=1 to draw on the processor instead of the graphics card (slow: for pictures).
@@ -10,11 +11,13 @@ export PATH="$HOME/.local/bin:$PATH"
 tests=("$@"); [[ ${#tests[@]} == 0 ]] && tests=(bench flight extras hands ears)
 mkdir -p build/shots build/logs
 run() {
-  local home="$PWD/build/homes/$1" log="build/logs/$1.log"
+  local name="${1//:/-}" part=; [[ $1 == *:* ]] && part="${1#*:}"
+  set -- "${1%%:*}"
+  local home="$PWD/build/homes/$name" log="build/logs/$name.log"
   rm -f "$home/godot/app_userdata/Homehacker/save.json"
   rm -rf "$home/godot/app_userdata/Homehacker/"{sketches,chips,downloads}  # compiled files stay, for speed
   mkdir -p "$home"
-  local set=(env XDG_DATA_HOME="$home" HH_EMU_LOG="$PWD/build/logs/$1-emulator.log")
+  local set=(env XDG_DATA_HOME="$home" HH_EMU_LOG="$PWD/build/logs/$name-emulator.log" ${part:+HH_PART=$part})
   if [[ $1 == libraries ]]; then  # an index of its own, and no way to the internet
     rm -rf "$home/arduino" "$home/godot/app_userdata/Homehacker/arduino"
     tools/make_test_libraries.py "$home/arduino"
@@ -33,7 +36,7 @@ wait
 bad=0
 for t in "${tests[@]}"; do
   echo "== $t"
-  grep -E "^(ok|FAIL|STOPPED|  [a-z])|SCRIPT ERROR|res://" "build/logs/$t.log"
-  grep -q "^DONE, 0 failures" "build/logs/$t.log" || { echo "$t: FAILED, see build/logs/$t.log"; bad=1; }
+  grep -E "^(ok|FAIL|STOPPED|  [a-z])|SCRIPT ERROR|res://" "build/logs/${t//:/-}.log"
+  grep -q "^DONE, 0 failures" "build/logs/${t//:/-}.log" || { echo "$t: FAILED, see build/logs/${t//:/-}.log"; bad=1; }
 done
 exit $bad

@@ -30,6 +30,15 @@ Find the rocket and carry it back to where the garage's Wi-Fi reaches. The logge
 When the rocket lies still, the flight is saved to the chip's flash, where it survives a flat battery. Then it is ready for the next launch.
 The parachute opens at the top. To open it later, change CHUTE_DELAY at the start of the sketch: 2 is two seconds after the top.
 
+[font_size=20][b]5.  Build your own rockets[/b][/font_size]
+The Parts Bin sells a [b]rocket workbench[/b]. Press F at it, and the rocket nearby stands on its peg. The forecast on the left follows everything you change.
+     [b]Bottles:[/b] narrow ones hold more pressure, and light ones burst sooner. The 2 l bottle is always free
+     [b]Liquids:[/b] foam pushes gently, salt water and syrup weigh more. Cola with mints, or vinegar with baking soda, make their own pressure on the pad: stand back and watch the gauge
+     [b]Stages:[/b] a coupler joins a second bottle on top. It starts when the lower one is empty. Pack up the lower stage where it fell and you have its parts back
+     [b]Stability[/b] must be 1 or more, for the whole rocket and for each part that flies on. Larger fins and clay in the nose raise it
+[b]Real motors[/b] are for members of the [b]Rocket Club[/b], a page in the Browser. Its first badge takes a bottle rocket that reaches 40 m and floats back on its parachute. Then the shop sells you a cardboard tube, a launch rail and the first motors. Two more badges open larger ones.
+A motor opens the parachute itself, some seconds after it has burnt out. Pick the delay that comes closest to the top; the bench tells you how fast the rocket still is then.
+
 [font_size=20][b]Money[/b][/font_size]
 You start with $100 and a few parts in the drawers. The [b]Parts Bin[/b] in the Browser sells everything else. An order arrives at the front door of the house, next to the garage, in under a minute. Press F at the parcel: the parts go to your drawers, a computer or a miner stands where the box stood.
 [b]Videos:[/b] open Camera, press Record, and show the webcam what you made. It goes on recording when you walk away. A running board earns more than an empty garage, and a rocket launch the most. In the Browser, [b]TinkerTube[/b] has one button that uploads everything new, and the ads pay at once.

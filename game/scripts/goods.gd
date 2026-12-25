@@ -74,6 +74,10 @@ const FURNITURE := {
 		"name": "Work light on a tripod", "price": 28.0, "mass": 4.0, "box": Vector3(0.7, 0.18, 0.24),
 		"about": "Bright light wherever you need it. F switches it on and off.",
 	},
+	"bench_rocket": {
+		"name": "Rocket workbench", "price": 25.0, "mass": 28.0, "box": Vector3(0.9, 0.16, 0.5),
+		"about": "Build rockets from all kinds of bottles, liquids and stages, later with motors, and see how high they will fly.",
+	},
 	"scope": {
 		"name": "Two-channel oscilloscope", "price": 85.0, "mass": 2.4, "box": Vector3(0.4, 0.22, 0.24),
 		"about": "Draws voltage over time: watch PWM, serial buses and capacitors at work, down to a millionth of a second. Stand it next to a protoboard and hook its probes in with the Scope tool.",
@@ -125,7 +129,7 @@ static func is_thing(goods: String) -> bool:
 
 ## What this file says about it, empty for a part.
 static func _own(goods: String) -> Dictionary:
-	return MACHINES.get(goods, FURNITURE.get(goods, CABLES.get(goods, {})))
+	return MACHINES.get(goods, FURNITURE.get(goods, CABLES.get(goods, Rocketry.info(goods))))
 
 
 static func title(goods: String) -> String:
@@ -143,7 +147,25 @@ static func price(goods: String) -> float:
 
 ## How many there are in a pack.
 static func pack(goods: String) -> int:
-	return 1 if _own(goods) else Parts.pack(goods)[1]
+	return _own(goods).get("pack", 1) if _own(goods) else Parts.pack(goods)[1]
+
+
+## What the price is for: "for 3", "for 5 l", or nothing when it is one thing.
+static func pack_text(goods: String) -> String:
+	if Rocketry.LIQUIDS.has(goods):
+		return " for %s l" % String.num(pack(goods) / 10.0, 1)
+	return " for %d" % pack(goods) if pack(goods) > 1 else ""
+
+
+## "3 x LED", or "4.5 l of syrup"
+static func amount(goods: String, n: int) -> String:
+	if Rocketry.LIQUIDS.has(goods):
+		return "%s l of %s" % [String.num(n / 10.0, 1), Rocketry.LIQUIDS[goods].short.to_lower()]
+	return "%d x %s" % [n, title(goods)]
+
+
+static func amounts(goods: Dictionary) -> String:
+	return ", ".join(goods.keys().map(func(g): return amount(g, goods[g])))
 
 
 ## The shop's shelves in order: name to goods.
@@ -151,6 +173,7 @@ static func shelves() -> Dictionary:
 	var out := {}
 	for s in Parts.SHELVES:
 		out[s] = Parts.SHELVES[s].keys()
+	out.merge(Rocketry.SHELVES)
 	out.merge(SHELVES)
 	return out
 

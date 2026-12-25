@@ -30,7 +30,8 @@ func steps() -> void:
 	main.player.pick_up(b)
 	main.load_board(main.rocket)
 	main._panel.close()
-	main.rocket.design.merge({"water": 0.6, "fins": 3, "parachute": true}, true)
+	main.rocket.design.chute = "chute_bag"
+	main.rocket.design.stages[0].fill = 0.6
 	main.rocket.restyle()
 	var c: Dictionary = main.rocket.check()
 	check(c.stability > 1.0, "stable: %.2f, %.0f g" % [c.stability, c.mass * 1000])
