@@ -66,6 +66,12 @@ func _ready() -> void:
 	show_shelf(_shelf)
 
 
+## Shows one thing there is to buy.
+func look_for(goods: String) -> void:
+	_find.text = Goods.title(goods)
+	_fill()
+
+
 func bank() -> Bank:
 	return desk.main.bank
 

@@ -72,6 +72,13 @@ func back() -> void:
 		go(_back.pop_back(), false)
 
 
+## The Parts Bin, with one thing in view.
+func shop_for(goods: String) -> void:
+	go("http://partsbin/")
+	if _sites.has("partsbin"):
+		_sites.partsbin.look_for(goods)
+
+
 func network() -> Network:
 	return desk.main.network
 
