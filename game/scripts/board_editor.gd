@@ -1378,6 +1378,7 @@ func _show_inspector() -> void:
 				board.set_input(d.id, v))
 		"sdcard":
 			_show_card(d)
+	DriveParts.options(_inspect, board, d, main.bank, _show_inspector)
 	if ProtoBoard.HANDS.has(d.kind):
 		Ui.wrapped(_inspect, "Hold the mouse on it to %s." % ProtoBoard.HANDS[d.kind], 270, 14, Ui.ACCENT)
 	if board.looks.get(d.id, {}).get("broken", false):
@@ -1701,6 +1702,8 @@ func _process(delta: float) -> void:
 		var t := "%.2f V   %.1f mA" % [l.volts, l.amps * 1000.0]
 		if l.broken:
 			t = "Broken."
+		elif DriveParts.words(board, d, l):
+			t = DriveParts.words(board, d, l)
 		elif d.kind in ["lipo", "batt9v"]:
 			t = "%.2f V   %.0f mA   %d %% charged" % [l.volts, l.amps * 1000.0, roundi(l.level * 100)]
 		elif d.kind == "psu":

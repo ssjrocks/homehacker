@@ -52,6 +52,7 @@ var sim: BoardSim:
 	get: return rig.sim if rig else null
 ## Set while a rocket flies: it feeds the sensors itself.
 var fed_by_rocket := false
+var bodies := {}  ## where the bodies of parts are mounted, by id: a Transform3D in the board's space
 var hand := ""  ## the kind of part the player's hand is at, or empty
 
 var _beside := {}  ## the ground that each thing beside the board covers, by id
@@ -217,7 +218,7 @@ func add_part(d: Dictionary) -> int:
 ## Gives a new part what it starts with.
 func _set_up(d: Dictionary) -> void:
 	d.merge({"soldered": false, "loose": false})
-	if d.kind in ["lipo", "batt9v"]:
+	if d.kind in DriveParts.BATTERIES:
 		d.merge({"input": 1.0})  # switched on
 	elif d.kind == "psu":
 		d.merge({"input": 0.0, "volts": 5.0, "amps": 0.5})
@@ -590,6 +591,7 @@ func _process(delta: float) -> void:
 	_charge_tick += delta
 	if _charge_tick > 1.0:
 		_charge_tick = 0.0
+		DriveParts.charge(self)
 		for d in parts:
 			if d.kind == "lipo" and looks.has(d.id) and not cables.is_empty() and looks[d.id].level < 1.0:
 				sim.set_charge(d.id, looks[d.id].level + 0.02)
@@ -736,6 +738,8 @@ func _show_looks(delta: float) -> void:
 				var lit := [false, fmod(t, 0.3) < 0.15, fmod(t, 2.0) < 0.1 or absf(fmod(t, 2.0) - 0.3) < 0.05, fmod(t, 2.0) < 1.0]
 				_glow(id, "led", 4.0 if lit[clampi(roundi(l.level), 0, 3)] else 0.0)
 				_glow(id, "power", 2.0 if l.powered else 0.0)
+			"gearmotor", "motor380", "esc_car", "rc_rx", "drv8833":
+				DriveParts.animate(self, m, d, l)
 			_:
 				_glow(id, "power", 2.0 if l.powered else 0.0)
 
@@ -861,15 +865,17 @@ func _redraw() -> void:
 	_bits.clear()
 	_tones.clear()
 	_beside.clear()
+	var mounted := DriveParts.places(self)
 	for d in parts:
 		var laid := as_laid(d)
 		var m := Parts.build(laid)
 		add_child(m)
 		m.position = seat(d)
-		if BESIDE.has(d.kind):
+		var drawn := DriveParts.draw(self, m, laid, mounted)
+		if BESIDE.has(d.kind) and not drawn:
 			_draw_battery(m, laid)
 		match d.kind:
-			"servo": _draw_servo(m, d)
+			"servo" when not drawn: _draw_servo(m, d)
 			"uno": _draw_uno(m)
 			"keypad": _draw_keypad(m)
 		if d.loose:
@@ -931,9 +937,8 @@ static func battery_body(m: Node3D, kind: String, at: Vector3) -> void:
 		MeshKit.label(m, "9V", at + Vector3(-5, 8.8, 0) * MM, 12.0, Color(0.95, 0.95, 0.95))
 
 
-func _draw_battery(m: Node3D, d: Dictionary) -> void:
-	# Lies beside the board with its leads running to the holes. So does a motor.
-	var body: Vector3 = BESIDE[d.kind] * MM
+## The middle of a free place beside the board for the body of a part, `body` in metres.
+func room_beside(d: Dictionary, body: Vector3) -> Vector2:
 	# Tall things stand behind the board: in front, they would be in the way of the work.
 	var behind: bool = d.kind in ["psu", "nema17"]
 	var left := -body.x / 2 if behind else -0.038
@@ -945,7 +950,14 @@ func _draw_battery(m: Node3D, d: Dictionary) -> void:
 		var gap := 0.075 if parts.any(func(o): return o.kind == "uno") else 0.014
 		ground.position.y = -size.z / 2 - gap - body.z
 	_beside[d.id] = ground
-	var at := Vector3(ground.get_center().x, body.y / 2, ground.get_center().y) - m.position
+	return ground.get_center()
+
+
+func _draw_battery(m: Node3D, d: Dictionary) -> void:
+	# Lies beside the board with its leads running to the holes. So does a motor.
+	var body: Vector3 = BESIDE[d.kind] * MM
+	var ground := room_beside(d, body)
+	var at := Vector3(ground.x, body.y / 2, ground.y) - m.position
 	if d.kind == "motor":
 		PartModels.motor_body(m, at - Vector3(0, body.y / 2, 0))
 		_draw_leads(m, d, at + Vector3(0, 0.002, -0.01))
@@ -1061,7 +1073,7 @@ func to_save() -> Dictionary:
 	var ps := []
 	for d in parts:
 		var c: Dictionary = d.duplicate()
-		if d.kind in ["lipo", "batt9v"] and looks.has(d.id):
+		if d.kind in DriveParts.BATTERIES and looks.has(d.id):
 			c.charge = looks[d.id].level
 		ps.append(c)
 	return {"size": which, "parts": ps, "wires": wires.duplicate(true)}

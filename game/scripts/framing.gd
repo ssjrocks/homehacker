@@ -1,0 +1,241 @@
+class_name Framing
+## What frames are built of: plates, tubes, brackets, wheels, and the motors and batteries that go on
+## them. A frame is a list of pieces and a list of joints; frame.gd keeps them, Craft in the simulator
+## moves them.
+##
+## Every piece says where its holes are, in metres around its own middle: {"at", "out", "wide", "deep"}.
+## `out` points out of the hole, `wide` is its diameter and `deep` how much material is behind it. Two
+## holes that meet face to face take a screw. "shaft" marks an axle that sticks out there, and "bore" a
+## hole that goes onto one. Something else that can be mounted, like a printed part, brings a dictionary
+## like those in KINDS as the "info" of its piece.
+
+const MM := 0.001
+const GRID := 0.01  ## metres from hole to hole
+const M3 := 0.003
+const AXLE := 0.005
+
+## size is the box it fills, middle where that is. `strap` things have no holes and are strapped or stuck
+## on anywhere. `part` things belong to the circuit: they are parts of the board on the frame.
+static var KINDS := {
+	"plate_60": {
+		"name": "Plate, 60 x 60 mm", "price": 1.5, "pack": 2, "mass": 0.0065, "size": Vector3(60, 3, 60) * MM, "holes": _plate(5, 5),
+		"about": "Plywood, 3 mm thick, with holes every 10 mm. Everything else here has its holes the same way apart.",
+	},
+	"plate_100": {
+		"name": "Plate, 100 x 60 mm", "price": 2.0, "pack": 2, "mass": 0.011, "size": Vector3(60, 3, 100) * MM, "holes": _plate(5, 9),
+		"about": "Plywood, 3 mm thick, with holes every 10 mm. A good size for a small robot.",
+	},
+	"plate_200": {
+		"name": "Plate, 200 x 100 mm", "price": 3.5, "pack": 1, "mass": 0.036, "size": Vector3(100, 3, 200) * MM, "holes": _plate(9, 19),
+		"about": "Plywood, 3 mm thick, with holes every 10 mm. The floor of a car.",
+	},
+	"tube_100": {
+		"name": "Square tube, 100 mm", "price": 1.5, "pack": 2, "mass": 0.010, "size": Vector3(10, 10, 100) * MM, "holes": _tube(9),
+		"about": "Aluminium, 10 x 10 mm, with holes on all four sides. Stiff and light.",
+	},
+	"tube_200": {
+		"name": "Square tube, 200 mm", "price": 2.5, "pack": 2, "mass": 0.019, "size": Vector3(10, 10, 200) * MM, "holes": _tube(19),
+		"about": "Aluminium, 10 x 10 mm, with holes on all four sides. Stiff and light.",
+	},
+	"tube_300": {
+		"name": "Square tube, 300 mm", "price": 3.5, "pack": 2, "mass": 0.029, "size": Vector3(10, 10, 300) * MM, "holes": _tube(29),
+		"about": "Aluminium, 10 x 10 mm, with holes on all four sides. Long enough to snap things off with.",
+	},
+	"angle": {
+		"name": "Angle bracket", "price": 1.5, "pack": 4, "mass": 0.004, "size": Vector3(20, 20, 20) * MM, "middle": Vector3(0, 10, 10) * MM,
+		"holes": _pair(Vector3(0, 0, 10), Vector3.DOWN, 2) + _pair(Vector3(0, 2, 10), Vector3.UP, 2) + _pair(Vector3(0, 10, 0), Vector3.FORWARD, 2) + _pair(Vector3(0, 10, 2), Vector3.BACK, 2),
+		"about": "Joins two things at a right angle, with two screws on either side.",
+	},
+	"standoff_20": {
+		"name": "Spacer, 20 mm", "price": 1.0, "pack": 4, "mass": 0.003, "size": Vector3(5.5, 20, 5.5) * MM,
+		"holes": [_hole(Vector3(0, 10, 0), Vector3.UP), _hole(Vector3(0, -10, 0), Vector3.DOWN)],
+		"about": "Holds two plates 20 mm apart. Four of them make a second floor.",
+	},
+	"standoff_40": {
+		"name": "Spacer, 40 mm", "price": 1.4, "pack": 4, "mass": 0.005, "size": Vector3(5.5, 40, 5.5) * MM,
+		"holes": [_hole(Vector3(0, 20, 0), Vector3.UP), _hole(Vector3(0, -20, 0), Vector3.DOWN)],
+		"about": "Holds two plates 40 mm apart, or stands under something as a leg.",
+	},
+	"hinge": {
+		"name": "Hinge", "price": 1.2, "pack": 2, "mass": 0.004, "size": Vector3(20, 2, 40) * MM,
+		"holes": _pair(Vector3(0, 1, -10), Vector3.UP, 2) + _pair(Vector3(0, -1, -10), Vector3.DOWN, 2),
+		"moving": _pair(Vector3(0, 1, 10), Vector3.UP, 2) + _pair(Vector3(0, -1, 10), Vector3.DOWN, 2),
+		"turns": {"pivot": Vector3.ZERO, "axis": Vector3.RIGHT},
+		"about": "What is on its second half can be tilted. A rod from a servo moves it; without one it stays the way you set it.",
+	},
+	"steer": {
+		"name": "Steering knuckle", "price": 3.0, "pack": 2, "mass": 0.012, "size": Vector3(16, 20, 26) * MM,
+		"holes": _pair(Vector3(0, 10, 0), Vector3.UP, 3, Vector3.BACK),
+		"moving": [{"at": Vector3(13, -4, 0) * MM, "out": Vector3.RIGHT, "wide": AXLE, "deep": 0.0, "shaft": true}],
+		"turns": {"pivot": Vector3.ZERO, "axis": Vector3.UP},
+		"about": "Holds a front wheel that a servo can turn left and right.",
+	},
+	"axle": {
+		"name": "Axle with bearing", "price": 2.0, "pack": 2, "mass": 0.010, "size": Vector3(16, 20, 26) * MM,
+		"holes": _pair(Vector3(0, 10, 0), Vector3.UP, 3, Vector3.BACK) + [{"at": Vector3(13, -4, 0) * MM, "out": Vector3.RIGHT, "wide": AXLE, "deep": 0.0, "shaft": true}],
+		"about": "For a wheel that just rolls along.",
+	},
+	"caster": {
+		"name": "Ball caster", "price": 1.5, "pack": 1, "mass": 0.009, "size": Vector3(16, 18, 26) * MM,
+		"holes": _pair(Vector3(0, 9, 0), Vector3.UP, 3, Vector3.BACK), "slides": Vector3(0, -7, 0) * MM,
+		"about": "A steel ball that rolls every way. The third leg of a robot with two wheels.",
+	},
+	"wheel_65": {
+		"name": "Robot wheel, 65 mm", "price": 3.0, "pack": 2, "mass": 0.034, "size": Vector3(26, 65, 65) * MM, "holes": _bore(13),
+		"wheel": {"r": 32.5 * MM, "w": 13.0 * MM, "tyre": {"grip": [0.8, 0.45, 0.4, 0.75, 0.2], "roll": [0.02, 0.1, 0.08, 0.02, 0.02], "bite": 7.0, "spring": 30.0}},
+		"about": "A yellow rim with a rubber tyre. Fits a gear motor.",
+	},
+	"wheel_rc": {
+		"name": "Car wheel, 66 mm", "price": 7.0, "pack": 2, "mass": 0.040, "size": Vector3(26, 66, 66) * MM, "holes": _bore(13),
+		"wheel": {"r": 33.0 * MM, "w": 13.0 * MM, "tyre": {"grip": [0.95, 0.5, 0.55, 0.8, 0.2], "roll": [0.02, 0.08, 0.06, 0.02, 0.02], "bite": 9.0, "spring": 25.0}},
+		"about": "Soft rubber on a white rim, for speed on tarmac.",
+	},
+
+	# What is on the circuit's side of things: see DriveParts.
+	"gearmotor": {
+		"part": true, "size": Vector3(19, 22, 70) * MM,
+		"holes": _pair(Vector3(0, 14, 0), Vector3.UP, 3, Vector3.BACK) + [
+			{"at": Vector3(12, 0, -20) * MM, "out": Vector3.RIGHT, "wide": AXLE, "deep": 0.0, "shaft": true},
+			{"at": Vector3(-12, 0, -20) * MM, "out": Vector3.LEFT, "wide": AXLE, "deep": 0.0, "shaft": true}],
+	},
+	"motor380": {
+		"part": true, "size": Vector3(70, 35, 60) * MM,
+		"holes": _pair(Vector3(-20, 17.5, 0), Vector3.UP, 3, Vector3.BACK) + _pair(Vector3(20, 17.5, 0), Vector3.UP, 3, Vector3.BACK) + [
+			{"at": Vector3(45, 0, -10) * MM, "out": Vector3.RIGHT, "wide": AXLE, "deep": 0.0, "shaft": true},
+			{"at": Vector3(-45, 0, -10) * MM, "out": Vector3.LEFT, "wide": AXLE, "deep": 0.0, "shaft": true}],
+	},
+	"servo": {
+		"part": true, "size": Vector3(23, 26, 12) * MM, "middle": Vector3(0, 13, 0) * MM,
+		"holes": [_hole(Vector3(-20, 0, 0), Vector3.DOWN, 2), _hole(Vector3(20, 0, 0), Vector3.DOWN, 2)],
+	},
+	"esc_car": {"part": true, "strap": true, "size": Vector3(28, 14, 34) * MM, "holes": []},
+	"lipo2s": {"part": true, "strap": true, "size": Vector3(34, 16, 105) * MM, "holes": []},
+	"lipo": {"part": true, "strap": true, "size": Vector3(35, 6, 22) * MM, "holes": []},
+}
+const SHELF := "Frames and wheels"
+
+## What holds two pieces together: newtons to pull it off or shear it, newton metres to bend it.
+const JOINTS := {
+	"screw": {"name": "Screws", "pull": 420.0, "shear": 520.0, "bend": 1.6, "about": "The strongest, but only where two holes meet."},
+	"glue": {"name": "Glue", "pull": 160.0, "shear": 260.0, "bend": 0.8, "wide": 0.02, "about": "Holds anything anywhere. Hard and brittle: a crash snaps it."},
+	"strap": {"name": "Strap", "pull": 130.0, "shear": 90.0, "bend": 1.2, "wide": 0.03, "about": "A band around a battery or a board. Comes off again easily."},
+	"press": {"name": "On its axle", "pull": 200.0, "shear": 400.0, "bend": 2.2, "wide": 0.01, "about": "Pushed onto its axle, with a nut in front."},
+}
+## How far from each other two holes may be to count as meeting.
+const MEET := 0.0008
+
+
+static func _hole(at: Vector3, out: Vector3, deep := 0.0) -> Dictionary:
+	return {"at": at * MM, "out": out, "wide": M3, "deep": deep * MM}
+
+
+## Two holes side by side: 10 mm apart along x, or 20 mm along `way`.
+static func _pair(at: Vector3, out: Vector3, deep := 0.0, way := Vector3.ZERO) -> Array:
+	var off := way * 10.0 if way else Vector3.RIGHT * 5.0
+	return [_hole(at - off, out, deep), _hole(at + off, out, deep)]
+
+
+static func _plate(nx: int, nz: int) -> Array:
+	var out := []
+	for x in nx:
+		for z in nz:
+			var at := Vector3((x - (nx - 1) / 2) * 10, 0, (z - (nz - 1) / 2) * 10)
+			out.append(_hole(at + Vector3(0, 1.5, 0), Vector3.UP, 3))
+			out.append(_hole(at - Vector3(0, 1.5, 0), Vector3.DOWN, 3))
+	return out
+
+
+static func _tube(n: int) -> Array:
+	var out := []
+	for i in n:
+		for d in [Vector3.UP, Vector3.DOWN, Vector3.LEFT, Vector3.RIGHT]:
+			out.append(_hole(Vector3(0, 0, (i - (n - 1) / 2) * 10) + d * 5.0, d, 10))
+	return out
+
+
+static func _bore(half: float) -> Array:
+	return [{"at": Vector3(-half - 2, 0, 0) * MM, "out": Vector3.LEFT, "wide": AXLE, "deep": 0.0, "bore": true}]
+
+
+# ---- asking about pieces
+
+## What there is to know about a piece: of KINDS, or what it brought along.
+static func of(piece: Dictionary) -> Dictionary:
+	return piece.info if piece.has("info") else KINDS[piece.kind]
+
+
+static func info(goods: String) -> Dictionary:
+	var i: Dictionary = KINDS.get(goods, {})
+	return {} if i.get("part", false) else i
+
+
+static func shelves() -> Dictionary:
+	return {SHELF: KINDS.keys().filter(func(k): return KINDS[k].has("price"))}
+
+
+static func title(piece: Dictionary) -> String:
+	return Parts.INFO[piece.kind].name if of(piece).get("part", false) else of(piece).name
+
+
+static func mass(piece: Dictionary) -> float:
+	return Parts.INFO[piece.kind].mass if of(piece).get("part", false) else of(piece).mass
+
+
+## All holes of a piece, those on its moving half last, each with "moves" saying so.
+static func holes(piece: Dictionary) -> Array:
+	var i := of(piece)
+	return i.holes + i.get("moving", []).map(func(h): return h.merged({"moves": true}))
+
+
+## The middle of the box a piece fills, in its own axes.
+static func middle(piece: Dictionary) -> Vector3:
+	return of(piece).get("middle", Vector3.ZERO)
+
+
+## Whether two holes, in the same space, can be joined: face to face, and an axle only with a bore.
+static func meets(a: Dictionary, b: Dictionary) -> bool:
+	return a.has("shaft") == b.has("bore") and a.has("bore") == b.has("shaft") \
+		and a.at.distance_to(b.at) < (0.004 if a.has("shaft") or a.has("bore") else MEET) and a.out.dot(b.out) < -0.99
+
+
+static func moved(hole: Dictionary, by: Transform3D) -> Dictionary:
+	return hole.merged({"at": by * hole.at, "out": by.basis * hole.out}, true)
+
+
+## Where a piece goes when its hole number `h` meets the hole `to`, turned by `quarter` turns from the way
+## it would lie by itself. `upright` is that way.
+static func meet(piece: Dictionary, h: int, to: Dictionary, quarter: float, upright := Basis.IDENTITY) -> Transform3D:
+	var mine: Dictionary = holes(piece)[h]
+	var from: Vector3 = upright * mine.out
+	var want: Vector3 = -to.out
+	var turn := Basis.IDENTITY
+	if from.dot(want) < -0.9999:  # upside down: over whichever side leaves it straight
+		turn = Basis(Vector3.BACK if absf(want.z) < 0.7 else Vector3.UP, PI)
+	elif from.dot(want) < 0.9999:
+		turn = Basis(Quaternion(from, want))
+	var b := Basis(want.normalized(), quarter * PI / 2) * turn * upright
+	return Transform3D(b, to.at - b * mine.at).orthonormalized()
+
+
+## The joints that a piece makes with others by its holes: [{a, b, how, at, out}], with `at` and `out` in
+## the frame's space, out of the other one.
+static func joints_of(piece: Dictionary, others: Array) -> Array:
+	var out := []
+	var mine := holes(piece).map(func(h): return moved(h, piece.at))
+	var box: AABB = (piece.at as Transform3D) * AABB(middle(piece) - of(piece).size / 2, of(piece).size)
+	for o in others:
+		if o.id == piece.id or not ((o.at as Transform3D) * AABB(middle(o) - of(o).size / 2, of(o).size)).grow(0.03).intersects(box):
+			continue
+		for h in holes(o):
+			var there := moved(h, o.at)
+			if not box.grow(0.006).has_point(there.at):
+				continue
+			for m in mine:
+				if meets(there, m):
+					var j := {"a": o.id, "b": piece.id, "how": "press" if there.has("shaft") or there.has("bore") else "screw", "at": there.at, "out": there.out}
+					if h.has("moves"):
+						j.on_a = true  # it hangs on the half that turns
+					if m.has("moves"):
+						j.on_b = true
+					out.append(j)
+	return out

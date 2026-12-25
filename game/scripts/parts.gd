@@ -38,6 +38,9 @@ const SHELVES := {
 	"Sound and motion": {
 		"buzzer": [1.0, 1], "servo": [3.5, 1], "motor": [2.0, 1], "relay": [2.0, 1], "stepper": [3.5, 1], "nema17": [12.0, 1], "a4988": [2.5, 1],
 	},
+	"Motors and remote control": {
+		"gearmotor": [2.5, 1], "drv8833": [2.5, 1], "motor380": [16.0, 1], "esc_car": [13.0, 1], "lipo2s": [15.0, 1], "rc_rx": [9.0, 1],
+	},
 	"Sensors": {
 		"ldr": [0.9, 3], "thermistor": [0.9, 3], "tmp36": [1.5, 1], "ds18b20": [2.0, 1], "dht22": [5.0, 1], "sht31": [5.5, 1], "bmp280": [2.5, 1], "bh1750": [2.5, 1],
 		"hcsr04": [2.5, 1], "pir": [2.0, 1], "mq2": [2.5, 1], "mpu6050": [3.0, 1], "compass": [4.0, 1], "gps": [11.0, 1], "mlx90614": [9.0, 1],
@@ -527,7 +530,13 @@ static var INFO := {
 	},
 }
 
+static var _driving := _with(DriveParts.info())  ## what makes things drive and fly
 static var _whole := {}  ## what `look_up` put together, by kind
+
+
+static func _with(more: Dictionary) -> bool:
+	INFO.merge(more)
+	return true
 
 
 ## What there is to know about a part of a board or a design. A small one has the pins, values and
@@ -727,6 +736,7 @@ static func build(d: Dictionary) -> Node3D:
 		"bmp280": _module(n, 6, Vector2(15, 11.5), Color(0.33, 0.1, 0.42), "BMP280", 2.5)
 		"mpu6050": _module(n, 8, Vector2(21, 15.5), Color(0.06, 0.2, 0.5), "GY-521", 4.0)
 		"gps": _gps(n)
+		"drv8833", "esc_car", "rc_rx", "motor380", "lipo2s": DriveParts.build(n, d.kind)
 		"oled": _oled(n)
 		_: PartModels.build(n, d)
 	return n

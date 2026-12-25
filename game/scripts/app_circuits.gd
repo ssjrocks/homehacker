@@ -223,7 +223,7 @@ func _list_parts() -> void:
 	_shelf.clear()
 	var words := _find.text.to_lower()
 	for s in [Parts.BOARD_SHELF] + Parts.SHELVES.keys().filter(func(k): return k != Parts.BOARD_SHELF):
-		for k in Parts.SHELVES[s]:
+		for k in Parts.SHELVES[s].keys().filter(func(o): return not DriveParts.PLUGS.has(o)):
 			var name_: String = Parts.INFO[k].name
 			if words == "" or (name_ + " " + s + " " + Parts.INFO[k].about).to_lower().contains(words):
 				var i := _shelf.add_item(name_)
