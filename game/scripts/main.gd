@@ -11,6 +11,7 @@ var miners: Array[Miner] = []
 var parcels: Array[Parcel] = []
 var furniture: Array[Furniture] = []
 var bank := Bank.new()
+var network := Network.new()
 var mint: Mint
 var _using: Laptop  ## the computer the player sits at
 var rocket: RocketNode
@@ -21,6 +22,7 @@ var mode := "walk"
 
 var _editor: BoardEditor
 var _panel: RocketPanel
+var _gear: GearPanel
 var _menu: Control
 var _hud: Control
 var _prompt: Label
@@ -42,6 +44,8 @@ var _updates: Updates
 func _ready() -> void:
 	add_child(Sounds.new())
 	add_child(Photo.new())
+	network.main = self
+	add_child(network)
 	mint = Mint.new()
 	mint.main = self
 	add_child(mint)
@@ -72,6 +76,11 @@ func _ready() -> void:
 	elif not _load():
 		_fresh_start()
 	refresh_ports()
+	if network.find_gear(Network.HOME) == null:
+		var r := add_furniture("router") as NetGear
+		r.uid = Network.HOME
+		r.ssid = Game.WIFI_SSID
+		r.put_down(World.ROUTER_AT, 0.0)
 	_set_mode("walk")
 
 
@@ -128,7 +137,7 @@ func add_miner(model: String) -> Miner:
 
 
 func add_furniture(model: String) -> Furniture:
-	var f: Furniture = Oscilloscope.new() if model == "scope" else Furniture.new(model)
+	var f: Furniture = Oscilloscope.new() if model == "scope" else NetGear.new(model) if NetGear.KINDS.has(model) else Furniture.new(model)
 	add_child(f)
 	furniture.append(f)
 	return f
@@ -393,6 +402,11 @@ func open_rocket(r: RocketNode) -> void:
 	_panel.open(r)
 
 
+func open_gear(g: NetGear) -> void:
+	_set_mode("gear")
+	_gear.open(g)
+
+
 func close_laptop() -> void:
 	_using.stop()
 	_set_mode("walk")
@@ -421,6 +435,8 @@ func _unhandled_input(e: InputEvent) -> void:
 		KEY_ESCAPE:
 			if mode == "rocket":
 				_panel.close()
+			elif mode == "gear":
+				_gear.close()
 			elif mode == "menu":
 				_close_menu()
 			elif mode == "walk":
@@ -523,6 +539,10 @@ func _build_hud() -> void:
 	_panel.main = self
 	layer.add_child(_panel)
 	_panel.done.connect(_set_mode.bind("walk"))
+	_gear = GearPanel.new()
+	_gear.main = self
+	layer.add_child(_gear)
+	_gear.done.connect(_set_mode.bind("walk"))
 	_menu = _build_menu()
 	layer.add_child(_menu)
 	var top := CanvasLayer.new()
@@ -701,9 +721,9 @@ func save() -> void:
 		c.desk.ide.save()
 	var d := {"version": 1, "boards": [], "clock": Game.clock, "laptop": _xf(laptop), "rocket": rocket.to_save(),
 		"rocket_at": _xf(rocket), "on_pad": rocket.on_pad, "player": _xf(player), "in_rocket": boards.find(rocket.board),
-		"held": _held_name(), "bank": bank.to_save(), "computers": [], "miners": [], "parcels": [], "furniture": [], "ribbons": [], "price": mint.price, "prices": Array(mint.history)}
+		"held": _held_name(), "bank": bank.to_save(), "computers": [], "miners": [], "parcels": [], "furniture": [], "ribbons": [], "cables": network.to_save(), "price": mint.price, "prices": Array(mint.history)}
 	for c in computers:
-		d.computers.append({"model": c.model, "at": _xf(c), "mining": c.mining})
+		d.computers.append({"model": c.model, "at": _xf(c), "mining": c.mining, "wifi": c.wifi.to_save()})
 	for m in miners:
 		d.miners.append({"model": m.model, "at": _xf(m), "mining": m.mining})
 	for p in parcels:
@@ -712,6 +732,8 @@ func save() -> void:
 		d.furniture.append({"model": f.model, "at": _xf(f), "lit": f.lit})
 		if f is Oscilloscope:
 			d.furniture[-1].scope = f.to_save(boards)
+		elif f is NetGear:
+			d.furniture[-1].net = f.to_save()
 	if player.chair:
 		var up := player.feet()
 		d.player = [up.x, up.y, up.z] + d.player.slice(3)
@@ -784,6 +806,7 @@ func _load() -> bool:
 			var c := laptop if i == 0 else add_computer(s.model)
 			c.global_transform = _to_xf(s.at)
 			c.mining = s.mining
+			c.wifi.from_save(s.get("wifi", {}))
 	for s in d.get("miners", []):
 		if Goods.is_machine(s.model):
 			var m := add_miner(s.model)
@@ -797,6 +820,9 @@ func _load() -> bool:
 				f.shine(true)
 			if f is Oscilloscope and s.has("scope"):
 				f.from_save(s.scope, boards)
+			elif f is NetGear and s.has("net"):
+				f.from_save(s.net)
+	network.from_save(d.get("cables", []))
 	for s in d.get("parcels", []):
 		var goods := Bank._whole(s.goods)
 		if not goods.is_empty():
@@ -823,10 +849,10 @@ func _load() -> bool:
 	return true
 
 
-## Files with the flash memory of a chip, or with what is on an SD card.
+## Files with the flash memory of a chip and what belongs to it, or with what is on an SD card.
 func _chip_files() -> Array:
 	return Array(DirAccess.get_files_at(Paths.chips())).filter(func(f):
-		return f.begins_with("chip-") and f.ends_with(".bin") or f.begins_with("card-") and f.ends_with(".img"))
+		return f.begins_with("chip-") and f.get_extension() in ["bin", "sym", "fuses"] or f.begins_with("card-") and f.ends_with(".img"))
 
 
 ## The number of the part such a file belongs to.

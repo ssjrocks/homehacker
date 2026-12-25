@@ -170,7 +170,8 @@ fn many_chips_start_at_once() {
                 let mut c = EspChip::new(model, cfg).unwrap();
                 c.set_power(true);
                 (0..20).for_each(|_| c.run(1_000_000));
-                assert!(c.web().is_some());
+                assert!(!c.serial_take().is_empty(), "it runs");
+                assert!(c.web().is_none(), "but it is on no network");
             });
         }
     });

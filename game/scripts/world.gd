@@ -6,6 +6,7 @@ const BENCH_TOP := 0.92
 const BENCH_AT := Vector3(-0.2, 0, -2.55)
 const PAD_AT := Vector3(0, 0, 22)
 const LAUNCHER_AT := Vector3(-5.5, 0, 16.5)
+const ROUTER_AT := Vector3(1.35, 2.16, -2.92)
 const DOOR_AT := Vector3(5.3, 0, 2.75)  ## the foot of the house's front door
 
 var sun := DirectionalLight3D.new()
@@ -14,6 +15,7 @@ var _rng := RandomNumberGenerator.new()
 
 func _ready() -> void:
 	_rng.seed = 41
+	Network.walls.clear()
 	_sky()
 	_ground()
 	_garage()
@@ -98,7 +100,9 @@ func _ground() -> void:
 	add_child(g)
 
 
-func _wall(size: Vector3, pos: Vector3, material: Material) -> void:
+## `takes` is how much a radio signal loses in it, in dB.
+func _wall(size: Vector3, pos: Vector3, material: Material, takes := 4.0) -> void:
+	Network.walls.append([AABB(pos - size / 2, size), takes])
 	MeshKit.box(self, size, material, pos)
 	MeshKit.solid(self, size, pos)
 
@@ -130,6 +134,7 @@ func _garage() -> void:
 		MeshKit.box(self, Vector3(0.06, 1.15, 0.05), white, Vector3(-3.62, 1.62, z))
 	MeshKit.box(self, Vector3(0.008, 1.1, 1.8), MeshKit.mat(Color(0.8, 0.9, 0.95, 0.12), 0.05), Vector3(-3.62, 1.62, 0.2))
 	# Roof: ceiling boards on joists, pitched tiles above.
+	Network.walls.append([AABB(Vector3(-3.7, 3.0, -3.3), Vector3(7.4, 0.5, 6.6)), 5.0])
 	MeshKit.box(self, Vector3(7.3, 0.04, 6.4), MeshKit.shader_mat("res://shaders/wood.gdshader", {"plank": 0.2, "light_tone": Color(0.62, 0.52, 0.40), "dark_tone": Color(0.42, 0.33, 0.24)}), Vector3(0, 2.92, 0))
 	for i in 6:
 		MeshKit.box(self, Vector3(7.0, 0.16, 0.07), MeshKit.shader_mat("res://shaders/wood.gdshader", {"plank": 0.3}), Vector3(0, 2.82, -2.6 + i * 1.04))
@@ -332,14 +337,9 @@ func _clutter() -> void:
 	for i in 7:
 		MeshKit.cyl(self, 0.014, 0.4, MeshKit.mat(Color(0.78, 0.79, 0.8), 0.35, 0.85), Vector3(-3.48 + i * 0.017, 0.35 + i * 0.29, -2.15), Vector3(90, 0, 0))
 	MeshKit.box(self, Vector3(0.9, 0.012, 0.62), MeshKit.mat(Color(0.24, 0.25, 0.26), 0.95), Vector3(0.0, 0.012, -1.6))
-	# The router that gives the garage its Wi-Fi.
-	var r := Vector3(1.35, 2.15, -2.94)
-	MeshKit.box(self, Vector3(0.3, 0.02, 0.16), MeshKit.shader_mat("res://shaders/wood.gdshader"), r)
-	MeshKit.slab(self, Vector3(0.19, 0.03, 0.11), 0.02, MeshKit.mat(Color(0.1, 0.1, 0.11), 0.4), r + Vector3(0, 0.01, 0.01))
-	for s in [-1, 0, 1]:
-		MeshKit.cyl(self, 0.004, 0.15, MeshKit.mat(Color(0.1, 0.1, 0.11), 0.4), r + Vector3(s * 0.07, 0.11, -0.03), Vector3(0, 0, -s * 14))
-	for i in 5:
-		MeshKit.box(self, Vector3(0.006, 0.002, 0.002), MeshKit.mat(Color(0.2, 1.0, 0.35), 0.4, 0.0, 3.0), r + Vector3(-0.04 + i * 0.018, 0.025, 0.066))
+	# The shelf for the router that gives the garage its Wi-Fi.
+	MeshKit.box(self, Vector3(0.3, 0.02, 0.16), MeshKit.shader_mat("res://shaders/wood.gdshader"), ROUTER_AT - Vector3(0, 0.01, 0))
+	MeshKit.solid(self, Vector3(0.3, 0.02, 0.16), ROUTER_AT - Vector3(0, 0.01, 0))
 	# Posters.
 	for p in [["OHM'S LAW\nV = I x R", Color(0.92, 0.87, 0.72), Vector3(-2.35, 1.75, -2.99)], ["LANDINGS\nARE\nOPTIONAL", Color(0.75, 0.25, 0.16), Vector3(-2.9, 1.7, -2.99)]]:
 		MeshKit.box(self, Vector3(0.42, 0.6, 0.003), MeshKit.mat(p[1], 0.85), p[2])
@@ -505,7 +505,7 @@ func _house() -> void:
 	var w := 7.0
 	var deep := 7.4
 	var mid := Vector3(3.8 + w / 2, 0, front - deep / 2)
-	_wall(Vector3(w, 5.4, deep), mid + Vector3(0, 2.7, 0), brick)
+	_wall(Vector3(w, 5.4, deep), mid + Vector3(0, 2.7, 0), brick, 18.0)
 	MeshKit.box(self, Vector3(w + 0.04, 0.35, deep + 0.04), MeshKit.shader_mat("res://shaders/concrete.gdshader", {"color": Color(0.42, 0.41, 0.40)}), mid + Vector3(0, 0.175, 0))
 	var tiles := MeshKit.shader_mat("res://shaders/wood.gdshader", {"plank": 0.28, "light_tone": Color(0.27, 0.22, 0.21), "dark_tone": Color(0.15, 0.12, 0.12), "gloss": 0.8})
 	for s in [-1, 1]:

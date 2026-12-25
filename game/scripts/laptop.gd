@@ -8,6 +8,7 @@ const DESK := Vector2i(1440, 900)
 var model := "laptop"  ## which of Goods.MACHINES
 var desk: Desk  ## set before this is added to the world
 var webcam: Webcam
+var wifi := Wlan.new()
 var in_use := false
 var mining := false
 var cam := Camera3D.new()

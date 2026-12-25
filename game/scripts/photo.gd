@@ -60,6 +60,15 @@ static func model(goods: String) -> Node3D:
 		Machines.build(n, goods)
 	elif Goods.is_thing(goods):
 		Furniture.build(n, goods)
+	elif Goods.CABLES.has(goods):
+		var rings: int = {"cable_10": 3, "cable_20": 6, "cable_60": 11}[goods]
+		for i in rings:
+			var t := TorusMesh.new()
+			t.inner_radius = 0.085 + 0.006 * (i % 2)
+			t.outer_radius = t.inner_radius + 0.007
+			MeshKit.add(n, t, MeshKit.mat(Goods.CABLES[goods].color, 0.5), Vector3(0, 0.0035 + i * 0.0055, 0))
+		for s in [-1, 1]:
+			MeshKit.box(n, Vector3(0.012, 0.009, 0.022), MeshKit.mat(Color(0.85, 0.9, 0.95, 0.6), 0.1), Vector3(0.09 + s * 0.012, 0.005, 0.03 + s * 0.02), Vector3(0, s * 25, 0))
 	elif goods == "uno":
 		PartModels.uno_body(n, Vector3.ZERO, Vector3(0.012, 0.012, 0.05))
 	elif goods == "keypad":

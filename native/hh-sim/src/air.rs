@@ -2,6 +2,7 @@
 //! one it is on, and what gets through. The game says how strong signals are, from distances and
 //! walls; the emulators' connections are carried here, and stall and break as signals get weak.
 
+use serde::Deserialize;
 use std::collections::{BTreeMap, VecDeque};
 use std::io::{Error, Read, Result, Write};
 use std::net::{Shutdown, TcpListener, TcpStream, UdpSocket};
@@ -11,11 +12,15 @@ use std::time::{Duration, Instant};
 /// Weaker than this nobody can join, and what is weaker still is lost altogether (dBm).
 pub const JOIN: i32 = -88;
 pub const LOST: i32 = -93;
+/// Messages from chip to chip go out at the slowest speed, which can still be made out here.
+pub const FAR: i32 = -98;
 /// The network behind a chip's own access point has the chip's number and this.
 pub const OWN: u32 = 1 << 24;
+/// Laptops are numbered from here on, chips below.
+pub const LAPTOPS: u32 = 1_000_000;
 
 /// An access point as something hears it.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
 pub struct Heard {
     pub ssid: String,
     /// Empty when the network is open.
@@ -95,7 +100,45 @@ pub fn air() -> MutexGuard<'static, Air> {
     AIR.get_or_init(Default::default).lock().unwrap_or_else(|e| e.into_inner())
 }
 
+/// What the game says about one station.
+#[derive(Deserialize)]
+struct Told {
+    heard: Vec<Heard>,
+    #[serde(default)]
+    peers: BTreeMap<u32, i32>,
+    /// For a laptop: the access point it is on.
+    joined: Option<Heard>,
+}
+
+impl Heard {
+    /// Whether it is still the access point somebody joined. A cable can put it on another network
+    /// meanwhile, but with a new name or password everybody has to join anew.
+    fn is(&self, on: &Heard) -> bool {
+        self.bssid == on.bssid && self.ssid == on.ssid && self.password == on.password
+    }
+}
+
 impl Air {
+    /// Takes over what everything hears now, from JSON: a station's number to what it is told.
+    pub fn tell(&mut self, json: &str) -> std::result::Result<(), String> {
+        let told: BTreeMap<u32, Told> = serde_json::from_str(json).map_err(|e| e.to_string())?;
+        self.stations.retain(|id, _| *id < LAPTOPS || told.contains_key(id));
+        for (id, t) in told {
+            if id >= LAPTOPS {
+                self.stations.entry(id).or_default().joined = t.joined;
+            }
+            if let Some(s) = self.stations.get_mut(&id) {
+                if let Some(on) = &mut s.joined
+                    && let Some(h) = t.heard.iter().find(|h| h.is(on))
+                {
+                    on.lan = h.lan;
+                }
+                (s.heard, s.peers) = (Some(t.heard), Some(t.peers));
+            }
+        }
+        Ok(())
+    }
+
     pub fn heard(&self, id: u32) -> Vec<Heard> {
         let home = || vec![Heard { rssi: -50, lan: 1, ..self.home.clone() }];
         self.stations.get(&id).and_then(|s| s.heard.clone()).unwrap_or_else(home)
@@ -109,7 +152,7 @@ impl Air {
     /// How strong the access point a station is on is right now.
     pub fn signal(&self, id: u32) -> Option<i32> {
         let on = self.stations.get(&id)?.joined.as_ref()?;
-        self.heard(id).iter().find(|h| h.bssid == on.bssid && h.lan == on.lan).map(|h| h.rssi)
+        self.heard(id).iter().find(|h| h.is(on)).map(|h| h.rssi)
     }
 
     /// The weakest signal on the way between two stations, if there is a way.
@@ -134,10 +177,9 @@ impl Air {
     fn route(&self, from: u32, ip: [u8; 4], port: u16, udp: bool) -> Way {
         let on = self.stations.get(&from).and_then(|s| s.joined.as_ref()).map(|j| j.lan);
         let Some(on) = on else { return Way::Silent };
-        if let Some(s) = self.servers.iter().find(|s| s.0 == on && s.1 == ip) {
-            let port = self.servers.iter().find(|s| s.0 == on && s.1 == ip && s.2 == port).map(|s| s.3);
-            let _ = s;
-            return port.map_or(Way::Refused, |p| Way::To(0, p));
+        let mut servers = self.servers.iter().filter(|s| s.0 == on && s.1 == ip).peekable();
+        if servers.peek().is_some() {
+            return servers.find(|s| s.2 == port).map_or(Way::Refused, |s| Way::To(0, s.3));
         }
         let to = if on > OWN {
             // On a chip's own network there is only the chip.
@@ -158,7 +200,7 @@ impl Air {
         let mut got = all;
         for (id, s) in self.stations.iter_mut().filter(|(id, _)| **id != from) {
             let rssi = peers.as_ref().map_or(-50, |p| p.get(id).copied().unwrap_or(-127));
-            if s.listens && rssi >= LOST && (all || s.mac == to) && s.inbox.len() < 32 {
+            if s.listens && rssi >= FAR && (all || s.mac == to) && s.inbox.len() < 32 {
                 s.inbox.push_back(Packet { from: mac, to, rssi, data: data.to_vec() });
                 got = true;
             }
@@ -202,9 +244,14 @@ pub fn expect(own_port: u16, from: u32, to: u32, host: u16) -> Result<u16> {
     hub.ok_or_else(|| Error::other("no port for the game's network"))
 }
 
-/// Opens a way for a laptop to a station's port. The next connection to the port it gives goes there.
+/// Opens a way for a laptop to a station's port. The next connection to the port this gives goes
+/// there. None when nobody answers.
 pub fn forward(from: u32, ip: [u8; 4], port: u16) -> Result<Option<u16>> {
-    let Way::To(to, host) = route(from, ip, port, false) else { return Ok(None) };
+    let (to, host) = match route(from, ip, port, false) {
+        Way::To(to, host) => (to, host),
+        Way::Refused => return Err(std::io::ErrorKind::ConnectionRefused.into()),
+        Way::Silent => return Ok(None),
+    };
     let l = TcpListener::bind("127.0.0.1:0")?;
     let own = l.local_addr()?.port();
     l.set_nonblocking(true)?;
@@ -366,6 +413,28 @@ mod tests {
         (one.joined, one.heard) = (Some(own.clone()), Some(vec![own]));
         assert_eq!(a.route(1, [192, 168, 4, 1], 80, false), Way::To(3, 5000));
         assert_eq!(a.route(1, [10, 77, 12, 2], 80, false), Way::Silent);
+    }
+
+    #[test]
+    fn told_by_the_game() {
+        let mut a = Air::default();
+        a.stations.insert(4, Station::default());
+        let ap = r#"{"ssid":"shed","password":"","bssid":[2,0,0,0,0,1],"channel":6,"rssi":-60,"lan":3}"#;
+        let laptop = LAPTOPS + 1;
+        a.tell(&format!(r#"{{"4":{{"heard":[{ap}],"peers":{{"5":-70}}}},"9":{{"heard":[]}},"{laptop}":{{"heard":[{ap}],"joined":{ap}}}}}"#)).unwrap();
+        assert_eq!(a.pick(4, "shed").unwrap().lan, 3);
+        assert_eq!(a.stations[&4].joined, None, "a chip joins by itself");
+        assert_eq!(a.signal(laptop), Some(-60));
+        assert!(!a.stations.contains_key(&9), "a chip that is not running");
+        // A cable joins the shed to the garage: nobody has to join anew. A new password is different.
+        a.stations.get_mut(&4).unwrap().joined = a.pick(4, "shed");
+        a.tell(&format!(r#"{{"4":{{"heard":[{}]}}}}"#, ap.replace("\"lan\":3", "\"lan\":1"))).unwrap();
+        assert_eq!((a.signal(4), a.stations[&4].joined.as_ref().unwrap().lan), (Some(-60), 1));
+        a.tell(&format!(r#"{{"4":{{"heard":[{}]}}}}"#, ap.replace("\"\"", "\"secretkey\""))).unwrap();
+        assert_eq!(a.signal(4), None);
+        a.tell("{}").unwrap();
+        assert!(a.stations.contains_key(&4) && !a.stations.contains_key(&laptop));
+        assert!(a.tell("nonsense").is_err());
     }
 
     #[test]

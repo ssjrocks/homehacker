@@ -92,11 +92,19 @@ func steps() -> void:
 	var f: Dictionary = main.rocket.last_flight
 	print("  truth: %s" % [f])
 	check(b.loose_count() == 0 and not b.parts.any(func(d): return d.loose), "soldered parts stayed put")
+	main.player.global_position = main.rocket.global_position + Vector3(0.9, 0.0, 0.9)
+	main.player.global_position.y = 0.02
+	face(main.rocket.global_position)
+	await wait(0.6)
+	await shot("flight_7_found")
+	check(main.rocket.global_position.y > -0.1 and main.rocket.global_position.y < 1.0, "it lies on the ground, %.1f m from the pad" % main.rocket.global_position.distance_to(World.PAD_AT))
+	# Behind the house the garage's Wi-Fi doesn't reach it, so it is carried back.
+	main.rocket.put_down(Vector3(1.5, 0.02, 5.0), 0.0)
 	# The logger records for 25 s, then writes its flash.
 	var browser: AppBrowser = main.laptop.desk.browser
 	main.laptop.desk.show_app("Browser")
 	check(await until(func():
-		return browser.devices().size() > 0, 5), "the logger is on the Wi-Fi: %s" % [browser.devices()])
+		return browser.devices().size() > 0, 25), "the logger is on the Wi-Fi: %s" % [browser.devices()])
 	var ip: String = browser.devices().keys()[0]
 	var told := false
 	for i in 14:
@@ -132,10 +140,3 @@ func steps() -> void:
 	for v in data.columns[2]:
 		push = maxf(push, v)
 	check(push > 15.0, "recorded push %.1f g along the nose (the sensor stops at 16), really %.0f g" % [push, f.peak_g])
-	main.close_laptop()
-	main.player.global_position = main.rocket.global_position + Vector3(0.9, 0.0, 0.9)
-	main.player.global_position.y = 0.02
-	face(main.rocket.global_position)
-	await wait(0.6)
-	await shot("flight_7_found")
-	check(main.rocket.global_position.y > -0.1 and main.rocket.global_position.y < 1.0, "it lies on the ground, %.1f m from the pad" % main.rocket.global_position.distance_to(World.PAD_AT))

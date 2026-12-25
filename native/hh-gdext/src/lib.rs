@@ -2,6 +2,7 @@
 //! flies one bottle rocket.
 
 use godot::prelude::*;
+use hh_sim::air::{LAPTOPS, air, forward};
 use hh_sim::board::{BOARDS, Board, BoardDef, Config, HOLES, Look, Luggage};
 use hh_sim::devices::Env;
 use hh_sim::rocket::{Design, Phase, Quat, Rocket};
@@ -169,6 +170,49 @@ impl BoardSim {
     #[func]
     fn card_read(card: GString, path: GString) -> PackedByteArray {
         hh_sim::fat::read(&PathBuf::from(card.to_string()), &path.to_string()).unwrap_or_default().into()
+    }
+
+    /// Tells everything with a radio what it hears now, see `Air::tell`. Gives what is wrong with
+    /// the JSON, if anything.
+    #[func]
+    fn radio_tell(json: GString) -> GString {
+        GString::from(&air().tell(&json.to_string()).err().unwrap_or_default())
+    }
+
+    /// The chips that are running and can use Wi-Fi: number to their address (mac), the access point
+    /// they are on (lan, bssid, ssid, ip) and the one they make themselves (own).
+    #[func]
+    fn radio_state() -> VarDictionary {
+        let mut out = VarDictionary::new();
+        for (id, s) in air().stations.iter().filter(|(id, _)| **id < LAPTOPS) {
+            let mut d = vdict! { "mac" => &PackedByteArray::from(s.mac.to_vec()), "listens" => s.listens };
+            if let Some(h) = &s.joined {
+                d.set("lan", h.lan as i64);
+                d.set("ssid", h.ssid.as_str());
+                d.set("bssid", &PackedByteArray::from(h.bssid.to_vec()));
+                d.set("ip", format!("10.77.{}.2", s.net).as_str());
+            }
+            if let Some(h) = &s.own {
+                let own = vdict! {
+                    "ssid" => h.ssid.as_str(), "password" => h.password.as_str(), "channel" => h.channel as i64,
+                    "lan" => h.lan as i64, "bssid" => &PackedByteArray::from(h.bssid.to_vec()),
+                };
+                d.set("own", &own);
+            }
+            out.set(*id as i64, &d);
+        }
+        out
+    }
+
+    /// Opens a way from a laptop to an address on its network. Gives the port on this computer to
+    /// connect to within ten seconds, 0 when nobody answers there, -1 when nothing listens.
+    #[func]
+    fn radio_open(from: i64, ip: GString, port: i64) -> i64 {
+        let Ok(ip) = ip.to_string().parse::<std::net::Ipv4Addr>() else { return 0 };
+        match forward(from as u32, ip.octets(), port as u16) {
+            Ok(port) => port.unwrap_or(0) as i64,
+            Err(_) => -1,
+        }
     }
 
     #[func]

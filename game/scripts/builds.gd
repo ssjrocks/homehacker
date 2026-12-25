@@ -19,8 +19,9 @@ const LIST := {
 	"Running lights": "Eight LEDs from three pins, through a shift register. For the large protoboard. Sketch: running_lights.",
 	"Second hand": "A small stepper motor that turns like the hand of a clock. Sketch: second_hand.",
 	"Strong motor": "A NEMA 17 on its driver and a 12 V supply, with a knob for its speed. Sketch: strong_motor.",
-	"Rocket logger": "Barometer, motion sensor and a battery. Records the flight. Sketch: rocket_logger.",
-	"Rocket logger, parachute and GPS": "The same, plus a servo that lets the parachute out at the top, and a GPS and a buzzer to find it by. Sketch: rocket_logger.",
+	"Rocket logger": "Barometer, motion sensor and a battery. Records the flight. Sketches: rocket_logger, rocket_live, rocket_radio.",
+	"Rocket logger, parachute and GPS": "The same, plus a servo that lets the parachute out at the top, and a GPS and a buzzer to find it by. Sketches: rocket_logger, rocket_live, rocket_radio.",
+	"Ground station": "An LCD and a battery. Shows the height that a rocket with rocket_radio sends straight down, without any Wi-Fi network. Sketch: ground_station.",
 }
 
 
@@ -89,6 +90,13 @@ static func plan(which: String) -> Array:
 				[1, 4, 1, 1, "black"], [2, 4, 2, 0, "red"], [11, 4, 11, 1, "black"],
 				[15, 3, 15, 0, "red"], [16, 3, 6, 4, "yellow"], [17, 3, 17, 1, "black"], [21, 4, 4, 3, "blue"], [24, 4, 24, 1, "black"],
 			]
+		"Ground station":
+			parts = [
+				{"kind": "esp32c3", "c": 0, "y": 6, "rot": 0},
+				{"kind": "lcd1602", "c": 10, "y": 3, "rot": 0},
+				{"kind": "lipo", "c": 0, "y": 3, "c2": 1, "y2": 3, "value": 500.0},
+			]
+			wires = [[1, 4, 10, 4, "black"], [0, 4, 11, 4, "red"], [1, 13, 12, 4, "blue"], [2, 13, 13, 4, "yellow"]]
 		"Weather station":
 			parts = [
 				{"kind": "esp32c3", "c": 0, "y": 6, "rot": 0},

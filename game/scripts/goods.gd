@@ -1,5 +1,6 @@
 class_name Goods
-## Everything the shop sells: the parts of Parts.SHELVES, and the machines and furniture listed here.
+## Everything the shop sells: the parts of Parts.SHELVES, and the machines, furniture and cables
+## listed here.
 
 ## hash is in megahashes a second, lens is how good its webcam is (ads pay that many times as much).
 const MACHINES := {
@@ -77,8 +78,31 @@ const FURNITURE := {
 		"name": "Two-channel oscilloscope", "price": 85.0, "mass": 2.4, "box": Vector3(0.4, 0.22, 0.24),
 		"about": "Draws voltage over time: watch PWM, serial buses and capacitors at work, down to a millionth of a second. Stand it next to a protoboard and hook its probes in with the Scope tool.",
 	},
+	"router": {
+		"name": "Wi-Fi router", "price": 30.0, "mass": 0.4, "box": Vector3(0.28, 0.08, 0.2),
+		"about": "A second network of your own, for wherever the garage's doesn't reach. Four sockets for cables.",
+	},
+	"ap_mast": {
+		"name": "Outdoor access point", "price": 55.0, "mass": 6.0, "box": Vector3(1.0, 0.14, 0.3),
+		"about": "Strong antennas on a tall mast. A cable to the router brings it power and the garage's network.",
+	},
+	"repeater": {
+		"name": "Wi-Fi repeater", "price": 18.0, "mass": 0.2, "box": Vector3(0.16, 0.08, 0.12),
+		"about": "Sends out again what it hears, with no cable at all. Put it halfway to where the signal gets weak. A battery is built in.",
+	},
+	"switch": {
+		"name": "Eight-port switch", "price": 14.0, "mass": 0.5, "box": Vector3(0.28, 0.07, 0.2),
+		"about": "For when a router's four sockets are full.",
+	},
+}
+## They go into the drawers like parts do.
+const CABLES := {
+	"cable_10": {"name": "Network cable, 10 m", "price": 5.0, "metres": 10.0, "color": Color(0.15, 0.35, 0.75), "about": "Joins a router to an access point or a switch close by."},
+	"cable_20": {"name": "Network cable, 20 m", "price": 9.0, "metres": 20.0, "color": Color(0.85, 0.45, 0.08), "about": "From the router in the garage out to the lawn."},
+	"cable_60": {"name": "Network cable, 60 m", "price": 19.0, "metres": 60.0, "color": Color(0.12, 0.12, 0.13), "about": "Made for outdoors. Reaches far into the field behind the launch pad."},
 }
 const SHELVES := {
+	"Network": ["router", "ap_mast", "repeater", "switch", "cable_10", "cable_20", "cable_60"],
 	"Computers": ["laptop_silver", "desktop", "workstation"],
 	"Mining": ["miner_stick", "miner_box", "miner_rig"],
 	"Bench tools": ["scope"],
@@ -87,7 +111,7 @@ const SHELVES := {
 
 
 static func known(goods: String) -> bool:
-	return Parts.INFO.has(goods) or is_thing(goods)
+	return Parts.INFO.has(goods) or not _own(goods).is_empty()
 
 
 static func is_machine(goods: String) -> bool:
@@ -99,26 +123,27 @@ static func is_thing(goods: String) -> bool:
 	return MACHINES.has(goods) or FURNITURE.has(goods)
 
 
-static func _thing(goods: String) -> Dictionary:
-	return MACHINES[goods] if MACHINES.has(goods) else FURNITURE[goods]
+## What this file says about it, empty for a part.
+static func _own(goods: String) -> Dictionary:
+	return MACHINES.get(goods, FURNITURE.get(goods, CABLES.get(goods, {})))
 
 
 static func title(goods: String) -> String:
-	return _thing(goods).name if is_thing(goods) else Parts.INFO[goods].name
+	return _own(goods).name if _own(goods) else Parts.INFO[goods].name
 
 
 static func about(goods: String) -> String:
-	return _thing(goods).get("about", "") if is_thing(goods) else Parts.INFO[goods].about
+	return _own(goods).get("about", "") if _own(goods) else Parts.INFO[goods].about
 
 
 ## Dollars for one pack.
 static func price(goods: String) -> float:
-	return _thing(goods).get("price", 0.0) if is_thing(goods) else Parts.pack(goods)[0]
+	return _own(goods).get("price", 0.0) if _own(goods) else Parts.pack(goods)[0]
 
 
 ## How many there are in a pack.
 static func pack(goods: String) -> int:
-	return 1 if is_thing(goods) else Parts.pack(goods)[1]
+	return 1 if _own(goods) else Parts.pack(goods)[1]
 
 
 ## The shop's shelves in order: name to goods.

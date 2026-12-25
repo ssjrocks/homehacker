@@ -48,12 +48,32 @@ chip's flash.
   chip's clock over its co-simulation socket, so a chip only gets the time the game grants it. Pins, PWM, analog values,
   I2C, SPI and serial cross that socket. Pin directions and pull-ups aren't in the protocol; the game reads them from the
   chip's registers through the debugger port. Flash is a file, so what a sketch saved survives a dead battery.
-- **Wi-Fi**: a chip that joins the garage network gets an address like `10.77.10.2`. The in-game browser reaches it
-  through a port on this computer's loopback address. Nothing leaves the computer.
+- **Wi-Fi**: see below. Nothing leaves the computer.
 
 Two quirks of esp-emu 1.6.0 are worked around in `esp.rs`: it connects a serial device only when both directions are
 routed, so a listen-only sketch gets an unused pin for the other one; and it never delivers bytes to the ESP32's third
 serial port, which the game says in the serial monitor.
+
+### Radio and networks (`air.rs`, `wifi.rs`, `sandbox.rs`, `network.gd`)
+
+The emulator gives each chip one access point of its own that is always there. The game puts a shared radio on top, without
+changing the firmware:
+
+- **What a chip hears.** `network.gd` works out five times a second how strong every access point is at every chip and
+  computer: sender power, antenna gains, free space, the ground's reflection, the shape in which an upright rod sends, and
+  what each wall on the way takes. `wifi.rs` then answers for the Wi-Fi driver. It stops the chip through the debugger port
+  where the firmware calls functions such as `esp_wifi_connect` or `esp_wifi_scan_get_ap_records` (their addresses come from
+  the ELF file at upload) and puts the game's networks into the results. A sketch sees real names, wrong passwords, falling
+  `WiFi.RSSI()` and reason 200 when the signal is gone.
+- **Who reaches whom.** The emulator runs under a system call filter that hands every `connect`, `bind` and `sendto` to the
+  game. `air.rs` decides: the same network and a good enough signal, or nothing. A weak signal slows a transfer down. The
+  internet and the real local network are out of reach.
+- **ESP-NOW** goes from chip to chip through the game, and reaches further than Wi-Fi, as it does in reality.
+- **Cables** join access points and switches into one network. An access point takes over the name of the router it is
+  plugged into, so a chip changes between them by itself.
+
+What differs from reality: a chip sees its router as the sender of what other chips send; only the usual ports are open
+(TCP 23, 80, 81, 5000, 8080; UDP 4210, 5005, 8888); UDP broadcast isn't carried; all networks share one channel.
 
 ### Sensors (`devices/`)
 

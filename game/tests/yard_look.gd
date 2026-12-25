@@ -16,10 +16,11 @@ func steps() -> void:
 		f.put_down(at[g][0], at[g][1])
 		if g == "light_work":
 			f.shine(true)
-	var t: Furniture = main.furniture[0]
+	var all: Array = main.furniture.filter(func(f): return f.global_position.distance_to(World.ROUTER_AT) > 0.1)
+	var t: Furniture = all[0]
 	main.laptop.put_down(t.to_global(Vector3(-0.35, 0.74, 0.1)), t.rotation.y)
 	main.boards[0].put_down(t.to_global(Vector3(0.1, 0.743, 0.15)), t.rotation.y)
-	main.rocket.put_down(main.furniture[4].to_global(Vector3(0.4, 0.93, 0.0)), 0.0)
+	main.rocket.put_down(all[4].to_global(Vector3(0.4, 0.93, 0.0)), 0.0)
 	await look(Vector3(5.6, 0.02, 14.2), Vector3(5.9, 0.7, 10.0), "yard_a")
 	await look(Vector3(-3.0, 0.02, 12.6), Vector3(-5.2, 0.8, 9.4), "yard_b")
 	await look(Vector3(-0.4, 0.02, 0.4), Vector3(2.4, 0.9, -1.0), "yard_c")

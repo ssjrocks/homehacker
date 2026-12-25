@@ -30,6 +30,12 @@ float compassDegrees();
 // MLX90614 thermometer. Gives the temperature of what it points at, without touching it.
 float objectTemperature();
 
+// BMP280 barometer. Gives how many metres higher it is now than when you first asked.
+float heightMeters();
+
+// MPU-6050 motion sensor. Gives how hard it is pushed, in g: 1 when it lies still, 0 when it falls.
+float pushG();
+
 // DS3231 clock. It keeps going when the power is off.
 struct ClockTime {
   int year, month, day, hour, minute, second;

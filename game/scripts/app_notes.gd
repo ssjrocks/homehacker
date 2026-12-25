@@ -26,7 +26,7 @@ Pick the rocket up with E and carry it out to the round pad in the field: a sign
 Follow the hose to the pump, hold F to about 5 bar, then press F at the orange box to launch.
 
 [font_size=20][b]4.  Read the flight[/b][/font_size]
-Find the rocket. On the garage Wi-Fi the logger has a page of its own: open the Browser, press Devices, and download flight.csv. Or plug in USB and send [b]d[/b] in the serial monitor, then Save as CSV.
+Find the rocket and carry it back to where the garage's Wi-Fi reaches. The logger has a page of its own: open the Browser, press Devices, and download flight.csv. Or plug in USB and send [b]d[/b] in the serial monitor, then Save as CSV.
 When the rocket lies still, the flight is saved to the chip's flash, where it survives a flat battery. Then it is ready for the next launch.
 The parachute opens at the top. To open it later, change CHUTE_DELAY at the start of the sketch: 2 is two seconds after the top.
 
@@ -42,6 +42,14 @@ The [b]multimeter[/b] shows a steady voltage. For anything faster there is the [
      On a servo's signal pin you see one short pulse every 20 ms, and its width sets the angle
      On SDA and SCL you see the chip talk to its sensors
 The [b]bench power supply[/b] gives any voltage up to 30 V. Set its limit to 20 mA while you try things out: a wrong wire then harms nothing.
+
+[font_size=20][b]Networks[/b][/font_size]
+The garage's Wi-Fi comes from the router on the shelf above the bench. Walls, distance and the ground weaken it, and the bars on the taskbar show how much. Click them for the list of networks, and carry the laptop around to see how far they reach.
+     [b]Live from the rocket:[/b] upload [b]rocket_live[/b] to the flight logger and watch its page on the laptop during the launch. Near the top the signal breaks off
+     [b]Reach further:[/b] order an [b]outdoor access point[/b] and a [b]60 m cable[/b] in the Parts Bin. Stand the mast in the field, press F at the router and plug the cable in. Keep it 20 m or more away from the pad: an antenna sends all around, but hardly straight up
+     [b]No cable?[/b] A [b]repeater[/b] sends on what it hears. Put it where it still hears the router well
+     [b]Without any network:[/b] with [b]rocket_radio[/b] on the rocket and [b]ground_station[/b] on a second board, the two talk directly. Pick Ground station under Ready-made boards
+A board can also make a network of its own, with WiFi.softAP in its sketch. It shows up in the laptop's list, and the board is at http://192.168.4.1/ there.
 
 [font_size=20][b]More to build[/b][/font_size]
 Each of these is a ready-made board with a sketch of its own:
@@ -61,7 +69,7 @@ Boards come in three sizes. A [b]ribbon cable[/b] joins two of them: place a soc
 [font_size=20][b]Good to know[/b][/font_size]
 The laptop goes anywhere: E picks it up and puts it down, F opens it.
 Sketches are real files in a real folder. Open folder shows them, so any editor works.
-The Wi-Fi is [b]%s[/b], password [b]%s[/b].
+The Wi-Fi is [b]%s[/b], password [b]%s[/b]. F at the router changes both; the sketches need the new ones then.
 A GPS needs open sky. It finds nothing in the garage.
 """ % [Game.WIFI_SSID, Game.WIFI_PASSWORD]
 

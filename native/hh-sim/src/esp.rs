@@ -296,6 +296,7 @@ impl EspChip {
                 std::fs::create_dir_all(dir)?;
             }
             std::fs::write(&cfg.flash, vec![0xffu8; cfg.flash_mb << 20])?;
+            std::fs::write(cfg.flash.with_extension("sym"), "")?;
         }
         let [bus_port, ctl_port, gdb_port, ports @ ..] = free_ports::<{ 3 + PORTS.len() }>()?;
         let web_port = ports[0];
@@ -456,7 +457,13 @@ impl EspChip {
 
     /// Keeps the chip's radio up with what the game says about the air.
     fn tune(&mut self) {
-        let Some(w) = &mut self.wifi else { return assume_home(self.cfg.id) };
+        let Some(w) = &mut self.wifi else {
+            // Uploaded by a version that didn't note where the functions are?
+            if !self.cfg.flash.with_extension("sym").exists() {
+                assume_home(self.cfg.id);
+            }
+            return;
+        };
         if w.look(self.now)
             && let Some(g) = &mut self.gdb
             && g.halt().is_some()
@@ -712,6 +719,8 @@ impl EspChip {
         self.trace.clear();
         if let Some(w) = &mut self.wifi {
             w.restart();
+        } else if let Some(s) = air::air().stations.get_mut(&self.cfg.id) {
+            s.joined = None;
         }
         for p in &mut self.pins {
             let kept = (p.driven, p.millivolts);
@@ -1295,7 +1304,10 @@ impl Mcu for EspChip {
     }
 
     fn web(&self) -> Option<(u16, String)> {
-        Some((self.web_port, self.ip.clone()))
+        let air = air::air();
+        let me = air.stations.get(&self.cfg.id).filter(|_| !self.dead)?;
+        let ip = if me.joined.is_some() { self.ip.clone() } else { me.own.as_ref().map(|_| "192.168.4.1".into())? };
+        Some((self.web_port, ip))
     }
 
     fn save(&mut self) {

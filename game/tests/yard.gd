@@ -133,8 +133,8 @@ func steps() -> void:
 	var again: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(again)
 	await frames(4)
-	check(again.furniture.size() == 2 and again.furniture[0].global_position.distance_to(t.global_position) < 0.01, "the furniture comes back where it stood")
-	check(again.furniture[1].lit, "with the light still on")
+	check(again.furniture.size() == 3 and again.furniture.any(func(f): return f.model == t.model and f.global_position.distance_to(t.global_position) < 0.01), "the furniture comes back where it stood")
+	check(again.furniture.any(func(f): return f.lit), "with the light still on")
 	for x in again.boards:
 		x.sim.close()
 	again.queue_free()

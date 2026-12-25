@@ -7,7 +7,7 @@ game played by script. The order puts what other steps need first. It can change
 |---|---|---|
 | **0.1** | **Bench to rocket** (done) | wire, solder, code, flash, launch, recover, read telemetry |
 | 0.2 | Shop and parts bin | earn and spend money, order parts, own what you use |
-| 0.3 | Networks | set up routers and access points, plug in ethernet, talk between boards |
+| 0.3 | Networks (first part done) | set up routers and access points, plug in ethernet, talk between boards |
 | 0.4 | Real PCBs | turn a protoboard into a circuit board and order it |
 | 0.5 | 3D printing | design and print parts that fit your build |
 | 0.6 | Things that drive and fly | buy, build and modify RC cars, planes and drones |
@@ -52,14 +52,15 @@ burnt one is gone.
 
 **You can** open an ESP32's web page from the laptop anywhere the signal reaches, and stretch that reach.
 
-- Radio range from distance, walls and antennas: signal strength in the laptop and in `WiFi.RSSI()`.
-- Routers, access points and switches to buy and place, each with its own settings page; ethernet cables you plug in.
-- ESP32 as its own access point; board to board over Wi-Fi, ESP-NOW and MQTT; a small server in the garage.
+- [x] Radio range from distance, walls and antennas: signal strength in the laptop and in `WiFi.RSSI()`
+- [x] Routers, access points, repeaters and switches to buy and place, each with its own settings; ethernet cables you plug in
+- [x] ESP32 as its own access point; board to board over Wi-Fi and ESP-NOW
+- [x] Live telemetry on a page, and by radio to a ground station
+- MQTT, with a small server in the garage.
 - LoRa and nRF24 modules for telemetry from beyond Wi-Fi; Bluetooth serial.
 
 **Done when** a rocket sends live telemetry to a page on the laptop until it flies out of range, and moving an access point
-into the field changes where that is.
-**Watch out for** chips on one network: today each has its own. They need a shared virtual switch.
+into the field changes where that is. (Both are checked by `game/tests/telemetry.gd`.)
 
 ## 0.4 Real PCBs
 

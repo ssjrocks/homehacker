@@ -15,8 +15,9 @@ storage and Wi-Fi connect to a simulated circuit and a simulated world.
 | ![A bottle rocket under its parachute](docs/images/parachute.jpg) | ![Height and acceleration recorded by the logger](docs/images/telemetry.jpg) |
 | ![The web shop on the in-game laptop](docs/images/shop.jpg) | ![A picnic table, a parasol and a bench in the yard](docs/images/yard.jpg) |
 | ![An oscilloscope on a motor's control pin](docs/images/scope.jpg) | ![Eight LEDs on a shift register](docs/images/running_lights.jpg) |
+| ![The router's settings: name, password, cables and who is connected](docs/images/router.jpg) | ![A mast with an access point next to the launch pad](docs/images/mast.jpg) |
 
-**Status: 0.2.** From the bench to a rocket flight, with money, a shop, videos and mining. Networks come next; the plan is in
+**Status: 0.3.** From the bench to a rocket flight, with money, a shop, videos, mining, and Wi-Fi that has a range. The plan is in
 [docs/BUILD_PLAN.md](docs/BUILD_PLAN.md), and how it all works is in [docs/DESIGN.md](docs/DESIGN.md).
 
 ## Play
@@ -65,6 +66,13 @@ this game. A switch in the menu makes all parts free.
 The shop also has furniture for the yard and the garage: tables, benches, chairs, shelves, a parasol and a work light. Work
 on them, sit at them, and move a table with everything on it.
 
+### Networks
+
+The garage's Wi-Fi comes from a router on a shelf, and it fades with distance, walls and the ground. A rocket can show its
+height on the laptop while it flies, until it is out of reach. Stand an outdoor access point in the field, run a cable to the
+router, and it gets further; or use a repeater, or let two boards talk directly over ESP-NOW. `WiFi.RSSI()`, scans, wrong
+passwords and lost connections behave in a sketch as they do on a real board.
+
 ### What is on the bench
 
 - **Dev boards:** ESP32-C3 SuperMini, XIAO ESP32-C3, ESP32 DevKit V1, ESP32-C6 DevKitC-1, ESP32-S3 DevKitC-1, XIAO
@@ -92,6 +100,9 @@ Overload a part and it burns out. Leave it unsoldered and a launch shakes it off
   `MakerParts` library in the game waits long enough.
 - The library drivers for the newest parts (SD card, color display, DS18B20, steppers, shift register) are tested with the
   Arduino cores' own SPI and SD code and the game's `MakerParts`, not yet with every popular library.
+- Between boards only the usual ports are open (TCP 23, 80, 81, 5000, 8080 and UDP 4210, 5005, 8888), and UDP broadcast
+  isn't carried. ESP-NOW is.
+- A board that was programmed with version 0.2 hears the garage's network but no other until you upload its sketch again.
 - The oscilloscope doesn't show the serial data a chip sends, only what sensors and I2C or SPI parts say.
 
 ## What it sends over the network

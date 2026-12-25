@@ -1,9 +1,10 @@
 class_name AppBrowser
 extends VBoxContainer
-## A small web browser for the pages boards serve on the garage Wi-Fi, without scripts or styles,
-## and for two sites that are part of the game: the shop and the video channel.
+## A small web browser for the pages boards serve on the laptop's network, without scripts or styles,
+## and for sites that are part of the game: the shop, the video channel and the router's own page.
 
 const HOME := "http://router/"
+const SETTINGS := "http://router/settings"
 const SITES := {"partsbin": "Parts Bin, the shop", "tinkertube": "TinkerTube, your videos"}
 
 var desk: Desk
@@ -13,6 +14,13 @@ var _sites := {}  ## host to the page that is built in
 var _http := HTTPRequest.new()
 var _at := ""
 var _back: Array[String] = []
+var _live := PanelContainer.new()  ## says whether a page that reloads itself is up to date
+var _live_text: Label
+var _again := 0.0  ## seconds between reloads, 0 for a page that stays as it is
+var _next := 0.0
+var _good := -1.0  ## when the page was last loaded, in seconds since the start; -1: not yet
+var _box := GearBox.new()
+var _settings := PanelContainer.new()
 
 
 func _ready() -> void:
@@ -35,6 +43,17 @@ func _ready() -> void:
 	_page.add_theme_font_size_override("bold_font_size", 18)
 	_page.meta_clicked.connect(func(m): go(_absolute(str(m))))
 	add_child(_page)
+	_live.visible = false
+	_live_text = Ui.label(_live, "", 14, Color.WHITE)
+	add_child(_live)
+	_settings.size_flags_vertical = SIZE_EXPAND_FILL
+	_settings.visible = false
+	var scroll := ScrollContainer.new()
+	_settings.add_child(scroll)
+	_box.net = desk.main.network
+	_box.custom_minimum_size.x = 620
+	scroll.add_child(_box)
+	add_child(_settings)
 	_http.timeout = 12.0
 	_http.max_redirects = 0
 	add_child(_http)
@@ -47,16 +66,18 @@ func back() -> void:
 		go(_back.pop_back(), false)
 
 
-## Boards that are on the Wi-Fi: address to {port, name}.
+func network() -> Network:
+	return desk.main.network
+
+
+## The network this computer is on, 0 for none.
+func lan() -> int:
+	return desk.laptop.wifi.on.get("lan", 0)
+
+
+## Boards on the same network: address to what Network.devices says.
 func devices() -> Dictionary:
-	var out := {}
-	if desk and desk.main:
-		for b in desk.main.boards:
-			for d in b.chips():
-				var l: Dictionary = b.looks.get(d.id, {})
-				if l.get("ip", "") != "":
-					out[l.ip] = {"port": l.port, "name": Parts.INFO[d.kind].name}
-	return out
+	return network().devices(lan()) if lan() else {}
 
 
 func _absolute(link: String) -> String:
@@ -78,25 +99,57 @@ func go(url: String, remember := true) -> void:
 		_back.append(_at)
 	_at = url
 	_bar.text = url
-	var host := url.get_slice("/", 2).get_slice(":", 0)
-	_show_site(host)
-	if SITES.has(host):
-		return
-	if url == HOME:
-		_show_router()
-		return
-	var dev: Dictionary = devices().get(host, {})
-	if dev.is_empty():
-		_page.text = "[font_size=28][b]Can't reach %s[/b][/font_size]\n\nNothing with that address is on the garage Wi-Fi. The Devices button lists what is." % host.replace("[", "")
-		return
-	_page.text = "Loading..."
+	_again = 0.0
+	_good = -1.0
+	_live.visible = false
 	_http.cancel_request()
-	var err := _http.request("http://127.0.0.1:%d%s" % [dev.port, url.substr(url.find("/", 7))], ["Host: " + host])
-	if err != OK:
-		_page.text = "That address doesn't work: " + error_string(err)
+	var host := url.get_slice("/", 2).get_slice(":", 0)
+	var here: Dictionary = desk.laptop.wifi.on
+	_show_site(host if here and (not SITES.has(host) or network().online(lan())) else "")
+	if here.is_empty():
+		_fail("Not connected", "This computer is on no network. Click the bars at the bottom right to pick one.")
+	elif SITES.has(host):
+		if not network().online(lan()):
+			_fail("No internet", "The network \"%s\" isn't joined to the router in the garage, which has the phone line." % here.ssid)
+	elif url == HOME:
+		_show_router()
+	elif url == SETTINGS:
+		_page.visible = false
+		_settings.visible = true
+		_box.show_gear(_router())
+	else:
+		_page.text = "Loading..."
+		_load()
+
+
+func _fail(head: String, why: String) -> void:
+	_page.text = "[font_size=28][b]%s[/b][/font_size]\n\n%s" % [head.replace("[", "[lb]"), why.replace("[", "[lb]")]
+
+
+## Fetches the page from the board that has its address.
+func _load() -> void:
+	var where := _at.get_slice("/", 2)
+	var host := where.get_slice(":", 0)
+	var to := BoardSim.radio_open(Network.LAPTOP + desk.main.computers.find(desk.laptop), host, where.get_slice(":", 1).to_int() if where.contains(":") else 80)
+	if to == 0:
+		_no_answer("Can't reach " + host, "Nobody with that address answers on \"%s\". It may be out of range, or on another network. The Devices button lists who is there." % desk.laptop.wifi.on.get("ssid", ""))
+	elif to < 0:
+		_no_answer("No answer", "The board is on the network, but nothing listens at that port.")
+	else:
+		_http.cancel_request()
+		var err := _http.request("http://127.0.0.1:%d%s" % [to, _at.substr(_at.find("/", 7))], ["Host: " + host])
+		if err != OK:
+			_fail("That address doesn't work", error_string(err))
+
+
+## A live page stays up when the board can't be reached any more, and says how old it is.
+func _no_answer(head: String, why: String) -> void:
+	if _good < 0.0:
+		_fail(head, why)
 
 
 func _show_site(host: String) -> void:
+	_settings.visible = false
 	if SITES.has(host) and not _sites.has(host):
 		var p: PanelContainer = PageShop.new() if host == "partsbin" else PageTube.new()
 		p.desk = desk
@@ -108,23 +161,43 @@ func _show_site(host: String) -> void:
 	_page.visible = not SITES.has(host)
 
 
+## The box whose page this is: the access point the laptop is on, or null on a board's own network.
+func _router() -> NetGear:
+	for s in network().sources:
+		if s.has("gear") and s.bssid == desk.laptop.wifi.on.get("bssid"):
+			return s.gear
+	return null
+
+
 func _show_router() -> void:
-	var t := "[font_size=28][b]Garage router[/b][/font_size]\n\nNetwork [b]%s[/b], password [b]%s[/b]\n\n[b]Connected devices[/b]\n" % [Game.WIFI_SSID, Game.WIFI_PASSWORD]
+	var on: Dictionary = desk.laptop.wifi.on
+	if on.is_empty():
+		_fail("Not connected", "This computer is on no network. Click the bars at the bottom right to pick one.")
+		return
+	var box := _router()
+	var t := "[font_size=28][b]%s[/b][/font_size]\n\nNetwork [b]%s[/b], %s\n" % [(box.title if box else "A board's own network"), on.ssid.replace("[", "[lb]"),
+		"password [b]%s[/b]" % on.password.replace("[", "[lb]") if on.password else "open to everyone"]
+	if box:
+		t += "[url=%s]Settings[/url]\n" % SETTINGS
+	t += "\n[b]Connected boards[/b]\n"
 	var list := devices()
 	for ip in list:
-		t += "\n[url=http://%s/]%s[/url]   %s" % [ip, ip, list[ip].name]
+		t += "\n[url=http://%s/]%s[/url]   %s%s" % [ip, ip, list[ip].name, "   %d dBm" % list[ip].rssi if list[ip].rssi else ""]
 	if list.is_empty():
-		t += "\nNone. A board shows up here once its sketch has joined the Wi-Fi."
-	t += "\n\n[b]On the web[/b]\n"
-	for s in SITES:
-		t += "\n[url=http://%s/]%s[/url]" % [s, SITES[s]]
-	_page.text = t
+		t += "\nNone. A board shows up here once its sketch has joined this network."
+	if network().online(lan()):
+		t += "\n\n[b]On the web[/b]\n"
+		for s in SITES:
+			t += "\n[url=http://%s/]%s[/url]" % [s, SITES[s]]
+	if _page.text != t:
+		_page.text = t
 
 
 func _loaded(result: int, code: int, headers: PackedStringArray, body: PackedByteArray) -> void:
 	if result != HTTPRequest.RESULT_SUCCESS and not (result == HTTPRequest.RESULT_REDIRECT_LIMIT_REACHED and code >= 300):
-		_page.text = "[font_size=28][b]No answer[/b][/font_size]\n\nThe board is on the network but nothing answered. Is a web server running in its sketch?"
+		_no_answer("No answer", "The board is on the network but nothing answered. Is a web server running in its sketch?")
 		return
+	_good = _now()
 	var type := "text/html"
 	var saves := false
 	for h in headers:
@@ -146,7 +219,21 @@ func _loaded(result: int, code: int, headers: PackedStringArray, body: PackedByt
 		desk.data.open(name_)
 		return
 	var text := body.get_string_from_utf8()
-	_page.text = to_bbcode(text) if type.contains("html") else text.replace("[", "[lb]")
+	var page := to_bbcode(text) if type.contains("html") else text.replace("[", "[lb]")
+	if page != _page.text:
+		_page.text = page
+	_again = reload_after(text) if type.contains("html") else 0.0
+	_next = _good + _again
+
+
+static func _now() -> float:
+	return Time.get_ticks_msec() / 1000.0
+
+
+## Seconds after which a page wants to be loaded again: <meta http-equiv="refresh" content="1">
+static func reload_after(html: String) -> float:
+	var m := RegEx.create_from_string("(?i)<meta[^>]*http-equiv\\s*=\\s*['\"]?refresh['\"]?[^>]*>").search(html)
+	return maxf(_attr(m.get_string(), "content").to_float(), 0.2) if m else 0.0
 
 
 ## Turns simple HTML into what RichTextLabel understands.
@@ -216,5 +303,16 @@ static func _attr(tag: String, name_: String) -> String:
 
 
 func _process(_d: float) -> void:
-	if _at == HOME and is_visible_in_tree() and Engine.get_process_frames() % 60 == 0:
+	if not is_visible_in_tree():
+		return
+	if _at == HOME and Engine.get_process_frames() % 60 == 0:
 		_show_router()
+	if _again > 0.0:
+		if _now() > _next and _http.get_http_client_status() == HTTPClient.STATUS_DISCONNECTED:
+			_next = _now() + _again
+			_load()
+		var age := _now() - _good
+		var late := age > maxf(_again * 2.0, _again + 1.5)
+		_live.visible = true
+		_live_text.text = "No signal for %d s. This is the last that came through." % age if late else "Live"
+		_live.add_theme_stylebox_override("panel", Ui.box(Color(0.75, 0.2, 0.12) if late else Color(0.12, 0.45, 0.22), 4, Color.TRANSPARENT, Vector2(12, 5)))

@@ -39,3 +39,13 @@ With steps of 250 microseconds it was never late in 69 starts.
 
 **2026-12-25, libraries go into a folder of the game's own.** The player's own Arduino folder is used as well, but the game
 never changes it. The compiler gets both.
+
+**2026-12-25, a radio around the emulator, not in it.** esp-emu is closed and gives each chip a private access point. Changing
+the answers of the Wi-Fi driver through the debugger port, and the connections through a system call filter, works with any
+unmodified sketch and leaves the emulator as Espressif ships it.
+
+**2026-12-25, signal strength is worked out in the game, not in the simulation.** The game knows where the walls are. The
+simulation only gets a list of who hears whom, so its tests need no world.
+
+**2026-12-25, the library stays loaded until the game ends.** Godot unloads it at exit while a network thread can still be
+running in it, which crashed. It is linked with `-z nodelete`.

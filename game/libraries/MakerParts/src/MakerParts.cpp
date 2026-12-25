@@ -119,6 +119,68 @@ float objectTemperature() {
 }
 
 
+// ---------- height: BMP280, worked out as its datasheet says ----------
+
+static int16_t bmpScale[12];  // each sensor is measured in the factory and carries these 12 numbers
+
+static float bmpPressure() {
+  uint8_t d[6];
+  if (!takeFrom(0x76, 0xF7, d, 6)) return NAN;
+  float rawP = (uint32_t)d[0] << 12 | (uint32_t)d[1] << 4 | d[2] >> 4;
+  float rawT = (uint32_t)d[3] << 12 | (uint32_t)d[4] << 4 | d[5] >> 4;
+  const int16_t *t = bmpScale, *p = bmpScale + 3;
+  float a = (rawT / 16384 - (uint16_t)t[0] / 1024.0f) * t[1];
+  float b = rawT / 131072 - (uint16_t)t[0] / 8192.0f;
+  float v1 = (a + b * b * t[2]) / 2 - 64000;
+  float v2 = v1 * v1 * p[5] / 32768 + v1 * p[4] * 2;
+  v2 = v2 / 4 + p[3] * 65536.0f;
+  v1 = (p[2] * v1 * v1 / 524288 + p[1] * v1) / 524288;
+  v1 = (1 + v1 / 32768) * (uint16_t)p[0];
+  if (v1 == 0) return NAN;
+  float now = (1048576 - rawP - v2 / 4096) * 6250 / v1;
+  return now + (p[8] * now * now / 2147483648.0f + now * p[7] / 32768 + p[6]) / 16;
+}
+
+float heightMeters() {
+  static float ground = NAN;
+  if (isnan(ground)) {
+    uint8_t d[24];
+    if (!takeFrom(0x76, 0x88, d, 24)) return NAN;
+    for (int i = 0; i < 12; i++) bmpScale[i] = d[2 * i] | d[2 * i + 1] << 8;
+    send(0x76, 0xF5, 0x04);  // light filtering, shortest pause
+    send(0x76, 0xF4, 0x2F);  // keep measuring
+    delay(100);
+    float sum = 0;
+    for (int i = 0; i < 20; i++) {
+      sum += bmpPressure();
+      delay(10);
+    }
+    ground = sum / 20;
+  }
+  return 44330 * (1 - pow(bmpPressure() / ground, 0.1903f));
+}
+
+
+// ---------- motion: MPU-6050 ----------
+
+float pushG() {
+  static bool on = false;
+  uint8_t d[6];
+  if (!on) {
+    if (!send(0x68, 0x6B, 0x00)) return NAN;  // it starts asleep
+    send(0x68, 0x1C, 0x18);                   // widest range, 16 g
+    on = true;
+    delay(50);
+  }
+  if (!takeFrom(0x68, 0x3B, d, 6)) {
+    on = false;
+    return NAN;
+  }
+  float x = (int16_t)(d[0] << 8 | d[1]), y = (int16_t)(d[2] << 8 | d[3]), z = (int16_t)(d[4] << 8 | d[5]);
+  return sqrt(x * x + y * y + z * z) / 2048;
+}
+
+
 // ---------- clock: DS3231, which counts in tens and ones ----------
 
 static int fromTens(uint8_t b) { return (b >> 4) * 10 + (b & 15); }

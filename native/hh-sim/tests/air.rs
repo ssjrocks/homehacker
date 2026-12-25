@@ -219,3 +219,40 @@ fn cost_of_asking() {
     let took = until(&mut [&mut c], "asked", 5.0);
     println!("idle: {idle:.2} s a second; 500 questions: {took} s of the chip's, {:.2} s of ours", start.elapsed().as_secs_f64());
 }
+
+/// How long pages take over a strong and over a weak signal.
+#[test]
+#[ignore]
+fn weak_pages() {
+    let mut c = Chip::new(30, Model::Esp32C3, "wifi_c3");
+    let home = |rssi| network("garage", "solderfumes", rssi, 1);
+    c.hears(&[home(-50)]);
+    until(&mut [&mut c], "ready", 8.0);
+    c.say("join garage solderfumes");
+    until(&mut [&mut c], "st 3", 12.0);
+    for rssi in [-50, -86, -88, -90] {
+        air().stations.insert(1000, Station { net: 1, joined: Some(home(-40)), heard: Some(vec![home(-40)]), ..Default::default() });
+        c.hears(&[home(rssi)]);
+        let mut took: Vec<u128> = (0..40)
+            .map(|_| {
+                let start = std::time::Instant::now();
+                let port = forward(1000, c.ip(), 80).unwrap().unwrap();
+                let t = std::thread::spawn(move || {
+                    let mut s = std::net::TcpStream::connect(("127.0.0.1", port)).unwrap();
+                    s.write_all(b"GET / HTTP/1.1\r\nHost: x\r\nAccept-Encoding: gzip\r\n\r\n").unwrap();
+                    let mut r = [0; 4096];
+                    while s.read(&mut r).unwrap() > 0 {}
+                });
+                while !t.is_finished() {
+                    let t = std::time::Instant::now();
+                    c.mcu.run(4_000_000);
+                    std::thread::sleep(std::time::Duration::from_millis(4).saturating_sub(t.elapsed()));
+                }
+                t.join().unwrap();
+                start.elapsed().as_millis()
+            })
+            .collect();
+        took.sort();
+        println!("{rssi} dBm: half within {} ms, all but four {} ms, slowest {:?}", took[20], took[35], &took[36..]);
+    }
+}

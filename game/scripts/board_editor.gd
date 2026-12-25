@@ -1302,7 +1302,8 @@ func _process(_delta: float) -> void:
 			if not l.powered:
 				t += _why_dark(d)
 			elif l.get("ip", "") != "":
-				t += "\nWi-Fi: " + l.ip
+				var c: Dictionary = main.network.chips.get(d.id, {})
+				t += "\nWi-Fi: %s %s" % [c.get("ssid", c.get("own", {}).get("ssid", "")), l.ip]
 		elif d.kind == "motor":
 			t = "%.0f turns a second   %.0f mA" % [absf(l.level), absf(l.amps) * 1000.0]
 		elif d.kind in ["stepper", "nema17"]:
