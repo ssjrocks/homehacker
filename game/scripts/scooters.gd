@@ -45,7 +45,7 @@ func ridden() -> Scooter:
 
 # ---- out of the parcel
 
-func unpack(goods: String, parcel: Parcel, at: Variant) -> String:
+func set_up(goods: String, parcel: Parcel, at: Variant) -> String:
 	if goods != GOODS:
 		return ""
 	var where: Vector3 = parcel.global_position if at == null else at
@@ -76,21 +76,25 @@ func _room(at: Vector3, yaw: float, parcel: Parcel) -> Transform3D:
 
 # ---- keys
 
-## While riding, F gets off and E does nothing. Everything else works as on foot.
-func _unhandled_input(e: InputEvent) -> void:
-	if not (e is InputEventKey and e.pressed and not e.echo) or main.mode != "walk":
-		return
-	var s := ridden()
-	if s:
-		if e.physical_keycode == KEY_F:
-			if not main._chase.current:
-				s.leave()
-		elif e.physical_keycode != KEY_E:
-			return
-		get_viewport().set_input_as_handled()
-	elif e.physical_keycode == KEY_E and main.player.held and not main.player.held is Furniture and main.player.target is Scooter.Grip:
-		main.player.target.use(main)  # E puts things down, and here that means on the rack
-		get_viewport().set_input_as_handled()
+## While riding, F gets off and E does nothing. With a rocket or a stage in hand both load the rack.
+func grab(held: Carryable, at: Node3D) -> bool:
+	if held == null or held is Furniture or not at is Scooter.Grip:
+		return ridden() != null
+	at.use(main)
+	return true
+
+
+func interact(_held: Carryable, _at: Node3D) -> bool:
+	if ridden() == null:
+		return false
+	if not main._chase.current:
+		ridden().leave()
+	return true
+
+
+## So that a camera can be strapped to a scooter, and is still there after loading.
+func things() -> Array:
+	return scooters.map(func(s): return s.grip)
 
 
 # ---- charging

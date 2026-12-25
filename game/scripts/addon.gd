@@ -33,10 +33,30 @@ func things() -> Array:
 	return []
 
 
-## Takes one of its own goods out of the parcel it came in, and gives what to tell the player. "" when it
-## knows nothing of them. `at` is where the player looks with the parcel in hand, or where it stands;
-## null when there is no room in sight.
-func unpack(_goods: String, _parcel: Parcel, _at: Variant) -> String:
+## Something of its own that came in a parcel, new and still without a place, or null for all other goods.
+func unpack(_goods: String) -> Carryable:
+	return null
+
+
+## E and F with `held` in the player's hands (or null) while they look at `at` (or null). True when that is
+## taken care of. Without it, E picks up and puts down, and F uses what is looked at.
+func grab(_held: Carryable, _at: Node3D) -> bool:
+	return false
+
+
+func interact(_held: Carryable, _at: Node3D) -> bool:
+	return false
+
+
+## What the line at the bottom of the screen says then: `text`, or something better.
+func prompt(_held: Carryable, _at: Node3D, text: String) -> String:
+	return text
+
+
+## For goods of its own that are too large to carry: puts them up where they were unpacked, and gives what
+## to tell the player. "" for all other goods. `at` is where the player looks with the parcel in hand, or
+## where it stands; null when there is no room in sight.
+func set_up(_goods: String, _parcel: Parcel, _at: Variant) -> String:
 	return ""
 
 

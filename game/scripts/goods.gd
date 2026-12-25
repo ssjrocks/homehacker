@@ -1,6 +1,6 @@
 class_name Goods
-## Everything the shop sells: the parts of Parts.SHELVES, and the machines, furniture and cables
-## listed here.
+## Everything the shop sells: the parts of Parts.SHELVES, and the machines, furniture, cables and
+## cameras listed here.
 
 ## hash is in megahashes a second, lens is how good its webcam is (ads pay that many times as much).
 const MACHINES := {
@@ -123,7 +123,24 @@ const TOOLS := {
 		"about": "Blows air of nearly 400 degrees, and comes with a syringe of solder paste. For the tiny parts that lie flat on a circuit board: paste on the pads, the part on top, and a few seconds of hot air.",
 	},
 }
+## Cameras that go anywhere. film is the minutes that fit on its card, battery the minutes it runs, view the
+## angle from the bottom of its picture to the top, takes the push in g that breaks it, size and middle its body.
+const CAMERAS := {
+	"cam_phone": {
+		"name": "Old phone", "price": 15.0, "mass": 0.158, "film": 3.0, "battery": 25.0, "lens": 1.2, "view": 46.0, "takes": 150.0, "size": Vector3(0.144, 0.071, 0.009), "strap": true,
+		"about": "The screen is cracked, the camera isn't. Tape it to anything: a table, a board, even a bottle rocket, though it weighs as much as the rocket. A hard landing is the end of it.",
+	},
+	"cam_action": {
+		"name": "Action camera", "price": 38.0, "mass": 0.027, "film": 5.0, "battery": 15.0, "lens": 1.6, "view": 82.0, "takes": 1900.0, "size": Vector3(0.024, 0.022, 0.054), "strap": true,
+		"about": "As big as a thumb, with a wide view, and lighter than an egg. Made to be strapped to things that fly, and it survives most of what they do.",
+	},
+	"cam_stick": {
+		"name": "Webcam on a stick", "price": 22.0, "mass": 1.4, "film": 8.0, "battery": 40.0, "lens": 1.3, "view": 58.0, "takes": 300.0, "size": Vector3(0.09, 0.05, 0.05), "strap": false,
+		"about": "A webcam, a power bank and a broomstick on a foot. Stands wherever you put it, at the height of your chest, and films what you point it at.",
+	},
+}
 const SHELVES := {
+	"Cameras": ["cam_phone", "cam_action", "cam_stick"],
 	"Network": ["router", "ap_mast", "repeater", "switch", "server", "cable_10", "cable_20", "cable_60"],
 	"Vehicles": ["scooter"],
 	"Computers": ["laptop_silver", "desktop", "workstation"],
@@ -143,7 +160,7 @@ static func is_machine(goods: String) -> bool:
 
 ## True for what stands about in the world. Everything else goes into the drawers.
 static func is_thing(goods: String) -> bool:
-	return MACHINES.has(goods) or FURNITURE.has(goods) or VEHICLES.has(goods)
+	return MACHINES.has(goods) or FURNITURE.has(goods) or CAMERAS.has(goods) or VEHICLES.has(goods)
 
 
 ## True for circuit boards made of the player's design.
@@ -155,7 +172,7 @@ static func is_pcb(goods: String) -> bool:
 static func _own(goods: String) -> Dictionary:
 	if Pcb.frozen.has(goods):
 		return {"name": "%s, bare board" % Pcb.frozen[goods].name, "price": 0.0, "about": "A circuit board of your own."}
-	return MACHINES.get(goods, FURNITURE.get(goods, VEHICLES.get(goods, CABLES.get(goods, TOOLS.get(goods, Rocketry.info(goods))))))
+	return MACHINES.get(goods, FURNITURE.get(goods, CABLES.get(goods, TOOLS.get(goods, CAMERAS.get(goods, VEHICLES.get(goods, Rocketry.info(goods)))))))
 
 
 static func title(goods: String) -> String:

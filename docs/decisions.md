@@ -117,6 +117,40 @@ next to the main program and before it, and the sketch only says what they shoul
 **2026-12-25, zoom while you hold it.** Shift and the right mouse button, up to 24 times: enough to see a bottle rocket at
 250 m. The mouse slows down as much as the picture grows.
 
+**2026-12-25, jobs are offers, never duties.** Nobody waits, nothing runs out, and giving a job back costs nothing. A lawn
+takes two or three minutes and brings about as much as a decent video, and it needs a while to grow again, so it is
+something to do between two builds and not a way to get rich.
+
+**2026-12-25, a mishap costs, but can be made good.** Mown roses cost money and goodwill at once and stay in the neighbour's
+memory. Doing the job well the next time, or a bunch of flowers, settles it. A grudge for good would only make people load an
+old save.
+
+**2026-12-25, a push mower that wants a walk.** Running bends the grass instead of cutting it. Otherwise everybody would run,
+and mowing would be a race over the lawn instead of steering around flower beds.
+
+**2026-12-25, shapes start from something.** A beginner who meets an empty sheet has to learn drawing before the first fin. So
+a design starts from a shape near to the goal, and a few numbers get one there. Drawing comes on top, with only outlines and
+depths: no constraints, no assemblies, no roundings along edges.
+
+**2026-12-25, Godot's own solid modelling.** CSG is in the engine, needs no download, and gives closed skins (every shape to start
+from is tested in small and large for that). It knows nothing of curves, only of triangles, which is what a printer gets anyway.
+
+**2026-12-25, a file with holes in its skin is refused.** Real slicers guess what was meant. Here every weight and every layer
+comes from the skin, so the program says what is wrong instead.
+
+**2026-12-25, films are really recorded.** A video could be a picture and a number. But fetching a camera from the field and
+seeing what it saw on the way up is the reward, so every film is there to watch. Small pictures, 12 a second, are enough for
+that and keep the game smooth.
+
+**2026-12-25, a card survives what breaks its camera.** Losing the film of the crash that broke the phone would punish the best
+footage there is. The lens breaks, a new one costs 40 % of the price, and the film is safe.
+
+**2026-12-25, films copy themselves.** A camera within a cable's reach of a computer is plugged in, charges and copies. A
+file manager with a card reader would be true to life and a chore each time.
+
+**2026-12-25, one camera for walls and rockets, one key.** E straps a camera to what the player looks at, if it moves or stands
+upright, and puts it down on anything flat. No straps, mounts or tape to buy.
+
 **2026-12-26, the scooter's display hears only what is sent.** An arrow to every rocket would make GPS, radio and buzzer
 pointless, and no help at all leaves one searching a field of a square kilometre. So the display is a compass that fits the
 message after the landing, and has a receiver for the flight computer. That one now also sends metres from the launch pad, as

@@ -52,7 +52,7 @@ missing if it can't.
 | Shift + right mouse button | zoom in while you hold it. The wheel goes closer or further, up to 24 times |
 | E | pick up, put down |
 | F | use: open the laptop, the protoboard, the rocket, the launch box; unpack a parcel; sit down |
-| R or mouse wheel | turn the furniture you carry |
+| R or mouse wheel | turn the furniture you carry; turn and tilt a camera |
 | C | fly along with the rocket |
 | on the scooter: W, Shift, S | ride, ride faster, brake and then go backwards |
 | on the scooter: A and D, F | steer, get off. The mouse looks around without steering |
@@ -66,7 +66,10 @@ The Notes app on the laptop walks through the first LED, the first flight and ea
 
 You start with $100 and a few parts in the drawers. The Parts Bin, a web shop on the laptop, sells the rest, and brings it
 to the front door. You earn by recording with the laptop's webcam and uploading it to TinkerTube: the ads pay more for a
-board that runs, and most for a rocket launch. Computers and miners turn electricity into garagecoins, which only exist in
+board that runs, and more for a rocket launch. Three cameras from the shop (an old phone, an action camera, a webcam on a
+stick) go anywhere: strap one to a rocket, a board, a table or a wall. They film what they really see, on their own card and
+battery, and film from a flying rocket earns the most. The camera has to come back first: a hard landing breaks an old phone,
+but its card survives. Computers and miners turn electricity into garagecoins, which only exist in
 this game. A switch in the menu makes all parts free.
 
 The shop also has furniture for the yard and the garage: tables, benches, chairs, shelves, a parasol and a work light. Work
@@ -79,6 +82,13 @@ with the rocket or a stage it dropped in your hands, and F or E straps it on the
 side. One charge is good for about 3 km. Park it in the garage and it charges by itself, in two and a half minutes. If the
 battery runs out you push with one foot. The display on the handlebar is a compass, and it listens to rockets: when a flight
 computer sends its GPS position, an arrow points there, and when it only hears the radio it shows how strong the signal is.
+A camera strapped to the scooter films the ride.
+
+### Neighbours
+
+Three people live around the garage, and their page in the laptop's Browser says what they would pay somebody for. Greta and Mo
+have lawns: take the push mower next to the door and walk, and the grass is cut exactly where you went. They pay by how well
+it is done. Mow down the roses, and Greta remembers it, until you do better or send flowers.
 
 ### Networks
 

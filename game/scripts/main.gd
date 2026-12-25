@@ -4,6 +4,9 @@ extends Node3D
 const FLY_ALONG := "Press C to fly along."
 ## Parts of the game that look after themselves. One line each: preload("res://scripts/....gd"),
 const ADDONS := [
+	preload("res://scripts/jobs/neighbourhood.gd"),
+	preload("res://scripts/printing.gd"),
+	preload("res://scripts/cameras.gd"),
 	preload("res://scripts/scooters.gd"),
 ]
 
@@ -270,6 +273,15 @@ func _free_spot(size: Vector3) -> Vector3:
 	return World.DOOR_AT + Vector3(0, 0.8, 0.5)
 
 
+## What an addon makes of goods that are its own, or null.
+func _from_addon(goods: String) -> Carryable:
+	for a in addons:
+		var thing := a.unpack(goods)
+		if thing:
+			return thing
+	return null
+
+
 ## Parts go to the drawers. A machine stands where its box stood, or where you look with the box in
 ## hand. Furniture goes into your hands, to find a place for it.
 func open_parcel(p: Parcel) -> void:
@@ -278,11 +290,17 @@ func open_parcel(p: Parcel) -> void:
 	if in_hand:
 		player.held = null
 	var parts := {}
-	var says := ""  # by an addon that has unpacked something of its own
+	var own_thing := false  # an addon says itself what to do with it
+	var says := ""  # by an addon that has put something up
 	for g in p.goods:
-		var by := addons.map(func(a): return a.unpack(g, p, at)).filter(func(t): return t != "")
+		var own := _from_addon(g)
+		var by := addons.map(func(a): return a.set_up(g, p, at)).filter(func(x): return x != "")
 		if by:
 			says = by[0]
+		elif own:
+			own_thing = true
+			own.global_transform = p.global_transform
+			player.pick_up(own)
 		elif Goods.FURNITURE.has(g):
 			var f := add_furniture(g)
 			f.global_transform = Transform3D(Basis(Vector3.UP, player.rotation.y), p.global_position)
@@ -312,7 +330,7 @@ func open_parcel(p: Parcel) -> void:
 		toast("Your boards, %d of them. F takes one off the stack. Solder it at the bench, or anywhere else." % p.goods.values()[0], 8.0)
 	elif player.held is Furniture:
 		toast("%s: carry it to its place and press E. R or the mouse wheel turns it." % Goods.title(p.goods.keys()[0]), 8.0)
-	else:
+	elif not own_thing:
 		toast("In your drawers: %s." % Goods.amounts(parts) if parts else "Unpacked: %s. Pick it up with E." % Goods.title(p.goods.keys()[0]), 7.0)
 	parcels.erase(p)
 	p.queue_free()
@@ -675,6 +693,8 @@ func _unhandled_input(e: InputEvent) -> void:
 
 ## E: pick up what you look at, or put down what you hold.
 func grab() -> void:
+	if addons.any(func(a): return a.grab(player.held, player.target)):
+		return
 	if player.held is RocketNode and aims_at_pad():
 		if pad_rocket():
 			toast("There is already a rocket on the pad.")
@@ -703,6 +723,8 @@ func aims_at_pad() -> bool:
 ## F: use what you look at.
 func interact() -> void:
 	var t: Node3D = player.target
+	if addons.any(func(a): return a.interact(player.held, t)):
+		return
 	if player.held is Parcel:
 		open_parcel(player.held)
 		return
@@ -934,6 +956,8 @@ func _show_prompt() -> void:
 			text = "%s:   E  pick up" % name_ + ("      F  %s" % t.use_hint() if t.use_hint() != "" else "")
 		elif t is Usable:
 			text = "%s:   F  %s" % [name_, t.use_hint()]
+	for a in addons:
+		text = a.prompt(player.held, t, text)
 	_prompt.visible = text != "" and not _chase.current
 	_cross.visible = not _chase.current
 	if _prompt.text != text:

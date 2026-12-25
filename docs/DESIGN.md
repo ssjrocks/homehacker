@@ -144,8 +144,46 @@ It draws itself in between two steps of the physics, so the picture runs smoothl
 
 `scooter_rack.gd` holds a rocket and two stages. They stay the same things as before, just not solid, and whoever picks one up
 takes it off. `scooter_dash.gd` is the display. Its receiver is a real one: `BoardSim.radio_listen` puts an nRF24 without a
-board into the ether, set like `MakerNrf.h`. It never answers, so a sketch can't take it for the board it is looking for. And the flight computer's sketch sends metres from the launch pad after the
-height. So it knows no more than a board built by the player could.
+board into the ether, set like `MakerNrf.h`. It never answers, so a sketch can't take it for the board it is looking for. The
+flight computer's sketch sends metres from the launch pad after the height, and that is all the scooter knows.
+
+### Neighbours and their jobs (`jobs/`)
+
+`neighbourhood.gd` is an addon: three people, each with a mood from 0 to 1 and a short memory of what the player did to them.
+A bad memory lowers what they pay and changes what they say, until it is made good: by doing the same job well, or with
+flowers. A lawn (`lawn.gd`) keeps the height of its grass for every ten centimetres in a small picture, which the shader of
+the blades reads. The mower tells where its blades went between two physics steps, and exactly those cells are cut. It has
+nothing to do with who pushes: `Lawn.cut` takes any path, so a mower that drives itself needs only that call.
+
+### Shapes (`shape.gd`, `shape_kit.gd`, `solid.gd`, `shape.rs`)
+
+A design is a shape to start from with its numbers, and a list of steps: an outline seen from above, the front or the side, pulled
+through a depth and added or cut. The solid is worked out from that list each time something changes, by the solid modelling that
+comes with Godot (CSG), in a few milliseconds. From there on a shape is only its triangles, in millimetres with z up, as in an STL
+file; `shape.rs` measures them: volume, centre of mass, whether the skin is closed, slices through it. Everything that needs to know
+a shape asks for one of those and not for how it was drawn, so an STL file from elsewhere is as good as a design of the game's.
+
+### Cameras and films (`film_eye.gd`, `film_cam.gd`, `cameras.gd`, `film.gd`, `channel.gd`)
+
+The laptop's webcam and the cameras from the shop share one eye (`film_eye.gd`). It draws the world a second time from where
+the lens is, into a picture of 480 by 270, 12 times a second, and only while it records or somebody looks at its screen. Two
+cameras never draw in the same frame of the game. One picture takes 2 to 3 ms on an RTX 5080, about half of what the screen
+takes, and 1 to 2 ms on the processor (`tools/test_game.sh cameras:cost`). The finished picture comes back from the graphics
+card without waiting for it, and is packed as a JPEG on another thread.
+
+Five times a second the eye also notes what there is to see: a rocket in the picture and flying, a lit LED, the player, a
+motor turning, and for a camera that rides on something its height and speed. Something counts when it is in the picture, near
+enough, and nothing solid stands in front of it. This works without graphics as well, which is how the tests run.
+
+A film (`film.gd`) is one file with the pictures one after another, and a log of what was seen when, with height and speed
+every quarter of a second. A minute takes about 9 MB. All films together get 250 MB: after that the pictures of the oldest
+ones that are already online go, then of the oldest that wait. The log and one picture stay, so a film can still be uploaded.
+
+A camera strapped to something isn't its child: it follows by itself after the other has moved, and the save remembers what
+it sat on. For a rocket it is a load (`Load` in `rocket.rs`): its mass moves the centre of mass, also sideways, and the wind
+pushes on it, so a phone on one side makes a bottle rocket lean and takes half its height. Each camera has a hardest blow it
+survives. A rocket's landing speed becomes a push in g over 6 cm of give, which breaks a phone at 13 m/s and an action camera
+at 47 m/s.
 
 ### The laptop
 
@@ -157,7 +195,7 @@ manager is arduino-cli's, with a folder of the game's own.
 
 | | |
 |---|---|
-| `game/scripts/` | the game: `main.gd` ties it together, `proto_board.gd` and `board_editor.gd` are the bench, `pcb*.gd`, `layout_view.gd` and `circuit_board.gd` the player's own circuit boards, `app_*.gd` the laptop's programs |
+| `game/scripts/` | the game: `main.gd` ties it together, `proto_board.gd` and `board_editor.gd` are the bench, `pcb*.gd`, `layout_view.gd` and `circuit_board.gd` the player's own circuit boards, `shape*.gd` and `solid.gd` the player's own parts, `app_*.gd` the laptop's programs |
 | `game/scripts/parts.gd` | the part catalogue: pins, sizes, limits, looks |
 | `native/hh-sim/` | the simulation; `native/hh-gdext/` binds it to Godot |
 | `game/tests/`, `tools/test_game.sh` | the game, played by script |
@@ -165,12 +203,18 @@ manager is arduino-cli's, with a folder of the game's own.
 | `third_party/` | the emulator's protocol file and one register header |
 
 The garage is saved in `~/.local/share/godot/app_userdata/Homehacker`: `save.json`, `sketches/`, `downloads/`, and one
-flash image per chip in `chips/`. Circuit board designs are JSON files in `circuits/`.
+flash image per chip in `chips/`. Circuit board designs are JSON files in `circuits/`, shapes in `shapes/`, with STL files in `shapes/stl/`.
 
 ## Adding a feature
 
 A script that extends `Addon` (`addon.gd`) and one line in `ADDONS` of `main.gd`. It starts with the garage, keeps its own data in the
-save under its own key, can hand programs to the laptop and pages to the Browser (`sites`), unpack goods of its own (`unpack`), put radio modules on the air (`antennas`), and what the player carries of it is back in their hands after loading.
+save under its own key, can hand programs to the laptop and pages to the Browser (`sites`), unpack goods of its own (`unpack` for what one carries, `set_up` for what is too large), put radio modules on the air (`antennas`), and what the player carries of it is back in their hands after loading.
+
+## Adding a job
+
+A script in `jobs/` that extends `Job` (`job.gd` describes every method) and one line in `KINDS` of `neighbourhood.gd`. It says who has such
+work, what they say, when they need it, what to put into the world, and how good the result is. Offers, the page in the
+Browser, talking at the door, pay, moods, memories and saving are done for it. `job_mow.gd` is a complete example.
 
 ## Adding a part
 

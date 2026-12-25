@@ -449,6 +449,14 @@ func keep() -> void:
 	main.add_child(stage)
 	main.spent.append(stage)
 	s.rack.load_up(stage)
+	# A camera on the side of the rack.
+	var cam: FilmCam = main.addons.filter(func(x): return x.key() == "cameras")[0].add_cam("cam_action")
+	main.player.pick_up(cam)
+	main.player.global_position = s.to_global(Vector3(-0.95, 0.02, 0.0))
+	await face_scooter(Vector3(0, 0.3, 0.5))
+	check(main._prompt.text.contains("strap it to the scooter"), "the prompt says: " + main._prompt.text)
+	await tap(KEY_E)
+	check(main.player.held == null and cam.host == s.grip, "E straps a camera to it")
 	s.charge = 40.0
 	s.heard = {"signal": -80.0, "ago": 1.0, "news": "landed", "at": Vector3(100, 0, 200)}
 	await get_on()
@@ -471,10 +479,11 @@ func keep() -> void:
 	check(s.rack.rocket != null and s.rack.rocket != main.rocket and s.rack.stages[0] == main.spent[0], "the second rocket and the stage are on the rack")
 	check(s.heard.get("at", Vector3.ZERO) == Vector3(100, 0, 200) and s.dash._arrow.visible, "and it knows where the rocket was: " + s.dash.said())
 	await wait(0.6)
+	cam = main.addons.filter(func(x): return x.key() == "cameras")[0].cams[0]
 	key(KEY_W, true)
 	await wait(1.5)
+	check(s.metres > 1.0 and cam.host == s.grip and cam.global_position.distance_to(s.global_position + Vector3(0, 0.3, 0)) < 0.9, "it rides on, and the camera with it")
 	let_go()
-	check(s.metres > 1.0, "it rides on")
 	# A garage from before there were scooters.
 	saved.erase("addons")
 	var f := FileAccess.open(Paths.save_file(), FileAccess.WRITE)

@@ -40,11 +40,11 @@ var leaving := false  ## it brakes, and then the player gets off
 var plugged := false  ## the charger's cable is in it
 var metres := 0.0  ## ridden so far
 var rack := ScooterRack.new()
+var grip := Grip.new()  ## what one points at, and what a camera sits on
 var dash: ScooterDash
 var heard := {}  ## what its radio got from a rocket last: {signal, ago, news, at: where it is, if it said so}
 
 var _look := Node3D.new()
-var _grip := Grip.new()
 var _front: Node3D
 var _wheels: Array[Node3D] = []
 var _stand: Node3D
@@ -81,12 +81,12 @@ func _init() -> void:
 	tall.radius = 0.25
 	tall.height = 1.35
 	_shape(self, tall, Vector3(0, 1.12, 0.0))
-	_grip.scooter = self
-	_grip.collision_layer = 3
+	grip.scooter = self
+	grip.collision_layer = 3
 	for s in [[Vector3(0.62, 0.32, 0.22), Vector3(0, 1.10, -0.42)], [Vector3(0.12, 1.0, 0.34), Vector3(0, 0.5, -0.50)], [Vector3(0.2, 0.2, 0.76), Vector3(0, 0.1, 0.0)], [Vector3(0.30, 0.52, 0.46), Vector3(0, 0.26, 0.55)]]:
 		var b := BoxShape3D.new()
 		b.size = s[0]
-		_shape(_grip, b, s[1])
+		_shape(grip, b, s[1])
 
 
 static func _shape(to: Node3D, shape: Shape3D, at: Vector3) -> CollisionShape3D:
@@ -98,7 +98,7 @@ static func _shape(to: Node3D, shape: Shape3D, at: Vector3) -> CollisionShape3D:
 
 
 func _ready() -> void:
-	add_child(_grip)
+	add_child(grip)
 	add_child(_look)
 	ScooterLook.build(_look)
 	_front = _look.get_node("front")
@@ -142,7 +142,7 @@ func reach() -> float:
 
 
 func _name_it() -> void:
-	_grip.title = "scooter, battery %d %%" % roundi(percent())
+	grip.title = "scooter, battery %d %%" % roundi(percent())
 
 
 ## What F would do, for the prompt.
@@ -177,7 +177,7 @@ func get_on(p: Player) -> void:
 	speed = 0.0
 	velocity = Vector3.ZERO
 	_steer = 0.0
-	_grip.collision_layer = 0
+	grip.collision_layer = 0
 	_from = p.cam.global_position
 	_settle = 0.0
 	_aside = wrapf(p.rotation.y - rotation.y, -PI, PI)
@@ -214,7 +214,7 @@ func get_off() -> void:
 	p.cam.rotation.z = 0.0
 	if p.zoom == 1.0:
 		p.cam.fov = Player.FOV
-	_grip.collision_layer = 3
+	grip.collision_layer = 3
 	_arms.visible = false
 	_body_arms(p, true)
 	p.get_node("body").rotation = Vector3.ZERO
@@ -379,6 +379,11 @@ func _process(delta: float) -> void:
 		w.rotation.x = fposmod(-metres / ScooterLook.WHEEL, TAU)
 	_stand.visible = rider == null
 	rack.follow()
+	if not grip.global_transform.is_equal_approx(_look.global_transform):
+		grip.global_transform = _look.global_transform
+		for c in get_tree().get_nodes_in_group("carryable"):
+			if c is FilmCam and c.fixed and c.host == grip:
+				c._follow()  # with what is drawn, and not only with the physics
 	dash.show_speed(speed)
 	dash.show_power(percent(), plugged and charge < BATTERY)
 	if rider:
