@@ -481,6 +481,7 @@ func _trees() -> void:
 	for i in spots.size():
 		var s := _rng.randf_range(0.85, 1.7)
 		trunks.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ONE * s), spots[i] + Vector3(0, 1.95 * s, 0)))
+		MeshKit.solid(self, Vector3(0.4 * s, 4, 0.4 * s), spots[i] + Vector3(0, 2, 0))
 		var tone := _rng.randf()
 		for k in 6:
 			var off := Vector3(_rng.randf_range(-1.3, 1.3), 3.7 + _rng.randf_range(-0.6, 1.9), _rng.randf_range(-1.3, 1.3)) if k > 0 else Vector3(0, 4.4, 0)
@@ -494,8 +495,6 @@ func _trees() -> void:
 		n.multimesh = pair[0]
 		n.material_override = pair[1]
 		add_child(n)
-	for i in range(spots.size() - 5, spots.size()):
-		MeshKit.solid(self, Vector3(0.5, 4, 0.5), spots[i] + Vector3(0, 2, 0))
 	# Hills along the horizon.
 	st = SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)

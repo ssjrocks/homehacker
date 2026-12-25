@@ -10,6 +10,8 @@
 //   5. Stops beeping when you pick it up. Then it is ready to fly again.
 // All the time it sends its height down, ten times a second. The other board is
 // "Altitude display" under Ready-made boards, and runs the sketch altitude_display.
+// With its GPS it also says where it is. A scooter from the Parts Bin hears that, and its
+// display points to the rocket.
 //
 // The red light is on while somebody hears it. Look at it before you launch.
 //

@@ -76,6 +76,22 @@ impl Ether {
     }
 }
 
+impl Ether {
+    /// What an nRF24 receiver without a board has heard since the last call, and how strong the last
+    /// of it was, in dBm. It listens the way `MakerNrf.h` sets a module up, on channel 76, and is
+    /// there from the first call on. Like any other module it answers, so the sender knows.
+    pub fn listen(&mut self, id: u32) -> (Vec<Vec<u8>>, f64) {
+        let r = self.nrf.entry(id).or_insert_with(|| {
+            let mut r = Nrf { on: true, selected: false, ce: true, ..Nrf::new() };
+            for (at, v) in [(0x00, 0x0F), (0x02, 0x01), (0x05, 76), (0x06, 0x26), (0x1C, 0x3F), (0x1D, 0x04)] {
+                r.reg[at] = v;
+            }
+            r
+        });
+        (r.inbox.drain(..).map(|m| m.1).collect(), r.heard)
+    }
+}
+
 /// A module's place on its board.
 pub struct RadioPort(u32);
 

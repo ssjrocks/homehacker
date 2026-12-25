@@ -33,6 +33,18 @@ func things() -> Array:
 	return []
 
 
+## Takes one of its own goods out of the parcel it came in, and gives what to tell the player. "" when it
+## knows nothing of them. `at` is where the player looks with the parcel in hand, or where it stands;
+## null when there is no room in sight.
+func unpack(_goods: String, _parcel: Parcel, _at: Variant) -> String:
+	return ""
+
+
+## Radio modules that are on no board: {"nrf24" or "lora": {number: {at, gain in dB}}}.
+func antennas() -> Dictionary:
+	return {}
+
+
 ## Programs for a computer that is being set up: [[name on the taskbar, its Control], ...]. Each
 ## gets a `desk` if it has such a variable.
 func apps() -> Array:

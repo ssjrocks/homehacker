@@ -17,6 +17,8 @@ func _init(what := {}) -> void:
 	for g in goods:
 		if Goods.FURNITURE.has(g):
 			size = Goods.FURNITURE[g].box
+		elif Goods.VEHICLES.has(g):
+			size = Goods.VEHICLES[g].box
 		elif Goods.is_pcb(g):
 			size = Vector3(0.17, 0.06, 0.13)
 			from = AppCircuits.SHOP
