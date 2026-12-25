@@ -152,7 +152,7 @@ static func is_machine(goods: String) -> bool:
 
 ## True for what stands about in the world. Everything else goes into the drawers.
 static func is_thing(goods: String) -> bool:
-	return MACHINES.has(goods) or FURNITURE.has(goods) or CAMERAS.has(goods)
+	return MACHINES.has(goods) or FURNITURE.has(goods) or CAMERAS.has(goods) or Vehicles.info(goods).has("thing")
 
 
 ## True for circuit boards made of the player's design.
@@ -164,7 +164,7 @@ static func is_pcb(goods: String) -> bool:
 static func _own(goods: String) -> Dictionary:
 	if Pcb.frozen.has(goods):
 		return {"name": "%s, bare board" % Pcb.frozen[goods].name, "price": 0.0, "about": "A circuit board of your own."}
-	return MACHINES.get(goods, FURNITURE.get(goods, CABLES.get(goods, TOOLS.get(goods, CAMERAS.get(goods, Rocketry.info(goods))))))
+	return MACHINES.get(goods, FURNITURE.get(goods, CABLES.get(goods, TOOLS.get(goods, CAMERAS.get(goods, Vehicles.info(goods) if Vehicles.info(goods) else Rocketry.info(goods))))))
 
 
 static func title(goods: String) -> String:
@@ -208,6 +208,7 @@ static func shelves() -> Dictionary:
 	var out := {}
 	for s in Parts.SHELVES:
 		out[s] = Parts.SHELVES[s].keys()
+	out.merge(Vehicles.shelves())
 	out.merge(Rocketry.SHELVES)
 	out.merge(SHELVES)
 	return out

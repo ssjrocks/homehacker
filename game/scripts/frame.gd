@@ -14,7 +14,7 @@ const PAVED := [[Vector3(0, 0, 0), Vector3(7.4, 0, 6.4)], [Vector3(0, 0, 9.1), V
 static var next_uid := 1
 
 var uid := 0
-var pieces: Array = []  ## of {id, kind, at: Transform3D, part: the id on the board, link: {servo: a piece, back, much}, info}
+var pieces: Array = []  ## of {id, kind, at: Transform3D, part: the id on the board, link: {servo: a piece, back, much, straight: degrees of the servo}, info}
 var joints: Array = []  ## of {a, b, how, at, out, on_a, on_b}, see Framing.joints_of
 var next_id := 1
 var board: ProtoBoard
@@ -215,7 +215,7 @@ func definition() -> Dictionary:
 	turning.sort_custom(func(a, b): return riders(a.id).size() > riders(b.id).size())  # those that carry others first
 	for p in turning:
 		var t: Dictionary = Framing.of(p).turns
-		var arm := {"part": find(p.link.servo).part, "pivot": _v(p.at * t.pivot), "axis": _v(p.at.basis * t.axis), "ratio": p.link.get("much", 0.6) * (-1.0 if p.link.get("back", false) else 1.0)}
+		var arm := {"part": find(p.link.servo).part, "pivot": _v(p.at * t.pivot), "axis": _v(p.at.basis * t.axis), "ratio": p.link.get("much", 0.6) * (-1.0 if p.link.get("back", false) else 1.0), "centre": p.link.get("straight", 90.0)}
 		if arm_of.has(p.id):
 			arm.arm = arm_of[p.id]
 		for r in riders(p.id):

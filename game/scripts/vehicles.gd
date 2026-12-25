@@ -1,0 +1,237 @@
+class_name Vehicles
+extends Addon
+## Frames in the garage: the kits they come in, what the player's hands do with them, the transmitter
+## that steers them, and saving. Building on them happens in frame_editor.gd.
+
+const GOODS := {
+	"kit_car": {
+		"name": "RC car, ready to drive", "price": 89.0, "mass": 1.6, "box": Vector3(0.36, 0.16, 0.24), "thing": true, "plan": "RC car",
+		"about": "Built and wired, with its battery and a transmitter: put it down, take the transmitter and drive. Everything on it can be taken off, moved and wired in a different way.",
+	},
+	"kit_robot": {
+		"name": "Robot on two wheels", "price": 42.0, "mass": 0.7, "box": Vector3(0.26, 0.14, 0.2), "thing": true, "plan": "Robot",
+		"about": "Built and wired, but its chip is empty: upload the sketch robot, and it finds its way through the garage by itself.",
+	},
+	"kit_auto": {
+		"name": "Self-driving car", "price": 74.0, "mass": 1.5, "box": Vector3(0.36, 0.16, 0.24), "thing": true, "plan": "Self-driving car",
+		"about": "The RC car with an ESP32-C3 and a distance sensor in place of the receiver. Upload the sketch self_driving_car and stand back.",
+	},
+	"transmitter": {
+		"name": "Transmitter, 6 channels", "price": 26.0, "mass": 0.45, "box": Vector3(0.24, 0.12, 0.22), "thing": true,
+		"about": "Two sticks that reach every receiver within 400 m. F switches it on, and the arrow keys or WASD move the sticks.",
+	},
+	"charger": {
+		"name": "Charger for flight packs", "price": 12.0, "mass": 0.3,
+		"about": "Charges the 2S packs in less than a minute. Click a pack at the bench and put it on. The small cells charge from a USB cable and need none.",
+	},
+}
+const SHELF := "Cars and robots"
+
+var frames: Array[Frame] = []
+var senders: Array[Transmitter] = []
+var editor: FrameEditor
+
+
+static func info(goods: String) -> Dictionary:
+	return GOODS.get(goods, Framing.info(goods))
+
+
+static func shelves() -> Dictionary:
+	return {SHELF: GOODS.keys()}.merged(Framing.shelves())
+
+
+static func of(main_: Node) -> Vehicles:
+	for a in main_.addons:
+		if a is Vehicles:
+			return a
+	return null
+
+
+func key() -> String:
+	return "vehicles"
+
+
+func start() -> void:
+	editor = FrameEditor.new()
+	editor.vehicles = self
+	add_child(editor)
+
+
+func things() -> Array:
+	return frames + senders
+
+
+func add_frame() -> Frame:
+	var f := Frame.new()
+	main.add_child(f)
+	frames.append(f)
+	return f
+
+
+func add_sender() -> Transmitter:
+	var t := Transmitter.new()
+	main.add_child(t)
+	senders.append(t)
+	return t
+
+
+func drop_frame(f: Frame) -> void:
+	frames.erase(f)
+	f.queue_free()
+
+
+## One of ReadyMade, built and wired.
+func make(which: String) -> Frame:
+	var f := add_frame()
+	ReadyMade.build(f, main.add_board(ReadyMade.plan(which).size), which)
+	return f
+
+
+func unpack(goods: String) -> Carryable:
+	if goods == "transmitter":
+		main.toast.call_deferred("Transmitter: E puts it down, F switches it on.", 6.0)
+		return add_sender()
+	if not GOODS.has(goods) or not GOODS[goods].has("plan"):
+		return null
+	var f := make(GOODS[goods].plan)
+	if goods == "kit_car":
+		var t := add_sender()
+		t.global_position = main.player.global_position
+		t.put_down.call_deferred(main.player.global_position + main.player.global_basis * Vector3(0.45, 0.02, -0.35), main.player.rotation.y)
+		main.toast.call_deferred("RC car: E puts it on the floor. Then take the transmitter next to you and press F.", 9.0)
+	else:
+		main.toast.call_deferred("%s: put it on the floor with E. Its board shows up in the Sketch program when the cable is plugged in." % GOODS[goods].name, 9.0)
+	return f
+
+
+# ---- the player's hands
+
+## The piece of a frame that the player looks at.
+func piece_at(f: Frame) -> Dictionary:
+	var eye: Camera3D = main.player.cam
+	var from := eye.global_position
+	var q := PhysicsRayQueryParameters3D.create(from, from - eye.global_basis.z * Player.REACH, 2, [main.player.get_rid()])
+	var hit: Dictionary = main.get_world_3d().direct_space_state.intersect_ray(q)
+	if hit.is_empty() or hit.collider != f:
+		return {}
+	var shape: Node = f.shape_owner_get_owner(f.shape_find_owner(hit.shape))
+	return f.find(shape.get_meta("piece", 0))
+
+
+func interact(held: Carryable, at: Node3D) -> bool:
+	if held is Transmitter:
+		held.switch_on(self)
+		return true
+	if at is Frame:
+		if held is ProtoBoard and not held is CircuitBoard or held is CircuitBoard:
+			if at.board:
+				main.toast("There is a board on it already.")
+				return true
+			main.player.held = null
+			editor.open(at, held)
+			return true
+		if held == null:
+			if piece_at(at).get("kind", "") == "board":
+				main.open_bench(at.board)
+			else:
+				editor.open(at)
+			return true
+	return false
+
+
+func prompt(held: Carryable, at: Node3D, text: String) -> String:
+	if held is Transmitter:
+		return text + "      F  switch it on"
+	if at is Frame:
+		if held is ProtoBoard:
+			return text + ("" if at.board else "      F  mount it on the %s" % at.title)
+		if held == null:
+			return "%s:   E  pick up      F  %s" % [at.title, "wire its board" if piece_at(at).get("kind", "") == "board" else "work on it"]
+	return text
+
+
+# ---- what breaks off
+
+func _physics_process(_delta: float) -> void:
+	for f in frames.duplicate():
+		for g in f.fell:
+			_drop(f, g[0], g[1])
+		f.fell.clear()
+
+
+func _drop(from: Frame, pieces: Array, joints: Array) -> void:
+	var f := add_frame()
+	f.title = "piece of the " + from.title if not from.title.begins_with("piece") else from.title
+	f.torn_from = from.torn_from if from.torn_from else from.uid
+	var middle := Vector3.ZERO
+	for p in pieces:
+		middle += p.at.origin / pieces.size()
+	for p in pieces:
+		p.at.origin -= middle
+		if p.has("part"):
+			p.torn = true
+		p.erase("link")
+	for j in joints:
+		j.at -= middle
+	f.pieces = pieces
+	f.joints = joints
+	f.next_id = from.next_id
+	f.rebuild()
+	var at := from.sim.pose(from.sim.clock())
+	f.global_transform = at * Transform3D(Basis(), middle)
+	f.freeze = true
+	f._start(from.sim.velocity() + from.sim.spin().cross(at.basis * middle), from.sim.spin())
+
+
+## The pieces of a frame that lie about near it.
+func debris(f: Frame) -> Array:
+	return frames.filter(func(o): return o.torn_from == f.uid and o.global_position.distance_to(f.global_position) < 6.0)
+
+
+## Puts everything back where it was before the crash. What lies too far away stays there.
+func repair(f: Frame) -> int:
+	var back := 0
+	var bits := debris(f)
+	var here := f.pieces.map(func(p): return p.id)
+	for d in bits:
+		for p in d.pieces:
+			var old: Array = f.whole.pieces.filter(func(o): return o.id == p.id)
+			if old:
+				f.pieces.append(old[0].duplicate(true))
+				here.append(p.id)
+				back += 1
+		drop_frame(d)
+	f.joints = f.whole.joints.filter(func(j): return j.a in here and j.b in here).duplicate(true)
+	if f.pieces.size() == f.whole.pieces.size():
+		f.whole = {}
+	if f.board:
+		for d in f.board.parts:
+			if d.get("away", false) and f.piece_of(d.id):
+				d.erase("away")
+				d.loose = false
+	f.rebuild()
+	if f.board:
+		f.board.rebuild()
+	Sounds.play("click", f.global_position)
+	return back
+
+
+# ---- saving
+
+func to_save() -> Variant:
+	return {"frames": frames.map(func(f):
+		var d: Dictionary = f.to_save()
+		d.xf = main._xf(f)
+		d.board = main.boards.find(f.board) if f.board else -1
+		return d), "senders": senders.map(func(t): return main._xf(t))}
+
+
+func from_save(d: Variant) -> void:
+	for s in d.get("frames", []):
+		var at := int(s.get("board", -1))
+		var f := add_frame()
+		f.global_transform = main._to_xf(s.xf)
+		f.from_save(s, main.boards[at] if at >= 0 and at < main.boards.size() else null)
+		f._start(Vector3.ZERO)
+	for s in d.get("senders", []):
+		add_sender().global_transform = main._to_xf(s)

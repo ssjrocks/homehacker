@@ -2,6 +2,7 @@ class_name FrameLook
 ## How the pieces of frames look, and what holds them together.
 
 const MM := 0.001
+const BODIES := ["gearmotor", "motor380", "lipo2s", "esc_car"]  ## parts that the shop shows without a board
 
 
 static func _wood() -> Material:
@@ -174,7 +175,54 @@ static func rod(n: Node3D, p: Dictionary, servo: Dictionary) -> Node3D:
 
 ## Something from the shop's shelf, for its picture.
 static func goods(n: Node3D, what: String) -> void:
-	if Framing.KINDS.has(what):
+	if what in BODIES:
+		DriveParts.body(n, what)
+	elif what == "transmitter":
+		var t := Transmitter.new()
+		for c in t.get_children():
+			if not c is CollisionShape3D:
+				t.remove_child(c)
+				n.add_child(c)
+		t.free()
+	elif what == "charger":
+		_charger(n)
+	elif Vehicles.GOODS.has(what):
+		_vehicle(n, Vehicles.GOODS[what].plan)
+	else:
 		piece(n, {"kind": what})
 		if Framing.KINDS[what].has("turns"):
 			moving(n, {"kind": what})
+
+
+static func _vehicle(n: Node3D, which: String) -> void:
+	var p := ReadyMade.plan(which)
+	for q in p.pieces:
+		var m := Node3D.new()
+		m.position = q[1] * MM
+		m.basis = Basis.from_euler(q[2] * PI / 180.0)
+		n.add_child(m)
+		if Framing.KINDS[q[0]].get("part", false):
+			DriveParts.body(m, q[0])
+		else:
+			piece(m, {"kind": q[0]})
+			if Framing.KINDS[q[0]].has("turns"):
+				moving(m, {"kind": q[0]})
+	var b := Node3D.new()
+	b.position = p.at * MM
+	b.rotation_degrees.y = p.turn
+	n.add_child(b)
+	var cols: int = ProtoBoard.SIZES[p.size].cols
+	MeshKit.box(b, Vector3(cols * Parts.P + 0.008, 0.0095, 0.045), MeshKit.mat(Color(0.93, 0.93, 0.91), 0.6), Vector3(0, 0.006, 0))
+	for d in p.parts:
+		if not d.kind in BODIES:
+			var m := Parts.build(d)
+			m.position = Vector3((d.c - (cols - 1) / 2.0) * Parts.P, 0.0108, (d.y - 8.5) * Parts.P)
+			b.add_child(m)
+
+
+static func _charger(n: Node3D) -> void:
+	MeshKit.slab(n, Vector3(76, 24, 48) * MM, 4 * MM, _dark(), Vector3.ZERO)
+	MeshKit.label(n, "2S\nCHARGER", Vector3(-12, 24.3, 0) * MM, 8.0, Color(0.95, 0.95, 0.95))
+	for i in 3:
+		MeshKit.ball(n, 2.2 * MM, MeshKit.mat([Color(0.1, 0.8, 0.2), Color(0.95, 0.6, 0.1), Color(0.8, 0.1, 0.08)][i], 0.3), Vector3(26, 24, (i - 1) * 9) * MM)
+	MeshKit.add(n, MeshKit.tube(PackedVector3Array([Vector3(36, 10, 0) * MM, Vector3(60, 14, 8) * MM, Vector3(84, 3, 24) * MM]), 2 * MM, 6), _dark())

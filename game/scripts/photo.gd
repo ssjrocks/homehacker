@@ -62,6 +62,8 @@ static func model(goods: String) -> Node3D:
 		var head := Node3D.new()
 		n.add_child(head)
 		FilmCam.build(n, head, goods)
+	elif Vehicles.info(goods) or goods in FrameLook.BODIES:
+		FrameLook.goods(n, goods)
 	elif Goods.is_thing(goods):
 		Furniture.build(n, goods)
 	elif Goods.CABLES.has(goods):

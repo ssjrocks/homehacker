@@ -565,7 +565,7 @@ func _ahead() -> Array:
 		var dir := m.global_basis.z.normalized()
 		var from := m.to_global(Vector3(1.5 * P, 0.014, 0.012))
 		var best := [FAR, Game.temperature]
-		var q := PhysicsRayQueryParameters3D.create(from, from + dir * FAR, 1, [get_rid()])
+		var q := PhysicsRayQueryParameters3D.create(from, from + dir * FAR, 1, [get_rid(), get_parent().get_rid()] if get_parent() is Frame else [get_rid()])
 		var hit := get_world_3d().direct_space_state.intersect_ray(q)
 		if hit:
 			var warm: float = hit.collider.heat() if hit.collider.has_method("heat") else Game.air(hit.position)
