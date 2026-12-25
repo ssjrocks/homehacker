@@ -57,8 +57,9 @@ pub struct Plan {
     /// Plastic in the part itself, and in its supports and rim.
     pub part: f64,
     pub extra: f64,
-    /// Seconds a real printer takes for one of them.
-    pub seconds: f64,
+    /// Seconds a real printer takes for one of them: for melting the plastic, and for its other moves.
+    pub melting: f64,
+    pub moving: f64,
     /// Square millimetres that lie on the bed.
     pub foot: f64,
     /// The height at which the pull of the nozzle tears it off a clean and level bed.
@@ -344,7 +345,8 @@ pub fn plan(tris: &[Tri], s: &Settings) -> Plan {
         let k = 1.0 + p.extra / p.part.max(1e-9);
         p.layers.iter_mut().for_each(|l| l.mm3 *= k);
     }
-    p.seconds = (p.part + p.extra) / FLOW + tall / LAYER * HOPS;
+    p.melting = (p.part + p.extra) / FLOW;
+    p.moving = tall / LAYER * HOPS;
     p
 }
 
@@ -374,7 +376,8 @@ mod tests {
         assert!(near(full.part, 64000.0, 0.01), "{}", full.part);
         // Walls 5 g, top and bottom 2.4 g, the rest at 15 %.
         assert!(near(light.part, 6272.0 - 1000.0 + 2560.0 + 0.15 * 55000.0, 0.12), "{}", light.part);
-        assert!(light.seconds > 1500.0 && light.seconds < 4500.0, "{} s", light.seconds);
+        let time = light.melting + light.moving;
+        assert!(time > 1500.0 && time < 4500.0, "{time} s");
         assert!(light.air.is_none() && light.hanging.is_empty());
         assert!(near(light.layers.last().unwrap().top, 40.0, 1e-9) && light.layers.iter().all(|l| l.path.len() >= 30));
         assert!(near(light.layers.iter().map(|l| l.mm3).sum(), light.part, 1e-6));

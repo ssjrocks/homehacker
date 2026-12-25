@@ -12,7 +12,7 @@ struct Slicer {}
 #[godot_api]
 impl Slicer {
     /// Cuts a shape that stands on z = 0 into layers. `settings`: infill (0 to 1), walls and brim in mm, supports.
-    /// Gives "part" and "extra" in mm3 of plastic, "seconds", "foot" in mm2, "hold" in mm, "hanging" (places without
+    /// Gives "part" and "extra" in mm3 of plastic, the seconds a real printer spends "melting" it and "moving", "foot" in mm2, "hold" in mm, "hanging" (places without
     /// anything below), "air" (the height where that ruins the print, -1 for never), "pillars" of support (x, y,
     /// from, to), and for each layer: "tops", the share of plastic "used" by then, and where its points
     /// "start" in "path".
@@ -37,7 +37,8 @@ impl Slicer {
         vdict! {
             "part" => p.part,
             "extra" => p.extra,
-            "seconds" => p.seconds,
+            "melting" => p.melting,
+            "moving" => p.moving,
             "foot" => p.foot,
             "hold" => p.hold,
             "air" => p.air.unwrap_or(-1.0),
