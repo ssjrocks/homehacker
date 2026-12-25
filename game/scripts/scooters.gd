@@ -88,7 +88,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		elif e.physical_keycode != KEY_E:
 			return
 		get_viewport().set_input_as_handled()
-	elif e.physical_keycode == KEY_E and main.player.held and main.player.target is Scooter.Grip:
+	elif e.physical_keycode == KEY_E and main.player.held and not main.player.held is Furniture and main.player.target is Scooter.Grip:
 		main.player.target.use(main)  # E puts things down, and here that means on the rack
 		get_viewport().set_input_as_handled()
 

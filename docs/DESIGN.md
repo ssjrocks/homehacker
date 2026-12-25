@@ -144,7 +144,7 @@ It draws itself in between two steps of the physics, so the picture runs smoothl
 
 `scooter_rack.gd` holds a rocket and two stages. They stay the same things as before, just not solid, and whoever picks one up
 takes it off. `scooter_dash.gd` is the display. Its receiver is a real one: `BoardSim.radio_listen` puts an nRF24 without a
-board into the ether, set like `MakerNrf.h`, and the flight computer's sketch sends metres from the launch pad after the
+board into the ether, set like `MakerNrf.h`. It never answers, so a sketch can't take it for the board it is looking for. And the flight computer's sketch sends metres from the launch pad after the
 height. So it knows no more than a board built by the player could.
 
 ### The laptop

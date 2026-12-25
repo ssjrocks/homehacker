@@ -148,9 +148,9 @@ func _name_it() -> void:
 ## What F would do, for the prompt.
 func offer() -> String:
 	var main := get_parent()
-	if main.player.held and rack.trouble(main.player.held) == "":
-		return "strap it on the rack"
-	return "ride it"
+	if main.player.held == null:
+		return "ride it"
+	return "strap it on the rack" if rack.trouble(main.player.held) == "" else "ride it, with empty hands"
 
 
 func use(main: Node) -> void:
@@ -171,6 +171,7 @@ func get_on(p: Player) -> void:
 	rider = p
 	leaving = false
 	p.ride = self
+	p.chair = null
 	p.target = null
 	p.zooming = false
 	speed = 0.0
@@ -211,7 +212,8 @@ func get_off() -> void:
 	p.global_position = at
 	p.cam.position = Vector3(0, Player.EYE, 0)
 	p.cam.rotation.z = 0.0
-	p.cam.fov = Player.FOV
+	if p.zoom == 1.0:
+		p.cam.fov = Player.FOV
 	_grip.collision_layer = 3
 	_arms.visible = false
 	_body_arms(p, true)
@@ -430,6 +432,8 @@ func _build_arms() -> void:
 		_limbs.append(MeshKit.cyl(_arms, 0.030, 1.0, hoodie, Vector3.ZERO, Vector3.ZERO, 0.040, 18))
 		_limbs.append(MeshKit.ball(_arms, 0.041, hoodie))
 		_limbs.append(MeshKit.ball(_arms, 0.040, skin, Vector3.ZERO, 0.85))
+	for m in _limbs:  # the player casts no shadow on foot either
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 ## The hands follow the handlebar.

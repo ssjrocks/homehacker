@@ -122,6 +122,11 @@ pointless, and no help at all leaves one searching a field of a square kilometre
 message after the landing, and has a receiver for the flight computer. That one now also sends metres from the launch pad, as
 two short whole numbers, because a message holds 32 letters. Older altitude displays skip them.
 
+**2026-12-26, that receiver never answers.** An nRF24 tells the sender whether anybody got the message, and all boards share one
+address. A scooter that answered would make the doorbell button report a bell that is switched off. Without an answer the
+flight computer asked its module so often that the emulated chip ran late and its GPS had no position at the launch.
+`MakerNrf.h` now pauses for a millisecond between two questions.
+
 **2026-12-26, a scooter that can't leave anybody stranded.** 3 km at full speed is there and back to the farthest place a rocket
 can land, twice over. With an empty battery one pushes with a foot, at walking-to-running speed. It charges in 2.5 minutes and
 without a plug to handle, since plugging in is no fun the tenth time.
