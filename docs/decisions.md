@@ -139,3 +139,13 @@ file manager with a card reader would be true to life and a chore each time.
 
 **2026-12-25, one camera for walls and rockets, one key.** E straps a camera to what the player looks at, if it moves or stands
 upright, and puts it down on anything flat. No straps, mounts or tape to buy.
+
+**2026-12-26, a second is a minute.** Three fins take a minute, a nose cone two. Long enough to do something else meanwhile, and to
+be glad of a small part, but nobody waits an evening as with a real printer. The Print page shows the real time as well.
+
+**2026-12-26, a print fails for reasons, never by chance.** No dice: the same part on the same bed always comes out the same. The Print
+page marks in red what hangs in the air and says how small the foot is, but it doesn't forbid anything: a pile of spaghetti teaches
+more than a grey button, and costs a few cents.
+
+**2026-12-26, no temperatures, no speeds, no drying.** A real slicer has two hundred settings. Four stay: which side is down, how solid,
+supports, rim. Those are the ones that change what one builds.

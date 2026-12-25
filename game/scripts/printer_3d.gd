@@ -54,6 +54,7 @@ static var _sound: AudioStreamWAV
 
 func _init() -> void:
 	super(Prints.PRINTER)
+	title = "3D printer"
 	spool = {"goods": "pla_orange", "grams": Prints.SAMPLE}
 	while knobs.filter(func(k): return absf(k) > SLACK).size() < 2:
 		knobs = CORNERS.map(func(_c): return snappedf(randf_range(-0.3, 0.3), KNOB))
@@ -446,7 +447,7 @@ func _spoil() -> void:
 				at.z = maxf(at.z, 0.5)
 				at.x = clampf(at.x, s[0] - job.size[0] / 2 - 18, s[0] + job.size[0] / 2 + 18)
 				at.y = clampf(at.y, s[1] - job.size[1] / 2 - 18, s[1] + job.size[1] / 2 + 18)
-			all.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, MeshKit.tube(line, 0.55, 5).surface_get_arrays(0))
+			all.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, MeshKit.tube(line, 0.9, 5).surface_get_arrays(0))
 	_mess.mesh = all
 	_mess.basis = Prints.to_world()
 	_mess.set_meta("from", job.done)

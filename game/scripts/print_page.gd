@@ -284,7 +284,7 @@ func send() -> void:
 
 func _look() -> void:
 	var back := ShapeView._back("3d", _turn)
-	_cam.transform = ShapeView._look(back, Vector3(0, 0, minf(_size.z, 250.0) * 0.4), 470.0 + _size.z * 0.6)
+	_cam.transform = ShapeView._look(back, Vector3(0, 0, minf(_size.z, 250.0) * 0.4), 540.0 + _size.z * 0.6)
 
 
 func _input_on_picture(e: InputEvent) -> void:
