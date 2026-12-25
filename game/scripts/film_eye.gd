@@ -150,7 +150,7 @@ func _watch() -> void:
 	elif host is SpentStage and host.sim:
 		note("onboard")
 		note("stages")
-	elif host and speed > 2.5 and not carried:
+	elif host and speed > 2.5 and not carried and not (host is RocketNode or host is SpentStage):  # not the last hop of a landing
 		note("ride")
 	for r in main.rockets:
 		if r == host:

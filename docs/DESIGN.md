@@ -150,7 +150,7 @@ comes with Godot (CSG), in a few milliseconds. From there on a shape is only its
 file; `shape.rs` measures them: volume, centre of mass, whether the skin is closed, slices through it. Everything that needs to know
 a shape asks for one of those and not for how it was drawn, so an STL file from elsewhere is as good as a design of the game's.
 
-### Cameras and films (`film_eye.gd`, `film_cam.gd`, `cameras.gd`, `film.gd`, `channel.gd`)
+### Cameras, films and the channel (`film*.gd`, `cameras.gd`, `channel.gd`, `uploads.gd`, `sponsors.gd`)
 
 The laptop's webcam and the cameras from the shop share one eye (`film_eye.gd`). It draws the world a second time from where
 the lens is, into a picture of 480 by 270, 12 times a second, and only while it records or somebody looks at its screen. Two
@@ -165,6 +165,21 @@ enough, and nothing solid stands in front of it. This works without graphics as 
 A film (`film.gd`) is one file with the pictures one after another, and a log of what was seen when, with height and speed
 every quarter of a second. A minute takes about 9 MB. All films together get 250 MB: after that the pictures of the oldest
 ones that are already online go, then of the oldest that wait. The log and one picture stay, so a film can still be uploaded.
+
+A video is a list of pieces: which film, from when to when (`Channel.pieces`). Cutting changes only that list, so everything can
+be undone, and a video can have pieces of several films. After every cut the logs of its films say again what is in it. "Keep
+the best part" takes the moments that are worth most, with a second before and after.
+
+What a video earns (`Channel.appraise`) is a list of reasons, which the player sees before and after uploading: every
+topic it shows, the height and speed of an on-board camera, a sharp picture, and up to 40 % for having no boring moments. A
+topic the channel has never shown counts half as much again, then less each time, down to a quarter. Height and speed keep their
+full value when they are the channel's best so far.
+
+Uploading (`uploads.gd`) sends 0.15 MB for a second of film at 0.08 to 0.6 MB/s, depending on the computer's Wi-Fi bars. It
+stops while the network has no internet and goes on by itself, also after loading. The ads pay when a video is online.
+
+Sponsors (`sponsors.gd`) are a table: what a company likes, how many videos of it make it write, what it sends, and what the next
+video has to show for a bonus. A new one is one more entry there.
 
 A camera strapped to something isn't its child: it follows by itself after the other has moved, and the save remembers what
 it sat on. For a rocket it is a load (`Load` in `rocket.rs`): its mass moves the centre of mass, also sideways, and the wind

@@ -190,13 +190,17 @@ func video() -> void:
 	check(tube._upload.text == "Upload 2 new videos", "the button says: " + tube._upload.text)
 	var before := bank.money
 	await desk_click(tube._upload, l)
+	await frames(3)
+	check(bank.money == before and tube._upload.disabled, "it takes a moment: " + tube._said.text)
+	await until(func(): return bank.videos.all(func(o): return o.earned > 0.0), 60)
 	var got := bank.money - before
-	check(got > 0.5 and got < 8.0, "uploading both pays at once: " + tube._said.text)
+	check(got > 0.5 and got < 8.0, "then both pay: " + tube._said.text)
 	check(bank.videos.all(func(o): return o.earned > 0.0), "each brought in something: %s" % ", ".join(bank.videos.map(func(o): return Bank.dollars(o.earned))))
 	await frames(3)
 	check(tube._upload.disabled, "and there is nothing left to upload")
 	before = bank.money
-	bank.upload_all()
+	tube.upload()
+	await wait(0.5)
 	check(is_equal_approx(bank.money, before), "a video only pays once")
 	await shot("shop_9_uploaded")
 	await tap(KEY_ESCAPE)
