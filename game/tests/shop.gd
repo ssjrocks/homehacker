@@ -297,10 +297,3 @@ func keep() -> void:
 	check(is_equal_approx(again.bank.money, 100.0) and again.bank.stock == Bank.DRAWERS, "a garage from before the shop starts with $100 and the same drawers")
 	check(again.boards[0].parts.size() == main.boards[0].parts.size(), "and keeps the board that was built in it")
 	await gone(again)
-
-
-func gone(m: Node) -> void:
-	for b in m.boards:
-		b.sim.close()
-	m.queue_free()
-	await frames(10)

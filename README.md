@@ -60,7 +60,9 @@ missing if it can't.
 | 1 to 9, R, Del | on a board: tools, rotate, remove |
 | Ctrl+Z, Ctrl+Y | on the protoboard: undo and redo |
 
-The Notes app on the laptop walks through the first LED, the first flight and earning money.
+A new garage offers you its first steps: a small card leads you from an LED to your first launch, checks what you did, and says
+in plain words what is wrong. You can skip steps or leave at any time. The Notes app on the laptop starts them again, and has the
+rest: the flight logger, circuit boards, radio, earning money.
 
 ### Money
 

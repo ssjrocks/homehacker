@@ -465,6 +465,7 @@ func _compiled(code: int, text: String, t: Dictionary, name_: String, dir: Strin
 		done = await b.flashed
 	_going = {}
 	if done[1] == "":
+		b.find(t.link if t.link >= 0 else t.id)["sketch"] = name_
 		_password.visible = false
 		var waits: bool = t.kind == "wroom32" and t.air == ""  # nothing restarts it from here
 		_finish("Uploaded in %.1f s. %s" % [(Time.get_ticks_msec() - _begun) / 1000.0, "Now restart the chip: press the button from EN to GND." if waits else "The board has restarted."], Ui.GOOD)
