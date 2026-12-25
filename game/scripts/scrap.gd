@@ -90,7 +90,7 @@ func deliver(thing: Dictionary) -> void:
 
 
 ## Takes a thing out of its box: it stands where the box stood, or where you look with it in hand.
-func unpack(b: GadgetBox) -> void:
+func open_box(b: GadgetBox) -> void:
 	var in_hand: bool = main.player.held == b
 	var at: Variant = main.player.spot() if in_hand else b.global_position
 	if in_hand:

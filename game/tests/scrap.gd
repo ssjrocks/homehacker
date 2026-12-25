@@ -313,7 +313,7 @@ func keep() -> void:
 	var on: Dictionary = main.boards[0].parts[0]
 	check(on.kind == "capacitor" and on.used.from == "Murmel R5", "the used part on the board still knows where it is from")
 	check(it.ads.list[0].id == ad.id and it.ads.list[0].price == ad.price and Gadgets.power(it.ads.list[0].thing).says == Gadgets.power(ad.thing).says, "and the ads are the same")
-	it.unpack(it.boxes[0])
+	it.open_box(it.boxes[0])
 	check(it.gadgets.size() == 2, "the box can still be opened")
 	it.open_gadget(it.gadgets[1])
 	await frames(3)

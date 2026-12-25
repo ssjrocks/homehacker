@@ -18,4 +18,4 @@ func _init(g := {}) -> void:
 
 
 func use(_main: Node) -> void:
-	Scrap.it.unpack(self)
+	Scrap.it.open_box(self)
