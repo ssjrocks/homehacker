@@ -5,7 +5,7 @@
 | SCL | GPIO 7 |
 | SDA | GPIO 6 |
 
-On a Nano or Uno, SDA goes to A4 and SCL to A5. Up to five sensors can share these two wires.
+On a Nano or Uno, SDA goes to A4 and SCL to A5. Several sensors can share these two wires, as long as each has its own address.
 
 ## A first sketch
 

@@ -8,7 +8,7 @@ A board that rides in the rocket's nose and writes down the whole flight.
 
 ![](board:Rocket logger)
 
-Take a board of its own from the pile. Pick [Rocket logger](board:Rocket logger) under Ready-made boards, or build it yourself:
+Take a board of its own from the pile by the drawers. Pick [Rocket logger](board:Rocket logger) under Ready-made boards, or build it yourself:
 
 - An [ESP32-C3](part:esp32c3), a [BMP280](part:bmp280), an [MPU-6050](part:mpu6050) and a [LiPo cell](part:lipo)
 - SDA of both sensors to GPIO 6, SCL to GPIO 7

@@ -159,3 +159,10 @@ stability of 1. Larger fins do it too, but weight in front is easier to understa
 
 **2026-12-26, a card in the corner instead of a voice or a locked screen.** Everything stays usable while it is there. At the
 laptop the view steps back a little, so that the card covers nothing of the screen.
+
+**2026-12-26, the manual writes the pages of parts itself.** Wiring that stands in a text goes wrong the first time a ready-made
+board changes. So the table on a part's page is read from the boards that use it, and only what the game can't know is written by
+hand.
+
+**2026-12-26, pages are Markdown files, not code.** Anybody can add one or mend one without knowing the game's code, and several
+people can at the same time. Only a small part of Markdown is understood, and a test says when a link leads nowhere.
