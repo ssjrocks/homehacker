@@ -11,7 +11,7 @@ use hh_sim::copper;
 use hh_sim::devices::{Env, radio};
 use hh_sim::mqtt::{self, brokers};
 use hh_sim::ota::{Sending, Trouble};
-use hh_sim::rocket::{Design, Liquid, Motor, Phase, Quat, Rocket, Stage};
+use hh_sim::rocket::{Design, Liquid, Load, Motor, Phase, Quat, Rocket, Stage};
 use hh_sim::scope::{Picture, Settings};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicI64, Ordering};
@@ -681,7 +681,8 @@ fn vec(v: [f64; 3]) -> Vector3 {
 
 /// `stages` from the ground up, each with length, diameter, shell, volume, density, flow, foam, fill,
 /// pressure, nozzle (in mm), fins, fin_scale, wait, and for a motor `curve` (seconds and newtons), propellant, case,
-/// motor_length and delay; `nose` in metres, `payload` in kg, `chute` in metres.
+/// motor_length and delay; `loads` strapped to the outside, each with mass, x, y, z and area; `nose` in metres,
+/// `payload` in kg, `chute` in metres.
 fn design_of(design: &VarDictionary) -> Design {
     let num = |d: &VarDictionary, k: &str, or: f64| d.get(k).and_then(|v| v.try_to_relaxed().ok()).unwrap_or(or);
     let stages = design.get("stages").and_then(|v| v.try_to::<VarArray>().ok()).unwrap_or_default();
@@ -711,8 +712,15 @@ fn design_of(design: &VarDictionary) -> Design {
             wait: n("wait", 0.0),
         })
     };
+    let loads = design.get("loads").and_then(|v| v.try_to::<VarArray>().ok()).unwrap_or_default();
+    let load = |v: Variant| {
+        let d = v.try_to::<VarDictionary>().ok()?;
+        let n = |k: &str| num(&d, k, 0.0);
+        Some(Load { mass: n("mass"), at: [n("x"), n("y"), n("z")], area: n("area") })
+    };
     Design {
         stages: stages.iter_shared().filter_map(stage).collect(),
+        loads: loads.iter_shared().filter_map(load).collect(),
         nose: num(design, "nose", 0.0),
         payload: num(design, "payload", 0.0),
         chute: num(design, "chute", 0.0),

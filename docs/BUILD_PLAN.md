@@ -121,7 +121,9 @@ part `logger`.)
 
 **You can** strap an old phone or a webcam to anything, film it, cut the video and upload it to a made-up video site.
 
-- Cameras record what they really see, on their own storage and battery; ESP32-CAM streams to a page.
+- [x] Cameras from the shop strap to anything and record what they really see, on their own storage and battery; a player for
+  the films in the Camera program
+- ESP32-CAM streams to a page.
 - A simple editor on the laptop. Uploads take time over your internet connection.
 - Views and income follow what is in the film: height, speed, crashes, a first success, something nobody has shown yet.
   Repeating the same video earns less.
