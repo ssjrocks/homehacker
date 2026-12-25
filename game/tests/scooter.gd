@@ -148,6 +148,7 @@ func trip() -> void:
 	r.design = Rocketry.read({"stages": [{"body": "tube_25", "motor": "motor_b6", "fin_size": 1.3, "color": 5}, {"body": "tube_25", "motor": "motor_c6", "delay": 7, "color": 2}], "chute": "chute_35"})
 	r.restyle()
 	r.put_down(World.PAD_AT, 0.0)
+	seed(7)  # the same flight every time
 	main.launch()
 	await need(await until(func(): return main.spent.size() == 1, 6.0), "the lower stage lets go")
 	Engine.time_scale = 6.0
@@ -235,11 +236,18 @@ func full_speed(seconds: float) -> float:
 	var top := [0.0]
 	key(KEY_SHIFT, true)
 	key(KEY_W, true)
+	var end := Engine.get_physics_frames() + int(seconds * 120.0)
 	await until(func():
 		top[0] = maxf(top[0], s.speed)
-		return false, seconds)
+		return Engine.get_physics_frames() >= end, 60.0)
 	let_go()
 	return top[0]
+
+
+## Seconds of the game's own time, however slow the computer is.
+func ride_on(seconds: float) -> void:
+	var end := Engine.get_physics_frames() + int(seconds * 120.0)
+	await until(func(): return Engine.get_physics_frames() >= end, 60.0)
 
 
 ## Puts the scooter with its rider somewhere else.
@@ -279,7 +287,7 @@ func bumps() -> void:
 	await beam(Vector3(0, 0, 30), PI)
 	var easy := 0.0
 	key(KEY_W, true)
-	await wait(4.0)
+	await ride_on(4.0)
 	easy = s.speed
 	let_go()
 	check(absf(easy - Scooter.EASY) < 0.3, "W alone: %.1f m/s, %s" % [easy, s.dash.said()])
@@ -290,17 +298,17 @@ func bumps() -> void:
 	key(KEY_S, true)
 	await until(func(): return s.speed <= 0.0, 5.0)
 	check(s.global_position.z - z < 14.0, "it stops within %.1f m" % (s.global_position.z - z))
-	await wait(1.5)
+	await ride_on(1.5)
 	let_go()
 	check(s.speed < -1.0, "holding S goes backwards: %.1f m/s" % s.speed)
-	await wait(1.5)
+	await ride_on(1.5)
 	await beam(Vector3(0, 0, 30), PI)
 	key(KEY_W, true)
 	key(KEY_SHIFT, true)
-	await wait(5.0)
+	await ride_on(5.0)
 	var yaw := s.rotation.y
 	key(KEY_D, true)
-	await wait(1.0)
+	await ride_on(1.0)
 	check(s._lean < -0.3 and s.heading() != 0.0 and wrapf(s.rotation.y - yaw, -PI, PI) < -0.25, "D turns right and leans to the right: %d degrees, %d around" % [rad_to_deg(s._lean), rad_to_deg(wrapf(s.rotation.y - yaw, -PI, PI))])
 	check(main.player.cam.global_rotation.z < -0.08, "and the view leans a little with it")
 	await shot("scooter_6_bend")
@@ -309,7 +317,7 @@ func bumps() -> void:
 	yaw = s.rotation.y
 	face(main.player.cam.global_position + Vector3(10, 0, 0))
 	main.player.look(s.rotation.y + 1.2, -0.1)
-	await wait(0.5)
+	await ride_on(0.5)
 	check(absf(wrapf(main.player.rotation.y - s.rotation.y - 1.2, -PI, PI)) < 0.05 and absf(wrapf(s.rotation.y - yaw, -PI, PI)) < 0.35, "looking aside doesn't steer")
 	# What stands in the way.
 	var tree := Vector3.INF
@@ -323,7 +331,7 @@ func bumps() -> void:
 	await beam(tree + Vector3(0, 0, 22), 0.0)
 	await full_speed(4.0)
 	check(s.global_position.z > tree.z + 0.4 and s.speed < 1.0, "a tree stops it, %.2f m before its middle" % (s.global_position.z - tree.z))
-	await wait(0.2)
+	await ride_on(0.2)
 	await beam(Vector3(5, 0, 12), -PI / 2)
 	await full_speed(3.0)
 	check(s.global_position.x < 11.0, "the fence stops it at x = %.2f" % s.global_position.x)
@@ -332,7 +340,7 @@ func bumps() -> void:
 	check(s.global_position.z > 2.7, "so does the house, at z = %.2f" % s.global_position.z)
 	await beam(Vector3(8, 0, 12), -PI / 2 + 1.1)
 	key(KEY_W, true)
-	await wait(2.5)
+	await ride_on(2.5)
 	let_go()
 	check(s.speed > 3.0 and s.global_position.x < 11.0, "along the fence it slides on at %.1f m/s, turned to %d degrees" % [s.speed, rad_to_deg(s.rotation.y)])
 	await beam(Vector3(0, 0, 505), PI)
@@ -352,7 +360,7 @@ func bumps() -> void:
 	s.charge = 0.05
 	main._toast.visible = false
 	key(KEY_W, true)
-	await wait(6.0)
+	await ride_on(6.0)
 	let_go()
 	check(s.charge == 0.0 and absf(s.speed - Scooter.KICK) < 0.8 and main._toast.text.contains("empty"), "with an empty battery one kicks: %.1f m/s, %s" % [s.speed, main._toast.text])
 	# F at speed brakes first. The menu does too.

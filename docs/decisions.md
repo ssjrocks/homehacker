@@ -116,3 +116,17 @@ next to the main program and before it, and the sketch only says what they shoul
 
 **2026-12-25, zoom while you hold it.** Shift and the right mouse button, up to 24 times: enough to see a bottle rocket at
 250 m. The mouse slows down as much as the picture grows.
+
+**2026-12-26, the scooter's display hears only what is sent.** An arrow to every rocket would make GPS, radio and buzzer
+pointless, and no help at all leaves one searching a field of a square kilometre. So the display is a compass that fits the
+message after the landing, and has a receiver for the flight computer. That one now also sends metres from the launch pad, as
+two short whole numbers, because a message holds 32 letters. Older altitude displays skip them.
+
+**2026-12-26, a scooter that can't leave anybody stranded.** 3 km at full speed is there and back to the farthest place a rocket
+can land, twice over. With an empty battery one pushes with a foot, at walking-to-running speed. It charges in 2.5 minutes and
+without a plug to handle, since plugging in is no fun the tenth time.
+
+**2026-12-26, the rack takes rockets and stages only.** Boards, laptops and boxes are refused. They are small enough to carry,
+and every other thing would need a place of its own on the rack.
+
+**2026-12-26, all trees are solid.** Before, only the five near the house were, and one would have ridden through the rest.

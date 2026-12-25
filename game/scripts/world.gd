@@ -34,6 +34,7 @@ var _rail := Node3D.new()
 var _sock: Array[MeshInstance3D] = []
 var _sock_at := Vector3.ZERO
 var _sock_wind := Vector3.ZERO
+var _blades := MeshKit.shader_mat("res://shaders/blades.gdshader")
 
 
 func _sky() -> void:
@@ -100,7 +101,7 @@ func _ground() -> void:
 		mm.set_instance_transform(i, Transform3D(Basis(), Vector3(_rng.randf_range(-17, 17), 0, _rng.randf_range(-17, 17))))
 	var g := MultiMeshInstance3D.new()
 	g.multimesh = mm
-	g.material_override = MeshKit.shader_mat("res://shaders/blades.gdshader")
+	g.material_override = _blades
 	g.custom_aabb = AABB(Vector3(-2000, -10, -2000), Vector3(4000, 20, 4000))
 	g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(g)
@@ -414,6 +415,12 @@ func guide(motor: bool, radius: float) -> void:
 	_tube.visible = not motor
 	_rail.visible = motor
 	_rail.position = PAD_AT + Vector3(-radius - 0.012, 0.05, 0)
+
+
+## Bends the grass down under the scooter, so that it doesn't grow through the deck.
+func press_grass(at: Transform3D) -> void:
+	var yaw := at.basis.get_euler().y
+	_blades.set_shader_parameter("pressed", Vector4(at.origin.x, at.origin.z, sin(yaw), cos(yaw)))
 
 
 ## Lets the windsock point where the wind goes, the flatter the harder it blows.

@@ -102,7 +102,10 @@ func _process(delta: float) -> void:
 		for i in scooters.size():
 			_listen(scooters[i], EAR + i)
 	var filling := false
+	var near: Scooter = null
 	for s in scooters:
+		if near == null or s.global_position.distance_squared_to(main.player.global_position) < near.global_position.distance_squared_to(main.player.global_position):
+			near = s
 		_plug(s)
 		if s.plugged and s.charge < Scooter.BATTERY:
 			s.charge = minf(s.charge + Scooter.BATTERY / FULL_IN * delta, Scooter.BATTERY)
@@ -112,6 +115,8 @@ func _process(delta: float) -> void:
 		if s.rider:
 			_mind_the_battery(s)
 		_show_way(s, delta)
+	if near:
+		main.world.press_grass(near.shown())
 	if _lamp:
 		_lamp.material_override = MeshKit.mat(Ui.ACCENT if filling else Ui.GOOD if not _cables.is_empty() else Color(0.2, 0.2, 0.2), 0.4, 0.0, 2.0 if filling or not _cables.is_empty() else 0.0)
 

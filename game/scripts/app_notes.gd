@@ -81,6 +81,12 @@ The [b]multimeter[/b] shows a steady voltage. For anything faster there is the [
      On SDA and SCL you see the chip talk to its sensors
 The [b]bench power supply[/b] gives any voltage up to 30 V. Set its limit to 20 mA while you try things out: a wrong wire then harms nothing.
 
+[font_size=20][b]Far away[/b][/font_size]
+With a motor and some wind a rocket lands hundreds of metres away. The Parts Bin has an [b]Electric scooter[/b] under Vehicles. F gets on and off, W rides, Shift rides faster, S brakes, A and D steer.
+     [b]Bring it home:[/b] point at the scooter with the rocket in your hands and press F. A stage that dropped off goes in the basket on either side. E takes them off again
+     [b]Battery:[/b] about 3 km at full speed. Parked in the garage it charges by itself
+     [b]Where is it?[/b] The message after the landing says how far away and in which direction, and the display on the handlebar has a compass. With [b]Flight computer[/b] in the nose it has more to go by: the board sends its GPS position by radio, and an arrow points there. A rocket on the ground is hard to hear, so what counts is often the last place it sent on the way down
+
 [font_size=20][b]Networks[/b][/font_size]
 The garage's Wi-Fi comes from the router on the shelf above the bench. Walls, distance and the ground weaken it, and the bars on the taskbar show how much. Click them for the list of networks, and carry the laptop around to see how far they reach.
      [b]Live from the rocket:[/b] upload [b]rocket_live[/b] to the flight logger and watch its page on the laptop during the launch. Near the top the signal breaks off

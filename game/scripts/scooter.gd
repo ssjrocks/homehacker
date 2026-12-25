@@ -127,6 +127,11 @@ func socket() -> Vector3:
 	return _look.global_transform * Vector3(0.10, 0.15, 0.1)
 
 
+## Where it is drawn, in between two steps of the physics.
+func shown() -> Transform3D:
+	return _look.global_transform
+
+
 func percent() -> float:
 	return charge / BATTERY * 100.0
 
@@ -345,7 +350,7 @@ func _bump(ahead: Vector3, delta: float) -> void:
 	var now := Time.get_ticks_msec() / 1000.0
 	if lost > 1.2 and now > _thud:
 		_thud = now + 0.4
-		Sounds.play("thud", global_position + ahead * 0.6, lerpf(-22.0, -12.0, clampf(lost / FAST, 0.0, 1.0)), 1.1)
+		Sounds.play("thud", global_position + ahead * 0.6, lerpf(-24.0, -14.0, clampf(lost / FAST, 0.0, 1.0)), 1.1)
 	speed -= signf(speed) * lost
 	if worst < 0.75 and speed > 0.0:  # it follows the fence or the wall
 		var along := ahead.slide(wall).normalized()
@@ -444,12 +449,12 @@ static func _reach(m: MeshInstance3D, a: Vector3, b: Vector3) -> void:
 	m.transform = Transform3D(Basis(Quaternion(Vector3.UP, (a - b).normalized())).scaled_local(Vector3(1, a.distance_to(b), 1)), (a + b) / 2)
 
 
-## A quiet motor, and the wind when it goes fast.
+## A quiet motor, and the wind when it goes fast: together about as loud as footsteps.
 func _sing(delta: float) -> void:
 	var v := clampf(absf(speed) / FAST, 0.0, 1.0)
 	_hum.pitch_scale = 0.45 + 1.15 * v
-	_hum.volume_db = lerpf(_hum.volume_db, -80.0 if v < 0.01 else lerpf(-36.0, -27.0, sqrt(v)), 1.0 - exp(-delta * 8.0))
-	_air.volume_db = lerpf(_air.volume_db, -80.0 if v < 0.05 else lerpf(-50.0, -27.0, v), 1.0 - exp(-delta * 8.0))
+	_hum.volume_db = lerpf(_hum.volume_db, -80.0 if v < 0.01 else lerpf(-43.0, -33.0, sqrt(v)), 1.0 - exp(-delta * 8.0))
+	_air.volume_db = lerpf(_air.volume_db, -80.0 if v < 0.05 else lerpf(-52.0, -29.0, v), 1.0 - exp(-delta * 8.0))
 
 
 static var _clips := {}
