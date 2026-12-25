@@ -128,7 +128,7 @@ const TOOLS := {
 const CAMERAS := {
 	"cam_phone": {
 		"name": "Old phone", "price": 15.0, "mass": 0.158, "film": 3.0, "battery": 25.0, "lens": 1.2, "view": 46.0, "takes": 150.0, "size": Vector3(0.144, 0.071, 0.009), "strap": true,
-		"about": "The screen is cracked, the camera isn't. Tape it to anything: a table, a board, even a bottle rocket, though it weighs as much as the rocket. A hard landing is the end of it.",
+		"about": "The screen is cracked, the camera isn't. Tape it to anything, even a bottle rocket, though it weighs as much as the rocket. A hard landing breaks it.",
 	},
 	"cam_action": {
 		"name": "Action camera", "price": 38.0, "mass": 0.027, "film": 5.0, "battery": 15.0, "lens": 1.6, "view": 82.0, "takes": 1900.0, "size": Vector3(0.024, 0.022, 0.054), "strap": true,

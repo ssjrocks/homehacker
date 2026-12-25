@@ -176,6 +176,19 @@ stability of 1. Larger fins do it too, but weight in front is easier to understa
 **2026-12-26, a card in the corner instead of a voice or a locked screen.** Everything stays usable while it is there. At the
 laptop the view steps back a little, so that the card covers nothing of the screen.
 
+**2026-12-26, cutting never destroys anything.** A video only remembers which moments of which film it shows, so "Start over"
+always works and a beginner can press every button. "Keep the best part" does it all in one click, and cutting by hand is
+there for those who like it. Nobody has to cut: a video as it was filmed earns nearly as much as before.
+
+**2026-12-26, the game says what a video would earn, and why.** Guessing what an audience likes is realistic and no fun. The list of
+reasons teaches what to film next: something new, something higher, less waiting.
+
+**2026-12-26, the ads still pay at once, when a video is online.** Views that trickle in over days would need a calendar, and
+the player wants to order parts now. What takes time is the upload, and that depends on the Wi-Fi they built.
+
+**2026-12-26, sponsors ask once.** One letter at a time, two deals at most, no deadline, and "No, thank you" is final. Their gifts
+point at the next thing to build: a rocket film brings a barometer, the first smoke brings a new chip.
+
 **2026-12-26, the scooter's display hears only what is sent.** An arrow to every rocket would make GPS, radio and buzzer
 pointless, and no help at all leaves one searching a field of a square kilometre. So the display is a compass that fits the
 message after the landing, and has a receiver for the flight computer. That one now also sends metres from the launch pad, as
