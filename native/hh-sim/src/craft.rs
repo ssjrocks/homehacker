@@ -1,0 +1,1081 @@
+//! What the player builds from parts and drives or flies: one stiff body with wheels, propellers
+//! and wings on it. It moves a millisecond at a time, in step with the chip that steers it, so a
+//! control loop on that chip feels no more delay than a real one.
+//! Axes as in Godot: x to the right, y up, -z ahead.
+
+use crate::devices::Env;
+use crate::rocket::{Quat, V3, add, cross, dot, len, mul, sub};
+use crate::strain::{JointDef, Loads, Strain};
+use serde::Deserialize;
+use std::collections::{HashMap, VecDeque};
+
+pub const DT: f64 = 1e-3;
+const G: f64 = 9.81;
+const AIR: f64 = 1.2;
+/// Rounds the contacts are worked through each step.
+const ROUNDS: usize = 10;
+/// Milliseconds of its way that are remembered, to draw it evenly.
+const TRACK: usize = 400;
+
+type M3 = [V3; 3];
+
+fn apply(m: &M3, v: V3) -> V3 {
+    [dot(m[0], v), dot(m[1], v), dot(m[2], v)]
+}
+
+fn inverse(m: &M3) -> M3 {
+    let [a, b, c] = *m;
+    let (x, y, z) = (cross(b, c), cross(c, a), cross(a, b));
+    let k = 1.0 / dot(a, x);
+    // The rows of the inverse are the columns of what the cross products give.
+    [[x[0] * k, y[0] * k, z[0] * k], [x[1] * k, y[1] * k, z[1] * k], [x[2] * k, y[2] * k, z[2] * k]]
+}
+
+fn unit(v: V3) -> V3 {
+    mul(v, 1.0 / len(v).max(1e-12))
+}
+
+/// Any direction at right angles to this one.
+fn across(v: V3) -> V3 {
+    unit(cross(v, if v[0].abs() < 0.7 { [1.0, 0.0, 0.0] } else { [0.0, 0.0, 1.0] }))
+}
+
+/// Turns `v` round a unit axis.
+fn swing(v: V3, axis: V3, angle: f64) -> V3 {
+    let (s, c) = angle.sin_cos();
+    add(add(mul(v, c), mul(cross(axis, v), s)), mul(axis, dot(axis, v) * (1.0 - c)))
+}
+
+// ---- what it is made of, in its own axes
+
+#[derive(Deserialize, Clone, Debug, Default)]
+#[serde(default)]
+pub struct CraftDef {
+    pub pieces: Vec<PieceDef>,
+    pub joints: Vec<JointDef>,
+    pub balls: Vec<BallDef>,
+    pub shafts: Vec<ShaftDef>,
+    pub wheels: Vec<WheelDef>,
+    pub props: Vec<PropDef>,
+    pub wings: Vec<WingDef>,
+    pub arms: Vec<ArmDef>,
+    pub board: Option<SeatDef>,
+    /// Square metres of drag seen from the side, from above and from the front.
+    pub drag: V3,
+}
+
+#[derive(Deserialize, Clone, Debug)]
+pub struct PieceDef {
+    pub mass: f64,
+    /// Its middle.
+    pub at: V3,
+    /// The box it roughly fills, and how that is turned.
+    pub size: V3,
+    #[serde(default = "straight")]
+    pub turn: [f64; 4],
+}
+
+fn straight() -> [f64; 4] {
+    [0.0, 0.0, 0.0, 1.0]
+}
+
+/// A round spot that can touch things.
+#[derive(Deserialize, Clone, Debug)]
+pub struct BallDef {
+    pub piece: usize,
+    pub at: V3,
+    pub r: f64,
+    /// 1 for wood and plastic, less for what is meant to slide.
+    #[serde(default = "one")]
+    pub grip: f64,
+    #[serde(default)]
+    pub arm: Option<usize>,
+}
+
+fn one() -> f64 {
+    1.0
+}
+
+fn upright() -> f64 {
+    90.0
+}
+
+/// Something that turns, on a motor or freely.
+#[derive(Deserialize, Clone, Debug)]
+pub struct ShaftDef {
+    /// The piece that holds it.
+    pub piece: usize,
+    /// The motor on the board that turns it.
+    #[serde(default)]
+    pub part: Option<u32>,
+    /// Out of the motor. Seen from there, a positive speed goes round to the left.
+    pub axis: V3,
+    /// What is on it resists being turned, kg m^2.
+    pub inertia: f64,
+    /// Newton metres that hold it back when nothing drives it.
+    #[serde(default)]
+    pub drag: f64,
+    #[serde(default)]
+    pub arm: Option<usize>,
+}
+
+/// How a tyre holds on each kind of ground, in the order of `Ground`.
+#[derive(Deserialize, Clone, Debug)]
+pub struct TyreDef {
+    pub grip: [f64; 5],
+    /// Share of the weight on it that it takes to keep it rolling.
+    pub roll: [f64; 5],
+    /// How quickly it answers to the wheel, for each radian it is turned out of its way.
+    pub bite: f64,
+    /// Swings a second of the car's weight on it: soft tyres have few.
+    pub spring: f64,
+}
+
+#[derive(Deserialize, Clone, Debug)]
+pub struct WheelDef {
+    pub shaft: usize,
+    pub piece: usize,
+    pub at: V3,
+    pub r: f64,
+    /// Half its width.
+    pub w: f64,
+    pub tyre: TyreDef,
+}
+
+#[derive(Deserialize, Clone, Debug)]
+pub struct PropDef {
+    pub shaft: usize,
+    pub piece: usize,
+    pub at: V3,
+    /// Diameter and pitch in metres.
+    pub d: f64,
+    pub pitch: f64,
+    /// 1 when it pushes air down turning to the left as seen from above, as most do; -1 for its mirror image.
+    pub hand: f64,
+}
+
+/// A flat surface that air pushes on: a wing's half, a tail, a fin.
+#[derive(Deserialize, Clone, Debug)]
+pub struct WingDef {
+    pub piece: usize,
+    /// The middle of its front edge's quarter, where the push acts.
+    pub at: V3,
+    /// From one tip to the other, and to its front edge. Both unit vectors.
+    pub span: V3,
+    pub ahead: V3,
+    /// Metres from tip to tip and from front to back.
+    pub b: f64,
+    pub c: f64,
+    /// Span over depth of the whole wing, which says how much air slips round its ends.
+    pub aspect: f64,
+    /// Lift it has when it meets the air straight on, in radians it would have to be tilted for that.
+    #[serde(default)]
+    pub camber: f64,
+    /// The flap at its back edge: which arm moves it, and its share of the depth.
+    #[serde(default)]
+    pub flap: Option<usize>,
+    #[serde(default)]
+    pub share: f64,
+    #[serde(default)]
+    pub arm: Option<usize>,
+}
+
+/// Something a servo turns: what sits on it goes along.
+#[derive(Deserialize, Clone, Debug)]
+pub struct ArmDef {
+    pub part: u32,
+    pub pivot: V3,
+    pub axis: V3,
+    /// Turns of the arm for each of the servo.
+    #[serde(default = "one")]
+    pub ratio: f64,
+    /// Degrees that the servo stands at when the arm is straight.
+    #[serde(default = "upright")]
+    pub centre: f64,
+    /// The arm this one sits on.
+    #[serde(default)]
+    pub arm: Option<usize>,
+}
+
+/// Where the circuit board sits and how it is turned: that is what its sensors feel.
+#[derive(Deserialize, Clone, Copy, Debug)]
+pub struct SeatDef {
+    pub at: V3,
+    pub turn: [f64; 4],
+}
+
+// ---- what is around it
+
+/// Kinds of ground, in the order of a tyre's numbers.
+#[derive(Clone, Copy, Debug, PartialEq, Default)]
+pub enum Ground {
+    #[default]
+    Hard,
+    Grass,
+    Gravel,
+    Wood,
+    Slick,
+}
+
+impl Ground {
+    pub fn from(n: usize) -> Self {
+        [Self::Hard, Self::Grass, Self::Gravel, Self::Wood, Self::Slick][n.min(4)]
+    }
+
+    /// Friction against wood and plastic.
+    fn grip(self) -> f64 {
+        [0.55, 0.5, 0.5, 0.4, 0.08][self as usize]
+    }
+
+    /// How hard it is, as a share of concrete.
+    fn hard(self) -> f64 {
+        [1.0, 0.5, 0.8, 1.0, 1.0][self as usize]
+    }
+
+    /// Height of its bumps in metres, and how far apart they are.
+    fn rough(self) -> (f64, f64) {
+        [(0.0002, 0.05), (0.0045, 0.16), (0.004, 0.045), (0.0, 1.0), (0.0, 1.0)][self as usize]
+    }
+}
+
+#[derive(Clone, Debug)]
+pub enum Shape {
+    /// Everything below its own y = 0.
+    Plane,
+    /// Half its size.
+    Box(V3),
+    /// Standing up: radius, and half the length between the middles of its round ends.
+    Capsule(f64, f64),
+    /// Behind all of these planes: normal and distance.
+    Hull(Vec<(V3, f64)>),
+}
+
+impl Shape {
+    /// The planes round a cloud of points.
+    pub fn hull(points: &[V3]) -> Self {
+        let mut planes: Vec<(V3, f64)> = Vec::new();
+        for i in 0..points.len() {
+            for j in i + 1..points.len() {
+                for k in j + 1..points.len() {
+                    let n = cross(sub(points[j], points[i]), sub(points[k], points[i]));
+                    if len(n) < 1e-9 {
+                        continue;
+                    }
+                    for n in [unit(n), mul(unit(n), -1.0)] {
+                        let d = dot(n, points[i]);
+                        if points.iter().all(|p| dot(*p, n) < d + 1e-5) && !planes.iter().any(|p| dot(p.0, n) > 0.9999) {
+                            planes.push((n, d));
+                        }
+                    }
+                }
+            }
+        }
+        Self::Hull(planes)
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct Solid {
+    /// Stays the same as long as it is the same thing.
+    pub key: u64,
+    pub shape: Shape,
+    pub at: V3,
+    pub turn: Quat,
+    pub vel: V3,
+    pub ground: Ground,
+}
+
+impl Solid {
+    /// The way out of it that is nearest to a point, and how far the point is outside.
+    fn nearest(&self, p: V3) -> (V3, f64) {
+        let l = self.turn.unrotate(sub(p, self.at));
+        let (n, gap) = match &self.shape {
+            Shape::Plane => ([0.0, 1.0, 0.0], l[1]),
+            Shape::Box(h) => {
+                let on = [0, 1, 2].map(|i| l[i].clamp(-h[i], h[i]));
+                let d = sub(l, on);
+                let gap = len(d);
+                if gap > 1e-9 {
+                    (mul(d, 1.0 / gap), gap)
+                } else {
+                    let i = (0..3).min_by(|&a, &b| (h[a] - l[a].abs()).total_cmp(&(h[b] - l[b].abs()))).unwrap();
+                    let mut n = [0.0; 3];
+                    n[i] = if l[i] < 0.0 { -1.0 } else { 1.0 };
+                    (n, l[i].abs() - h[i])
+                }
+            }
+            Shape::Capsule(r, h) => {
+                let d = sub(l, [0.0, l[1].clamp(-h, *h), 0.0]);
+                (unit(d), len(d) - r)
+            }
+            Shape::Hull(planes) => {
+                let far = planes.iter().map(|(n, d)| (*n, dot(*n, l) - d)).max_by(|a, b| a.1.total_cmp(&b.1));
+                far.unwrap_or(([0.0, 1.0, 0.0], 1e3))
+            }
+        };
+        (self.turn.rotate(n), gap)
+    }
+
+    /// How far from its middle it reaches. The ground has no end.
+    fn reach(&self) -> f64 {
+        match &self.shape {
+            Shape::Plane => f64::INFINITY,
+            Shape::Box(h) => len(*h),
+            Shape::Capsule(r, h) => r + h,
+            // Hulls are few and large, so they are always looked at.
+            Shape::Hull(_) => f64::INFINITY,
+        }
+    }
+}
+
+/// A stretch of other ground on the plane: a drive, a gravel track.
+#[derive(Clone, Copy, Debug)]
+pub struct Zone {
+    pub x: f64,
+    pub z: f64,
+    pub hx: f64,
+    pub hz: f64,
+    pub yaw: f64,
+    pub ground: Ground,
+}
+
+impl Zone {
+    fn holds(&self, p: V3) -> bool {
+        let (s, c) = self.yaw.sin_cos();
+        let (x, z) = (p[0] - self.x, p[2] - self.z);
+        (x * c - z * s).abs() < self.hx && (x * s + z * c).abs() < self.hz
+    }
+}
+
+/// The height of the bumps at a spot, as a share of the highest.
+fn bump(x: f64, z: f64) -> f64 {
+    let (a, b, c) = ((x * 1.0 + z * 0.37) * std::f64::consts::TAU, (z * 1.13 - x * 0.41) * std::f64::consts::TAU, (x * 0.31 + z * 0.29) * std::f64::consts::TAU);
+    (a.sin() + b.sin() + 1.2 * c.sin()) / 3.2
+}
+
+// ---- who turns its motors
+
+/// The circuit on board, as far as it moves things.
+pub trait Drive {
+    /// What a motor does to its shaft right now: torque, the torque that holds it back, and the
+    /// inertia of what turns inside it.
+    fn shaft(&mut self, part: u32) -> Option<(f64, f64, f64)>;
+    /// Tells a motor how fast its shaft turns, in radians a second.
+    fn turned(&mut self, part: u32, speed: f64);
+    /// Degrees that a servo stands at.
+    fn servo(&mut self, part: u32) -> Option<f64>;
+}
+
+/// No circuit at all.
+pub struct Loose;
+
+impl Drive for Loose {
+    fn shaft(&mut self, _: u32) -> Option<(f64, f64, f64)> {
+        None
+    }
+    fn turned(&mut self, _: u32, _: f64) {}
+    fn servo(&mut self, _: u32) -> Option<f64> {
+        None
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Happened {
+    /// A joint gave way.
+    Broke(usize),
+    /// It hit something at this speed, metres a second.
+    Bump(f64),
+    /// A spinning propeller touched something: which, and how fast its tips were.
+    Strike(usize, f64),
+}
+
+// ---- how it moves
+
+#[derive(Clone, Copy, Debug, Default)]
+struct Shaft {
+    speed: f64,
+    inertia: f64,
+    hold: f64,
+    /// What the ground takes from its wheels to keep them rolling.
+    rolls: f64,
+    push: f64,
+    /// Drives, for the look of it.
+    torque: f64,
+}
+
+#[derive(Clone, Copy, Debug, Default)]
+struct Arm {
+    angle: f64,
+    rate: f64,
+}
+
+/// One place where it touches something.
+struct Touch {
+    key: (usize, u64),
+    /// Away from what it touches, along the wheel's way, and to its side.
+    dirs: [V3; 3],
+    /// What a push along each of them does to its turning, and to the wheel's.
+    turns: [V3; 3],
+    spins: [f64; 3],
+    shaft: Option<usize>,
+    masses: [f64; 3],
+    gap: f64,
+    hertz: f64,
+    grip: f64,
+    /// Seconds a metre for the tyre's give along and across: the slip it has for each unit of push.
+    give: Option<(f64, f64)>,
+    drift: V3,
+    push: [f64; 3],
+    piece: usize,
+    at: V3,
+    hub: V3,
+    axle: Option<V3>,
+}
+
+pub struct Craft {
+    pub def: CraftDef,
+    pub mass: f64,
+    /// Its centre of mass, in its own axes.
+    pub middle: V3,
+    inertia: M3,
+    lazy: M3,
+    /// Where the centre of mass is, how it is turned, and both speeds, in the world's axes.
+    pub at: V3,
+    pub turn: Quat,
+    pub vel: V3,
+    pub spin: V3,
+    shafts: Vec<Shaft>,
+    arms: Vec<Arm>,
+    pub solids: Vec<Solid>,
+    pub zones: Vec<Zone>,
+    pub wind: V3,
+    kept: HashMap<(usize, u64), [f64; 3]>,
+    strain: Strain,
+    loads: Loads,
+    events: Vec<Happened>,
+    /// Acceleration of its middle and of its turning during the last step.
+    pull: V3,
+    twist: V3,
+    ms: u64,
+    track: VecDeque<(V3, Quat)>,
+    still: usize,
+    hit: f64,
+    /// Newtons that press each wheel down.
+    pressed: Vec<f64>,
+    lift: Vec<f64>,
+}
+
+impl Craft {
+    pub fn new(def: CraftDef) -> Self {
+        let mass: f64 = def.pieces.iter().map(|p| p.mass).sum::<f64>().max(1e-3);
+        let middle = def.pieces.iter().fold([0.0; 3], |s, p| add(s, mul(p.at, p.mass / mass)));
+        let mut inertia = [[1e-7, 0.0, 0.0], [0.0, 1e-7, 0.0], [0.0, 0.0, 1e-7]];
+        for p in &def.pieces {
+            let [x, y, z] = p.size.map(|s| s * s / 12.0);
+            let own = [y + z, x + z, x + y].map(|v| v * p.mass);
+            let axes = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]].map(|e| Quat(p.turn).rotate(e));
+            let r = sub(p.at, middle);
+            for i in 0..3 {
+                for j in 0..3 {
+                    inertia[i][j] += (0..3).map(|k| own[k] * axes[k][i] * axes[k][j]).sum::<f64>();
+                    inertia[i][j] += p.mass * (if i == j { dot(r, r) } else { 0.0 } - r[i] * r[j]);
+                }
+            }
+        }
+        let shafts = def.shafts.iter().map(|s| Shaft { inertia: s.inertia, hold: s.drag, ..Default::default() }).collect();
+        let strain = Strain::new(&def.pieces.iter().map(|p| p.at).collect::<Vec<_>>(), def.joints.clone());
+        Self {
+            mass,
+            middle,
+            inertia,
+            lazy: inverse(&inertia),
+            at: middle,
+            turn: Quat(straight()),
+            vel: [0.0; 3],
+            spin: [0.0; 3],
+            shafts,
+            arms: vec![Arm::default(); def.arms.len()],
+            solids: Vec::new(),
+            zones: Vec::new(),
+            wind: [0.0; 3],
+            kept: HashMap::new(),
+            strain,
+            loads: vec![([0.0; 3], [0.0; 3]); def.pieces.len()],
+            events: Vec::new(),
+            pull: [0.0; 3],
+            twist: [0.0; 3],
+            ms: 0,
+            track: VecDeque::new(),
+            still: 0,
+            hit: 0.0,
+            pressed: vec![0.0; def.wheels.len()],
+            lift: vec![0.0; def.wings.len()],
+            def,
+        }
+    }
+
+    // ---- from outside
+
+    /// Puts its own origin at a place.
+    pub fn put(&mut self, origin: V3, turn: Quat, vel: V3, spin: V3) {
+        self.turn = turn;
+        self.at = add(origin, turn.rotate(self.middle));
+        self.vel = add(vel, cross(spin, sub(self.at, origin)));
+        self.spin = spin;
+        (self.pull, self.twist) = ([0.0; 3], [0.0; 3]);
+        self.kept.clear();
+        self.track.clear();
+        self.still = 0;
+    }
+
+    /// Takes over how another one moves, for one that was built anew.
+    pub fn follow_on(&mut self, from: &Craft) {
+        let origin = from.origin();
+        let vel = add(from.vel, cross(from.spin, sub(origin, from.at)));
+        self.put(origin, from.turn, vel, from.spin);
+        self.solids = from.solids.clone();
+        self.zones = from.zones.clone();
+        self.wind = from.wind;
+        (self.ms, self.track) = (from.ms, from.track.clone());
+        for (s, d) in self.shafts.iter_mut().zip(&self.def.shafts) {
+            let was = from.def.shafts.iter().zip(&from.shafts).find(|(o, _)| o.part.is_some() && o.part == d.part);
+            s.speed = was.map_or(0.0, |w| w.1.speed);
+        }
+        for (a, d) in self.arms.iter_mut().zip(&self.def.arms) {
+            *a = from.def.arms.iter().zip(&from.arms).find(|(o, _)| o.part == d.part).map_or(*a, |w| *w.1);
+        }
+    }
+
+    pub fn origin(&self) -> V3 {
+        sub(self.at, self.turn.rotate(self.middle))
+    }
+
+    /// A blow at a point of the world, in newton seconds.
+    pub fn kick(&mut self, at: V3, push: V3) {
+        self.vel = add(self.vel, mul(push, 1.0 / self.mass));
+        self.spin = add(self.spin, self.ease(cross(sub(at, self.at), push)));
+        self.still = 0;
+    }
+
+    /// Milliseconds it has moved since it was built.
+    pub fn clock(&self) -> u64 {
+        self.ms
+    }
+
+    /// Where its origin was at one of those milliseconds, or is now if that is still to come.
+    pub fn pose(&self, ms: u64) -> (V3, Quat) {
+        let back = self.ms.saturating_sub(ms) as usize;
+        let i = self.track.len().checked_sub(back + 1);
+        i.and_then(|i| self.track.get(i)).or(self.track.front()).copied().unwrap_or((self.origin(), self.turn))
+    }
+
+    pub fn events(&mut self) -> Vec<Happened> {
+        std::mem::take(&mut self.events)
+    }
+
+    /// Milliseconds since it last moved.
+    pub fn still(&self) -> usize {
+        self.still
+    }
+
+    pub fn shaft_speeds(&self) -> impl Iterator<Item = f64> + '_ {
+        self.shafts.iter().map(|s| s.speed)
+    }
+
+    pub fn arm_angles(&self) -> impl Iterator<Item = f64> + '_ {
+        self.arms.iter().map(|a| a.angle)
+    }
+
+    /// Newtons on each wheel.
+    pub fn pressed(&self) -> &[f64] {
+        &self.pressed
+    }
+
+    /// Newtons each wing lifts with.
+    pub fn lifts(&self) -> &[f64] {
+        &self.lift
+    }
+
+    /// The share of its strength that each joint has been loaded with, at most.
+    pub fn worst(&self) -> &[f64] {
+        &self.strain.most
+    }
+
+    /// What its board feels, on top of what the garage says about the air and the light.
+    pub fn env(&self, base: &Env) -> Env {
+        let seat = self.def.board.unwrap_or(SeatDef { at: self.middle, turn: straight() });
+        let r = self.turn.rotate(sub(seat.at, self.middle));
+        let felt = add(add(self.pull, [0.0, G, 0.0]), add(cross(self.twist, r), cross(self.spin, cross(self.spin, r))));
+        let on_board = |v: V3| {
+            let l = Quat(seat.turn).unrotate(self.turn.unrotate(v));
+            [l[0], -l[2], l[1]]
+        };
+        let (at, vel) = (add(self.at, r), add(self.vel, cross(self.spin, r)));
+        let speed = vel[0].hypot(vel[2]);
+        Env {
+            altitude: at[1],
+            accel: on_board(mul(felt, 1.0 / G)),
+            gyro: on_board(self.spin).map(f64::to_degrees),
+            east: at[0],
+            north: -at[2],
+            speed,
+            heading: if speed > 0.3 { vel[0].atan2(-vel[2]).to_degrees().rem_euclid(360.0) } else { base.heading },
+            ..*base
+        }
+    }
+
+    // ---- small helpers
+
+    /// What a torque does to its turning, both in the world's axes.
+    fn ease(&self, t: V3) -> V3 {
+        self.turn.rotate(apply(&self.lazy, self.turn.unrotate(t)))
+    }
+
+    /// A point of its own as the servos have moved it.
+    fn moved(&self, arm: Option<usize>, p: V3) -> V3 {
+        let mut p = p;
+        let mut next = arm;
+        while let Some(i) = next {
+            let d = &self.def.arms[i];
+            p = add(d.pivot, swing(sub(p, d.pivot), d.axis, self.arms[i].angle));
+            next = d.arm;
+        }
+        p
+    }
+
+    fn pointed(&self, arm: Option<usize>, v: V3) -> V3 {
+        let mut v = v;
+        let mut next = arm;
+        while let Some(i) = next {
+            v = swing(v, self.def.arms[i].axis, self.arms[i].angle);
+            next = self.def.arms[i].arm;
+        }
+        v
+    }
+
+    /// The speed that a servo gives a point of the body on top of its own, both in its own axes.
+    fn waved(&self, arm: Option<usize>, p: V3) -> V3 {
+        arm.map_or([0.0; 3], |i| {
+            let d = &self.def.arms[i];
+            let pivot = self.moved(d.arm, d.pivot);
+            add(cross(mul(self.pointed(d.arm, d.axis), self.arms[i].rate), sub(p, pivot)), self.waved(d.arm, p))
+        })
+    }
+
+    fn ground_at(&self, s: &Solid, p: V3) -> Ground {
+        match s.shape {
+            Shape::Plane => self.zones.iter().rev().find(|z| z.holds(p)).map_or(s.ground, |z| z.ground),
+            _ => s.ground,
+        }
+    }
+
+    // ---- a millisecond
+
+    pub fn step(&mut self, drive: &mut dyn Drive) {
+        let (vel, spin) = (self.vel, self.spin);
+        self.loads.fill(([0.0; 3], [0.0; 3]));
+        for (i, d) in self.def.arms.iter().enumerate() {
+            if let Some(deg) = drive.servo(d.part) {
+                let want = (deg - d.centre).to_radians() * d.ratio;
+                self.arms[i] = Arm { angle: want, rate: (want - self.arms[i].angle) / DT };
+            } else {
+                self.arms[i].rate = 0.0;
+            }
+        }
+        // Everything that pushes from outside, about its middle and in the world's axes.
+        let mut force = [0.0, -G * self.mass, 0.0];
+        let mut torque = [0.0; 3];
+        self.turn_shafts(drive, &mut torque);
+        self.fly(&mut force, &mut torque);
+        self.drag(&mut force, &mut torque);
+        // A spinning body wants to keep its spin.
+        let l = self.turn.unrotate(self.spin);
+        torque = sub(torque, self.turn.rotate(cross(l, apply(&self.inertia, l))));
+        self.vel = add(self.vel, mul(force, DT / self.mass));
+        self.spin = add(self.spin, mul(self.ease(torque), DT));
+        let mut touches = self.touch();
+        self.settle(&mut touches);
+        self.vel = self.vel.map(|v| v.clamp(-200.0, 200.0));
+        self.spin = self.spin.map(|v| v.clamp(-200.0, 200.0));
+        self.at = add(self.at, mul(self.vel, DT));
+        self.turn = self.turn.turned(self.turn.unrotate(self.spin), DT);
+        self.pull = mul(sub(self.vel, vel), 1.0 / DT);
+        self.twist = mul(sub(self.spin, spin), 1.0 / DT);
+        self.remember(&touches);
+        self.bear(&touches);
+        for (d, s) in self.def.shafts.iter().zip(&self.shafts) {
+            if let Some(part) = d.part {
+                let axis = self.turn.rotate(self.pointed(d.arm, d.axis));
+                drive.turned(part, s.speed - dot(axis, self.spin));
+            }
+        }
+        self.ms += 1;
+        self.track.push_back((self.origin(), self.turn));
+        if self.track.len() > TRACK {
+            self.track.pop_front();
+        }
+        let quiet = len(self.vel) < 0.006 && len(self.spin) < 0.05 && self.shafts.iter().all(|s| s.speed.abs() < 0.3)
+            && self.arms.iter().all(|a| a.rate == 0.0) && !touches.is_empty();
+        self.still = if quiet { self.still + 1 } else { 0 };
+    }
+
+    /// Lets motors push their shafts, and the frame the other way.
+    fn turn_shafts(&mut self, drive: &mut dyn Drive, torque: &mut V3) {
+        for i in 0..self.shafts.len() {
+            let d = &self.def.shafts[i];
+            let own = d.part.and_then(|p| drive.shaft(p));
+            let (push, hold, inertia) = own.unwrap_or((0.0, 0.0, 0.0));
+            let axis = self.pointed(d.arm, d.axis);
+            let s = &mut self.shafts[i];
+            s.inertia = (d.inertia + inertia).max(1e-7);
+            s.hold = d.drag + hold;
+            s.torque = push;
+            s.speed += push / s.inertia * DT;
+            s.push = 0.0;
+            // What turns fast resists being tilted.
+            let world = self.turn.rotate(axis);
+            let tilt = mul(cross(self.spin, world), s.inertia * s.speed);
+            let back = add(mul(world, -push), mul(tilt, -1.0));
+            *torque = add(*torque, back);
+            let load = &mut self.loads[d.piece];
+            load.1 = add(load.1, self.turn.unrotate(back));
+        }
+    }
+
+    /// The air a point of the craft moves through, in its own axes.
+    fn breeze(&self, p: V3) -> V3 {
+        let r = self.turn.rotate(sub(p, self.middle));
+        self.turn.unrotate(sub(add(self.vel, cross(self.spin, r)), self.wind))
+    }
+
+    /// Adds a force at a point, both in its own axes, and remembers which piece takes it.
+    fn shove(&mut self, piece: usize, at: V3, f: V3, t: V3, force: &mut V3, torque: &mut V3) {
+        *force = add(*force, self.turn.rotate(f));
+        *torque = add(*torque, self.turn.rotate(add(cross(sub(at, self.middle), f), t)));
+        let own = sub(at, self.def.pieces[piece].at);
+        let load = &mut self.loads[piece];
+        *load = (add(load.0, f), add(add(load.1, cross(own, f)), t));
+    }
+
+    /// Propellers and wings.
+    fn fly(&mut self, force: &mut V3, torque: &mut V3) {
+        for i in 0..self.def.props.len() {
+            let p = self.def.props[i].clone();
+            let sd = &self.def.shafts[p.shaft];
+            let (axis, at) = (self.pointed(sd.arm, sd.axis), self.moved(sd.arm, p.at));
+            let wind = self.breeze(at);
+            let height = (self.origin()[1] + self.turn.rotate(at)[1]).max(0.02);
+            let up = self.turn.rotate(axis)[1];
+            let speed = self.shafts[p.shaft].speed;
+            let (thrust, brake) = blow(&p, speed, dot(wind, axis));
+            // Close to the ground its air can't get away as quickly, which holds it up better.
+            let near = (p.d / 8.0 / height).powi(2).min(0.35) * up.max(0.0);
+            let thrust = thrust * (1.0 + near / (1.0 - near));
+            let side = sub(wind, mul(axis, dot(wind, axis)));
+            // Moving sideways, the blade that goes ahead meets more air than the other.
+            let f = sub(mul(axis, thrust), mul(side, thrust.abs() * 0.018 + 1e-4 * speed.abs() * p.d));
+            self.shafts[p.shaft].speed -= brake / self.shafts[p.shaft].inertia * DT;
+            self.shove(p.piece, at, f, [0.0; 3], force, torque);
+        }
+        for i in 0..self.def.wings.len() {
+            let w = self.def.wings[i].clone();
+            let (at, span, ahead) = (self.moved(w.arm, w.at), self.pointed(w.arm, w.span), self.pointed(w.arm, w.ahead));
+            let flap = w.flap.map_or(0.0, |a| self.arms[a].angle);
+            let mut air = self.breeze(at);
+            // The propeller in front blows on it.
+            for (p, s) in self.def.props.iter().map(|p| (p, &self.shafts[p.shaft])) {
+                let axis = self.def.shafts[p.shaft].axis;
+                let r = sub(at, p.at);
+                let behind = -dot(r, axis);
+                if behind > 0.0 && len(add(r, mul(axis, behind))) < p.d * 0.5 + w.b * 0.1 {
+                    let (t, _) = blow(p, s.speed, dot(air, axis));
+                    let v = dot(air, axis).max(0.0);
+                    let wash = (v * v + 2.0 * t.max(0.0) / (AIR * std::f64::consts::PI * p.d * p.d / 4.0)).sqrt() - v;
+                    // Only the part of it that lies in the stream.
+                    air = add(air, mul(axis, wash * (p.d / w.b).min(1.0)));
+                }
+            }
+            let (f, lift) = push(&w, air, span, ahead, flap);
+            self.lift[i] = lift;
+            // Its push moves back when the air tears off, and a flap pushes at the back.
+            self.shove(w.piece, at, f, [0.0; 3], force, torque);
+        }
+    }
+
+    fn drag(&mut self, force: &mut V3, torque: &mut V3) {
+        let air = self.breeze(self.middle);
+        let k = 0.5 * AIR * len(air);
+        let f = [0, 1, 2].map(|i| -k * self.def.drag[i] * air[i]);
+        *force = add(*force, self.turn.rotate(f));
+        let l = self.turn.unrotate(self.spin);
+        let size = (self.inertia[1][1] / self.mass).sqrt();
+        let area = self.def.drag.iter().sum::<f64>() / 3.0;
+        let t = mul(l, -0.5 * AIR * area * size.powi(3) * 2.0 * len(l));
+        *torque = add(*torque, self.turn.rotate(t));
+    }
+
+    /// Finds every place where it touches something, or soon will.
+    fn touch(&mut self) -> Vec<Touch> {
+        let mut out = Vec::new();
+        let balls = self.def.balls.len();
+        let wheels = self.def.wheels.len();
+        let solids = std::mem::take(&mut self.solids);
+        let mut size = 0.05f64;
+        for p in &self.def.pieces {
+            size = size.max(len(sub(p.at, self.middle)) + len(p.size) / 2.0);
+        }
+        for s in solids.iter().filter(|s| len(sub(s.at, self.at)) < s.reach() + size) {
+            for i in 0..balls + wheels + self.def.props.len() {
+                // Its middle, the reach towards the solid, and the wheel's axle.
+                let (piece, arm, at, r, w, axle) = if let Some(b) = self.def.balls.get(i) {
+                    (b.piece, b.arm, b.at, b.r, 0.0, None)
+                } else if let Some(h) = self.def.wheels.get(i.wrapping_sub(balls)) {
+                    let d = &self.def.shafts[h.shaft];
+                    (h.piece, d.arm, h.at, h.r, h.w, Some(d.axis))
+                } else {
+                    let p = &self.def.props[i - balls - wheels];
+                    let d = &self.def.shafts[p.shaft];
+                    (p.piece, d.arm, p.at, p.d / 2.0, 0.003, Some(d.axis))
+                };
+                let local = self.moved(arm, at);
+                let hub = add(self.at, self.turn.rotate(sub(local, self.middle)));
+                let (n, dist) = s.nearest(hub);
+                if dist > r + w + 0.01 {
+                    continue;
+                }
+                let axis = axle.map(|a| self.turn.rotate(self.pointed(arm, a)));
+                let down = mul(n, -1.0);
+                let reach = match axis {
+                    None => mul(down, r),
+                    Some(a) => {
+                        let lean = dot(down, a);
+                        let flat = sub(down, mul(a, lean));
+                        add(mul(unit(flat), if len(flat) > 1e-3 { r } else { 0.0 }), mul(a, w * (lean / 0.1).clamp(-1.0, 1.0)))
+                    }
+                };
+                let p = add(hub, reach);
+                let ground = self.ground_at(s, p);
+                let (high, apart) = ground.rough();
+                let gap = dist - dot(reach, down) - if n[1] > 0.7 { high * (bump(p[0] / apart, p[2] / apart) + 0.3) } else { 0.0 };
+                if gap > 0.0 {
+                    continue;
+                }
+                let is_wheel = i >= balls && i < balls + wheels;
+                let prop = i.checked_sub(balls + wheels);
+                if let Some(k) = prop {
+                    let tips = self.shafts[self.def.props[k].shaft].speed.abs() * r;
+                    if tips > 5.0 {
+                        self.events.push(Happened::Strike(k, tips));
+                    }
+                    self.shafts[self.def.props[k].shaft].hold += 0.08;
+                }
+                let along = axis.filter(|_| is_wheel).map(|a| cross(a, n)).filter(|t| len(*t) > 0.05).map(unit);
+                let along = along.unwrap_or_else(|| across(n));
+                let dirs = [n, along, cross(n, along)];
+                let shaft = is_wheel.then(|| self.def.wheels[i - balls].shaft);
+                let (arm_r, lever) = (sub(hub, self.at), reach);
+                let mut t = Touch {
+                    key: (i, s.key),
+                    dirs,
+                    turns: [[0.0; 3]; 3],
+                    spins: [0.0; 3],
+                    shaft,
+                    masses: [0.0; 3],
+                    gap,
+                    hertz: 60.0 * ground.hard(),
+                    grip: ground.grip(),
+                    give: None,
+                    drift: sub(s.vel, self.turn.rotate(self.waved(arm, local))),
+                    push: self.kept.get(&(i, s.key)).copied().unwrap_or_default(),
+                    piece,
+                    at: p,
+                    hub,
+                    axle: axis.filter(|_| is_wheel),
+                };
+                for (k, d) in dirs.iter().enumerate() {
+                    let mut turn = cross(lever, *d);
+                    if let (Some(a), Some(s)) = (t.axle, shaft) {
+                        t.spins[k] = dot(a, turn);
+                        turn = sub(turn, mul(a, t.spins[k]));
+                        t.masses[k] += t.spins[k].powi(2) / self.shafts[s].inertia;
+                    }
+                    t.turns[k] = add(cross(arm_r, *d), turn);
+                    t.masses[k] += 1.0 / self.mass + dot(t.turns[k], self.ease(t.turns[k]));
+                    t.masses[k] = 1.0 / t.masses[k];
+                }
+                if let Some(b) = self.def.balls.get(i) {
+                    t.grip *= b.grip;
+                } else if is_wheel {
+                    let w = &self.def.wheels[i - balls];
+                    t.hertz = w.tyre.spring * ground.hard();
+                    t.grip = w.tyre.grip[ground as usize];
+                    let speed = dot(add(self.vel, cross(self.spin, arm_r)), dirs[1]).abs();
+                    if speed > 0.08 {
+                        // Rolling, a tyre has to slip a little to push at all.
+                        t.give = Some(((speed - 0.08) / (w.tyre.bite * 1.6), (speed - 0.08) / w.tyre.bite));
+                    }
+                    let load = t.push[0] / DT;
+                    self.shafts[w.shaft].rolls += w.tyre.roll[ground as usize] * load * w.r;
+                }
+                out.push(t);
+            }
+        }
+        self.solids = solids;
+        out
+    }
+
+    /// Changes its speed by a push along one of a touch's ways.
+    fn nudge(&mut self, t: &Touch, k: usize, push: f64) {
+        self.vel = add(self.vel, mul(t.dirs[k], push / self.mass));
+        self.spin = add(self.spin, self.ease(mul(t.turns[k], push)));
+        if let Some(s) = t.shaft {
+            self.shafts[s].speed += t.spins[k] * push / self.shafts[s].inertia;
+        }
+    }
+
+    fn slides(&self, t: &Touch, k: usize) -> f64 {
+        let spun = t.shaft.map_or(0.0, |s| self.shafts[s].speed * t.spins[k]);
+        dot(self.vel, t.dirs[k]) + dot(self.spin, t.turns[k]) + spun - dot(t.drift, t.dirs[k])
+    }
+
+    /// Finds the pushes that keep it out of things, and the grip of tyres and feet.
+    fn settle(&mut self, touches: &mut [Touch]) {
+        let coming = touches.iter().filter(|t| t.push[0] == 0.0).map(|t| -self.slides(t, 0)).fold(0.0, f64::max);
+        if coming > 0.6 && coming > self.hit {
+            self.events.push(Happened::Bump(coming));
+            self.hit = coming;
+        }
+        self.hit *= 0.99;
+        for t in touches.iter() {
+            for k in 0..3 {
+                self.nudge(t, k, t.push[k]);
+            }
+        }
+        let holds: Vec<(V3, f64, f64)> = self.def.shafts.iter().zip(&self.shafts).map(|(d, s)| {
+            let axis = self.turn.rotate(self.pointed(d.arm, d.axis));
+            (axis, 1.0 / (1.0 / s.inertia + dot(axis, self.ease(axis))), (s.hold + s.rolls) * DT)
+        }).collect();
+        for _ in 0..ROUNDS {
+            for (i, &(axis, mass, most)) in holds.iter().enumerate() {
+                let slip = self.shafts[i].speed - dot(axis, self.spin);
+                let was = self.shafts[i].push;
+                let now = (was - slip * mass).clamp(-most, most);
+                self.shafts[i].push = now;
+                self.shafts[i].speed += (now - was) / self.shafts[i].inertia;
+                self.spin = sub(self.spin, self.ease(mul(axis, now - was)));
+            }
+            for t in touches.iter_mut() {
+                let w = std::f64::consts::TAU * t.hertz;
+                let a1 = 1.4 + DT * w;
+                let a2 = DT * w * a1;
+                let a3 = 1.0 / (1.0 + a2);
+                let out = (w / a1 * t.gap).max(-8.0);
+                let push = (t.push[0] - t.masses[0] * a2 * a3 * (self.slides(t, 0) + out) - a3 * t.push[0]).max(0.0);
+                let change = push - t.push[0];
+                t.push[0] = push;
+                self.nudge(t, 0, change);
+                let most = t.grip * t.push[0];
+                let mut want = [t.push[1], t.push[2]];
+                for k in 0..2 {
+                    let soft = t.give.map_or(0.0, |g| if k == 0 { g.0 } else { g.1 } / t.push[0].max(1e-9));
+                    want[k] -= (self.slides(t, k + 1) + soft * t.push[k + 1]) / (1.0 / t.masses[k + 1] + soft);
+                }
+                let size = want[0].hypot(want[1]);
+                let fit = if size > most { most / size.max(1e-12) } else { 1.0 };
+                for k in 0..2 {
+                    let change = want[k] * fit - t.push[k + 1];
+                    t.push[k + 1] += change;
+                    self.nudge(t, k + 1, change);
+                }
+            }
+        }
+    }
+
+    fn remember(&mut self, touches: &[Touch]) {
+        self.kept.clear();
+        self.pressed.fill(0.0);
+        self.shafts.iter_mut().for_each(|s| s.rolls = 0.0);
+        for t in touches.iter().filter(|t| t.push[0] > 0.0) {
+            self.kept.insert(t.key, t.push);
+            if let Some(w) = t.key.0.checked_sub(self.def.balls.len()).filter(|w| *w < self.pressed.len()) {
+                self.pressed[w] += t.push[0] / DT;
+            }
+        }
+    }
+
+    /// Sends what every piece takes through the joints.
+    fn bear(&mut self, touches: &[Touch]) {
+        if self.def.joints.is_empty() {
+            return;
+        }
+        for t in touches.iter().filter(|t| t.push[0] > 0.0) {
+            let f = (0..3).fold([0.0; 3], |f, k| add(f, mul(t.dirs[k], t.push[k] / DT)));
+            let mut twist = cross(sub(t.at, t.hub), f);
+            if let Some(a) = t.axle {
+                twist = sub(twist, mul(a, dot(a, twist)));
+            }
+            let (f, twist) = (self.turn.unrotate(f), self.turn.unrotate(twist));
+            let hub = add(self.middle, self.turn.unrotate(sub(t.hub, self.at)));
+            let load = &mut self.loads[t.piece];
+            *load = (add(load.0, f), add(add(load.1, cross(sub(hub, self.def.pieces[t.piece].at), f)), twist));
+        }
+        for (d, s) in self.def.shafts.iter().zip(&self.shafts) {
+            let back = mul(self.pointed(d.arm, d.axis), s.push / DT);
+            let load = &mut self.loads[d.piece];
+            load.1 = sub(load.1, back);
+        }
+        let (pull, twist, spin) = (self.turn.unrotate(add(self.pull, [0.0, G, 0.0])), self.turn.unrotate(self.twist), self.turn.unrotate(self.spin));
+        for (p, load) in self.def.pieces.iter().zip(&mut self.loads) {
+            let r = sub(p.at, self.middle);
+            let a = add(pull, add(cross(twist, r), cross(spin, cross(spin, r))));
+            load.0 = sub(load.0, mul(a, p.mass));
+            let own = dot(p.size, p.size) / 18.0 * p.mass;
+            load.1 = sub(load.1, mul(twist, own));
+        }
+        for j in self.strain.bear(&self.loads) {
+            self.events.push(Happened::Broke(j));
+        }
+    }
+}
+
+/// Thrust along the shaft in newtons and the torque that brakes it, for a propeller that turns at
+/// `speed` radians a second and meets air at `ahead` metres a second along its shaft.
+pub fn blow(p: &PropDef, speed: f64, ahead: f64) -> (f64, f64) {
+    let n = speed / std::f64::consts::TAU * p.hand;
+    let steep = p.pitch / p.d;
+    let (ct, cq) = (0.05 + 0.07 * steep, (0.05 + 0.07 * steep) * (0.045 + 0.045 * steep));
+    // Metres it goes ahead in each turn, over the diameter. At this much it no longer pulls.
+    let none = 1.1 * steep + 0.12;
+    let j = if n.abs() > 0.5 { (ahead / (n * p.d)).clamp(-1.0, 3.0) } else { 0.0 };
+    let (r, d4) = (AIR * n * n, p.d.powi(4));
+    let pull = if n > 0.0 { (1.0 - j / none).max(-0.8) } else { -0.55 };
+    (ct * r * d4 * pull, cq * r * d4 * p.d * (1.0 - 0.5 * (j / none).max(-1.0) * (j / none).abs()).max(0.1) * speed.signum())
+}
+
+/// The push of the air on a wing, in the craft's axes, and its lift. `air` is how it moves through it.
+fn push(w: &WingDef, air: V3, span: V3, ahead: V3, flap: f64) -> (V3, f64) {
+    let up = cross(ahead, span);
+    // What goes along the span does nothing.
+    let flow = sub(air, mul(span, dot(air, span)));
+    let v = len(flow);
+    if v < 0.05 {
+        return ([0.0; 3], 0.0);
+    }
+    let (fore, rise) = (dot(flow, ahead), dot(flow, up));
+    // Falling, a wing meets the air from below.
+    let alpha = (-rise).atan2(fore);
+    let slope = std::f64::consts::TAU / (1.0 + 2.0 / w.aspect.max(0.3));
+    // A flap works like tilting the whole wing by a part of its angle.
+    let help = w.share.sqrt() * (1.0 - 0.3 * flap.abs());
+    let tilt = alpha + w.camber + flap * help;
+    let stall = 0.24;
+    // Past the stall it is a plate held into the wind.
+    let torn = ((tilt.abs() - stall) / 0.12).clamp(0.0, 1.0);
+    let lift = slope * tilt.clamp(-stall, stall) * (1.0 - torn) + torn * 1.1 * (2.0 * alpha).sin();
+    let sheet = 0.014 + lift * lift / (std::f64::consts::PI * w.aspect.max(0.3) * 0.8) + 0.02 * flap.abs() + torn * 1.8 * alpha.sin().powi(2);
+    let q = 0.5 * AIR * v * v * w.b * w.c;
+    let back = mul(flow, -1.0 / v);
+    let lifted = unit(cross(flow, span));
+    let lifted = if dot(lifted, up) * fore < 0.0 { mul(lifted, -1.0) } else { lifted };
+    (add(mul(lifted, lift * q), mul(back, sheet * q)), lift * q)
+}

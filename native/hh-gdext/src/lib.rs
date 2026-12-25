@@ -1,6 +1,8 @@
 //! Godot's view of the simulation: `BoardSim` runs one protoboard on its own thread, `RocketSim`
 //! flies one bottle rocket, `Copper` checks and routes circuit boards.
 
+mod craft;
+
 use godot::prelude::*;
 use hh_sim::air::{LAPTOPS, air, forward};
 use hh_sim::bt::{self, Host, bluetooth};
@@ -72,6 +74,8 @@ enum Cmd {
     Scope(Option<Settings>),
     Save(Sender<()>),
     Close,
+    /// Puts the board on something that moves, or takes it off.
+    Carry(Option<craft::Shared>),
 }
 
 #[derive(Default)]
@@ -91,13 +95,17 @@ fn work(cfg: Config, rx: Receiver<Cmd>, shared: Arc<Mutex<Shared>>, backlog: Arc
     let mut board = Board::new(cfg);
     let mut probe = None;
     let mut sending: Vec<(u32, Arc<Mutex<Sending>>)> = Vec::new();
+    let mut carrier: Option<craft::Shared> = None;
     while let Ok(cmd) = rx.recv() {
         match cmd {
             Cmd::Rewire(def) => board.rewire(*def),
             Cmd::Advance(n, env) => {
                 let envs: Vec<Env> = env.chunks_exact(ENV).map(env_from).collect();
                 for _ in 0..n {
-                    board.step_all(&envs);
+                    match &carrier {
+                        Some(c) => craft::step(c, &mut board, &envs),
+                        None => board.step_all(&envs),
+                    }
                 }
                 backlog.fetch_sub(n as i64, Ordering::Relaxed);
             }
@@ -135,6 +143,7 @@ fn work(cfg: Config, rx: Receiver<Cmd>, shared: Arc<Mutex<Shared>>, backlog: Arc
                 let _ = done.send(());
             }
             Cmd::Close => break,
+            Cmd::Carry(c) => carrier = c,
         }
         let looks = board.looks();
         let volts = probe.and_then(|(r, b)| board.volts(r, b));
@@ -449,6 +458,13 @@ impl BoardSim {
         self.backlog.fetch_add((env.len() / ENV) as i64, Ordering::Relaxed);
         self.cmd(Cmd::Follow(env.to_vec()));
         true
+    }
+
+    /// Puts the board on a craft: from then on `advance` moves both, and its sensors feel what the
+    /// craft does. Null takes it off again.
+    #[func]
+    fn carry(&self, by: Option<Gd<craft::CraftSim>>) {
+        self.cmd(Cmd::Carry(by.map(|c| c.bind().shared())));
     }
 
     /// Moves parts to another circuit without switching them off. Both need a new layout after it.
