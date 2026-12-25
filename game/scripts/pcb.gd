@@ -23,14 +23,14 @@ const LETTERS := {
 	"resistor": "R", "capacitor": "C", "led": "D", "diode": "D", "rgbled": "D", "npn": "Q", "mosfet": "Q", "button": "SW", "switch": "SW",
 	"touch": "SW", "pot": "RV", "lipo": "BT", "batt9v": "BT", "psu": "BT", "motor": "M", "servo": "M", "stepper": "M", "nema17": "M",
 	"buzzer": "BZ", "ribbon": "J", "keypad": "J", "uno": "J", "header3": "J", "header4": "J", "header6": "J", "header8": "J", "jst": "J",
-	"screw": "J", "usb": "J",
+	"screw": "J", "usb": "J", "crystal": "Y",
 }
 ## These lie next to the board: only their pins take up room on it.
 const OFF_BOARD := ["lipo", "batt9v", "psu", "motor", "stepper", "nema17", "servo", "uno", "keypad"]
 ## So flat that a module on its pins fits over them.
 const FLAT := ["resistor", "diode"]
 ## How far apart the legs of a new part are, in pins' distances. Others get what they need at least.
-const SPANS := {"resistor": 4, "diode": 4, "capacitor": 2}
+const SPANS := {"resistor": 4, "diode": 4, "capacitor": 2, "crystal": 2}
 const STENCIL := 3.0  ## dollars
 
 static var frozen := {}  ## designs as they were ordered, by their goods, for as long as they are in the post
@@ -88,10 +88,26 @@ static func footprint(d: Dictionary) -> Array:
 	return out
 
 
+## The end of a module that has its antenna, as an area of the board. Empty for everything else.
+func antenna(i: int) -> Rect2:
+	var d: Dictionary = parts[i]
+	var r: Rect2 = Parts.of(d).get("antenna", Rect2())
+	return r if r.size == Vector2.ZERO else Rect2(Vector2(d.x, d.y) + turned(r.position, d.rot), turned(r.size, d.rot)).abs()
+
+
+## Copper under an antenna swallows most of what it sends.
+func muffled(i: int) -> bool:
+	var r := antenna(i).grow(-0.5)
+	if r.size.x <= 0.0:
+		return false
+	return fill and ground() != "" and r.intersects(Rect2(0, 0, w, h).grow(-0.3)) or tracks.any(func(t):
+		return Geometry2D.segment_intersects_segment(Vector2(t.x1, t.y1), Vector2(t.x2, t.y2), r.position, r.end) != null or r.has_point(Vector2(t.x1, t.y1)))
+
+
 ## The area a part covers around the same point, unturned.
 static func body(d: Dictionary) -> Rect2:
 	var span: int = d.get("span", 1)
-	var key := "%s %d" % [Parts.drawer(d), span]
+	var key := "%s %d %s" % [Parts.drawer(d), span, Parts.ceramic(d)]
 	if not _bodies.has(key):
 		var r := Rect2()
 		for p in footprint(d):
@@ -100,6 +116,7 @@ static func body(d: Dictionary) -> Rect2:
 		if not d.kind in OFF_BOARD:
 			var laid := Parts.made(Parts.drawer(d))
 			laid.merge({"c": 0, "y": 0, "c2": span, "y2": 0, "rot": 0})
+			laid.value = d.get("value", 0.0)
 			var m := Parts.build(laid)
 			var b := Photo.bounds(m)
 			m.free()
@@ -215,7 +232,7 @@ func _json(list: Array, tracks_: Array) -> String:
 
 
 ## What is left to do and what is wrong: "open" has [from, to, net] for each connection that is
-## missing, "faults" has {what, at, text}.
+## missing, "faults" has {what, at, text}, "notes" what else would be good, as {at, text}.
 func state() -> Dictionary:
 	if not _state.is_empty():
 		return _state
@@ -240,7 +257,13 @@ func state() -> Dictionary:
 	for c in in_the_way():
 		faults.append({"what": "way", "at": area_of(c[0]).intersection(area_of(c[1])).get_center(),
 			"text": "%s and %s are in each other's way: only one will fit" % [parts[c[0]].ref, parts[c[1]].ref]})
-	_state = {"open": open, "faults": faults, "empty": parts.is_empty()}
+	var notes := []  # what the factory doesn't mind, but the player will
+	for i in parts.size():
+		for n in lacks(i):
+			notes.append({"at": area_of(i).get_center(), "text": "%s needs %s" % [parts[i].ref, n[0]]})
+		if muffled(i):
+			notes.append({"at": antenna(i).get_center(), "text": "Copper under the antenna of %s: let that end stick out over the edge" % parts[i].ref})
+	_state = {"open": open, "faults": faults, "notes": notes, "empty": parts.is_empty()}
 	return _state
 
 
@@ -331,7 +354,19 @@ func used() -> Rect2:
 	for t in tracks:
 		r = _with(r, Rect2(Vector2(t.x1, t.y1), Vector2.ZERO).expand(Vector2(t.x2, t.y2)).grow(t.w / 2 + 0.5))
 	for i in parts.size():
-		r = _with(r, area_of(i))
+		r = _with(r, area_of(i) if antenna(i).size == Vector2.ZERO else _without_antenna(i))
+	return r
+
+
+## Most of a module: the end with the antenna is better off without a board under it.
+func _without_antenna(i: int) -> Rect2:
+	var all := area_of(i)
+	var off := antenna(i)
+	var r := Rect2(all.get_center(), Vector2.ZERO)
+	for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+		var cut := all.grow_side(side, -(off.size.x if side in [SIDE_LEFT, SIDE_RIGHT] else off.size.y))
+		if cut.size.x > 0.0 and cut.size.y > 0.0 and cut.intersection(off).get_area() < 0.2 * off.get_area() and cut.get_area() > r.get_area():
+			r = cut
 	return r
 
 
@@ -428,8 +463,19 @@ func add(goods: String) -> int:
 	var off := ((Vector2(w, h) / 2 - area_of(parts.size() - 1).get_center()) / STEP).round() * STEP
 	d.x += off.x
 	d.y += off.y
-	_settle(parts.size() - 1)
-	return parts.size() - 1
+	touch()
+	var k := parts.size() - 1
+	if antenna(k).size.y > 0.0:  # it sticks out over the edge, if there is room
+		var top: float = Parts.of(d).pads.reduce(func(a, p): return minf(a, p[2] - p[4] / 2), 0.0)
+		var y: float = d.y
+		d.y = ceilf((0.5 - top) / STEP) * STEP
+		touch()
+		if range(k).any(func(j): return _solid(j).intersects(_solid(k))):
+			d.y = y
+			_settle(k)
+		return k
+	_settle(k)
+	return k
 
 
 static func usual_span(kind: String) -> int:
@@ -599,8 +645,8 @@ static func _name_for(pins: Array) -> String:
 		if labels.has(l) and (l == "GND" or chip != "" or l != "VIN"):
 			return l
 	for e in pins:
-		if e[1] == "OUT" and e[0].kind in ["ld1117", "lm7805"]:
-			return "3V3" if e[0].kind == "ld1117" else "5V"
+		if e[1] == "OUT" and e[0].kind in ["ld1117", "ap2112", "lm7805"]:
+			return "5V" if e[0].kind == "lm7805" else "3V3"
 	for e in pins:
 		if e[0].kind in ["lipo", "batt9v", "psu", "jst"]:
 			return "GND" if e[1] == "-" else "BAT"
@@ -639,6 +685,183 @@ func _settle(i: int) -> void:
 	d.x += by.x
 	d.y += by.y
 	touch()
+
+
+# ---- what a bare chip needs around it
+
+## What a bare chip is still missing to run and to take a sketch, as [what, how to add it].
+func lacks(i: int) -> Array:
+	var d: Dictionary = parts[i]
+	if not Parts.INFO[d.kind].get("bare", false):
+		return []
+	var avr: bool = d.kind == "atmega"
+	var plus := Parts.power_pin(d.kind)
+	var reset := "RESET" if avr else "EN"
+	var boot: String = {"atmega": "", "c3wroom": "IO9", "wroom32": "IO0"}[d.kind]
+	var out := []
+	if avr:
+		for two in [["AVCC", plus], ["GND2", "GND"]]:
+			if not _same(i, two[0], i, two[1]):
+				out.append(["%s joined to %s" % [two[0] if two[0] != "GND2" else "its other GND", two[1]], func(): connect_pins(i, two[1], i, two[0])])
+	if not _between(i, plus, reset, "resistor").any(func(v): return v >= 1e3 and v <= 1e5):
+		out.append(["10 k from %s to %s, or it stays off" % [reset, plus], _put.bind(i, "resistor", 1e4, plus, reset)])
+	if not avr and _between(i, reset, "GND", "capacitor").is_empty():
+		out.append(["1 uF from EN to GND, to start only when its supply is steady", _put.bind(i, "capacitor", 1e-6, reset, "GND")])
+	var store: float = _between(i, plus, "GND", "capacitor").reduce(func(a, v): return a + v, 0.0)
+	if store < (4e-8 if avr else 4e-6):
+		out.append([("100 nF from %s to GND, close to it" if avr else "10 uF from %s to GND, close to it") % plus, _put.bind(i, "capacitor", 1e-7 if avr else 1e-5, plus, "GND")])
+	if avr:
+		if _between(i, "XTAL1", "XTAL2", "crystal").is_empty():
+			out.append(["a crystal between XTAL1 and XTAL2", _put.bind(i, "crystal", 0.0, "XTAL1", "XTAL2")])
+		for x in ["XTAL1", "XTAL2"]:
+			if not _between(i, x, "GND", "capacitor").any(func(v): return v < 1e-10):
+				out.append(["22 pF from %s to GND" % x, _put.bind(i, "capacitor", 2.2e-11, x, "GND")])
+	else:
+		if _between(i, boot, "GND", "button").is_empty():
+			out.append(["a button from %s to GND, to hold when a sketch is due" % boot, _put.bind(i, "button", 0.0, boot, "GND")])
+	if _between(i, reset, "GND", "button").is_empty():
+		out.append(["a button from %s to GND, to restart it" % reset, _put.bind(i, "button", 0.0, reset, "GND")])
+	var ways: Array = [["TX1", "RX0"]] if avr else [["TXD", "RXD"]] if d.kind == "wroom32" else [["TXD", "RXD"], ["IO18", "IO19"]]
+	var into := func(o: Dictionary) -> bool: return o.kind in ["serial", "usb"] or o.kind.begins_with("header")
+	if not ways.any(func(two): return two.all(func(p): return _on_net_of(i, p).any(func(e): return into.call(parts[e[0]])))):
+		out.append(["a way in for sketches: %s" % ("a USB socket on IO18 and IO19" if d.kind == "c3wroom" else "6 pins for a serial adapter"), _give_way_in.bind(i)])
+	if not _on_net_of(i, plus).any(func(e): return _feeds(parts[e[0]], e[1])):
+		out.append(["something that feeds %s" % plus, _give_supply.bind(i)])
+	return out
+
+
+## Adds everything that `lacks` names. Returns how many parts that were.
+func give(i: int) -> int:
+	var before := parts.size()
+	for k in 20:
+		var all := lacks(i)
+		if all.is_empty():
+			break
+		all[0][1].call()
+	for k in range(before, parts.size()):
+		if parts[k].kind == "usb":
+			_to_the_edge(k)
+	return parts.size() - before
+
+
+## Moves a USB socket down until its mouth is level with the lowest thing on the board, where the board
+## will end and the cable gets to it.
+func _to_the_edge(k: int) -> void:
+	var was := Vector2(parts[k].x, parts[k].y)
+	var lowest := used().end.y
+	parts[k].y += lowest - area_of(k).end.y
+	for i in 60:  # to one side and the other, further and further
+		parts[k].x = was.x + (i + 1) / 2 * STEP * (1 if i % 2 else -1)
+		touch()
+		if not _crowded(k):
+			return
+	parts[k].x = was.x
+	parts[k].y = was.y
+	touch()
+
+
+## Every other pin on the net of a pin: [part, pin].
+func _on_net_of(i: int, pin: String) -> Array:
+	var net: String = parts[i].nets.get(pin, "")
+	var out := []
+	for k in parts.size() if net != "" else 0:
+		for p in parts[k].nets:
+			if parts[k].nets[p] == net and (k != i or p != pin):
+				out.append([k, p])
+	return out
+
+
+func _same(i: int, pin: String, j: int, to: String) -> bool:
+	return parts[i].nets.get(pin, "") != "" and parts[i].nets.get(pin) == parts[j].nets.get(to)
+
+
+## The values of the parts of a kind from one pin of a chip to another.
+func _between(i: int, pin: String, to: String, kind: String) -> Array:
+	var a: String = parts[i].nets.get(pin, "")
+	var b: String = parts[i].nets.get(to, "")
+	if a == "" or b == "":
+		return []
+	return parts.filter(func(d):
+		return d.kind == kind and d.nets.values().has(a) and d.nets.values().has(b)).map(func(d): return d.get("value", 0.0))
+
+
+## Whether a part may bring plus to a net through this pin. For pins and terminals nobody knows.
+static func _feeds(d: Dictionary, pin: String) -> bool:
+	return pin in ["+", "OUT", "VBUS"] and d.kind != "buzzer" or d.kind.begins_with("header") or d.kind == "screw" or pin in ["5V", "3V3"] and not Parts.INFO[d.kind].get("bare", false)
+
+
+## Puts a part with two ends between two pins of a chip, near the first one.
+func _put(i: int, kind: String, value: float, pin: String, to: String) -> int:
+	var k := _add_near(i, kind, pin)
+	if value > 0.0:
+		parts[k].value = value
+	var ends: Array = ["A1", "B1"] if kind == "button" else Parts.INFO[kind].leads
+	connect_pins(i, pin, k, ends[0])
+	connect_pins(i, to, k, ends[1])
+	return k
+
+
+## Puts a part next to a pin of a chip, or of something else, as a small one if the chip is small. The
+## board grows when it is full.
+func _add_near(i: int, kind: String, pin: String, by := -1) -> int:
+	var small := Parts.packs(kind)
+	var k := add(small[0] if small and Parts.of(parts[i]).get("smd", false) else kind)
+	var at := pads().find_custom(func(p): return p.part == (i if by < 0 else by) and p.pin == pin)
+	var off := ((Vector2(pads()[at].x, pads()[at].y) - area_of(k).get_center()) / STEP).round() * STEP
+	parts[k].x += off.x
+	parts[k].y += off.y
+	_settle(k)
+	while _crowded(k) and w < MOST:
+		w = minf(w + 5.0, MOST)
+		h = minf(h + 5.0, MOST)
+		_settle(k)
+	return k
+
+
+func _crowded(k: int) -> bool:
+	var mine := area_of(k)
+	return not Rect2(0, 0, w, h).encloses(mine) or range(parts.size()).any(func(j): return j != k and _solid(j).intersects(mine))
+
+
+## A USB socket for the chip that has USB itself, and pins for a serial adapter for the others.
+func _give_way_in(i: int) -> void:
+	if parts[i].kind == "c3wroom":
+		var s := _add_near(i, "usb", "IO19")
+		for p in [["IO18", "D-"], ["IO19", "D+"], ["GND", "GND"]]:
+			connect_pins(i, p[0], s, p[1])
+		return
+	var avr: bool = parts[i].kind == "atmega"
+	var j := _add_near(i, "header6", "TX1" if avr else "TXD")
+	for p in ([["TX1", "2"], ["RX0", "3"], ["VCC", "4"], ["GND", "5"]] if avr else [["TXD", "2"], ["RXD", "3"], ["GND", "5"]]):
+		connect_pins(i, p[0], j, p[1])
+	if avr:  # the adapter restarts the chip through this one, and no button has to be pressed
+		var c := _add_near(i, "capacitor", "1", j)
+		parts[c].value = 1e-7
+		connect_pins(j, "1", c, "1")
+		rename_net(parts[j].nets["1"], "DTR")
+		connect_pins(i, "RESET", c, "2")
+
+
+## A regulator from whatever 5 V there are to the 3.3 V of a module.
+func _give_supply(i: int) -> void:
+	if parts[i].kind == "atmega":
+		var j := _add_near(i, "header3", "VCC")
+		connect_pins(i, "VCC", j, "1")
+		connect_pins(i, "GND", j, "2")
+		return
+	var r := _add_near(i, "ap2112", "3V3")
+	connect_pins(i, "3V3", r, "OUT")
+	connect_pins(i, "GND", r, "GND")
+	connect_pins(r, "IN", r, "EN")
+	for k in parts.size():
+		var pin := "VBUS" if parts[k].kind == "usb" else "4" if parts[k].kind == "header6" and _same(i, "TXD", k, "2") else ""
+		if pin != "" and (pin == "VBUS" or not parts[k].nets.has(pin)):
+			connect_pins(k, pin, r, "IN")
+			rename_net(parts[k].nets[pin], "5V")
+	var c := _add_near(i, "capacitor", "IN", r)
+	parts[c].value = 1e-6
+	connect_pins(r, "IN", c, "1")
+	connect_pins(r, "GND", c, "2")
 
 
 # ---- saving

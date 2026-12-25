@@ -33,6 +33,12 @@ static func build(n: Node3D, d: Dictionary) -> void:
 				MeshKit.label(n, p[0], Vector3(p[1] * P, 2.6 * MM, 0), 1.0, Color.WHITE, Vector3(-90, 90, 0))
 		"tft": _tft(n)
 		"hc595": _dip(n, "hc595", 8, "74HC595N")
+		"atmega": _dip(n, "atmega", 14, "ATMEGA328P")
+		"serial":
+			var mid := _breakout(n, "serial", Vector2(16, 24), Color(0.55, 0.07, 0.08), "")
+			Parts._usb(n, mid + Vector3(0, 2.2, -10.5) * MM, Vector3(7.5, 2.9, 6))
+			MeshKit.box(n, Vector3(5, 0.9, 5) * MM, MeshKit.mat(BLACK, 0.4), mid + Vector3(0, 1.1, 1.5) * MM)
+			MeshKit.label(n, "CP2102", mid + Vector3(0, 1.6, 1.5) * MM, 1.1, Color(0.8, 0.8, 0.8))
 		"a4988": _stepstick(n)
 		"ds18b20":
 			var mid := _breakout(n, "ds18b20", Vector2(13, 17), Color(0.05, 0.05, 0.06), "")

@@ -33,6 +33,15 @@ static func build(n: Node3D, what: String, d: Dictionary) -> void:
 			_body(n, Vector3(9.9, 1.6, 3.9), "74HC595D")
 			MeshKit.cyl(n, 0.35 * MM, 0.02 * MM, MeshKit.mat(Color(0.2, 0.2, 0.21)), Vector3(-4.2, 1.71, 1.2) * MM, Vector3.ZERO, -1, 12)
 			_legs(n, what, 0.42)
+		"atmega_tqfp":
+			_body(n, Vector3(7.0, 1.0, 7.0), "328P")
+			MeshKit.cyl(n, 0.4 * MM, 0.02 * MM, MeshKit.mat(Color(0.2, 0.2, 0.21)), Vector3(-2.7, 1.11, -2.7) * MM, Vector3.ZERO, -1, 12)
+			_legs(n, what, 0.35)
+		"ap2112":
+			_body(n, Vector3(2.9, 1.1, 1.6), "3V3")
+			_legs(n, what, 0.42)
+		"c3wroom": _wroom(n, Rect2(-9, -13.1, 18, 20), Rect2(-7.9, -6.4, 15.8, 12.6), "ESP32-C3")
+		"wroom32": _wroom(n, Rect2(-9, -15.75, 18, 25.5), Rect2(-7.9, -9.0, 15.8, 17.6), "ESP32")
 		"jst": _jst(n)
 		"screw": _screw(n)
 		"usb": _usb(n)
@@ -99,6 +108,23 @@ static func _header(n: Node3D, count: int) -> void:
 	Parts._header(n, count, 0)
 	for i in count:
 		MeshKit.box(n, Vector3(0.64, 11.5, 0.64) * MM, MeshKit.mat(Color(0.85, 0.7, 0.35), 0.3, 0.9), Vector3(i * 2.54, 2.85, 0) * MM)
+
+
+## A module: a small board with half holes at its edges, a lid over the chip and the antenna on one end.
+static func _wroom(n: Node3D, board: Rect2, lid: Rect2, text: String) -> void:
+	var at := func(r: Rect2, y: float) -> Vector3: return Vector3(r.get_center().x, y, r.get_center().y) * MM
+	MeshKit.box(n, Vector3(board.size.x, 0.8, board.size.y) * MM, MeshKit.mat(Color(0.05, 0.06, 0.07), 0.5), at.call(board, 0.45))
+	MeshKit.box(n, Vector3(lid.size.x, 2.3, lid.size.y) * MM, MeshKit.mat(Color(0.8, 0.8, 0.82), 0.25, 0.9), at.call(lid, 2.0))
+	MeshKit.label(n, text, at.call(lid, 3.17), 2.2, Color(0.25, 0.25, 0.27))
+	var gold := MeshKit.mat(Color(0.85, 0.7, 0.35), 0.3, 0.9)
+	var x := board.position.x + 2.2
+	for i in 6:  # the antenna goes to and fro
+		MeshKit.box(n, Vector3(0.5, 0.03, 4.0) * MM, gold, Vector3(x + i * 2.6, 0.87, board.position.y + 2.8) * MM)
+		if i < 5:
+			MeshKit.box(n, Vector3(3.1, 0.03, 0.5) * MM, gold, Vector3(x + 1.3 + i * 2.6, 0.87, board.position.y + (0.8 if i % 2 else 4.8)) * MM)
+	for p in Parts.INFO["c3wroom" if text.ends_with("C3") else "wroom32"].pads:
+		var edge := Vector3(signf(p[1]) * 9.0, 0.45, p[2]) if absf(p[1]) > 8.0 else Vector3(p[1], 0.45, board.end.y)
+		MeshKit.box(n, (Vector3(0.12, 0.86, p[4]) if absf(p[1]) > 8.0 else Vector3(p[3], 0.86, 0.12)) * MM, gold, edge * MM)
 
 
 ## Lies on its side, its mouth to the front.

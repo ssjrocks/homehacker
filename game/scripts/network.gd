@@ -15,7 +15,8 @@ const LONG_WAVE := 0.345  ## at 868 MHz, where LoRa is
 ## Radio modules on boards and how good their antennas are, in dB.
 const MODULES := {"nrf24": -4.0, "hc05": -3.0, "lora": 1.0}
 ## How good the antennas are, in dB. The SuperMini's is known to be poor.
-const ANTENNAS := {"esp32c3": -10.0, "xiao_c3": 0.0, "xiao_s3": 0.0, "esp32": 0.0, "esp32s3": 1.0, "esp32c6": 1.0}
+const ANTENNAS := {"esp32c3": -10.0, "xiao_c3": 0.0, "xiao_s3": 0.0, "esp32": 0.0, "esp32s3": 1.0, "esp32c6": 1.0, "c3wroom": 1.0, "wroom32": 1.0}
+const MUFFLED := -14.0  ## a module's antenna with copper under it
 const NOSE := -5.0  ## the battery, the wires and the wet bottle around a board in the rocket
 const FLOOR := 0.012  ## where cables lie
 
@@ -42,8 +43,8 @@ func _process(delta: float) -> void:
 
 # ---- signals
 
-func gain_of(b: ProtoBoard, kind: String) -> float:
-	return ANTENNAS.get(kind, -3.0) + (NOSE if main.rockets.any(func(r): return r.board == b) else 0.0)
+func gain_of(b: ProtoBoard, kind: String, ref := "") -> float:
+	return ANTENNAS.get(kind, -3.0) + (MUFFLED if b is CircuitBoard and b.muffled(ref) else 0.0) + (NOSE if main.rockets.any(func(r): return r.board == b) else 0.0)
 
 
 static func _log10(v: float) -> float:
@@ -110,7 +111,7 @@ func tick() -> void:
 	for b in main.boards:
 		for d in b.chips():
 			if chips.has(d.id):
-				chips[d.id].merge({"at": b.global_position + Vector3(0, 0.02, 0), "gain": gain_of(b, d.kind), "board": b, "part": d})
+				chips[d.id].merge({"at": b.global_position + Vector3(0, 0.02, 0), "gain": gain_of(b, d.kind, d.get("ref", "")), "board": b, "part": d})
 	for id in chips.keys():
 		if not chips[id].has("at"):
 			chips.erase(id)

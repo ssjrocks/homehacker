@@ -56,6 +56,17 @@ hot enough. A connector isn't simulated either: it offers a second hole above ea
 soon as that pin is soldered. What is plugged in sits in those holes like a part on a protoboard. The USB socket is a supply
 that gives up to 0.9 A while a cable is in it.
 
+A chip that is `bare` runs only while its own circuit lets it: the reset pin is read from the solved voltages, the boot pin
+decides at that moment whether the loader or the sketch starts, and the ATmega wants a crystal between the right two nodes.
+Too little capacitance at the supply makes it restart, by a rule and not by the solver, which is far too slow for such dips.
+A serial adapter or USB socket is a port. It looks for a chip at the other end of its two lines, and says why it finds none
+(`trouble` in what the simulation reports). Uploads go by the port: the adapter calls for ten seconds, with a pulse on DTR
+now and then, and the chip answers if it is in its loader by then.
+
+`Pcb.lacks` lists what a bare chip still needs, each with the function that adds it. `gerber.gd` writes the layers from the
+same pads, tracks and silkscreen that the pictures are drawn from. Clearances in the ground fill are drawn as clear shapes on
+top of it.
+
 ### Chips (`avr.rs`, `esp.rs`)
 
 The game never interprets sketches. arduino-cli compiles them for the exact board, and the binary is written to the
@@ -136,6 +147,7 @@ manager is arduino-cli's, with a folder of the game's own.
 | `game/scripts/parts.gd` | the part catalogue: pins, sizes, limits, looks |
 | `native/hh-sim/` | the simulation; `native/hh-gdext/` binds it to Godot |
 | `game/tests/`, `tools/test_game.sh` | the game, played by script |
+| `tools/check_gerber.py` | reads factory files without the game's help; `tests/bare.gd` runs it on every ready-made board |
 | `third_party/` | the emulator's protocol file and one register header |
 
 The garage is saved in `~/.local/share/godot/app_userdata/Homehacker`: `save.json`, `sketches/`, `downloads/`, and one

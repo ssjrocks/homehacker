@@ -1,4 +1,4 @@
-// Blinks an LED on GPIO 4, and the small one on the board itself.
+// Blinks an LED on GPIO 4 (D4 on an Arduino), and the small one on the board itself.
 // Wiring: GPIO 4 -> 220 ohm resistor -> LED long leg, LED short leg -> GND.
 
 const int LED = 4;
@@ -17,5 +17,6 @@ void loop() {
   digitalWrite(LED, LOW);
   digitalWrite(LED_BUILTIN, HIGH);
   delay(500);
-  Serial.printf("blink %d\n", ++count);
+  Serial.print("blink ");
+  Serial.println(++count);
 }

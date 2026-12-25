@@ -177,13 +177,13 @@ impl Wifi {
         self.known.contains_key(function)
     }
 
-    /// The chip starts anew. The stops stay, and so does the network it was told last: a real one
-    /// has that in its flash.
+    /// The chip starts anew. The stops stay, and so do the network it was told last and the one it
+    /// made: a real one has them in its flash, and isn't told again when nothing about them changes.
     pub fn restart(&mut self) {
         self.calls.clear();
         self.after.clear();
         (self.memory, self.receiver, self.failed) = (0, 0, false);
-        (self.towards, self.own) = (None, None);
+        self.towards = None;
         self.leave();
         let mut air = air();
         if let Some(s) = air.stations.get_mut(&self.id) {

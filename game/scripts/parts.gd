@@ -23,6 +23,9 @@ const SHELVES := {
 		"esp32c3": [4.5, 1], "xiao_c3": [6.0, 1], "esp32": [7.0, 1], "esp32c6": [9.0, 1], "esp32s3": [11.0, 1], "xiao_s3": [9.5, 1],
 		"nano": [5.0, 1], "uno": [14.0, 1],
 	},
+	"Bare chips": {
+		"atmega": [3.2, 1], "crystal": [0.6, 2], "serial": [2.8, 1],
+	},
 	"Basics": {
 		"resistor": [1.0, 10], "capacitor": [1.0, 5], "diode": [0.8, 10], "npn": [0.9, 5], "mosfet": [1.5, 1], "ribbon": [1.2, 2], "hc595": [1.0, 1],
 	},
@@ -50,6 +53,7 @@ const SHELVES := {
 		"lm7805": [0.8, 1], "ld1117": [0.8, 1], "buck": [2.2, 1],
 	},
 	BOARD_SHELF: {
+		"c3wroom": [2.6, 1], "wroom32": [3.4, 1], "atmega_tqfp": [2.9, 1], "ap2112": [0.9, 3],
 		"r0805": [0.8, 20], "c0805": [1.0, 10], "led0805": [0.8, 10], "diode_sod": [0.8, 10], "npn_sot": [0.8, 10], "mosfet_sot": [1.0, 5],
 		"reg_sot": [0.9, 2], "bmp280_lga": [1.6, 1], "hc595_so": [0.8, 2],
 		"header3": [0.6, 5], "header4": [0.6, 5], "header6": [0.8, 5], "header8": [1.0, 5], "jst": [0.8, 5], "screw": [1.0, 3], "usb": [0.8, 2],
@@ -83,6 +87,46 @@ static var INFO := {
 			["TX1", "RX0", "RST", "GND", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10", "D11", "D12"], 6),
 		"fqbn": "arduino:avr:nano", "port": "ttyUSB",
 	},
+	# Chips without a board around them. They run only with the parts that such a board has on it, and take
+	# their sketch from a serial adapter or, where the chip has USB, from a socket on the player's board.
+	"atmega": {
+		"name": "ATmega328P", "wide": true, "size": Vector2(14, 4), "chip": true, "bare": true, "mass": 0.0021, "power": "VCC",
+		"about": "The chip of the Nano and the Uno, without a board. It needs plus on VCC and AVCC, 100 nF next to them, 10 k from RESET to plus, and a 16 MHz crystal with 22 pF from each leg to GND. A serial adapter brings the sketch.",
+		"pins": _two_rows(["A5", "A4", "A3", "A2", "A1", "A0", "GND2", "AREF", "AVCC", "D13", "D12", "D11", "D10", "D9"],
+			["RESET", "RX0", "TX1", "D2", "D3", "D4", "VCC", "GND", "XTAL1", "XTAL2", "D5", "D6", "D7", "D8"], 3),
+		"fqbn": "arduino:avr:uno",
+	},
+	"c3wroom": {
+		"name": "ESP32-C3 module", "chip": true, "bare": true, "smd": true, "mass": 0.0012, "power": "3V3", "antenna": Rect2(-9, -13.1, 18, 6.25),
+		"about": "What is on an ESP32-C3 board: chip, memory and antenna under one lid. 3.3 V only. It needs 10 k from EN to 3V3 and 1 uF from EN to GND, 10 uF at its supply, and a button from IO9 to GND. With D- on IO18 and D+ on IO19 a USB socket is all it takes for sketches.",
+		"pads": _two_edges(["3V3", "EN", "IO4", "IO5", "IO6", "IO7", "IO8", "IO9", "GND"], ["IO0", "IO1", "IO2", "IO3", "IO19", "IO18", "TXD", "RXD", "IO10"], 1.5, 17.5, Vector2(1.5, 0.9)),
+		"pins": _two_rows(["3V3", "EN", "IO4", "IO5", "IO6", "IO7", "IO8", "IO9", "GND"], ["IO0", "IO1", "IO2", "IO3", "IO19", "IO18", "TXD", "RXD", "IO10"], 6),
+		"fqbn": "esp32:esp32:esp32c3:CDCOnBoot=cdc",
+	},
+	"wroom32": {
+		"name": "ESP32 module", "chip": true, "bare": true, "smd": true, "mass": 0.0016, "power": "3V3", "antenna": Rect2(-9, -15.75, 18, 5.95),
+		"about": "The ESP32-WROOM-32 from the middle of the DevKit. 3.3 V only. It needs 10 k from EN to 3V3 and 1 uF from EN to GND, 10 uF at its supply, and a button from IO0 to GND: hold it while the chip restarts and it waits for a sketch. That comes from a serial adapter, on TXD and RXD.",
+		"twins": {"GND2": "GND", "GND3": "GND"},
+		"pads": _wroom32(),
+		"pins": _two_rows(["3V3", "EN", "VP", "VN", "IO34", "IO35", "IO32", "IO33", "IO25", "IO26", "IO27", "IO14", "IO12", "GND"],
+			["IO23", "IO22", "TXD", "RXD", "IO21", "IO19", "IO18", "IO5", "IO17", "IO16", "IO4", "IO0", "IO2", "IO15", "IO13"], 6),
+		"fqbn": "esp32:esp32:esp32doit-devkit-v1",  # has the same module on it, and a LED_BUILTIN for sketches that want one
+	},
+	"serial": {
+		"name": "USB serial adapter", "size": Vector2(6, 1), "mass": 0.004, "port": "ttyUSB",
+		"about": "A CP2102 that brings sketches to a bare chip and shows what it prints. Its TXD goes to the chip's RXD and the other way round, and GND to GND. DTR can restart the chip, through 100 nF. It also gives 5 V, and a little 3.3 V.",
+		"pins": [["DTR", 0, 0], ["RXD", 1, 0], ["TXD", 2, 0], ["5V", 3, 0], ["GND", 4, 0], ["3V3", 5, 0]],
+	},
+	"crystal": {
+		"name": "Crystal 16 MHz", "leads": ["1", "2"], "min": 1, "mass": 0.0005,
+		"about": "Swings 16 million times a second, which sets the pace of a bare ATmega. It goes between XTAL1 and XTAL2, with 22 pF from each of them to GND.",
+	},
+	"ap2112": {
+		"name": "3.3 V regulator SOT-23", "smd": true, "mass": 0.00001,
+		"pads": [["IN", -0.95, 1.1, 0.6, 1.2], ["GND", 0.0, 1.1, 0.6, 1.2], ["EN", 0.95, 1.1, 0.6, 1.2], ["OUT", -0.95, -1.1, 0.6, 1.2]],
+		"pins": [["IN", 0, 0], ["GND", 1, 0], ["EN", 2, 0], ["OUT", 0, 3]],
+		"about": "An AP2112: 3.3 V from as little as 3.6, so it runs off a LiPo cell or USB. 0.6 A, and never more than 6.5 V in. Join EN to IN to switch it on.",
+	},
 	"resistor": {
 		"name": "Resistor", "leads": ["1", "2"], "min": 2, "mass": 0.0003, "value": 220.0,
 		"values": [22.0, 47.0, 100.0, 220.0, 330.0, 470.0, 1000.0, 2200.0, 4700.0, 10000.0, 47000.0, 100000.0, 1000000.0],
@@ -90,7 +134,7 @@ static var INFO := {
 	},
 	"capacitor": {
 		"name": "Capacitor", "leads": ["1", "2"], "min": 1, "mass": 0.001, "value": 1e-5,
-		"values": [1e-7, 1e-6, 1e-5, 4.7e-5, 1e-4, 4.7e-4, 1e-3], "about": "Stores a little charge. Smooths supplies and makes RC delays.",
+		"values": [2.2e-11, 1e-7, 1e-6, 1e-5, 4.7e-5, 1e-4, 4.7e-4, 1e-3], "about": "Stores a little charge. Smooths supplies and makes RC delays. A crystal wants two of 22 pF.",
 	},
 	"led": {
 		"name": "LED", "leads": ["A", "K"], "min": 1, "mass": 0.0004, "color": "red", "colors": LED_COLORS.keys(),
@@ -399,7 +443,7 @@ static var INFO := {
 	},
 	"c0805": {
 		"name": "Capacitor 0805", "like": "capacitor", "smd": true, "mass": 0.000006, "pads": [["1", -0.95, 0.0, 1.0, 1.3], ["2", 0.95, 0.0, 1.0, 1.3]],
-		"value": 1e-7, "values": [1e-7, 1e-6, 1e-5, 2.2e-5],
+		"value": 1e-7, "values": [2.2e-11, 1e-7, 1e-6, 1e-5, 2.2e-5],
 		"about": "Ceramic, 2 by 1.25 mm, and either way round will do. 100 nF next to the power pin of every chip is a good habit.",
 	},
 	"led0805": {
@@ -436,6 +480,12 @@ static var INFO := {
 		"pads": _two_sides(["VCC", "QA", "SER", "OE", "RCLK", "SRCLK", "CLR", "NEXT"], ["QB", "QC", "QD", "QE", "QF", "QG", "QH", "GND"], 1.27, 5.4, Vector2(0.6, 1.5)),
 		"about": "The 74HC595 with flat legs, a quarter of the size.",
 	},
+	"atmega_tqfp": {
+		"name": "ATmega328P TQFP", "like": "atmega", "smd": true, "mass": 0.0001, "twins": {"VCC2": "VCC", "GND3": "GND"}, "unused": ["A6", "A7"],
+		"pads": _four_sides([["D3", "D4", "GND", "VCC", "GND3", "VCC2", "XTAL1", "XTAL2"], ["D5", "D6", "D7", "D8", "D9", "D10", "D11", "D12"],
+			["D13", "AVCC", "A6", "AREF", "GND2", "A7", "A0", "A1"], ["A2", "A3", "A4", "A5", "RESET", "RX0", "TX1", "D2"]], 0.8, 8.325, Vector2(1.475, 0.55)),
+		"about": "The same chip, 7 by 7 mm with legs on all four sides, as it is on the Nano. Its pads A6 and A7 aren't used here.",
+	},
 
 	# Connectors for the player's own circuit boards. What `takes` them is plugged in, not soldered.
 	"header3": {
@@ -449,12 +499,12 @@ static var INFO := {
 		"pins": [["1", 0, 0], ["2", 1, 0], ["3", 2, 0], ["4", 3, 0]],
 	},
 	"header6": {
-		"name": "Pin header, 6 pins", "size": Vector2(6, 1), "mass": 0.0009, "contact": Vector3(0, 2.6, 0), "takes": ["servo", "nema17", "stepper"],
-		"about": "The small stepper motor plugs right on. Wires go on the pins as well, and come off again.",
+		"name": "Pin header, 6 pins", "size": Vector2(6, 1), "mass": 0.0009, "contact": Vector3(0, 2.6, 0), "takes": ["servo", "nema17", "stepper", "serial"],
+		"about": "A serial adapter or the small stepper motor plugs right on. Wires go on the pins as well, and come off again.",
 		"pins": [["1", 0, 0], ["2", 1, 0], ["3", 2, 0], ["4", 3, 0], ["5", 4, 0], ["6", 5, 0]],
 	},
 	"header8": {
-		"name": "Pin header, 8 pins", "size": Vector2(8, 1), "mass": 0.0012, "contact": Vector3(0, 2.6, 0), "takes": ["servo", "nema17", "stepper"],
+		"name": "Pin header, 8 pins", "size": Vector2(8, 1), "mass": 0.0012, "contact": Vector3(0, 2.6, 0), "takes": ["servo", "nema17", "stepper", "serial"],
 		"about": "Wires go on its pins and come off again.",
 		"pins": [["1", 0, 0], ["2", 1, 0], ["3", 2, 0], ["4", 3, 0], ["5", 4, 0], ["6", 5, 0], ["7", 6, 0], ["8", 7, 0]],
 	},
@@ -473,7 +523,7 @@ static var INFO := {
 		"pads": [["VBUS", -1.3, -1.6, 0.4, 1.4], ["D-", -0.65, -1.6, 0.4, 1.4], ["D+", 0.0, -1.6, 0.4, 1.4], ["ID", 0.65, -1.6, 0.4, 1.4], ["GND", 1.3, -1.6, 0.4, 1.4],
 			["SH1", -3.5, 1.0, 1.6, 1.9], ["SH2", 3.5, 1.0, 1.6, 1.9]],
 		"pins": [["VBUS", 0, 0], ["D-", 1, 0], ["D+", 2, 0], ["ID", 3, 0], ["GND", 4, 0]],
-		"about": "Feeds your board with 5 V from a computer: VBUS is plus. Its two large pads hold it in place and belong to GND.",
+		"about": "Feeds your board with 5 V from a computer: VBUS is plus. D- and D+ bring sketches to an ESP32-C3 module. Its two large pads hold it in place and belong to GND.",
 	},
 }
 
@@ -511,6 +561,11 @@ static func made(goods: String) -> Dictionary:
 	return d
 
 
+## Small capacitors are a flat drop on two legs, large ones a can.
+static func ceramic(d: Dictionary) -> bool:
+	return d.kind == "capacitor" and d.get("value", 1.0) < 0.9e-6
+
+
 ## The drawer that a part comes from, which is also what the shop calls it.
 static func drawer(d: Dictionary) -> String:
 	return d.get("pack", d.kind)
@@ -535,6 +590,35 @@ static func _two_sides(top: Array, bottom: Array, pitch: float, apart: float, si
 	return out
 
 
+## The same with the rows at the left and right edges, which face outwards.
+static func _two_edges(left: Array, right: Array, pitch: float, apart: float, size: Vector2) -> Array:
+	return _two_sides(left, right, pitch, apart, Vector2(size.y, size.x)).map(func(p): return [p[0], p[2], p[1], p[4], p[3]])
+
+
+## Pads all around a chip, counted as its legs are: down the left side, then on along the others.
+static func _four_sides(sides: Array, pitch: float, apart: float, size: Vector2) -> Array:
+	var out := []
+	for s in 4:
+		for i in sides[s].size():
+			var at := Vector2(-apart / 2, (i - (sides[s].size() - 1) / 2.0) * pitch).rotated(-s * PI / 2).snappedf(0.0001)
+			out.append([sides[s][i], at.x, at.y, size.x if s % 2 == 0 else size.y, size.y if s % 2 == 0 else size.x])
+	return out
+
+
+## The pads of an ESP32-WROOM-32, without those that lead nowhere and the one under its middle.
+static func _wroom32() -> Array:
+	var out := []
+	var left := ["GND", "3V3", "EN", "VP", "VN", "IO34", "IO35", "IO32", "IO33", "IO25", "IO26", "IO27", "IO14", "IO12"]
+	var right := ["GND3", "IO23", "IO22", "TXD", "RXD", "IO21", "", "IO19", "IO18", "IO5", "IO17", "IO16", "IO4", "IO0"]
+	var under := ["GND2", "IO13", "", "", "", "", "", "", "IO15", "IO2"]
+	for i in 14:
+		out.append([left[i], -8.75, -8.255 + i * 1.27, 1.5, 0.9])
+		out.append([right[i], 8.75, -8.255 + i * 1.27, 1.5, 0.9])
+	for i in 10:
+		out.append([under[i], -5.715 + i * 1.27, 9.51, 0.9, 1.5])
+	return out.filter(func(p): return p[0] != "")
+
+
 static func _order() -> Array:
 	var out := []
 	for s in SHELVES.values():
@@ -552,7 +636,12 @@ static func pack(kind: String) -> Array:
 
 ## A pin's name as printed on the board, where several pins can have the same one.
 static func pin_label(pin: String) -> String:
-	return pin.left(-1) if pin in ["GND2", "GND3", "GND4", "RST2", "3V32", "NC2", "COM2"] else pin
+	return pin.left(-1) if pin in ["VCC2", "GND2", "GND3", "GND4", "RST2", "3V32", "NC2", "COM2"] else pin
+
+
+## Whether a USB cable goes into it.
+static func has_usb(kind: String) -> bool:
+	return INFO[kind].get("chip", false) and not INFO[kind].get("bare", false) or kind in ["usb", "serial"]
 
 
 ## The pin that takes a battery's plus.
@@ -602,7 +691,7 @@ static func value_text(kind: String, v: float) -> String:
 	if kind == "capacitor":
 		if v >= 0.99e-3: return "%s mF" % Ui.num(v * 1e3)
 		if v >= 0.99e-6: return "%s uF" % Ui.num(v * 1e6)
-		return "%s nF" % Ui.num(v * 1e9)
+		return "%s nF" % Ui.num(v * 1e9) if v >= 0.99e-9 else "%s pF" % Ui.num(v * 1e12)
 	if v >= 1e6: return "%s M" % Ui.num(v / 1e6)
 	if v >= 1e3: return "%s k" % Ui.num(v / 1e3)
 	return "%s ohm" % Ui.num(v)
@@ -812,8 +901,17 @@ static func _leaded(n: Node3D, d: Dictionary, span: Vector3, legs: Material) -> 
 		"capacitor":
 			for s in [-1, 1]:
 				MeshKit.cyl(holder, 0.3 * MM, 5 * MM, legs, Vector3(s * half, 0, 0), Vector3.ZERO, -1, 6)
+			if ceramic(d):
+				MeshKit.slab(holder, Vector3(4.2, 3.8, 2.2) * MM, 1.0 * MM, MeshKit.mat(Color(0.80, 0.52, 0.16), 0.5), Vector3(0, 4.0 * MM, 0))
+				MeshKit.label(holder, "104" if d.value > 1e-9 else "22", Vector3(0, 4.2, 1.12) * MM, 1.4, Color(0.2, 0.12, 0.05), Vector3.ZERO)
+				return
 			MeshKit.cyl(holder, 2.5 * MM, 9 * MM, MeshKit.mat(Color(0.1, 0.12, 0.3), 0.35), Vector3(0, 7 * MM, 0))
 			MeshKit.cyl(holder, 2.2 * MM, 0.2 * MM, MeshKit.mat(Color(0.8, 0.8, 0.82), 0.3, 0.9), Vector3(0, 11.6 * MM, 0))
+		"crystal":
+			for s in [-1, 1]:
+				MeshKit.cyl(holder, 0.25 * MM, 4 * MM, legs, Vector3(s * half, 0, 0), Vector3.ZERO, -1, 6)
+			MeshKit.slab(holder, Vector3(10.6, 3.6, 4.5) * MM, 2.1 * MM, MeshKit.mat(Color(0.8, 0.8, 0.82), 0.25, 0.95), Vector3(0, 3.0 * MM, 0))
+			MeshKit.label(holder, "16.000", Vector3(0, 4.85 * MM, 0), 1.6, Color(0.25, 0.25, 0.27))
 		"diode":
 			for s in [-1, 1]:
 				MeshKit.cyl(holder, 0.35 * MM, 4.5 * MM, legs, Vector3(s * half, -0.5 * MM, 0), Vector3.ZERO, -1, 6)

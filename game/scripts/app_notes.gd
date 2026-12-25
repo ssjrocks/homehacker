@@ -57,6 +57,16 @@ An iron does it too, except for parts with their pads underneath, like the bare 
 [b]Connectors[/b] save you from soldering a battery to the board. Click the battery in the schematic and give it a [b]JST socket[/b]: at the bench you plug the cell in, and it can't go in the wrong way round. A [b]screw terminal[/b] holds any two wires, a [b]pin header[/b] takes a servo or a stepper motor, but a hard launch shakes them off again. A [b]micro USB socket[/b] brings 5 V from the computer.
 [b]From nothing:[/b] press [b]New design[/b], add parts from the list, click one pin and then another to join them. X takes a pin off again. Nobody has tested such a circuit yet, so try new ideas on the protoboard first.
 
+[font_size=20][b]8.  Without a board: bare chips[/b][/font_size]
+An Arduino or an ESP32 board is a chip with the few parts it can't do without. Put those on your own board and you need nobody else's. Try it first: pick [b]Bare chip[/b] from the ready-made boards, plug the cable into the [b]USB serial adapter[/b], and upload [b]blink[/b]. What each part is for:
+     [b]A capacitor[/b] at the supply pin, close to it: 100 nF for the ATmega, 10 uF for an ESP32. The chip draws its current in gulps, and without one it restarts now and then
+     [b]10 k from RESET to plus[/b] keeps the chip awake. On an ESP32 the pin is called EN, and 1 uF from there to GND holds it back until the supply is steady
+     [b]A crystal[/b] is the clock of an ATmega, with 22 pF from each leg to GND. An ESP32 module has its own inside
+     [b]The serial adapter[/b] brings the sketch. Its TXD goes to the chip's RXD and the other way round: one talks, the other listens. DTR through 100 nF to RESET restarts an ATmega at the right moment
+     [b]BOOT:[/b] an ESP32 takes a sketch when IO0 is on GND while it starts. At the bench, click that button and switch on [b]Keep it pressed[/b], press the one at EN, let go of the first, upload, and press the one at EN again. An ESP32-C3 has USB inside: with a USB socket on IO18 and IO19 it needs no adapter and no buttons
+On a circuit board there are also the [b]ESP32 modules[/b] and a flat ATmega. Add one in the [b]Circuits[/b] program, click it, and [b]Add what it needs[/b] puts all of this around it. Leave a module's antenna sticking out over the edge: copper under it swallows the radio waves.
+[b]For real:[/b] on the Order page, [b]Save the files for a real factory[/b] writes your design as Gerber files, which circuit board makers take as they are. The game has checked what is joined, not whether every part you buy fits its pads. Print the board on paper at full size and lay your parts on it before you spend real money.
+
 [font_size=20][b]Money[/b][/font_size]
 You start with $100 and a few parts in the drawers. The [b]Parts Bin[/b] in the Browser sells everything else. An order arrives at the front door of the house, next to the garage, in under a minute. Press F at the parcel: the parts go to your drawers, a computer or a miner stands where the box stood.
 [b]Videos:[/b] open Camera, press Record, and show the webcam what you made. It goes on recording when you walk away. A running board earns more than an empty garage, and a rocket launch the most. In the Browser, [b]TinkerTube[/b] has one button that uploads everything new, and the ads pay at once.

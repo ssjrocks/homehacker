@@ -108,6 +108,25 @@ struct ChipBoard {
     rgb_gpio: Option<u8>,
     pin_ohms: f64,
     pull_ohms: f64,
+    /// Set for a chip without a board of its own around it.
+    bare: Option<Bare>,
+}
+
+/// What a chip needs around it when no ready-made board has seen to that.
+struct Bare {
+    /// Low here holds the chip still. It has to go up, over a resistor, for the chip to start.
+    reset: &'static str,
+    /// What the chip has inside between that pin and its supply.
+    pull: Option<f64>,
+    /// Low here at the start, and the chip waits for a new sketch instead of running its own.
+    boot: Option<&'static str>,
+    /// The serial port it takes sketches through: the pin that sends, and the one that listens.
+    uart: Option<[&'static str; 2]>,
+    /// The pins for D- and D+, when it has USB inside.
+    usb: Option<[&'static str; 2]>,
+    crystal: Option<[&'static str; 2]>,
+    /// Farads between its supply and ground that keep it steady.
+    farads: f64,
 }
 
 /// The outputs of a shift register, and the one that feeds the next.
@@ -116,8 +135,14 @@ const SHIFT_PINS: [&str; 9] = ["QA", "QB", "QC", "QD", "QE", "QF", "QG", "QH", "
 /// No plain LED on the board.
 const NO_LED: u8 = 255;
 
+/// More than any supply has to spare, so that nothing comes out.
+const NO_REGULATOR: f64 = 1e3;
+
+/// How long an upload through a serial adapter keeps calling the chip, in seconds.
+const CALLS: f64 = 10.0;
+
 fn is_avr(kind: &str) -> bool {
-    matches!(kind, "nano" | "uno")
+    matches!(kind, "nano" | "uno" | "atmega")
 }
 
 /// The chip on an ESP board, whether its USB socket is the chip's own, and megabytes of flash.
@@ -127,6 +152,8 @@ fn esp_model(kind: &str) -> Option<(Model, bool, usize)> {
         "esp32" => (Model::Esp32, false, 4),
         "esp32s3" => (Model::Esp32S3, false, 4),
         "xiao_s3" => (Model::Esp32S3, true, 8),
+        "wroom32" => (Model::Esp32, false, 4),
+        "c3wroom" => (Model::Esp32C3, true, 4),
         "esp32c6" => (Model::Esp32C6, true, 4),
         _ => return None,
     })
@@ -148,8 +175,46 @@ fn chip_board(kind: &str) -> Option<ChipBoard> {
         rgb_gpio: None,
         pin_ohms: 30.0,
         pull_ohms: 45_000.0,
+        bare: None,
+    };
+    // A module straight on a circuit board. It has no regulator: 3.3 V, and no more than 3.6.
+    let module = |load_ohms, uart, usb, boot| ChipBoard {
+        dropout: NO_REGULATOR,
+        regulator_from: "3V3",
+        load_ohms,
+        supply_max: 3.9,
+        input_max: 3.9,
+        led_gpio: NO_LED,
+        bare: Some(Bare { reset: "EN", pull: None, boot: Some(boot), uart, usb, crystal: None, farads: 4e-6 }),
+        ..esp
     };
     Some(match kind {
+        "wroom32" => module(47.0, Some(["TXD", "RXD"]), None, "IO0"),
+        "c3wroom" => module(60.0, None, Some(["IO18", "IO19"]), "IO9"),
+        "atmega" => ChipBoard {
+            dropout: NO_REGULATOR,
+            regulator_from: "VCC",
+            supply_pin: "VCC",
+            supply: 5.0,
+            load_ohms: 300.0,
+            power_on: 2.9,
+            power_off: 2.6,
+            supply_max: 6.0,
+            input_max: 6.0,
+            led_gpio: NO_LED,
+            pin_ohms: 25.0,
+            pull_ohms: 35_000.0,
+            bare: Some(Bare {
+                reset: "RESET",
+                pull: Some(45_000.0),
+                boot: None,
+                uart: Some(["TX1", "RX0"]),
+                usb: None,
+                crystal: Some(["XTAL1", "XTAL2"]),
+                farads: 4e-8,
+            }),
+            ..esp
+        },
         // The SuperMini's regulator is happy on a single lithium cell...
         "esp32c3" => esp,
         // ...the DevKit's AMS1117 is not: it wants 1.1 V to spare.
@@ -181,6 +246,7 @@ fn chip_board(kind: &str) -> Option<ChipBoard> {
             pull_ohms: 35_000.0,
             led_active_low: false,
             rgb_gpio: None,
+            bare: None,
         },
         _ => return None,
     })
@@ -238,6 +304,9 @@ fn part_pins(kind: &str) -> &'static [&'static str] {
         "switch" => &["1", "C", "3"],
         "buzzer" | "lipo" | "batt9v" | "psu" | "motor" => &["+", "-"],
         "usb" => &["VBUS", "GND"],
+        "serial" => &["DTR", "RXD", "TXD", "5V", "GND", "3V3"],
+        "ap2112" => &["IN", "GND", "EN", "OUT"],
+        "crystal" => &["1", "2"],
         "servo" => &["VCC", "GND", "SIG"],
         "npn" => &["E", "B", "C"],
         "mosfet" => &["G", "D", "S"],
@@ -293,6 +362,8 @@ fn regulator(kind: &str, set: f64) -> Option<Regulator> {
     Some(match kind {
         "lm7805" => Regulator { dropout: 1.8, volts: 5.0, amps: 1.5, max: 35.0, linear: true },
         "ld1117" => Regulator { dropout: 1.1, volts: 3.3, amps: 0.95, max: 15.0, linear: true },
+        // Needs so little to spare that a lithium cell does.
+        "ap2112" => Regulator { dropout: 0.25, volts: 3.3, amps: 0.6, max: 6.5, linear: true },
         "buck" => Regulator { dropout: 1.2, volts: set.clamp(1.25, 30.0), amps: 2.5, max: 40.0, linear: false },
         _ => return None,
     })
@@ -339,6 +410,14 @@ pub fn gpio(kind: &str, label: &str) -> Option<u8> {
         ("nano", "TX1") => 1,
         ("esp32s3", "TX") => 43,
         ("esp32s3", "RX") => 44,
+        ("c3wroom", "TXD") => 21,
+        ("c3wroom", "RXD") => 20,
+        ("wroom32", "TXD") => 1,
+        ("wroom32", "RXD") => 3,
+        ("wroom32", "VP") => 36,
+        ("wroom32", "VN") => 39,
+        ("atmega", "RX0") => 0,
+        ("atmega", "TX1") => 1,
         ("esp32c6", "TX") => 16,
         ("esp32c6", "RX") => 17,
         ("xiao_c3" | "xiao_s3", _) => {
@@ -350,12 +429,12 @@ pub fn gpio(kind: &str, label: &str) -> Option<u8> {
             };
             return map.get(n).copied();
         }
-        ("nano", "A6" | "A7") => return None, // analog only, on converter channels simavr lacks pads for
+        ("nano" | "atmega", "A6" | "A7") => return None, // analog only, on converter channels simavr lacks pads for
         _ => {
             if let Some(a) = label.strip_prefix('A') {
                 return a.parse::<u8>().ok().map(|n| 14 + n);
             }
-            return label.strip_prefix('D').unwrap_or(label).parse().ok();
+            return label.trim_start_matches("IO").trim_start_matches('D').parse().ok();
         }
     };
     Some(special)
@@ -414,6 +493,36 @@ struct Memory {
     /// new layout starts from them, so nothing notices that the circuit was built again.
     volts: [f64; 2],
     rebuilt: bool,
+    bare: BareState,
+    /// For a serial adapter or a USB socket: the chip at the other end of its data lines.
+    link: Option<u32>,
+    /// What is wrong with those lines, or keeps a bare chip from running.
+    trouble: &'static str,
+    /// A sketch that waits for the chip to listen, and for how much longer it does.
+    upload: Option<(Vec<FlashPart>, f64)>,
+    /// For how much longer the adapter holds its DTR pin low, and whether it did before.
+    dtr: f64,
+    dtr_was: bool,
+}
+
+/// How a chip without a board of its own is doing.
+#[derive(Default)]
+struct BareState {
+    /// Out of reset.
+    up: bool,
+    /// Waiting for a sketch, because its boot pin was low when it started.
+    loader: bool,
+    /// Seconds since it started.
+    since: f64,
+    /// Lowest volts at its reset pin during the last step.
+    lowest: f64,
+    /// Farads at its supply pin, and what is wrong with its crystal.
+    farads: f64,
+    clock: &'static str,
+    radio: bool,
+    /// Its second supply pin, the one for the analog side, hangs in the air.
+    half: bool,
+    shaken: bool,
 }
 
 struct Part {
@@ -453,6 +562,10 @@ pub struct Look {
     pub web: Option<(u16, String)>,
     /// Its sketch takes a new one over the air.
     pub updates: bool,
+    /// What keeps a bare chip from running, or an adapter from reaching one. Empty when all is well.
+    pub trouble: &'static str,
+    /// The chip that an adapter or a USB socket leads to.
+    pub link: Option<u32>,
 }
 
 pub struct Board {
@@ -468,6 +581,10 @@ pub struct Board {
     /// Parts that arrived from another circuit and get their place with the next layout.
     arrived: Vec<(u32, Memory)>,
     scope: Option<Scope>,
+    /// Finished uploads that took a while.
+    flashed: Vec<(u32, Result<(), String>)>,
+    /// A line jumped since the last step: what a capacitor passes on of that is over in no time.
+    jumped: bool,
     pub time: f64,
 }
 
@@ -510,6 +627,8 @@ impl Board {
             envs: Vec::new(),
             arrived: Vec::new(),
             scope: None,
+            flashed: Vec::new(),
+            jumped: false,
             time: 0.0,
         }
     }
@@ -655,6 +774,7 @@ impl Board {
                 "buck" => &[("IN-", "OUT-")],
                 "lipo" | "batt9v" | "psu" => &[("+", "-")],
                 "usb" => &[("VBUS", "GND")],
+                "serial" => &[("5V", "GND"), ("3V3", "GND")],
                 _ => &[("GND", "GND2"), ("GND", "GND3"), ("GND", "GND4")],
             };
             for (a, b) in ends {
@@ -667,6 +787,7 @@ impl Board {
             .parts
             .iter()
             .filter_map(|p| Some((p.nodes[supply_pins(&p.def.kind)?.0], p.def.id)))
+            .chain(self.parts.iter().filter(|p| p.def.kind == "serial").flat_map(|p| ["5V", "3V3"].map(|n| (p.nodes[n], p.def.id))))
             .collect();
         // What a regulator gives comes from a battery too.
         let regulated: Vec<Node> = self
@@ -690,6 +811,62 @@ impl Board {
             let feeds = [p.nodes[cb.regulator_from], p.nodes[cb.supply_pin], p.nodes["3V3"]];
             p.mem.fed = batteries.iter().any(|(n, _)| feeds.contains(n)) || regulated.iter().any(|n| feeds.contains(n));
         }
+        let same = |a: Node, b: Node| find(&root, a) == find(&root, b);
+        self.look_around(same);
+    }
+
+    /// Looks at what is around the chips without a board of their own, and which of them an adapter
+    /// or a USB socket leads to.
+    fn look_around(&mut self, same_ground: impl Fn(Node, Node) -> bool) {
+        let two = |p: &Part| Some((*p.nodes.get("1")?, *p.nodes.get("2")?));
+        let caps: Vec<(Node, Node, f64)> =
+            self.parts.iter().filter(|p| p.def.kind == "capacitor").filter_map(|p| two(p).map(|(a, b)| (a, b, p.def.value))).collect();
+        let farads = |a: Node, b: Node| -> f64 { caps.iter().filter(|c| (c.0, c.1) == (a, b) || (c.1, c.0) == (a, b)).map(|c| c.2).sum() };
+        let crystals: Vec<(Node, Node)> = self.parts.iter().filter(|p| p.def.kind == "crystal" && !p.mem.broken).filter_map(two).collect();
+        let small: Vec<(Node, Node)> =
+            self.parts.iter().filter(|p| p.def.kind == "resistor" && p.def.value <= 2200.0 && !p.mem.broken).filter_map(two).collect();
+        // A line may go through a small resistor on its way.
+        let line = |a: Node, b: Node| a == b || small.iter().any(|&(c, d)| (a, b) == (c, d) || (b, a) == (c, d));
+        let mut chips = Vec::new();
+        for p in &mut self.parts {
+            let Some(cb) = chip_board(&p.def.kind) else { continue };
+            let Some(bare) = cb.bare else { continue };
+            let gnd = p.nodes["GND"];
+            p.mem.bare.farads = farads(p.nodes[cb.supply_pin], gnd);
+            p.mem.bare.clock = match bare.crystal.map(|n| n.map(|n| p.nodes[n])) {
+                None => "",
+                Some([a, b]) if !crystals.iter().any(|&c| c == (a, b) || c == (b, a)) => "no_crystal",
+                Some([a, b]) if farads(a, gnd).max(farads(b, gnd)) > 1e-10 => "crystal_load",
+                Some(_) => "",
+            };
+            let ends = |names: Option<[&'static str; 2]>| names.map(|n| n.map(|n| p.nodes[n]));
+            chips.push((p.def.id, gnd, ends(bare.uart), ends(bare.usb)));
+        }
+        for p in &mut self.parts {
+            let usb = match p.def.kind.as_str() {
+                "serial" => false,
+                "usb" => true,
+                _ => continue,
+            };
+            // Its line that listens, and the one that talks.
+            let (Some(&a), Some(&b)) = (p.nodes.get(if usb { "D-" } else { "RXD" }), p.nodes.get(if usb { "D+" } else { "TXD" })) else {
+                p.mem.link = None;
+                continue;
+            };
+            (p.mem.link, p.mem.trouble) = (None, "no_chip");
+            for (id, gnd, uart, own) in &chips {
+                let Some([c, d]) = (if usb { *own } else { *uart }) else { continue };
+                if line(a, c) && line(b, d) {
+                    (p.mem.link, p.mem.trouble) = if same_ground(p.nodes["GND"], *gnd) { (Some(*id), "") } else { (None, "no_ground") };
+                    break;
+                }
+                if line(a, d) || line(b, c) {
+                    p.mem.trouble = "swapped";
+                } else if (line(a, c) || line(b, d)) && p.mem.trouble != "swapped" {
+                    p.mem.trouble = "one_line";
+                }
+            }
+        }
     }
 
     fn build_chip(&mut self, p: &mut Part, cb: &ChipBoard, mut alone: impl FnMut(&str) -> bool) {
@@ -697,9 +874,20 @@ impl Board {
         for pin in ["GND", cb.regulator_from, cb.supply_pin, "3V3"] {
             p.nodes.entry(pin.into()).or_insert_with(|| c.node());
         }
+        if let Some(b) = &cb.bare {
+            let more = [b.uart, b.usb, b.crystal].into_iter().flatten().flatten().chain(b.boot).chain(is_avr(&p.def.kind).then_some("AVCC"));
+            for pin in more.chain([b.reset]) {
+                p.nodes.entry(pin.into()).or_insert_with(|| c.node());
+            }
+            let (reset, supply) = (p.nodes[b.reset], p.nodes[cb.supply_pin]);
+            match b.pull {
+                Some(ohms) => c.add(Elem::Resistor { a: supply, b: reset, ohms }),
+                None => c.add(Elem::Resistor { a: reset, b: p.nodes["GND"], ohms: 5e6 }),
+            };
+        }
         let (gnd, vin, vcc) = (p.nodes["GND"], p.nodes[cb.regulator_from], p.nodes[cb.supply_pin]);
         // Further pins for ground or 3.3 V on the chip board are the same copper.
-        for (name, to) in [("GND2", gnd), ("GND3", gnd), ("GND4", gnd), ("3V32", p.nodes["3V3"])] {
+        for (name, to) in [("GND2", gnd), ("GND3", gnd), ("GND4", gnd), ("3V32", p.nodes["3V3"]), ("VCC2", vcc)] {
             if let Some(&n) = p.nodes.get(name) {
                 c.add(Elem::Resistor { a: to, b: n, ohms: 0.01 });
             }
@@ -854,6 +1042,15 @@ impl Board {
             }
             "psu" => e.push(c.add(Elem::Supply { p: n("+"), n: n("-"), volts: 0.0, amps: 0.0, mode: Mode::Idle })),
             "usb" => e.push(c.add(Elem::Supply { p: n("VBUS"), n: n("GND"), volts: 0.0, amps: 0.0, mode: Mode::Idle })),
+            "serial" => {
+                for pin in ["5V", "3V3"] {
+                    e.push(c.add(Elem::Supply { p: n(pin), n: n("GND"), volts: 0.0, amps: 0.0, mode: Mode::Idle }));
+                }
+                for pin in ["TXD", "DTR"] {
+                    e.push(c.add(Elem::Source { p: n(pin), n: n("GND"), volts: 0.0, ohms: OFF }));
+                }
+                c.add(Elem::Resistor { a: n("RXD"), b: n("GND"), ohms: 1e6 });
+            }
             "nema17" => {
                 for (a, b) in [("A+", "A-"), ("B+", "B-")] {
                     c.add(Elem::Resistor { a: n(a), b: n(b), ohms: 1.7 });
@@ -867,6 +1064,9 @@ impl Board {
                 }
                 if gin != gout {
                     c.add(Elem::Resistor { a: gin, b: gout, ohms: 0.005 });
+                }
+                if kind == "ap2112" {
+                    c.add(Elem::Resistor { a: n("EN"), b: gin, ohms: 3e6 });
                 }
             }
             "servo" => {
@@ -1099,7 +1299,7 @@ impl Board {
                         // What a resistor to ground leaves of it has to count as high.
                         let gnd = p.nodes.get("GND");
                         let down: f64 = there().filter(|r| Some(&r.1) == gnd).map(|r| 1.0 / r.2).sum();
-                        let volts = if matches!(&p.def.kind[..], "nano" | "uno") { 5.0 } else { 3.3 };
+                        let volts = if is_avr(&p.def.kind) { 5.0 } else { 3.3 };
                         (volts / (1.0 + ohms * down) >= 2.0).then_some(pin)
                     })
                 });
@@ -1190,7 +1390,11 @@ impl Board {
         }
         cuts.sort_by(f64::total_cmp);
         cuts.dedup_by(|a, b| (*a - *b).abs() < 0.004);
+        if std::mem::take(&mut self.jumped) {
+            cuts.insert(1, 1e-4);
+        }
         for p in &mut self.parts {
+            p.mem.bare.lowest = f64::MAX;
             p.amps = 0.0;
             p.led_amps = 0.0;
             p.glow.fill(0.0);
@@ -1219,6 +1423,9 @@ impl Board {
                     x.volts += share * (self.circuit.v(x.node) - gnd);
                     x.amps += share * self.circuit.current(x.src).abs();
                 }
+                if let Some(b) = chip_board(&p.def.kind).and_then(|cb| cb.bare) {
+                    p.mem.bare.lowest = p.mem.bare.lowest.min(self.circuit.v(p.nodes[b.reset]) - gnd);
+                }
                 let main = if p.pins.is_empty() { p.elems.first() } else { None };
                 if let Some(&e) = main {
                     p.amps += share * self.circuit.current(e);
@@ -1228,6 +1435,7 @@ impl Board {
             }
         }
         self.after_solve(envs);
+        self.upload_on();
         for p in &mut self.parts {
             if let Some(chip) = &mut p.mem.chip
                 && p.mem.alive
@@ -1395,6 +1603,10 @@ impl Board {
                     chip.set_power(false);
                 }
             }
+            if chip_board(&p.def.kind).is_some_and(|cb| cb.bare.is_some()) {
+                (p.mem.bare.up, p.mem.bare.radio, p.mem.steady) = (false, false, 0.0);
+                p.mem.trouble = if p.mem.broken { "broken" } else { "no_power" };
+            }
             if let Some(s) = &p.mem.slot {
                 let mut s = s.lock().unwrap();
                 s.alive = false;
@@ -1452,7 +1664,8 @@ impl Board {
                     c.set_source(p.elems[1], 0.0, OFF);
                     c.set_amps(p.elems[2], 0.0);
                 }
-                c.set_ohms(p.elems[3], if p.mem.alive { cb.load_ohms } else { 1e4 });
+                let load = if p.mem.bare.radio { cb.load_ohms * 0.6 } else { cb.load_ohms };
+                c.set_ohms(p.elems[3], if p.mem.alive || p.mem.bare.up { load } else { 1e4 });
                 if is_avr(&p.def.kind) {
                     if vcc > 3.6 && grounded {
                         c.set_source(p.elems[4], 3.3, 2.0);
@@ -1461,9 +1674,12 @@ impl Board {
                     }
                 }
                 let Some(chip) = &p.mem.chip else { continue };
+                let boot = cb.bare.as_ref().and_then(|b| gpio(&p.def.kind, b.boot?));
                 for x in &p.pins {
-                    if !p.mem.alive {
-                        c.set_source(x.src, 0.0, OFF);
+                    if !p.mem.alive || p.mem.bare.half && x.gpio >= 14 {
+                        // Before it starts, a chip holds its boot pin up by itself.
+                        let up = boot == Some(x.gpio) && vcc > 1.0;
+                        c.set_source(x.src, if up { vcc } else { 0.0 }, if up { cb.pull_ohms } else { OFF });
                         continue;
                     }
                     let pin = chip.pin(x.gpio);
@@ -1483,7 +1699,8 @@ impl Board {
                 let [vin, gin, ..] = regulator_pins(&p.def.kind).map(|n| p.nodes[n]);
                 let v = c.v(vin) - c.v(gin);
                 let volts = r.volts.min(v - r.dropout);
-                let on = volts > 0.5 && !p.mem.warned;
+                let enabled = p.nodes.get("EN").is_none_or(|&n| c.v(n) - c.v(gin) > 1.5);
+                let on = volts > 0.5 && !p.mem.warned && enabled;
                 let gives = c.current(p.elems[0]).clamp(0.0, r.amps); // before the new volts
                 c.set_supply(p.elems[0], if on { volts } else { 0.0 }, if on { r.amps } else { 0.0 });
                 let takes = if r.linear { gives } else { gives * r.volts / (0.88 * v.max(1.0)) };
@@ -1628,6 +1845,19 @@ impl Board {
                 }
                 // A computer's port gives 5 V, and shuts nothing off: it just gives no more than this.
                 "usb" => c.set_supply(p.elems[0], if p.mem.usb { 5.0 } else { 0.0 }, if p.mem.usb { 0.9 } else { 0.0 }),
+                "serial" => {
+                    // The 3.3 V are made by its own small chip, which has little to give away.
+                    for (e, volts, amps) in [(0, 5.0, 0.9), (1, 3.3, 0.1)] {
+                        c.set_supply(p.elems[e], if p.mem.usb { volts } else { 0.0 }, if p.mem.usb { amps } else { 0.0 });
+                    }
+                    let low = p.mem.dtr > 0.0;
+                    p.mem.dtr -= STEP;
+                    let ohms = if p.mem.usb { 100.0 } else { OFF };
+                    c.set_source(p.elems[2], if p.mem.usb { 3.3 } else { 0.0 }, ohms);
+                    c.set_source(p.elems[3], if p.mem.usb && !low { 3.3 } else { 0.0 }, ohms);
+                    self.jumped |= low != p.mem.dtr_was;
+                    p.mem.dtr_was = low;
+                }
                 _ => {}
             }
         }
@@ -1685,16 +1915,52 @@ impl Board {
                     && vcc > if p.mem.alive { cb.power_off } else { cb.power_on };
                 // The reset pin comes up a moment after the power.
                 p.mem.steady = if good { p.mem.steady + STEP } else { 0.0 };
-                let on = good && (p.mem.alive || p.mem.steady > 0.02);
+                let mut on = good && (p.mem.alive || p.mem.steady > 0.02);
+                if let Some(b) = &cb.bare {
+                    let m = &mut p.mem;
+                    let at = |pin: &str| c.v(p.nodes[pin]) - c.v(p.nodes["GND"]);
+                    let radio = m.alive && m.chip.as_ref().is_some_and(|c| c.web().is_some());
+                    // Starting the radio takes a gulp of current, and switching pins many small ones.
+                    // Without a capacitor at hand the supply dips.
+                    let gulp = b.crystal.is_none() && radio && !m.bare.radio || b.crystal.is_some() && m.alive && self.noise.uniform() < STEP / 25.0;
+                    let dips = gulp && m.bare.farads < b.farads;
+                    m.bare.radio = radio;
+                    if dips && !m.bare.shaken {
+                        m.bare.shaken = true;
+                        events.push(Event { part: id, what: "unsteady" });
+                    }
+                    if !good || m.steady < 0.02 || m.bare.lowest < 0.4 * vcc || dips {
+                        (m.bare.up, m.bare.radio) = (false, false);
+                    } else if !m.bare.up && at(b.reset) > 0.6 * vcc {
+                        m.bare.up = true;
+                        m.bare.since = 0.0;
+                        m.bare.loader = b.boot.is_some_and(|pin| at(pin) < 0.4 * vcc);
+                    }
+                    m.bare.since += STEP;
+                    m.bare.half = p.nodes.get("AVCC").is_some_and(|_| at("AVCC") < vcc - 0.7);
+                    m.trouble = match () {
+                        _ if m.broken => "broken",
+                        _ if !grounded && vcc > 1.0 => "no_ground",
+                        _ if !good => "no_power",
+                        _ if !m.bare.up => "held",
+                        _ if m.bare.loader => "loader",
+                        _ if m.bare.half && m.bare.clock.is_empty() => "half",
+                        _ => m.bare.clock,
+                    };
+                    on = m.bare.up && !m.bare.loader && m.bare.clock.is_empty();
+                }
+                let content = on || p.mem.bare.up && p.mem.bare.loader;
                 // A battery is on it and nothing happens: say what is missing, once.
-                if on || !p.mem.fed || p.mem.broken || p.mem.usb {
+                if content || !p.mem.fed || p.mem.broken || p.mem.usb {
                     p.mem.dark_for = 0.0;
                     p.mem.hinted = false;
                 } else if (!grounded || vin > 2.5) && !p.mem.hinted {
                     p.mem.dark_for += STEP;
-                    if p.mem.dark_for > 1.2 {
+                    // Someone may be holding a reset button down.
+                    if p.mem.dark_for > if good { 4.0 } else { 1.2 } {
                         p.mem.hinted = true;
-                        events.push(Event { part: id, what: if grounded { "weak_battery" } else { "no_ground" } });
+                        let what = if !grounded { "no_ground" } else if good { p.mem.trouble } else { "weak_battery" };
+                        events.push(Event { part: id, what });
                     }
                 }
                 if let Some(s) = &p.mem.pulse {
@@ -1743,7 +2009,7 @@ impl Board {
                                 p.mem.warned = true;
                                 events.push(Event { part: id, what: "pin_overvoltage" });
                             }
-                            chip.set_volts(x.gpio, x.volts);
+                            chip.set_volts(x.gpio, if p.mem.bare.half && x.gpio >= 14 { 0.0 } else { x.volts });
                         }
                     }
                 }
@@ -2048,7 +2314,91 @@ impl Board {
         }
     }
 
-    /// Writes a compiled sketch, from arduino-cli's output folder, into a chip.
+    /// Carries on with uploads through serial adapters: they call, until the chip listens.
+    fn upload_on(&mut self) {
+        for i in 0..self.parts.len() {
+            let Some((parts, left)) = self.parts[i].mem.upload.take() else { continue };
+            let (id, link, there) = (self.parts[i].def.id, self.parts[i].mem.link, self.parts[i].mem.usb);
+            let done = match link.and_then(|l| self.part(l)) {
+                _ if !there => Some(Err("the cable came out".into())),
+                None => Some(Err("the wires to the chip came off".into())),
+                Some(p) => {
+                    // An ESP32 listens for as long as it waits for a sketch, an ATmega for a second after a reset.
+                    let b = &p.mem.bare;
+                    let listens = b.up && (b.loader || is_avr(&p.def.kind) && b.clock.is_empty() && b.since < 1.0);
+                    match &mut p.mem.chip {
+                        Some(chip) if listens => Some(chip.flash(&parts)),
+                        _ if left <= 0.0 => Some(Err("the chip doesn't answer".into())),
+                        _ => None,
+                    }
+                }
+            };
+            let m = &mut self.parts[i].mem;
+            if let Some(r) = done {
+                self.flashed.push((id, r));
+                m.dtr = 0.0;
+                continue;
+            }
+            // Each call begins with a pull at DTR, which resets a chip that has it on its reset pin.
+            if (left / 1.5).ceil() != ((left - STEP) / 1.5).ceil() {
+                m.dtr = 0.2;
+            }
+            m.upload = Some((parts, left - STEP));
+        }
+    }
+
+    /// Uploads that ended since the last call, by the adapter they went through.
+    pub fn take_flashed(&mut self) -> Vec<(u32, Result<(), String>)> {
+        std::mem::take(&mut self.flashed)
+    }
+
+    /// Writes a compiled sketch, from arduino-cli's output folder, into a chip. Through a serial
+    /// adapter that takes a while: None, and `take_flashed` has the result later.
+    pub fn upload(&mut self, id: u32, dir: &Path, sketch: &str, boot_app0: &Path) -> Option<Result<(), String>> {
+        let (chip, serial) = match self.part(id) {
+            Some(p) if p.def.kind == "serial" || p.def.kind == "usb" => {
+                if !p.mem.usb {
+                    return Some(Err("it isn't plugged in".into()));
+                }
+                let Some(link) = p.mem.link else { return Some(Err("no chip is wired to it".into())) };
+                (link, p.def.kind == "serial")
+            }
+            _ => return Some(self.flash(id, dir, sketch, boot_app0)),
+        };
+        let Some(p) = self.part(chip) else { return Some(Err("no chip is wired to it".into())) };
+        if let Some(e) = &p.mem.chip_error {
+            return Some(Err(e.clone()));
+        }
+        if p.mem.broken || !p.mem.bare.up && p.mem.trouble != "held" {
+            return Some(Err("the chip has no power".into()));
+        }
+        let parts = match Self::image(&p.def.kind, dir, sketch, boot_app0) {
+            Ok(parts) => parts,
+            Err(e) => return Some(Err(e)),
+        };
+        if serial {
+            self.part(id)?.mem.upload = Some((parts, CALLS));
+            return None;
+        }
+        // Its own USB: no buttons, but it does have to be awake.
+        if !p.mem.bare.up {
+            return Some(Err("the chip doesn't answer".into()));
+        }
+        p.mem.bare.loader = false;
+        Some(p.mem.chip.as_mut()?.flash(&parts))
+    }
+
+    fn image(kind: &str, dir: &Path, sketch: &str, boot_app0: &Path) -> Result<Vec<FlashPart>, String> {
+        match esp_model(kind) {
+            Some((model, ..)) => upload_parts(model, dir, sketch, boot_app0),
+            None => {
+                let f = dir.join(format!("{sketch}.ino.hex"));
+                parse_hex(&std::fs::read_to_string(&f).map_err(|e| format!("{}: {e}", f.display()))?)
+            }
+        }
+    }
+
+    /// The same for a chip with a USB socket on its board.
     pub fn flash(&mut self, id: u32, dir: &Path, sketch: &str, boot_app0: &Path) -> Result<(), String> {
         let p = self.part(id).ok_or("no such board")?;
         if let Some(e) = &p.mem.chip_error {
@@ -2060,13 +2410,7 @@ impl Board {
         if !p.mem.alive {
             return Err("the board has no power".into());
         }
-        let parts = match esp_model(&p.def.kind) {
-            Some((model, ..)) => upload_parts(model, dir, sketch, boot_app0)?,
-            None => {
-                let f = dir.join(format!("{sketch}.ino.hex"));
-                parse_hex(&std::fs::read_to_string(&f).map_err(|e| format!("{}: {e}", f.display()))?)?
-            }
-        };
+        let parts = Self::image(&p.def.kind, dir, sketch, boot_app0)?;
         p.mem.chip.as_mut().unwrap().flash(&parts)
     }
 
@@ -2090,20 +2434,26 @@ impl Board {
     pub fn serial_take(&mut self, id: u32) -> Vec<u8> {
         let Some(p) = self.part(id) else { return Vec::new() };
         let usb = p.mem.usb;
+        if let Some(chip) = p.mem.link {
+            let out = self.part(chip).and_then(|p| p.mem.chip.as_mut()).map(|c| c.serial_take()).unwrap_or_default();
+            return if usb { out } else { Vec::new() };
+        }
         let out = p.mem.chip.as_mut().map(|c| c.serial_take()).unwrap_or_default();
         if usb { out } else { Vec::new() }
     }
 
     pub fn serial_send(&mut self, id: u32, data: &[u8]) {
-        if let Some(p) = self.part(id).filter(|p| p.mem.usb)
-            && let Some(chip) = &mut p.mem.chip
-        {
+        let Some(p) = self.part(id).filter(|p| p.mem.usb) else { return };
+        let chip = p.mem.link.unwrap_or(id);
+        if let Some(chip) = self.part(chip).and_then(|p| p.mem.chip.as_mut()) {
             chip.serial_send(data);
         }
     }
 
-    pub fn chip_ids(&self) -> Vec<u32> {
-        self.parts.iter().filter(|p| p.mem.chip.is_some()).map(|p| p.def.id).collect()
+    /// Everything that serial output can come out of: adapters first, then the chips.
+    pub fn ports(&self) -> Vec<u32> {
+        let ids = |own: bool| self.parts.iter().filter(move |p| if own { p.mem.chip.is_some() } else { p.mem.link.is_some() }).map(|p| p.def.id);
+        ids(false).chain(ids(true)).collect()
     }
 
     /// A multimeter across two holes.
@@ -2127,6 +2477,8 @@ impl Board {
                 let mut l = Look {
                     powered: p.mem.alive,
                     broken: p.mem.broken,
+                    trouble: p.mem.trouble,
+                    link: p.mem.link,
                     // A motor counts as a source, which delivers less than nothing.
                     amps: if p.def.kind == "motor" { -p.amps } else { p.amps },
                     ..Default::default()
@@ -2185,6 +2537,11 @@ impl Board {
                         l.level = self.circuit.limiting(p.elems[0]) as u8 as f64;
                         l.powered = p.mem.usb;
                         l.volts = across("VBUS", "GND");
+                    }
+                    "serial" => {
+                        l.level = self.circuit.limiting(p.elems[1]) as u8 as f64;
+                        l.powered = p.mem.usb;
+                        l.volts = across("5V", "GND");
                     }
                     "button" | "pot" | "switch" | "touch" | "keypad" => l.level = p.mem.input[0],
                     "gps" => l.level = p.mem.gps.as_ref().is_some_and(|g| g.has_fix()) as u8 as f64,

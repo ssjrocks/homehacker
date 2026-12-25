@@ -6,6 +6,7 @@ const LIST := {
 	"Blink": "An LED on GPIO 4 through a resistor. Sketches: blink, web_switch, bluetooth_lamp.",
 	"Blink on a battery": "The same, running without the laptop from a LiPo cell: plus on 5V, minus on GND. Sketch: blink.",
 	"Blink on 9 volts": "The same on a 9 V battery: a 7805 regulator makes 5 V of it. Sketch: blink.",
+	"Bare chip": "An ATmega328P without a board, and all it needs: a crystal with two capacitors, one more at its supply, a resistor at RESET, and a serial adapter that brings the sketch. Put the cable into the adapter. Sketch: blink.",
 	"Button and buzzer": "A button that beeps, and a knob for the pitch. Sketch: beeper.",
 	"Night light": "A light resistor that switches an LED on in the dark. Sketch: night_light.",
 	"Parking sensor": "Beeps faster when something comes closer. Sketch: parking_sensor.",
@@ -50,6 +51,24 @@ static func plan(which: String) -> Array:
 					{"kind": "batt9v", "c": 15, "y": 6, "c2": 16, "y2": 6, "value": 500.0},
 				])
 				wires.append_array([[17, 4, 0, 4, "red"], [16, 4, 1, 3, "black"]])
+		"Bare chip":
+			parts = [
+				{"kind": "atmega", "c": 8, "y": 7, "rot": 0},
+				{"kind": "serial", "c": 0, "y": 3, "rot": 0},
+				{"kind": "resistor", "c": 8, "y": 11, "c2": 14, "y2": 11, "value": 10000.0},
+				{"kind": "capacitor", "c": 14, "y": 14, "c2": 15, "y2": 14, "value": 1e-7},
+				{"kind": "crystal", "c": 16, "y": 12, "c2": 17, "y2": 12},
+				{"kind": "capacitor", "c": 16, "y": 14, "c2": 16, "y2": 17, "value": 2.2e-11},
+				{"kind": "capacitor", "c": 17, "y": 14, "c2": 17, "y2": 17, "value": 2.2e-11},
+				{"kind": "capacitor", "c": 5, "y": 12, "c2": 8, "y2": 12, "value": 1e-7},
+				{"kind": "resistor", "c": 23, "y": 13, "c2": 26, "y2": 13, "value": 220.0},
+				{"kind": "led", "c": 26, "y": 12, "c2": 27, "y2": 12, "color": "green"},
+			]
+			wires = [
+				[0, 4, 5, 13, "white"], [1, 4, 10, 14, "yellow"], [2, 4, 9, 14, "green"], [3, 4, 7, 0, "red"], [4, 4, 7, 1, "black"],
+				[3, 6, 3, 16, "red"], [4, 6, 4, 17, "black"], [14, 12, 14, 16, "red"], [15, 12, 15, 17, "black"],
+				[16, 4, 16, 0, "red"], [14, 4, 14, 1, "black"], [13, 14, 23, 14, "yellow"], [27, 14, 27, 17, "black"],
+			]
 		"Button and buzzer":
 			parts = [
 				{"kind": "esp32c3", "c": 0, "y": 6, "rot": 0},

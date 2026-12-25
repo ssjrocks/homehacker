@@ -518,7 +518,7 @@ func packs() -> void:
 		var twins: Dictionary = info.get("twins", {})
 		var c := Pcb.new()
 		c.add(k)
-		var ok := pins.all(func(n): return n in pads) and pads.all(func(n): return n in pins or twins.has(n)) and twins.values().all(func(n): return n in pads)
+		var ok := pins.all(func(n): return n in pads) and pads.all(func(n): return n in pins or twins.has(n) or n in info.get("unused", [])) and twins.values().all(func(n): return n in pads)
 		check(ok and c.state().faults.is_empty() and Goods.price(k) > 0.0, "%s: %d pads, one for each pin, %.1f by %.1f mm" % [info.name, pads.size(), c.area_of(0).size.x, c.area_of(0).size.y])
 	for name_ in Builds.LIST:
 		var b: ProtoBoard = main.add_board("full" if name_ in Builds.LARGE else "half")

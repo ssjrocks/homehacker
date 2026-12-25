@@ -440,7 +440,7 @@ impl Mcu for AvrChip {
                 );
                 let us = 1e6 / HZ as f64;
                 // A pulse train counts as live while its next edge isn't overdue.
-                let live = period > 0 && quiet < period * 2;
+                let live = period > 0 && quiet / 2 < period;
                 self.pins[n as usize] = Pin {
                     mode: match (ddr, port) {
                         (1, _) => PinMode::Output,

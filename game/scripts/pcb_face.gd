@@ -98,31 +98,40 @@ static func pad(on: CanvasItem, p: Dictionary, color: Color, more := 0.0) -> voi
 		on.draw_rect(Rect2(p.x - p.w / 2, p.y - p.h / 2, p.w, p.h).grow(more), color)
 
 
-## Outlines, numbers and names. Text that small needs a large font, shrunk.
 func _silkscreen(ink: Color) -> void:
+	var s := silk(pcb)
+	for r in s.boxes:
+		draw_rect(r, ink, false, 0.15)
+	for w in s.words:
+		words(self, w[0], w[1], w[2], ink)
+
+
+## Outlines, numbers and names, for the picture and for the factory: boxes, and words as [middle, text,
+## height].
+static func silk(pcb: Pcb) -> Dictionary:
+	var out := {"boxes": [], "words": []}
 	for i in pcb.parts.size():
-		var r := pcb.area_of(i)
-		draw_rect(r.grow(-0.1), ink, false, 0.15)
-	for i in pcb.parts.size():
+		out.boxes.append(pcb.area_of(i).grow(-0.1))
 		var d: Dictionary = pcb.parts[i]
 		var r := pcb.area_of(i)
 		var mine := pcb.pads().filter(func(p): return p.part == i)
 		if d.kind in Pcb.OFF_BOARD or mine.size() == 2:
 			for p in mine:  # which end is which matters here
 				if p.pin in ["+", "-", "A", "K"] or mine.size() > 2:
-					words(self, Vector2(p.x, p.y + 1.75), Parts.pin_label(p.pin), 1.0, ink)
+					out.words.append([Vector2(p.x, p.y + 1.75), Parts.pin_label(p.pin), 1.0])
 		# In the middle of the part, or above it where that is too small or has pads.
 		var room := Rect2(r.get_center(), Vector2.ZERO).grow_individual(width(d.ref, 1.4) / 2, 0.9, width(d.ref, 1.4) / 2, 0.9)
 		var inside := r.size.y > 5.0 and not mine.any(func(p): return Rect2(p.x - p.w / 2, p.y - p.h / 2, p.w, p.h).intersects(room))
-		words(self, r.get_center() if inside else Vector2(r.get_center().x, r.position.y - 0.75), d.ref, 1.4 if inside else 1.0, ink)
+		out.words.append([r.get_center() if inside else Vector2(r.get_center().x, r.position.y - 0.75), d.ref, 1.4 if inside else 1.0])
 	var sign := "%s  v%d" % [pcb.name, maxi(pcb.version, 1)]
-	var at := _room_for(Vector2(width(sign, 1.2), 1.2))
+	var at := _room_for(pcb, Vector2(width(sign, 1.2), 1.2))
 	if at.is_finite():
-		words(self, at, sign, 1.2, ink)
+		out.words.append([at, sign, 1.2])
+	return out
 
 
 ## The middle of a free spot of this size, the lower the better.
-func _room_for(need: Vector2) -> Vector2:
+static func _room_for(pcb: Pcb, need: Vector2) -> Vector2:
 	var taken := range(pcb.parts.size()).map(func(i): return pcb.area_of(i).grow_side(SIDE_TOP, 1.6 if pcb.area_of(i).size.y < 5.0 else 0.0))
 	taken.append_array(pcb.pads().map(func(p): return Rect2(p.x - p.w / 2, p.y - p.h / 2, p.w, p.h)))
 	var y := pcb.h - 0.6 - need.y
@@ -140,7 +149,7 @@ static func width(text: String, high: float) -> float:
 	return ThemeDB.fallback_font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, BIG).x * high / (BIG * 0.72)
 
 
-## Writes around a point, `high` in the canvas' own measure. The canvas keeps its transform as "canvas".
+## Text that small needs a large font, shrunk. Writes around a point, `high` in the canvas' own measure. The canvas keeps its transform as "canvas".
 static func words(on: CanvasItem, at: Vector2, text: String, high: float, color: Color) -> void:
 	var font := ThemeDB.fallback_font
 	var s := high / (BIG * 0.72)

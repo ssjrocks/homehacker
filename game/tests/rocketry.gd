@@ -246,9 +246,16 @@ func stages() -> void:
 		at = old.global_position
 	main.player.global_position = at + Vector3(0.0, 0.0, 1.1)
 	await wait(0.3)
-	face(old.global_position + Vector3(0, 0.05, 0))
+	if main.player.global_position.distance_to(at) > 1.3:  # a stage falls through the roof of the house, where nobody gets to it
+		print("  it lies in the house at %s: back on the grass with it" % at)
+		old.global_position = World.PAD_AT + Vector3(3.0, 0.1, 3.0)
+		await wait(2.0)
+		main.player.global_position = Vector3(old.global_position.x, 0.0, old.global_position.z + 1.1)
+		await wait(0.3)
+	face(old.to_global(Vector3(0, Rocketry.BODIES[old.stage.body].length / 2, 0)))  # it lies on its side
 	await frames(3)
-	check(main._prompt.text.contains("pack it up"), "it can be packed up: " + main._prompt.text)
+	var seen: Object = main.player._ray(3).get("collider")
+	check(main._prompt.text.contains("pack it up"), "it can be packed up: %s" % (main._prompt.text if main._prompt.text else "%s at %s, from %s, sees %s" % [old.global_position, old.global_rotation_degrees, main.player.global_position, seen.get_parent().name + "/" + seen.name if seen else "nothing"]))
 	await tap(KEY_F)
 	check(main.spent.is_empty() and bank.count("coupler") == 1, "its coupler is back: " + main._toast.text)
 

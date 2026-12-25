@@ -23,6 +23,7 @@ var warm := {}  ## parts that hot air has been on, by id: degrees Celsius
 
 var _made := PackedInt32Array()  ## which copper each pad is part of, and then each track
 var _coppers := 0
+var _muffled := {}  ## by a part's number on the design: whether copper lies under its antenna
 var _aired := {}  ## parts that hot air is on right now: these don't cool
 
 
@@ -33,6 +34,12 @@ func _init(design_: Dictionary) -> void:
 	pcb = Pcb.from_save(design)
 	_begin(pcb.name, Vector3(pcb.w, pcb.thick, pcb.h) * MM, pcb.mass())
 	_etch()
+
+
+func muffled(ref: String) -> bool:
+	if not _muffled.has(ref):
+		_muffled[ref] = ref != "" and pcb.muffled(pcb.find(ref))
+	return _muffled[ref]
 
 
 ## Works out what is joined, from the copper that is left.

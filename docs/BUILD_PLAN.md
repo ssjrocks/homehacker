@@ -8,7 +8,7 @@ game played by script. The order puts what other steps need first. It can change
 | **0.1** | **Bench to rocket** (done) | wire, solder, code, flash, launch, recover, read telemetry |
 | 0.2 | Shop and parts bin | earn and spend money, order parts, own what you use |
 | **0.3** | **Networks** (done) | set up routers and access points, plug in ethernet, talk between boards |
-| **0.4** | **Real PCBs** (0.4.0 done) | turn a protoboard into a circuit board and order it |
+| **0.4** | **Real PCBs** (done) | turn a protoboard into a circuit board and order it |
 | 0.5 | 3D printing | design and print parts that fit your build |
 | 0.6 | Things that drive and fly | buy, build and modify RC cars, planes and drones |
 | 0.7 | Cameras and the channel | film, upload, earn views |
@@ -65,7 +65,7 @@ burnt one is gone.
 **Done when** a rocket sends live telemetry to a page on the laptop until it flies out of range, and moving an access point
 into the field changes where that is. (Both are checked by `game/tests/telemetry.gd`.)
 
-## 0.4 Real PCBs
+## 0.4 Real PCBs (done)
 
 **You can** press "make a PCB" on a working protoboard, tidy the layout, order it, and solder the board that arrives.
 It comes in three releases:
@@ -85,10 +85,11 @@ It comes in three releases:
 
 **0.4.2, bare chips.** No ready-made board under your own any more.
 
-- [ ] ESP32 modules and an ATmega with the circuit they need around them, programmed over a serial adapter
-- [ ] Export as Gerber files, so a design can be made for real
+- [x] ESP32 modules and an ATmega with the circuit they need around them, programmed over a serial adapter
+- [x] Export as Gerber files, so a design can be made for real
 
-**Done when** the rocket logger flies on a PCB designed in the game, at half the weight.
+**Done when** the rocket logger flies on a PCB designed in the game, at half the weight. (Checked by `game/tests/pcb.gd`,
+part `logger`.)
 
 ## 0.5 3D printing
 

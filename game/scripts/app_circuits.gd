@@ -269,6 +269,14 @@ func small_parts() -> void:
 	desk.main.toast("%s now. Their tracks came off: route them again." % Ui.count(n[0], "small part") if n[0] else "Everything that comes in a small version has it already.")
 
 
+## Everything a bare chip needs to run and to take sketches.
+func give(i: int) -> void:
+	var n := [0]
+	_edit(func(): n[0] = pcb.give(i))
+	layout.pick(i)
+	desk.main.toast("%s added around %s." % [Ui.count(n[0], "part"), pcb.parts[i].ref])
+
+
 ## The part that was clicked and what can be changed about it, or the pin.
 func _show_about(box: VBoxContainer) -> void:
 	for c in box.get_children():
@@ -307,6 +315,10 @@ func _show_about(box: VBoxContainer) -> void:
 			packs.find(d.get("pack", "")) + 1, func(k): _edit(func(): pcb.repack(i, packs[k - 1] if k else "")))
 	for s in Parts.sockets_for(d.kind):
 		Ui.button(box, "Use a %s" % Parts.INFO[s].name.get_slice(",", 0).to_lower().replace("jst", "JST"), func(): _edit(func(): pcb.give_socket(i, s)), "Then it can be plugged in and taken out, instead of being soldered to the board")
+	var lacks := pcb.lacks(i)
+	if lacks:
+		Ui.wrapped(box, "Still needs " + ", ".join(lacks.map(func(l): return l[0].get_slice(", ", 0))) + ".", 268, 13, Ui.ACCENT)
+		Ui.button(box, "Add what it needs", give.bind(i), "Puts the parts around it that every board with this chip has, and joins their pins. The Notes say what each of them is for.")
 	if box != _about[0]:
 		Ui.button(box, "Turn it  (R)", layout.turn)
 	Ui.button(box, "Remove it", clear.bind(i, ""), "Takes it off the design, with its tracks")
@@ -467,16 +479,25 @@ func _show_board() -> void:
 	for o in s.open:
 		_checks.add_item("%s has no track here yet" % o[2])
 		_spots.append((o[0] + o[1]) / 2)
+	for n in s.notes:
+		_checks.add_item(n.text)
+		_checks.set_item_custom_fg_color(_checks.item_count - 1, Ui.ACCENT)
+		_checks.set_item_tooltip(_checks.item_count - 1, n.text)
+		_spots.append(n.at)
 	_facts.text = verdict(s)
-	_facts.add_theme_color_override("font_color", Ui.BAD if s.faults else Ui.ACCENT if s.open else Ui.GOOD)
+	_facts.add_theme_color_override("font_color", _mood(s))
 	_show_pick()
+
+
+static func _mood(s: Dictionary) -> Color:
+	return Ui.BAD if s.faults else Ui.ACCENT if s.open or s.notes else Ui.GOOD
 
 
 static func verdict(s: Dictionary) -> String:
 	if s.get("empty", false):
 		return "There is nothing on it yet."
 	if s.faults.is_empty() and s.open.is_empty():
-		return "All connected, and nothing wrong with it. Ready to order."
+		return "All connected, but it isn't complete. The list on the Board page says what is missing." if s.get("notes", []) else "All connected, and nothing wrong with it. Ready to order."
 	var out := []
 	if s.faults:
 		out.append("%s to look at" % Ui.count(s.faults.size(), "problem"))
@@ -554,11 +575,17 @@ func _show_order() -> void:
 		Ui.num(pcb.w), Ui.num(pcb.h), pcb.mass() * 1000.0, pcb.mass_with_parts() * 1000.0, Bank.dollars(price() / count)], 336, 15)
 	var s := pcb.state()
 	Ui.wrapped(v, verdict(s) + ("" if s.faults.is_empty() and s.open.is_empty() else " You can order it all the same. The boards will be just like this."), 336, 15,
-		Ui.BAD if s.faults else Ui.ACCENT if s.open else Ui.GOOD)
+		_mood(s))
 	var b := Ui.button(v, "Order %d for %s" % [count, Bank.dollars(price())], order)
 	b.disabled = desk.main.bank.money + 0.004 < price() or pcb.parts.is_empty()
+	Ui.button(v, "Save the files for a real factory", save_files, "Gerber and drill files in one zip, in your downloads. Look at them in a viewer and compare the pads with your parts before you spend real money.").disabled = pcb.parts.is_empty()
 	if desk.main.bank.money + 0.004 < price():
 		Ui.wrapped(v, "You have %s." % Bank.dollars(desk.main.bank.money), 336, 14, Ui.BAD)
+
+
+func save_files() -> void:
+	var path := Gerber.save(pcb)
+	desk.main.toast("Saved as %s" % path if path else "The files couldn't be written to your downloads.", 8.0)
 
 
 func _choices(parent: Node, all: Array, now: Variant, text: Callable, action: Callable) -> void:

@@ -94,6 +94,12 @@ weighs half as much on a board of its own.
 Or start from an empty page: add parts to the schematic and join their pins. Many parts also come in a version of two or three
 millimetres, for solder paste and hot air. Batteries, motors and servos plug into sockets, and a USB socket feeds the board.
 
+You can leave out the ready-made dev board as well. An ATmega328P, an ESP32 or an ESP32-C3 module runs on your own board if
+it has what it needs around it: a capacitor at its supply, a resistor at its reset pin, a crystal, a BOOT button. The game
+says what is missing and can add it. Sketches get in through a USB serial adapter, or through the C3's own USB. The finished
+design can be saved as Gerber and drill files, which real factories take. They were checked against what KiCad writes for the
+same boards; no board has been made from them yet.
+
 ### What is on the bench
 
 - **Dev boards:** ESP32-C3 SuperMini, XIAO ESP32-C3, ESP32 DevKit V1, ESP32-C6 DevKitC-1, ESP32-S3 DevKitC-1, XIAO
@@ -109,8 +115,9 @@ millimetres, for solder paste and hot air. Batteries, motors and servos plug int
 - **Radio:** nRF24L01+, LoRa at 868 MHz, HC-05 Bluetooth
 - **To measure:** a multimeter, and an oscilloscope with two probes that shows the real pin edges
 - **Boards:** three sizes of protoboard, joined by ribbon cables, and circuit boards of your own design
-- **For circuit boards:** resistors, capacitors and LEDs in size 0805, diode, transistor, MOSFET, 3.3 V regulator, 74HC595 and
-  BMP280 as bare surface-mount parts; pin headers, screw terminals, JST and micro USB sockets; a hot air station
+- **Bare chips:** ATmega328P with a crystal, ESP32-WROOM-32 and ESP32-C3-WROOM-02 modules, CP2102 USB serial adapter
+- **For circuit boards:** resistors, capacitors and LEDs in size 0805, diode, transistor, MOSFET, two 3.3 V regulators, 74HC595,
+  ATmega328P and BMP280 as bare surface-mount parts; pin headers, screw terminals, JST and micro USB sockets; a hot air station
 
 Sketchbook has a library manager: it finds Arduino libraries by name or by part, installs them and opens their examples.
 
@@ -130,8 +137,9 @@ Overload a part and it burns out. Leave it unsoldered and a launch shakes it off
 - The laptop's Bluetooth can't pair with Low Energy devices that ask for a passkey.
 - Between boards only the usual ports are open (TCP 23, 80, 81, 5000, 8080 and UDP 4210, 5005, 8888), and UDP broadcast
   isn't carried. ESP-NOW is.
-- The tracks of a circuit board carry any current without getting warm. Its USB socket only takes power: the data lines come
-  with bare chips.
+- The tracks of a circuit board carry any current without getting warm.
+- A USB socket on a circuit board brings sketches to an ESP32-C3 module only. The serial adapter has no RTS pin, so an ESP32
+  module takes a sketch with its two buttons. The ATmega comes with the Arduino bootloader; its AREF pin does nothing.
 - A board that was programmed with version 0.2 hears the garage's network but no other until you upload its sketch again.
 - The oscilloscope doesn't show the serial data a chip sends, only what sensors and I2C or SPI parts say.
 
@@ -160,6 +168,7 @@ godot --path game
 
 Tests: `tools/build_test_sketches.sh`, then `cargo test` in `native/`. `tools/test_game.sh` plays the game by script:
 it wires a board with the mouse, types a sketch, flies the rocket and compares the recorded flight with the real one.
+`tools/check_gerber.py` reads factory files back and compares what they join with the design.
 `tools/release.sh` packs a release and runs the self-check on the packed copy; `tools/publish.sh` publishes and installs it.
 
 ## Licence

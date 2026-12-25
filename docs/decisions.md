@@ -84,3 +84,14 @@ game asks for. Counting syringes of paste would be a chore.
 
 **2026-12-25, no bare MPU-6050.** Its pads are 0.5 mm apart. The router works on a grid of a third of a millimetre, which gets
 between pads down to 0.65 mm, and most cheap board makers want the same room. The module stays.
+
+**2026-12-25, a bare chip explains itself.** It could just stay dark, as a real one does, and leave the player to guess among
+six causes. It says which one it is: no crystal, held in reset, waiting for a sketch. Finding out is the game, but only when
+there is something to find it out with.
+
+**2026-12-25, ports are wires.** An adapter knows its chip by following its two lines, so crossed, missing and half-connected
+lines fail as they do on a real bench. The price is that uploads name a port and not a chip.
+
+**2026-12-25, Gerber files straight from the design.** No plotting library: the format is a page of text for each layer. A
+reader that shares no code with the game compares what the files join with what the game simulates, and KiCad's files for the
+same boards went through the same reader once, with equal copper.

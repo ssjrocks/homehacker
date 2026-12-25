@@ -6,7 +6,14 @@ extends VBoxContainer
 const EXAMPLES := ["blink", "beeper", "web_switch", "night_light", "parking_sensor", "burglar_alarm", "weather_station", "strip_rainbow", "fan_speed", "code_lock", "color_thermometer", "data_logger", "running_lights", "second_hand", "strong_motor", "rocket_logger", "rocket_live", "rocket_radio", "ground_station", "rocket_lora", "ground_lora", "doorbell_button", "doorbell_bell", "bluetooth_lamp", "bluetooth_module", "mqtt_weather"]
 const EXTRA_FILES := {"rocket_logger": ["rocket_tools.h"]}  # besides the sketch itself
 const LIBRARY := ["library.properties", "src/MakerParts.h", "src/MakerParts.cpp", "src/MakerRadio.h", "src/MakerNrf.h", "src/MakerLora.h", "src/MakerBluetooth.h", "src/MakerUpdates.h", "src/MakerMqtt.h"]
-const KINDS := ["esp32c3", "xiao_c3", "esp32", "esp32c6", "esp32s3", "xiao_s3", "nano", "uno"]
+## Why a serial adapter or a USB socket has no chip, by what the simulation calls it.
+const PORTS := {
+	"no_chip": "The adapter's TXD goes to the chip's RXD, its RXD to the chip's TXD, and GND to GND.",
+	"swapped": "The two lines are the wrong way round: TXD goes to RXD and RXD to TXD. One side talks where the other listens. On a USB socket, D- goes to IO18 and D+ to IO19.",
+	"one_line": "Only one of the two lines arrives at the chip. It takes both, and GND.",
+	"no_ground": "The two lines are right, but the adapter and the chip don't share a GND.",
+}
+const KINDS := ["esp32c3", "xiao_c3", "esp32", "esp32c6", "esp32s3", "xiao_s3", "nano", "uno", "atmega", "c3wroom", "wroom32"]
 
 var desk: Desk
 var busy := false
@@ -15,7 +22,7 @@ var sketch := ""
 var _files := ItemList.new()
 var _code := CodeEdit.new()
 var _ports := OptionButton.new()
-var _targets: Array = []  ## of {kind, board, id, air}; board null when nothing is plugged in, air when it is on the network
+var _targets: Array = []  ## of {kind, board, id, air, link}; board null when nothing is plugged in, air when it is on the network, link is the bare chip behind a serial adapter or a socket
 var _tabs := TabContainer.new()
 var _out := RichTextLabel.new()
 var _monitor := TextEdit.new()
@@ -26,6 +33,7 @@ var _upload: Button
 var _status: Label
 var _password := LineEdit.new()  ## of the sketch in the board, when it wants one
 var _look := 0.0
+var _seen := []  ## what `_around` said when the list of ports was made
 var _going := {}  ## the target of an upload that is on its way
 var _libraries := LibraryPage.new()
 var _saved := ""
@@ -159,6 +167,7 @@ func _highlighter() -> CodeHighlighter:
 const OLD_EXAMPLES := [
 	"a2a3a098f36664fd21b9c9a9ec30bdf2",  # rocket_logger up to 0.1.3: opened the parachute too early
 	"9f5fdcfae52bb0ad3cd2472a043a7ac4",  # rocket_logger up to 0.1.6: hard to read
+	"efde9447fd5f4bc6b9a90f58930800a7",  # blink up to 0.4.1: not for Arduinos
 ]
 
 ## The same for files that sketches of the player's own share with an example. The editor doesn't
@@ -295,23 +304,33 @@ func refresh_ports() -> void:
 	_ports.clear()
 	var n := {"ttyACM": 0, "ttyUSB": 0}
 	if desk and desk.main:
+		_seen = _around()
 		for b in desk.main.boards:
 			for id in b.cables:
 				if b.cables[id].laptop != desk.laptop:
 					continue  # that cable goes to another computer
 				var kind: String = b.find(id).kind
 				var info: Dictionary = Parts.INFO[kind]
-				if not info.get("chip", false):
+				var link := link_of(b, id)
+				if kind == "usb" and link < 0:
 					continue  # a USB socket that only takes power
-				_targets.append({"kind": kind, "board": b, "id": id, "air": ""})
-				_ports.add_item("%s on %s%d" % [info.name, info.port, n[info.port]])
-				n[info.port] += 1
+				var port: String = info.get("port", "ttyACM")
+				var on := "%s%d" % [port, n[port]]
+				n[port] += 1
+				if info.get("chip", false):
+					_targets.append({"kind": kind, "board": b, "id": id, "air": "", "link": -1})
+					_ports.add_item("%s on %s" % [info.name, on])
+					continue
+				# A bare chip has no port of its own. Without one the adapter is still there.
+				var chip: String = b.find(link).get("kind", "atmega")
+				_targets.append({"kind": chip, "board": b, "id": id, "air": "", "link": link})
+				_ports.add_item("%s on %s" % [Parts.INFO[chip].name, on] if link >= 0 else "Serial adapter on %s, no chip" % on)
 		for t in on_the_net():
 			_targets.append(t)
 			_ports.add_item("%s at %s, over Wi-Fi" % [Parts.INFO[t.kind].name, t.air])
 	var there := _targets.size()
 	for k in KINDS:
-		_targets.append({"kind": k, "board": null, "id": -1, "air": ""})
+		_targets.append({"kind": k, "board": null, "id": -1, "air": "", "link": -1})
 		_ports.add_item("%s, not connected" % Parts.INFO[k].name)
 	var keep := -1
 	for i in _targets.size():
@@ -321,6 +340,21 @@ func refresh_ports() -> void:
 				keep = i
 	_ports.select(maxi(keep, 0))
 	_watch()
+
+
+## The bare chip that is wired to a serial adapter or a USB socket, or -1.
+static func link_of(b: ProtoBoard, id: int) -> int:
+	return b.looks.get(id, {}).get("link", -1) if not Parts.INFO[b.find(id).kind].get("chip", false) else -1
+
+
+## What changes by itself: boards on the Wi-Fi, and chips behind adapters.
+func _around() -> Array:
+	var out := on_the_net().map(func(t): return [t.id, t.air])
+	for b in desk.main.boards:
+		for id in b.cables:
+			if b.cables[id].laptop == desk.laptop:
+				out.append([id, link_of(b, id)])
+	return out
 
 
 ## Boards that take a new sketch over the network this laptop is on.
@@ -333,7 +367,7 @@ func on_the_net() -> Array:
 	for ip in near:
 		var c: Dictionary = desk.main.network.chips[near[ip].id]
 		if c.board.looks.get(near[ip].id, {}).get("updates", false):
-			out.append({"kind": c.part.kind, "board": c.board, "id": near[ip].id, "air": ip})
+			out.append({"kind": c.part.kind, "board": c.board, "id": near[ip].id, "air": ip, "link": -1})
 	return out
 
 
@@ -372,6 +406,9 @@ func compile(then_upload: bool) -> void:
 	var t := target()
 	if then_upload and t.board == null:
 		_say("No board is connected. Plug one in with a USB cable: open the protoboard and use the USB cable tool. Later uploads can go over Wi-Fi, when the sketch in the board has allowUpdates() in it.", Ui.BAD)
+		return
+	if then_upload and t.air == "" and t.link < 0 and not Parts.INFO[t.board.find(t.id).kind].get("chip", false):
+		_say("There is no chip on the serial adapter. " + PORTS.get(t.board.looks.get(t.id, {}).get("trouble", ""), PORTS.no_chip), Ui.BAD)
 		return
 	var cli := Paths.arduino_cli()
 	if cli == "":
@@ -412,7 +449,10 @@ func _compiled(code: int, text: String, t: Dictionary, name_: String, dir: Strin
 		_say("Uploading to %s over Wi-Fi..." % t.air, Ui.DIM)
 		b.sim.update(t.id, dir, name_, Paths.boot_app0(), Network.LAPTOP + desk.main.computers.find(desk.laptop), _password.text)
 	else:
-		_say("Uploading...", Ui.DIM)
+		var through: bool = t.link >= 0 and b.find(t.id).get("kind", "") == "serial"
+		_say("Uploading..." if not through else "Connecting to the chip. " + (
+			"It listens for a second after a restart, which the adapter's DTR does through 100 nF." if t.kind == "atmega" else
+			"It has to wait for a sketch: hold its button from IO0 to GND and press the one from EN to GND."), Ui.DIM)
 		b.sim.flash(t.id, dir, name_, Paths.boot_app0())
 	_going = t
 	var done := ["", ""]
@@ -421,7 +461,8 @@ func _compiled(code: int, text: String, t: Dictionary, name_: String, dir: Strin
 	_going = {}
 	if done[1] == "":
 		_password.visible = false
-		_finish("Uploaded in %.1f s. The board has restarted." % ((Time.get_ticks_msec() - _begun) / 1000.0), Ui.GOOD)
+		var waits: bool = t.kind == "wroom32" and t.air == ""  # nothing restarts it from here
+		_finish("Uploaded in %.1f s. %s" % [(Time.get_ticks_msec() - _begun) / 1000.0, "Now restart the chip: press the button from EN to GND." if waits else "The board has restarted."], Ui.GOOD)
 		if t.air and not _has_updates(dir, name_):
 			_say("This sketch has no allowUpdates() in it, so the next upload to this board needs the USB cable.", Ui.ACCENT)
 		b.logs[t.id] = ""
@@ -434,6 +475,20 @@ func _compiled(code: int, text: String, t: Dictionary, name_: String, dir: Strin
 		_password.grab_focus()
 	else:
 		_finish("Upload failed: " + done[1] + (". The board still has its old sketch." if t.air else ""), Ui.BAD)
+		if done[1] == "the chip doesn't answer":
+			_say(_silent(t), Ui.ACCENT)
+
+
+## Why a bare chip may not have answered.
+func _silent(t: Dictionary) -> String:
+	var why: String = t.board.looks.get(t.link, {}).get("trouble", "")
+	if why in ["held", "no_crystal", "crystal_load", "half"]:
+		return BoardEditor.BARE[why]
+	if t.kind == "atmega":
+		return "Nothing restarted it, and only right after a restart does it listen for a sketch. Put 100 nF between the adapter's DTR and RESET, with 10 k from RESET to VCC."
+	if t.kind == "c3wroom":
+		return "It wasn't waiting for a sketch. Keep the button from IO9 to GND pressed while you press the one from EN to GND."
+	return "It wasn't waiting for a sketch. At the bench, click the button from IO0 to GND and choose Keep it pressed, press the one from EN to GND, and let the first one go. Then upload."
 
 
 ## Whether the compiled sketch will take updates over the air itself.
@@ -516,8 +571,7 @@ func _process(delta: float) -> void:
 	_look += delta
 	if _look > 1.0 and is_visible_in_tree() and not busy and not _ports.get_popup().visible:
 		_look = 0.0
-		var now := on_the_net().map(func(t): return [t.id, t.air])
-		if now != _targets.filter(func(t): return t.air != "").map(func(t): return [t.id, t.air]):
+		if _around() != _seen:
 			refresh_ports()
 	if _tick < 0.1 or not is_visible_in_tree() or _tabs.current_tab == 0:
 		return

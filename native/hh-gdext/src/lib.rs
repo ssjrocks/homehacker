@@ -118,8 +118,9 @@ fn work(cfg: Config, rx: Receiver<Cmd>, shared: Arc<Mutex<Shared>>, backlog: Arc
             Cmd::Reset(id) => board.reset_chip(id),
             Cmd::Send(id, data) => board.serial_send(id, &data),
             Cmd::Flash { id, dir, sketch, boot_app0 } => {
-                let r = board.flash(id, &dir, &sketch, &boot_app0);
-                shared.lock().unwrap().flashed.push((id, r.err().unwrap_or_default()));
+                if let Some(r) = board.upload(id, &dir, &sketch, &boot_app0) {
+                    shared.lock().unwrap().flashed.push((id, r.err().unwrap_or_default()));
+                }
             }
             Cmd::Update { id, dir, sketch, boot_app0, from, password } => {
                 match board.update(id, &dir, &sketch, &boot_app0, from, &password) {
@@ -138,15 +139,17 @@ fn work(cfg: Config, rx: Receiver<Cmd>, shared: Arc<Mutex<Shared>>, backlog: Arc
         let looks = board.looks();
         let volts = probe.and_then(|(r, b)| board.volts(r, b));
         let serial: Vec<_> = board
-            .chip_ids()
+            .ports()
             .into_iter()
             .map(|id| (id, board.serial_take(id)))
             .filter(|(_, s)| !s.is_empty())
             .collect();
         let events = board.take_events();
+        let flashed = board.take_flashed();
         let picture = board.picture().cloned();
         let mut s = shared.lock().unwrap();
         s.sending.clear();
+        s.flashed.extend(flashed.into_iter().map(|(id, r)| (id, r.err().unwrap_or_default())));
         sending.retain(|(id, state)| {
             let state = state.lock().unwrap();
             s.sending.push((*id, state.done));
@@ -598,6 +601,8 @@ impl BoardSim {
             d.set("broken", l.broken);
             d.set("level", l.level);
             d.set("volts", l.volts);
+            d.set("trouble", l.trouble);
+            d.set("link", l.link.map_or(-1, |id| id as i64));
             d.set("amps", l.amps);
             if let Some(f) = l.frame {
                 d.set("frame", &PackedByteArray::from(f));

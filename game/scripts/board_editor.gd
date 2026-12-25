@@ -45,6 +45,7 @@ var _first := Vector2i(-1, -1)
 var _probes: Array[Vector2i] = []
 var _drag := {}
 var _pressing := -1
+var _kept: CheckButton  ## holds the button that is selected down
 var _soldering := false
 var _pasting := false
 var _air_at := Vector3.INF  ## where the hot air blows
@@ -470,8 +471,22 @@ func _battery_advice(h: Vector2i) -> String:
 	return ""
 
 
+## What keeps a bare chip from running, by what the simulation calls it.
+const BARE := {
+	"no_ground": "Its GND isn't connected.",
+	"held": "Held in reset: RESET is low, or hangs in the air. It takes 10 k to plus. On an ESP32 the pin is called EN.",
+	"loader": "Waits for a sketch, as its button to GND was held when it started. A restart without it runs the one it has.",
+	"half": "AVCC has no power. Join it to VCC.",
+	"no_crystal": "It has no clock: there is no crystal between XTAL1 and XTAL2.",
+	"crystal_load": "The crystal doesn't swing, because its capacitors are too large. It wants 22 pF from each leg to GND.",
+}
+
+
 ## What a chip board without power is missing, as far as its wiring shows.
 func _why_dark(d: Dictionary) -> String:
+	if Parts.INFO[d.kind].get("bare", false):
+		var l: Dictionary = board.looks.get(d.id, {})
+		return "\n" + BARE.get(l.get("trouble", ""), "%s at %s. It wants %s." % ["No voltage" if l.volts < 0.3 else "Only %.1f V" % l.volts, Parts.power_pin(d.kind), "3.0 to 3.6 V" if d.kind != "atmega" else "4.5 to 5.5 V"])
 	var at := board.pins_of(d)
 	var power := Parts.power_pin(d.kind)
 	var near := board.net_at(at[power])
@@ -491,6 +506,17 @@ func _why_dark(d: Dictionary) -> String:
 	if plus.all(func(n): return n[0].get("input", 1.0) < 0.5):
 		return "\nThe %s is switched off." % ("power supply" if plus[0][0].kind == "psu" else "battery")
 	return "\nThe battery is too weak or empty." if plus[0][0].kind != "psu" else "\nThe power supply gives too little: click it to set it."
+
+
+## Which chip a serial adapter or a USB socket is wired to, or what is wrong with the lines between them.
+func _on_the_line(d: Dictionary, l: Dictionary) -> String:
+	var chip := board.find(l.get("link", -1))
+	if chip:
+		return "\nWired to the %s." % Parts.of(chip).name
+	var why: String = l.get("trouble", "")
+	if d.kind == "usb" and why in ["", "no_chip"]:
+		return ""  # it only takes power
+	return "\nNo chip on it. " + AppIde.PORTS.get(why, AppIde.PORTS.no_chip)
 
 
 ## Why a part that has power does nothing, as far as its wiring shows.
@@ -787,6 +813,8 @@ func click(p: Vector3) -> void:
 func _release() -> void:
 	if _pressing > 0:
 		board.set_input(_pressing, 0.0)
+		if is_instance_valid(_kept):
+			_kept.set_pressed_no_signal(false)
 		Sounds.play("click", board.global_position, -16.0, 0.8)
 	_pressing = -1
 	if board:
@@ -1225,12 +1253,17 @@ func _on_changed() -> void:
 func _on_event(id: int, what: String) -> void:
 	var d := board.find(id)
 	var who: String = Parts.of(d).name if d.has("kind") else "part"
+	var bare: bool = d.has("kind") and Parts.INFO[d.kind].get("bare", false)
+	if bare and BARE.has(what):
+		main.toast("The %s has power but doesn't run. %s" % [who, BARE[what]], 7.0)
+		return
 	main.toast({
+		"unsteady": "The %s restarted by itself: its supply dipped for a moment. It needs %s close to it, from plus to GND." % [who, "10 uF" if bare and d.kind != "atmega" else "100 nF"],
 		"led_burnt": "The %s burnt out. It needs a resistor, or a larger one." % who,
 		"chip_burnt": "The %s let its smoke out: too much voltage. Click it to fit a new one." % who,
 		"chip_reversed": "Plus and minus were the wrong way round, and that killed the %s. Minus goes to GND. Click it to fit a new one." % who,
 		"no_ground": "The %s has no ground, so no current flows. Connect minus to its GND pin." % who,
-		"weak_battery": "That is too little voltage to start the %s: VIN wants 5 V or more. Use the 9 V battery, a power supply, or an ESP32-C3." % who,
+		"weak_battery": "That is too little voltage for the %s." % who if bare else "That is too little voltage to start the %s: VIN wants 5 V or more. Use the 9 V battery, a power supply, or an ESP32-C3." % who,
 		"module_burnt": "The %s died: that was too much voltage for it." % who,
 		"pin_overload": "Something draws too much current from a pin of the %s. Let a transistor or MOSFET do the switching." % who,
 		"transistor_burnt": "The %s burnt out: too much current. It needs a resistor at B, and less load." % who,
@@ -1355,9 +1388,19 @@ func _show_inspector() -> void:
 				return
 			_select(board.replace_part(d.id))
 			Sounds.play("tap", board.global_position))
-	if info.get("chip", false) or d.kind == "usb":
+	if Parts.has_usb(d.kind):
 		Ui.button(_inspect, "Unplug USB" if board.cables.has(d.id) else "Plug USB into the computer", toggle_cable.bind(d.id))
-	if info.get("chip", false):
+	if d.kind == "button":
+		_kept = CheckButton.new()
+		_kept.text = "Keep it pressed"
+		_kept.tooltip_text = "Then you have the mouse free for another button"
+		_kept.focus_mode = FOCUS_NONE
+		_kept.button_pressed = board.looks.get(d.id, {}).get("level", 0.0) > 0.5 and _pressing != d.id
+		_kept.toggled.connect(func(on):
+			board.set_input(d.id, 1.0 if on else 0.0)
+			Sounds.play("click", board.global_position, -12.0 if on else -16.0))
+		_inspect.add_child(_kept)
+	if info.get("chip", false) and not info.get("bare", false):
 		Ui.button(_inspect, "Press reset", func():
 			board.sim.reset_chip(d.id)
 			Sounds.play("click", board.global_position, -12.0))
@@ -1373,7 +1416,7 @@ func _show_pcb() -> void:
 	var b := pcb()
 	Ui.label(_inspect, b.title, 18)
 	var dry := b.dry_pins()
-	var text := "%s by %s mm, %.1f g.\n%d of %d parts on it." % [Ui.num(b.pcb.w), Ui.num(b.pcb.h), b.payload_mass() * 1000.0, b.parts.size(), b.pcb.parts.size()]
+	var text := "%s by %s mm, %.1f g.\n%d of %d parts on it." % [Ui.num(b.pcb.w), Ui.num(b.pcb.h), b.payload_mass() * 1000.0, b.parts.filter(func(d): return d.has("ref")).size(), b.pcb.parts.size()]
 	if b.parts:
 		text += "\n%s without solder: no contact there." % Ui.count(dry, "pin") if dry else "\nEverything on it is soldered."
 	if b.wires:
@@ -1664,6 +1707,9 @@ func _process(delta: float) -> void:
 			t = "Off" if not l.powered else "%.2f V   %.0f mA%s" % [l.volts, l.amps * 1000.0, "\nAt its current limit" if l.level > 0.5 else ""]
 		elif d.kind == "usb":
 			t = "No cable in it" if not l.powered else "%.2f V   %.0f mA%s" % [l.volts, l.amps * 1000.0, "\nMore than the port gives" if l.level > 0.5 else ""]
+			t += _on_the_line(d, l)
+		elif d.kind == "serial":
+			t = ("No cable in it" if not l.powered else "%.0f mA" % (l.amps * 1000.0)) + _on_the_line(d, l)
 		elif Parts.INFO[d.kind].has("contact"):
 			t = "Something is plugged in." if pcb().in_use(d.id) else "Nothing is plugged in."
 		elif d.kind == "servo":
@@ -1671,7 +1717,7 @@ func _process(delta: float) -> void:
 		elif d.kind == "buzzer":
 			t = "%.0f Hz" % l.level if l.level > 0 else "silent"
 		elif Parts.INFO[d.kind].get("chip", false):
-			t = ("Running" if l.powered else "No power") + "   %.2f V   %.0f mA" % [l.volts, l.amps * 1000.0]
+			t = ("Running" if l.powered else "No power" if not l.get("trouble", "") in ["held", "loader", "half", "no_crystal", "crystal_load"] else "Not running") + "   %.2f V   %.0f mA" % [l.volts, l.amps * 1000.0]
 			if not l.powered:
 				t += _why_dark(d)
 			elif l.get("ip", "") != "":
@@ -1683,7 +1729,7 @@ func _process(delta: float) -> void:
 			t = "%.2f turns" % l.level
 			var why := _why_idle(d, l)
 			t = "No power" if d.kind == "stepper" and not l.powered else why if why else t
-		elif d.kind in ["lm7805", "ld1117", "buck"]:
+		elif d.kind in ["lm7805", "ld1117", "ap2112", "buck"]:
 			t = "Nothing comes in" if not l.powered else "%.2f V out   %.0f mA\n%.0f °C" % [l.volts, l.amps * 1000.0, Game.air(board.global_position) + l.level]
 		elif d.kind == "hc05" and l.powered:
 			t = ["Off", "Waits for a connection", "Connected", "Takes commands"][clampi(roundi(l.level), 0, 3)]
