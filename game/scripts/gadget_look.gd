@@ -305,11 +305,14 @@ static func piece(m: Node3D, what: String) -> void:
 			MeshKit.cyl(m, r * 0.36 * MM, (18 if big else 10) * MM, dark, Vector3(0, 11 if big else 6, 0) * MM)
 			MeshKit.cyl(m, r * 0.30 * MM, 0.4 * MM, MeshKit.mat(Color(0.85, 0.85, 0.82), 0.6), Vector3(0, 20.2 if big else 11.2, 0) * MM)
 			var blades := 7 if big else 17
+			var wheel := Node3D.new()
+			wheel.name = "wheel"
+			m.add_child(wheel)
 			for i in blades:
 				var a := TAU * i / blades
 				var arm := Node3D.new()
 				arm.rotation.y = a
-				m.add_child(arm)
+				wheel.add_child(arm)
 				MeshKit.box(arm, Vector3(r * 0.62, 1.2 if big else 8.0, 15.0 if big else 1.0) * MM, MeshKit.mat(Color(0.13, 0.13, 0.15), 0.4), Vector3(r * 0.66, 11 if big else 6, 0) * MM, Vector3(38 if big else 0, 0, 0))
 		"speaker":
 			MeshKit.cyl(m, 26 * MM, 4 * MM, tin, Vector3(0, 2, 0) * MM)

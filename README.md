@@ -83,6 +83,11 @@ Three people live around the garage, and their page in the laptop's Browser says
 have lawns: take the push mower next to the door and walk, and the grass is cut exactly where you went. They pay by how well
 it is done. Mow down the roses, and Greta remembers it, until you do better or send flowers.
 
+Both also have a gadget now and then that has stopped working: a reading lamp, a night light, a pocket fan, a cellar light. Take
+it to the bench, find the one thing that is wrong with it, and bring it back. Priya grows chillies in a greenhouse that is an oven
+in the sun and cold under a cloud. A board of yours with a climate sensor, a soil sensor and a switch box can run its fan, heater
+and pump. She watches it for two minutes, pays by how much of that time was right, and shares the harvest while it keeps working.
+
 ### Networks
 
 The garage's Wi-Fi comes from a router on a shelf, and it fades with distance, walls and the ground. A rocket can show its
@@ -121,11 +126,11 @@ same boards; no board has been made from them yet.
 
 - **Dev boards:** ESP32-C3 SuperMini, XIAO ESP32-C3, ESP32 DevKit V1, ESP32-C6 DevKitC-1, ESP32-S3 DevKitC-1, XIAO
   ESP32-S3, XIAO ESP32-S3 Sense with a camera that streams to a web page, Arduino Nano, Arduino Uno
-- **Sensors:** BMP280, MPU-6050, DHT22, SHT31, DS18B20, BH1750, QMC5883L, MLX90614, HC-SR04, PIR, MQ-2, TMP36, light
+- **Sensors:** BMP280, MPU-6050, DHT22, SHT31, DS18B20, BH1750, QMC5883L, MLX90614, HC-SR04, PIR, MQ-2, soil moisture, TMP36, light
   resistor, thermistor, NEO-6M GPS
 - **Input:** push button, slide switch, touch button, potentiometer, joystick, rotary encoder, 4x4 keypad
 - **Output:** LEDs, RGB LED, WS2812 strip, 7-segment digit, 16x2 LCD, SSD1306 OLED, ST7735 color display, piezo buzzer,
-  servo, motor, 28BYJ-48 and NEMA 17 stepper motors, A4988 driver, relay
+  servo, motor, 28BYJ-48 and NEMA 17 stepper motors, A4988 driver, relay, a switch box for mains machines
 - **Power:** a LiPo cell, a 9 V battery, 7805 and 3.3 V regulators, a buck converter, a bench power supply
 - **The rest:** resistors, capacitors, diodes, transistor, MOSFET, 74HC595 shift register, SD card, DS3231 clock, ADS1115,
   INA219

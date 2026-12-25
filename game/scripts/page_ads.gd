@@ -8,9 +8,12 @@ const PLAIN := Color(0.93, 0.93, 0.91)
 
 var desk: Desk
 var _open := -1  ## the ad that is being looked at
+var _selling := false
+var _prices := {}  ## what the player wants for each thing, before it is in the ads
 var _money: Label
 var _all := VBoxContainer.new()
 var _page := VBoxContainer.new()
+var _since := {}  ## when each went into the ads
 var _note := ""
 var _stale := false
 
@@ -24,6 +27,8 @@ func _ready() -> void:
 	PageKit.label(top, Ads.NAME, 30, TINT)
 	var says := PageKit.label(top, "Small ads from around the corner. Look twice, ask, and then decide.", 14, PageKit.SOFT)
 	says.size_flags_horizontal = SIZE_EXPAND_FILL
+	PageKit.button(top, "Buy", func(): _go(false), PLAIN).name = "buying"
+	PageKit.button(top, "Sell", func(): _go(true), PLAIN).name = "selling"
 	_money = PageKit.label(top, "", 18)
 	_page.size_flags_vertical = SIZE_EXPAND_FILL
 	_page.add_theme_constant_override("separation", 12)
@@ -48,6 +53,11 @@ func show_ad(id: int) -> void:
 	_fill()
 
 
+func _go(selling: bool) -> void:
+	_selling = selling
+	show_ad(-1)
+
+
 func _fill() -> void:
 	_stale = false
 	_money.text = "You have " + Bank.dollars(desk.main.bank.money)
@@ -57,7 +67,9 @@ func _fill() -> void:
 	for o in ads().orders:
 		PageKit.label(_page, "On its way: %s" % Gadgets.title(o.thing), 14, PageKit.SOFT)
 	var a := ads().find(_open)
-	if a.is_empty():
+	if _selling:
+		_mine()
+	elif a.is_empty():
 		if _open >= 0:
 			_open = -1
 			PageKit.label(_page, "Somebody else was quicker. That ad is gone.", 15, Color(0.75, 0.2, 0.1))
@@ -91,6 +103,64 @@ func _list() -> void:
 		var cost := PageKit.label(low, Bank.dollars(a.price), 17)
 		cost.size_flags_horizontal = SIZE_EXPAND_FILL
 		PageKit.button(low, "Look", show_ad.bind(a.id), Color(0.62, 0.84, 0.74)).name = "look%d" % a.id
+
+
+## The player's own things, each with a price to choose.
+func _mine() -> void:
+	Ui.wrapped(_page, "Buyers come to you and try a thing before they pay. One that runs, with its lid on, fetches the full price. One that doesn't is only worth its parts.", 900, 15, PageKit.SOFT)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_page.add_child(scroll)
+	var rows := VBoxContainer.new()
+	rows.size_flags_horizontal = SIZE_EXPAND_FILL
+	rows.add_theme_constant_override("separation", 10)
+	scroll.add_child(rows)
+	if Scrap.it.gadgets.is_empty():
+		PageKit.label(rows, "You have nothing old to sell.", 17)
+	for g in Scrap.it.gadgets:
+		_offer(rows, g)
+
+
+func _offer(to: Node, g: Gadget) -> void:
+	var full: float = Gadgets.MODELS[g.state.model].worth
+	var up: bool = g.state.has("sale")
+	var price: float = g.state.sale if up else _prices.get(g, roundf(full * 0.9))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	PageKit.card(to).add_child(row)
+	PageKit.picture(row, Photo.of("gadget:" + g.state.model), Vector2(130, 84))
+	var words := VBoxContainer.new()
+	words.size_flags_horizontal = SIZE_EXPAND_FILL
+	row.add_child(words)
+	PageKit.label(words, "%s, %s old" % [g.title, Ui.count(g.state.age, "year")], 18)
+	PageKit.label(words, "One that runs goes for about %s." % Bank.dollars(full), 14, PageKit.SOFT)
+	if up:
+		var waits: bool = Time.get_ticks_msec() / 1000.0 - _since.get(g, 0.0) > 60.0
+		PageKit.label(words, "In the ads. " + ("Nobody wants it at this price. Does it run?" if waits else "Listen for the doorbell."), 14, TINT)
+	var step := maxf(1.0, roundf(full * 0.05))
+	var less := PageKit.button(row, "-", _ask_for.bind(g, maxf(price - step, 1.0)), PLAIN)
+	PageKit.label(row, Bank.dollars(price), 20)
+	var more := PageKit.button(row, "+", _ask_for.bind(g, minf(price + step, roundf(full * 1.6))), PLAIN)
+	for b in [less, more]:
+		b.custom_minimum_size.x = 40
+		b.disabled = up
+	PageKit.button(row, "Take it out of the ads" if up else "Put it in the ads", _advertise.bind(g, price), PLAIN if up else Color(0.62, 0.84, 0.74)).name = "sell"
+
+
+func _ask_for(g: Gadget, price: float) -> void:
+	_prices[g] = price
+	_fill()
+
+
+func _advertise(g: Gadget, price: float) -> void:
+	if g.state.has("sale"):
+		g.state.erase("sale")
+	else:
+		g.state.sale = price
+		_since[g] = Time.get_ticks_msec() / 1000.0
+	Sounds.tell("click")
+	_fill()
 
 
 func _ad(a: Dictionary) -> void:

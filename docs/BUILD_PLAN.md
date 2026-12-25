@@ -138,7 +138,7 @@ part `logger`.)
 - [x] A small-ads site with honest and dishonest sellers, and those who don't know themselves
 - [x] Laptops, phones, PCs, printers, toys and radios that open up, with boards, motors, screens and batteries inside
 - [x] Desoldering, testing and sorting; harvested parts have an age and may be faulty, and work in every circuit
-- Repairing: measuring inside an opened device, fitting other parts, using or selling what runs again
+- [x] Repairing: measuring inside an opened device, fitting other parts, using or selling what runs again
 - Flea market; bins on collection day.
 - PCs built from parts, which then really are your computers: more screens, faster compiling, mining.
 
@@ -149,6 +149,7 @@ part `logger`.)
 - **Jobs** for the neighbours: mow lawns by hand, by RC, or with a mower you programmed to follow GPS; fix gadgets, watch
   a cat with a camera, automate a greenhouse. They pay by result, and remember a flower bed.
   - [x] Three neighbours with moods and memories, their page in the Browser, and lawns to mow by hand
+  - [x] Four gadgets to mend, with thirteen different faults, and a greenhouse to automate with a board and a sketch
 - **Crypto mining** with the computers you own: heat, noise, power bills and a price that moves. It is a game economy
   with an invented coin and no link to real money.
 - **Battle bots**: weight classes, an arena, opponents with their own designs, prize money, and damage that you repair on

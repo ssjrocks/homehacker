@@ -135,6 +135,8 @@ struct Bare {
 }
 
 /// The outputs of a shift register, and the one that feeds the next.
+/// What a switch box turns on, in the order of the bits it reports.
+const SWITCHES: [&str; 3] = ["FAN", "HEAT", "PUMP"];
 const SHIFT_PINS: [&str; 9] = ["QA", "QB", "QC", "QD", "QE", "QF", "QG", "QH", "NEXT"];
 
 /// No plain LED on the board.
@@ -287,6 +289,8 @@ fn module(kind: &str) -> Option<Module> {
         "tmp36" => (60_000.0, 2.6, 6.0),
         "relay" => (4000.0, 3.9, 7.0),
         "ds18b20" => (4000.0, 2.8, 6.0),
+        "soil" => (660.0, 2.9, 6.0),
+        "switchbox" => (2000.0, 3.2, 6.5),
         "hc595" => (50_000.0, 1.9, 7.0),
         "sdcard" => (120.0, 3.0, 6.0),
         "tft" => (150.0, 2.8, 6.0),
@@ -326,6 +330,8 @@ fn part_pins(kind: &str) -> &'static [&'static str] {
         "tmp36" | "pir" => &["VCC", "GND", "OUT"],
         "mq2" => &["VCC", "GND", "DO", "AO"],
         "touch" => &["VCC", "GND", "SIG"],
+        "soil" => &["VCC", "GND", "AO"],
+        "switchbox" => &["VCC", "GND", "FAN", "HEAT", "PUMP"],
         "ina219" => &["VCC", "GND", "VIN+", "VIN-"],
         "ads1115" => &["VCC", "GND", "A0", "A1", "A2", "A3"],
         "ds18b20" => &["VCC", "GND", "DATA"],
@@ -1134,6 +1140,13 @@ impl Board {
                     "pir" => out("OUT", 1000.0),
                     "touch" => out("SIG", 1000.0),
                     "hcsr04" => out("ECHO", 1000.0),
+                    "soil" => out("AO", 1000.0),
+                    "switchbox" => {
+                        for pin in SWITCHES {
+                            c.add(Elem::Resistor { a: n(pin), b: gnd, ohms: 10_000.0 });
+                        }
+                        e.push(c.add(Elem::Resistor { a: vcc, b: gnd, ohms: OFF }));
+                    }
                     "mq2" => {
                         out("AO", 1000.0);
                         out("DO", 1000.0);
@@ -1638,6 +1651,9 @@ impl Board {
             if p.def.kind == "motor" {
                 p.mem.angle *= 0.995;
             }
+            if matches!(p.def.kind.as_str(), "relay" | "switchbox") {
+                p.mem.angle = 0.0; // nothing holds them any more
+            }
             if let Some(s) = &p.mem.pulse {
                 let mut s = s.lock().unwrap();
                 s.alive = false;
@@ -1811,6 +1827,15 @@ impl Board {
                 "pir" => {
                     p.mem.heat = if env.motion && p.mem.alive { 2.5 } else { (p.mem.heat - STEP).max(0.0) };
                     c.set_source(p.elems[1], if p.mem.heat > 0.0 && p.mem.alive { 3.0 } else { 0.0 }, 1000.0)
+                }
+                // It has a small regulator of its own: 2.5 V in dry air, 1 V in water, whatever feeds it.
+                "soil" => {
+                    let wet = p.mem.input[0].clamp(0.0, 1.0);
+                    c.set_source(p.elems[1], if p.mem.alive { vcc.min(3.3) * (0.75 - 0.45 * wet) } else { 0.0 }, 1000.0)
+                }
+                "switchbox" => {
+                    let on = (p.mem.angle as u32).count_ones() as f64;
+                    c.set_ohms(p.elems[1], if on > 0.0 { 330.0 / on } else { OFF });
                 }
                 "touch" => {
                     let on = p.mem.input[0] > 0.5 && p.mem.alive;
@@ -2185,6 +2210,14 @@ impl Board {
                         let holds = on && input > if p.mem.angle > 0.5 { 1.0 } else { 2.0 };
                         p.mem.angle = holds as u8 as f64;
                     }
+                    if kind == "switchbox" {
+                        // One bit for each of its switches, which hold on like the relay's.
+                        let was = p.mem.angle as u32;
+                        p.mem.angle = (0..SWITCHES.len())
+                            .filter(|&i| on && across(SWITCHES[i], "GND") > if was >> i & 1 == 1 { 1.0 } else { 2.0 })
+                            .map(|i| 1 << i)
+                            .sum::<u32>() as f64;
+                    }
                     if let Some(s) = &p.mem.slot {
                         let mut s = s.lock().unwrap();
                         if on && !s.alive {
@@ -2548,7 +2581,8 @@ impl Board {
                 };
                 match p.def.kind.as_str() {
                     "led" if !p.mem.broken => l.level = glow(p.seen(0), 0.02) * p.wear.left(),
-                    "servo" | "buzzer" | "motor" | "relay" => l.level = p.mem.angle,
+                    "servo" | "buzzer" | "motor" | "relay" | "switchbox" => l.level = p.mem.angle,
+                    "soil" => l.level = p.mem.input[0],
                     "encoder" => l.level = p.mem.angle / 4.0,
                     "rgbled" | "seg7" => {
                         // Digits are made to be read at a few milliamps.

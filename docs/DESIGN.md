@@ -145,6 +145,16 @@ flowers. A lawn (`lawn.gd`) keeps the height of its grass for every ten centimet
 the blades reads. The mower tells where its blades went between two physics steps, and exactly those cells are cut. It has
 nothing to do with who pushes: `Lawn.cut` takes any path, so a mower that drives itself needs only that call.
 
+A gadget to mend (`job_repair.gd`) is an ordinary protoboard with its circuit, in which one thing was changed: a part turned
+round, a wire missing, a wrong value, an empty battery, two parts swapped. Nothing looks for that change afterwards. Its owner
+switches it on and looks at what the simulator says, in light and in the dark, so any repair that works is right.
+
+The greenhouse (`greenhouse.gd`) has warmth, damp air and earth of its own, with a sun that comes and goes in 110 seconds.
+`Game.climates` tells the sensors of every board in there about it. The board on its bench that has a switch box is its keeper:
+what FAN, HEAT and PUMP say is what the machines do. Every five seconds it notes whether the plants were well, and the last two
+minutes of those notes are the result that is paid for. The simulator knows a `soil` sensor (2.5 V dry, 1 V in water) and a
+`switchbox` (three inputs that pull in at 2 V and let go below 1); both are ordinary parts that work anywhere.
+
 ### Shapes (`shape.gd`, `shape_kit.gd`, `solid.gd`, `shape.rs`)
 
 A design is a shape to start from with its numbers, and a list of steps: an outline seen from above, the front or the side, pulled
@@ -216,6 +226,13 @@ with the same facts, and taking it off, clearing the board and undo bring it bac
 
 An ad (`ads.gd`) holds the finished thing, with all its faults, before anybody buys it. Eight sellers each have a character:
 some have tried it, one measures, some don't know, some lie. Their answers come from switching that very thing on.
+
+Repairing (`repair.gd`) uses the same circuit. The multimeter reads the nets from it, volts with the power on and ohms with it
+off. An empty place takes a used part from the crate, or a new one from the drawers; capacitors, resistors and cells of another
+size fit within limits, and the circuit then has that value. While a device is on, each change solves it again, so it comes
+to life at the moment the last fault is gone. A mended laptop with its lid on can become one of the player's computers. Anything
+else runs where it stands or goes into the ads: a buyer tries it first, and how long that takes depends on the price against
+what it is worth (`Ads.wait_for`).
 
 A new model is an entry in `MODELS`, with its case in `gadget_look.gd`. `tools/test_game.sh scrap:models` checks that it
 works when whole, that each fault in `culprits` stops it, and that nothing in it overlaps.

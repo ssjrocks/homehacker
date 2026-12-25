@@ -151,6 +151,18 @@ file manager with a card reader would be true to life and a chore each time.
 **2026-12-25, one camera for walls and rockets, one key.** E straps a camera to what the player looks at, if it moves or stands
 upright, and puts it down on anything flat. No straps, mounts or tape to buy.
 
+**2026-12-26, a repair is right when the gadget works.** The game knows which fault it put in, but doesn't check for it. The
+neighbour tries the gadget, and the simulator decides. So a detour with another wire counts, and so does a better circuit.
+
+**2026-12-26, a hint after the first failed try.** Finding the fault with the multimeter is the fun of it, being stuck isn't.
+After one try that didn't work the neighbour has a guess, and the guess is right. It costs nothing.
+
+**2026-12-26, a switch box instead of bare mains wires.** A relay module would do in real life, with 230 V on open screws next to
+a beginner's fingers. The box has the dangerous half inside, and three plain inputs outside.
+
+**2026-12-26, a greenhouse in minutes, not days.** The sun goes round in under two minutes, and the earth dries as fast. One can
+stand there and see the own sketch switch the fan on, and two minutes are enough to judge it.
+
 **2026-12-26, dead things are dead for a reason.** Each appliance is a real circuit with a real fault in it. A list of
 symptoms would have been quicker to make, but then measuring would be a guessing game with extra steps.
 
@@ -175,6 +187,16 @@ stability of 1. Larger fins do it too, but weight in front is easier to understa
 
 **2026-12-26, a card in the corner instead of a voice or a locked screen.** Everything stays usable while it is there. At the
 laptop the view steps back a little, so that the card covers nothing of the screen.
+
+**2026-12-26, a part that was just taken out isn't put back by itself.** An empty place takes a new part from the drawers first,
+and a used one when the player has picked it in the list. The first version took whatever was shown, which was the broken part
+that had just come out.
+
+**2026-12-26, buyers try before they pay.** Selling a dead radio as a working one would be the easy way to money, and the
+sellers in the ads already show what that is like from the other side.
+
+**2026-12-26, screws and lids go back with one click.** Taking a thing apart is where one discovers it. Six screws a second time
+are only work.
 
 **2026-12-26, cutting never destroys anything.** A video only remembers which moments of which film it shows, so "Start over"
 always works and a beginner can press every button. "Keep the best part" does it all in one click, and cutting by hand is
