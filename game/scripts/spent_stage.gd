@@ -54,10 +54,13 @@ func _physics_process(delta: float) -> void:
 	_carry += delta * 1000.0
 	var ms := int(_carry)
 	_carry -= ms
+	var before := global_transform
 	sim.advance(ms, 0.0, Game.temperature, Game.clock)
 	_show()
-	var low := minf(global_position.y, (global_position + global_basis.y * Rocketry.BODIES[stage.body].length).y) - 0.02
-	if low < 0.0:
+	var length: float = Rocketry.BODIES[stage.body].length
+	var hit := RocketNode.struck(self, before, length)
+	var low := minf(global_position.y, (global_position + global_basis.y * length).y) - 0.02
+	if low < 0.0 or hit:
 		var s := sim
 		sim = null
-		RocketNode.tumble(self, low, s.velocity(), s.spin(), {}, maxf(s.mass(), 0.04))
+		RocketNode.tumble(self, low, s.velocity(), s.spin(), hit, maxf(s.mass(), 0.04))

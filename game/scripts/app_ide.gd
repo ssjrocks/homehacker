@@ -175,6 +175,7 @@ const OLD_EXAMPLES := [
 const OLD_FILES := {"rocket_logger/rocket_tools.h": [
 	"2bd52b4c008575f67bbd0007e91d2173", "8e579a5afe8bb29cfb8699efe0942527",  # up to 0.3.0: its page stopped during a flight
 	"a2c51c1a5d8c7d2dc7fb6a7941bedeb4",  # 0.3.1: no updates over Wi-Fi
+	"7d790de196a7380551a64e310dcefa26",  # 0.3.2 to 0.4.1: marked the start of a gentle launch too late
 ]}
 
 

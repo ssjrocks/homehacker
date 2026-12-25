@@ -247,7 +247,7 @@ func _physics_process(delta: float) -> void:
 	_carry += delta * 1000.0
 	var ms := int(_carry)
 	_carry -= ms
-	var before := global_position
+	var before := global_transform
 	var felt := sim.advance(ms, 0.0, Game.temperature, Game.clock)
 	for i in ms:
 		_peak = maxf(_peak, Vector3(felt[i * BoardSim.ENV + 2], felt[i * BoardSim.ENV + 3], felt[i * BoardSim.ENV + 4]).length())
@@ -275,7 +275,7 @@ func _physics_process(delta: float) -> void:
 	if sim.phase() == "coast" and sim.stage_count() == 1 and sim.max_height() < 0.05 and _air_time > 0.5:
 		_stay()
 	else:
-		_look_for_ground(before, global_position)
+		_look_for_ground(before)
 
 
 ## The lowest stage has let go. From here on it is a thing of its own.
@@ -366,14 +366,11 @@ func _use_up() -> void:
 		s.motor = ""
 
 
-func _look_for_ground(from: Vector3, to: Vector3) -> void:
+func _look_for_ground(before: Transform3D) -> void:
 	if _air_time < 0.1 or sim.max_height() < 0.05:
 		return
 	var v := sim.velocity()
-	var hit := {}
-	if from.distance_to(to) > 0.001:
-		var q := PhysicsRayQueryParameters3D.create(from, to + v.normalized() * 0.1, 1, [get_rid()])
-		hit = get_world_3d().direct_space_state.intersect_ray(q)
+	var hit := struck(self, before, full_length())
 	var low := minf(global_position.y, (global_position + global_basis.y * full_length()).y) - 0.02
 	if low > 0.0 and hit.is_empty():
 		return
@@ -389,6 +386,22 @@ func _look_for_ground(from: Vector3, to: Vector3) -> void:
 		board.shake(v.length() * v.length() / (2.0 * 0.06) / 9.81)
 	restyle()
 	landed.emit(global_position)
+
+
+## What the lower or the upper end of a flying thing ran into on its way from `before`, if anything.
+## The thing is put back to where that happened, or it would be behind it already.
+static func struck(c: Carryable, before: Transform3D, length: float) -> Dictionary:
+	for y in [0.0, length]:
+		var from := before * Vector3(0, y, 0)
+		var to := c.global_transform * Vector3(0, y, 0)
+		if from.distance_to(to) < 0.001:
+			continue
+		var q := PhysicsRayQueryParameters3D.create(from, to + from.direction_to(to) * 0.1, 1, [c.get_rid()])
+		var hit := c.get_world_3d().direct_space_state.intersect_ray(q)
+		if hit:
+			c.global_position += hit.position + hit.normal * 0.05 - to
+			return hit
+	return {}
 
 
 ## Hands something that has come down over to the ordinary physics.

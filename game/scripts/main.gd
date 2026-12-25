@@ -923,6 +923,13 @@ static func _to_xf(a: Array) -> Transform3D:
 	return Transform3D(Basis(Quaternion(a[3], a[4], a[5], a[6]).normalized()), Vector3(a[0], a[1], a[2]))
 
 
+## Up to 0.4.3 rockets and stages fell through the roof of the house. What is still in there turns up at its front door.
+static func _in_reach(at: Transform3D) -> Transform3D:
+	if World.HOUSE.has_point(at.origin):
+		at.origin = World.DOOR_AT + Vector3(1.0, 0.1, 1.4)
+	return at
+
+
 func save() -> void:
 	_forget_designs()
 	for c in computers:
@@ -1009,7 +1016,7 @@ func _load() -> bool:
 	Game.clock = d.clock
 	laptop.global_transform = _to_xf(d.laptop)
 	rocket.from_save(d.rocket)
-	rocket.global_transform = _to_xf(d.rocket_at)
+	rocket.global_transform = _in_reach(_to_xf(d.rocket_at))
 	if d.on_pad:
 		rocket.mount(rocket.global_rotation.y)
 	player.global_position = _to_xf(d.player).origin + Vector3(0, 0.02, 0)
@@ -1068,7 +1075,7 @@ func _load() -> bool:
 	for s in d.get("more_rockets", []):
 		var r := add_rocket()
 		r.from_save(s.rocket)
-		r.global_transform = _to_xf(s.at)
+		r.global_transform = _in_reach(_to_xf(s.at))
 		if s.on_pad:
 			r.mount(r.global_rotation.y)
 		if int(s.board) >= 0:
@@ -1076,7 +1083,7 @@ func _load() -> bool:
 	for s in d.get("spent", []):
 		var old := SpentStage.new(Rocketry.read({"stages": [s.stage]}).stages[0])
 		add_child(old)
-		old.global_transform = _to_xf(s.at)
+		old.global_transform = _in_reach(_to_xf(s.at))
 		spent.append(old)
 	var hand := str(d.get("held", ""))
 	if hand == "rocket":

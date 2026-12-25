@@ -1,7 +1,6 @@
 extends "res://tests/kit.gd"
 ## The rocket workbench: buying and building, liquids, bottles, stages and motors, the club, and the
-## flights that come of it. HH_PART picks at_bench, bottles, stages, nozzles
-## or motors.
+## flights that come of it. HH_PART picks at_bench, bottles, stages, nozzles, motors or roofs.
 
 var bank: Bank
 var bench: RocketBench
@@ -16,7 +15,7 @@ func steps() -> void:
 	main.rocket.put_down(Vector3(2.9, 0.02, 7.5), 0.0)
 	await frames(4)
 	var part := OS.get_environment("HH_PART")
-	for p in ["at_bench", "bottles", "stages", "nozzles", "motors"]:
+	for p in ["at_bench", "bottles", "stages", "nozzles", "motors", "roofs"]:
 		if part in ["", p]:
 			print("  -- " + p)
 			await call(p)
@@ -247,12 +246,6 @@ func stages() -> void:
 		at = old.global_position
 	main.player.global_position = at + Vector3(0.0, 0.0, 1.1)
 	await wait(0.3)
-	if main.player.global_position.distance_to(at) > 1.3:  # a stage falls through the roof of the house, where nobody gets to it
-		print("  it lies in the house at %s: back on the grass with it" % at)
-		old.global_position = World.PAD_AT + Vector3(3.0, 0.1, 3.0)
-		await wait(2.0)
-		main.player.global_position = Vector3(old.global_position.x, 0.0, old.global_position.z + 1.1)
-		await wait(0.3)
 	face(old.to_global(Vector3(0, Rocketry.BODIES[old.stage.body].length / 2, 0)))  # it lies on its side
 	await frames(3)
 	var seen: Object = main.player._ray(3).get("collider")
@@ -339,6 +332,52 @@ func nozzles() -> void:
 	var f := await fly()
 	check(f.height > 80.0 and f.stages == 3 and f.peak_g < 60.0, "three stages reach %.0f m with %.0f g" % [f.height, f.peak_g])
 	check(bank.flights[-1].name.contains("9 mm nozzle"), "the club's log tells it from an open neck: " + bank.flights[-1].name)
+
+
+## Whatever comes down on a house slides off to where somebody can fetch it.
+func roofs() -> void:
+	bank.free_parts = true
+	Game.wind = Vector3.ZERO
+	var r := await ready_to_go({"stages": [{"body": "bottle_05", "liquid": "water", "fill": 0.1}]})
+	r.design.pressure = 0.6
+	var places := {
+		"the garage's left": Vector3(-1.5, 6, 0), "the garage's right": Vector3(1.8, 6, -1.0), "the gutter's far end": Vector3(2.8, 6.5, -3.2),
+		"the house's front": Vector3(7.4, 9, 0.7), "the house's back": Vector3(6.0, 9, -2.6), "the house's ridge": Vector3(9.0, 10, -0.98),
+		"a neighbour": Vector3(-26, 11, -12), "another neighbour": Vector3(28, 11, -16),
+	}
+	# Stages first, all at once, and then a rocket.
+	var fallen := {}
+	for p in places:
+		var s := SpentStage.new(r.design.stages[0])
+		main.add_child(s)
+		main._dropped(s)
+		var sim := RocketSim.new()
+		sim.setup(r.flight_design(), places[p], Quaternion.from_euler(Vector3(0.01, 0, 0.01)), Vector3.ZERO, 7)
+		sim.launch()
+		s.fly(sim)
+		fallen[p] = s
+	var touched := {}  # where each of them came down
+	await until(func():
+		for p in fallen:
+			if fallen[p].sim == null and not touched.has(p):
+				touched[p] = fallen[p].global_position
+		return touched.size() == fallen.size(), 20.0)
+	main.player.global_position = Vector3(3.0, 0.0, 15.0)
+	face(Vector3(4.5, 4.0, 0.0))
+	await shot("rocketry_roofs")
+	await until(func(): return fallen.values().all(func(s): return s.global_position.y < 0.4), 25.0)
+	await wait(1.0)
+	for p in fallen:
+		var at: Vector3 = fallen[p].global_position
+		check(touched.has(p) and touched[p].y > 2.8 and at.y < 0.4 and not World.HOUSE.has_point(at), "%s: from the roof at %s down to %s" % [p, touched.get(p, Vector3.ZERO).snappedf(0.1), at.snappedf(0.1)])
+	r.global_position = Vector3(7.4, 9.0, 0.7)
+	r.on_pad = true
+	r.launch()
+	check(await until(func(): return not r.flying, 20.0) and r.global_position.y > 4.5, "a rocket comes down on the house, at %s" % r.global_position.snappedf(0.1))
+	await wait(6.0)
+	check(r.global_position.y < 0.4 and not World.HOUSE.has_point(r.global_position), "and lies at %s" % r.global_position.snappedf(0.1))
+	# What fell through the roof with an older version.
+	check(main._in_reach(Transform3D(Basis(), Vector3(7.4, 0, 0.7))).origin.distance_to(World.DOOR_AT) < 2.0, "what lay in the house turns up at the door")
 
 
 func motors() -> void:

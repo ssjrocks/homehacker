@@ -99,3 +99,6 @@ lines fail as they do on a real bench. The price is that uploads name a port and
 **2026-12-25, Gerber files straight from the design.** No plotting library: the format is a page of text for each layer. A
 reader that shares no code with the game compares what the files join with what the game simulates, and KiCad's files for the
 same boards went through the same reader once, with equal copper.
+
+**2026-12-25, roofs without grip.** A bottle that lies on a roof is lost: there is no ladder, and climbing would be a game of its
+own. So roofs are solid but have no friction, and whatever lands there slides off to where it can be fetched.

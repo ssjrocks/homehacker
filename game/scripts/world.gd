@@ -8,6 +8,7 @@ const PAD_AT := Vector3(0, 0, 22)
 const LAUNCHER_AT := Vector3(-5.5, 0, 16.5)
 const ROUTER_AT := Vector3(1.35, 2.16, -2.92)
 const DOOR_AT := Vector3(5.3, 0, 2.75)  ## the foot of the house's front door
+const HOUSE := AABB(Vector3(3.8, 0, -4.68), Vector3(7, 8, 7.4))  ## what the house takes up
 
 var sun := DirectionalLight3D.new()
 var _rng := RandomNumberGenerator.new()
@@ -112,6 +113,21 @@ func _wall(size: Vector3, pos: Vector3, material: Material, takes := 4.0) -> voi
 	MeshKit.solid(self, size, pos)
 
 
+## Something solid without any grip. What comes down on a roof slides off, for nobody gets up there to fetch it.
+func _slippery(parent: Node3D, shape: ConvexPolygonShape3D, pos := Vector3.ZERO, rot := Vector3.ZERO) -> void:
+	var b := MeshKit.solid(parent, Vector3.ONE, pos, rot)
+	(b.get_child(0) as CollisionShape3D).shape = shape
+	b.physics_material_override = PhysicsMaterial.new()
+	b.physics_material_override.friction = 0.0
+
+
+## A pitched roof, `size.y` high, with its ridge along z.
+func _roof(parent: Node3D, size: Vector3, pos: Vector3, rot := Vector3.ZERO) -> void:
+	var p := PrismMesh.new()
+	p.size = size
+	_slippery(parent, p.create_convex_shape(), pos, rot)
+
+
 func _garage() -> void:
 	var plaster := MeshKit.shader_mat("res://shaders/concrete.gdshader", {"color": Color(0.70, 0.69, 0.64)})
 	var brick := MeshKit.shader_mat("res://shaders/concrete.gdshader", {"color": Color(0.50, 0.25, 0.18), "bricks": true})
@@ -146,6 +162,13 @@ func _garage() -> void:
 	var tiles := MeshKit.shader_mat("res://shaders/wood.gdshader", {"plank": 0.28, "light_tone": Color(0.27, 0.22, 0.21), "dark_tone": Color(0.15, 0.12, 0.12), "gloss": 0.8})
 	for s in [-1, 1]:
 		MeshKit.box(self, Vector3(4.6, 0.08, 7.4), tiles, Vector3(s * 2.05, 3.62, 0), Vector3(0, 0, -s * 22))
+	_roof(self, Vector3(7.63, 1.54, 7.4), Vector3(0, 3.72, 0))
+	# Between this roof and the wall of the house runs a gutter, a little lower towards the drive.
+	var gutter := ConvexPolygonShape3D.new()
+	gutter.points = PackedVector3Array([
+		Vector3(2.6, 3.44, -4.6), Vector3(3.85, 4.6, -4.6), Vector3(3.85, 2.96, -4.6),
+		Vector3(3.7, 2.99, 3.0), Vector3(3.85, 3.15, 3.0), Vector3(3.85, 2.96, 3.0)])
+	_slippery(self, gutter)
 	for z in [-3.25, 3.25]:
 		var gable := PrismMesh.new()
 		gable.size = Vector3(7.6, 1.5, 0.1)
@@ -504,6 +527,7 @@ func _neighbours() -> void:
 		MeshKit.solid(h, Vector3(10, 5.2, 8), Vector3(0, 2.6, 0))
 		var roof := PrismMesh.new()
 		roof.size = Vector3(10.8, 3.0, 8.8)
+		_roof(h, roof.size, Vector3(0, 6.7, 0))
 		MeshKit.add(h, roof, MeshKit.shader_mat("res://shaders/wood.gdshader", {"plank": 0.3, "light_tone": Color(0.36, 0.2, 0.16), "dark_tone": Color(0.22, 0.12, 0.1), "gloss": 0.8}), Vector3(0, 6.7, 0))
 		MeshKit.box(h, Vector3(0.7, 1.8, 0.7), MeshKit.shader_mat("res://shaders/concrete.gdshader", {"color": Color(0.5, 0.3, 0.24)}), Vector3(2.4, 7.8, 1.0))
 		for wx in [-3.2, 0.0, 3.2]:
@@ -540,6 +564,7 @@ func _house() -> void:
 		var gable := PrismMesh.new()
 		gable.size = Vector3(deep, 2.15, 0.1)
 		MeshKit.add(self, gable, brick, mid + Vector3(s * (w / 2 - 0.05), 6.45, 0), Vector3(0, 90, 0))
+	_roof(self, Vector3(8.83, 2.55, w + 0.7), mid + Vector3(0, 6.475, 0), Vector3(0, 90, 0))
 	MeshKit.box(self, Vector3(0.6, 1.7, 0.6), brick, mid + Vector3(2.2, 7.3, -0.8))
 	# The door in its frame, with a letterbox and a number.
 	var d := DOOR_AT + Vector3(0, 0, -0.02)
