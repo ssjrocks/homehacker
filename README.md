@@ -69,7 +69,9 @@ to the front door. You earn by recording with the laptop's webcam and uploading 
 board that runs, and more for a rocket launch. Three cameras from the shop (an old phone, an action camera, a webcam on a
 stick) go anywhere: strap one to a rocket, a board, a table or a wall. They film what they really see, on their own card and
 battery, and film from a flying rocket earns the most. The camera has to come back first: a hard landing breaks an old phone,
-but its card survives. Computers and miners turn electricity into garagecoins, which only exist in
+but its card survives. In the Camera program you cut out what is boring, and it tells you what a video would earn and why:
+new things, more height, less waiting. Uploads take a moment, less with good Wi-Fi. Companies that like your channel write to
+you and send parts. Computers and miners turn electricity into garagecoins, which only exist in
 this game. A switch in the menu makes all parts free.
 
 The shop also has furniture for the yard and the garage: tables, benches, chairs, shelves, a parasol and a work light. Work
