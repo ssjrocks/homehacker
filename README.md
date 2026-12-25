@@ -81,7 +81,8 @@ passwords and lost connections behave in a sketch as they do on a real board.
 ### Rockets
 
 The workbench in the yard builds rockets from bottles of different sizes and strengths, with fins, nose cones and up to three
-stages, and fills them with water, salt water, foam, syrup, oil or something fizzy. The rocket club gives badges for good flights, and
+stages, and fills them with water, salt water, foam, syrup, oil or something fizzy. A cap with a narrow hole turns the short kick of
+an open bottle into a longer, softer push. The rocket club gives badges for good flights, and
 each badge opens up larger hobby motors, from an A8 to a G80 that goes half a kilometre up.
 
 ### Circuit boards

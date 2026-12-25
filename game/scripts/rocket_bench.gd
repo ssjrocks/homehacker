@@ -14,6 +14,7 @@ func _init() -> void:
 func _ready() -> void:
 	super()
 	cam.fov = 40.0
+	cam.cull_mask = Player.SELF_HIDDEN  # a tall rocket brings it to where the player stands
 	add_child(cam)
 
 

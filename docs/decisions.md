@@ -64,7 +64,7 @@ parachute, much as real clubs certify their members, and the shop sells each cla
 running in it, which crashed. It is linked with `-z nodelete`.
 
 **2026-12-25, circuit boards in three releases.** 0.4.0 takes a circuit from the protoboard to a board that flies. 0.4.1
-brings small parts, solder paste and hot air, connectors, and schematics drawn from nothing. 0.4.2 brings bare chips with
+brings small parts, solder paste and hot air, connectors, and schematics drawn from nothing. 0.4.3 brings bare chips with
 the circuit they need, a serial adapter to program them, and Gerber files. Each one is something to play with by itself.
 
 **2026-12-25, a delivered board is its copper, not its schematic.** What touches is joined, what doesn't isn't, whatever the
@@ -84,6 +84,10 @@ game asks for. Counting syringes of paste would be a chore.
 
 **2026-12-25, no bare MPU-6050.** Its pads are 0.5 mm apart. The router works on a grid of a third of a millimetre, which gets
 between pads down to 0.65 mm, and most cheap board makers want the same room. The module stays.
+
+**2026-12-25, nozzles come free with the bottles.** An open neck is empty in a tenth of a second, as in reality, which makes
+stages hard to tell apart. A bottle cap with a hole of 9 or 7 mm is how many builders make the push longer, and it costs
+nothing, so it isn't for sale either.
 
 **2026-12-25, a bare chip explains itself.** It could just stay dark, as a real one does, and leave the player to guess among
 six causes. It says which one it is: no crystal, held in reset, waiting for a sketch. Finding out is the game, but only when

@@ -28,7 +28,9 @@ static func stage(n: Node3D, s: Dictionary) -> void:
 	if Rocketry.is_tube(s):
 		if s.motor:
 			motor(n, s.motor, Vector3(0, -0.006, 0))
-	elif s.fill > 0.0:
+	else:
+		if s.nozzle:
+			cap(n, Rocketry.NOZZLES[s.nozzle].mm / 2000.0)
 		var level := _filled(profile(s.body), s.fill / b.volume)
 		if level:
 			MeshKit.add(n, level, MeshKit.mat(Rocketry.LIQUIDS[s.liquid].color, 0.05))
@@ -71,6 +73,16 @@ static func body(n: Node3D, kind: String, tint: Color) -> void:
 	var tall := minf(l * 0.22, 0.075)
 	MeshKit.cyl(n, r + 0.0005, tall, MeshKit.mat(tint, 0.45), Vector3(0, label, 0), Vector3.ZERO, -1, 32)
 	MeshKit.cyl(n, r + 0.0008, tall * 0.24, MeshKit.mat(Color(0.95, 0.93, 0.86), 0.45), Vector3(0, label, 0), Vector3.ZERO, -1, 32)
+
+
+## A screw cap over the neck, with a hole of that radius in it.
+static func cap(n: Node3D, hole: float) -> void:
+	var blue := MeshKit.mat(Color(0.12, 0.35, 0.80), 0.45)
+	MeshKit.add(n, lathe([[-0.002, hole], [-0.002, 0.0142], [0.0, 0.0150], [0.015, 0.0150], [0.015, 0.0126]]), blue)
+	for i in 20:
+		var a := TAU * i / 20
+		MeshKit.box(n, Vector3(0.0009, 0.013, 0.0014), blue, Vector3(cos(a) * 0.0151, 0.0075, -sin(a) * 0.0151), Vector3(0, rad_to_deg(a), 0))
+	MeshKit.cyl(n, hole, 0.0004, MeshKit.mat(Color(0.03, 0.04, 0.05), 0.9), Vector3(0, -0.0012, 0))
 
 
 ## Height and radius up along a bottle.

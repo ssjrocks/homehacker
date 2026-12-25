@@ -9,6 +9,7 @@ signal dropped(stage: SpentStage)
 signal burst(stage: int)
 
 const EDGE := 530.0  ## metres from the garage to the hills, where nothing rolls any further
+const JET := -3.0  ## dB of a narrow nozzle at full pressure
 
 var design := Rocketry.new_design()
 var board: ProtoBoard
@@ -26,6 +27,7 @@ var _spray: GPUParticles3D
 var _smoke: SmokeTrail
 var _flame := Node3D.new()
 var _roar: AudioStreamPlayer3D
+var _full := 1.0  ## bar at the start of this push
 var _carry := 0.0
 var _peak := 0.0
 var _shaken := false
@@ -179,6 +181,7 @@ func _holds() -> bool:
 				s.fill = 0.0
 			Sounds.play("bang", global_position, 4.0, 1.0, 300.0)
 			_color_spray(design.stages[i].liquid)
+			_spray.amount_ratio = 1.0
 			_spray.emitting = true
 			get_tree().create_timer(0.4).timeout.connect(func(): _spray.emitting = false)
 			burst.emit(i)
@@ -255,12 +258,14 @@ func _physics_process(delta: float) -> void:
 	global_transform = Transform3D(Basis(sim.rotation()), sim.nozzle())
 	_air_time += delta
 	if _smoke:
-		_smoke.add(global_position)
+		_smoke.add(global_position, 1.0 if sim.phase() == "motor" else clampf(sim.pressure() / _full, 0.0, 1.0))
 	if not _shaken and _air_time > 0.12:
 		_shaken = true
 		if board:
 			board.shake(_peak)
 	_show_push()
+	if _roar and sim.phase() in ["water", "air"]:  # it dies down with the pressure
+		_roar.volume_db = JET + maxf(linear_to_db(sim.pressure() / _full), -40.0)
 	if board and design.chute and not sim.chute_open() and _air_time > 0.15:
 		for d in board.parts:
 			if d.kind == "servo" and board.looks.get(d.id, {}).get("level", 0.0) > 120.0:
@@ -291,36 +296,51 @@ func _show_push() -> void:
 		return
 	_phase = now
 	var phase := sim.phase()
-	_spray.emitting = phase == "water"
+	var narrow: bool = design.stages[0].nozzle != ""
+	if phase != "air":
+		_quiet()
+	# After the liquid comes air with mist in it. Out of an open neck it is gone in a moment.
+	_spray.emitting = phase == "water" or phase == "air" and narrow
+	_spray.amount_ratio = 1.0 if phase == "water" else 0.25
 	if phase == "water":
 		_color_spray(design.stages[0].liquid)
-		Sounds.play("whoosh", global_position, 2.0, 1.0, 400.0)
+		_full = maxf(sim.pressure(), 0.1)
+		_smoke = SmokeTrail.new(0.10, design.stages[0].liquid)
+		get_parent().add_child(_smoke)
+		if narrow:
+			_sound(Sounds.jet(), JET, sqrt(9.0 / Rocketry.NOZZLES[design.stages[0].nozzle].mm), 400.0, 4.0)
+		else:
+			Sounds.play("whoosh", global_position, 2.0, 1.0, 400.0)
 	elif phase == "motor":
 		var m: Dictionary = Rocketry.MOTORS[design.stages[0].motor]
-		_quiet()  # one motor may light the next at once
 		_flame.visible = true
 		_flame.scale = Vector3.ONE * (m.wide / 18.0)
 		_smoke = SmokeTrail.new(0.07 * m.wide / 18.0)
 		get_parent().add_child(_smoke)
 		if global_position.y < 2.0:
 			SmokeTrail.cloud(get_parent(), Vector3(global_position.x, World.PAD_AT.y + 0.1, global_position.z), 0.3 * m.wide / 18.0)
-		_roar = AudioStreamPlayer3D.new()
-		_roar.stream = Sounds.burn()
-		_roar.volume_db = 4.0
-		_roar.pitch_scale = 18.0 / m.wide
-		_roar.max_distance = 900.0
-		_roar.unit_size = 12.0
-		add_child(_roar)
-		_roar.play()
-	if phase != "motor":
-		_quiet()
+		_sound(Sounds.burn(), 4.0, 18.0 / m.wide, 900.0, 12.0)
 	if phase in ["air", "coast"] and design.stages[0].fill > 0.0:
 		design.stages[0].fill = 0.0
 		restyle()
 
 
+## A noise that lasts until `_quiet`.
+func _sound(clip: AudioStream, db: float, pitch: float, reach: float, size: float) -> void:
+	_roar = AudioStreamPlayer3D.new()
+	_roar.stream = clip
+	_roar.volume_db = db
+	_roar.pitch_scale = pitch
+	_roar.max_distance = reach
+	_roar.unit_size = size
+	add_child(_roar)
+	_roar.play()
+
+
 func _quiet() -> void:
 	_flame.visible = false
+	if _smoke:
+		_smoke.finish()
 	_smoke = null  # it stays in the air and goes by itself
 	if _roar:
 		_roar.queue_free()

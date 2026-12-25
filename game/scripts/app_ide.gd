@@ -167,7 +167,7 @@ func _highlighter() -> CodeHighlighter:
 const OLD_EXAMPLES := [
 	"a2a3a098f36664fd21b9c9a9ec30bdf2",  # rocket_logger up to 0.1.3: opened the parachute too early
 	"9f5fdcfae52bb0ad3cd2472a043a7ac4",  # rocket_logger up to 0.1.6: hard to read
-	"efde9447fd5f4bc6b9a90f58930800a7",  # blink up to 0.4.1: not for Arduinos
+	"efde9447fd5f4bc6b9a90f58930800a7",  # blink up to 0.4.2: not for Arduinos
 ]
 
 ## The same for files that sketches of the player's own share with an example. The editor doesn't

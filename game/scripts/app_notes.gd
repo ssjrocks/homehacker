@@ -34,6 +34,7 @@ The parachute opens at the top. To open it later, change CHUTE_DELAY at the star
 The Parts Bin sells a [b]rocket workbench[/b]. Press F at it, and the rocket nearby stands on its peg. The forecast on the left follows everything you change.
      [b]Bottles:[/b] narrow ones hold more pressure, and light ones burst sooner. The 2 l bottle is always free
      [b]Liquids:[/b] foam pushes gently, salt water and syrup weigh more. Cola with mints, or vinegar with baking soda, make their own pressure on the pad: stand back and watch the gauge
+     [b]Nozzles:[/b] an open neck empties a bottle in a tenth of a second. A cap with a 9 or 7 mm hole pushes softer and much longer. Leave the lowest bottle open, so that it starts fast, and put caps on the ones above
      [b]Stages:[/b] a coupler joins a second bottle on top. It starts when the lower one is empty. Pack up the lower stage where it fell and you have its parts back
      [b]Stability[/b] must be 1 or more, for the whole rocket and for each part that flies on. Larger fins and clay in the nose raise it
 [b]Real motors[/b] are for members of the [b]Rocket Club[/b], a page in the Browser. Its first badge takes a bottle rocket that reaches 40 m and floats back on its parachute. Then the shop sells you a cardboard tube, a launch rail and the first motors. Two more badges open larger ones.

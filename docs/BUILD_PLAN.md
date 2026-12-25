@@ -60,7 +60,7 @@ burnt one is gone.
 - [x] LoRa and nRF24 modules for telemetry from beyond Wi-Fi; Bluetooth: the ESP32s' own, HC-05 modules, and a program on
   the laptop
 - [x] Uploads over Wi-Fi, to a board in a rocket for instance
-- [x] From 0.6: a rocket workbench with bottles, liquids and up to three stages; a rocket club that leads to hobby motors
+- [x] From 0.6: a rocket workbench with bottles, liquids, nozzles and up to three stages; a rocket club that leads to hobby motors
 
 **Done when** a rocket sends live telemetry to a page on the laptop until it flies out of range, and moving an access point
 into the field changes where that is. (Both are checked by `game/tests/telemetry.gd`.)
@@ -83,7 +83,7 @@ It comes in three releases:
 - [x] Pin headers, screw terminals, JST and USB connectors
 - [x] Add parts and change connections in the schematic, or start one from nothing
 
-**0.4.2, bare chips.** No ready-made board under your own any more.
+**0.4.3, bare chips.** No ready-made board under your own any more.
 
 - [x] ESP32 modules and an ATmega with the circuit they need around them, programmed over a serial adapter
 - [x] Export as Gerber files, so a design can be made for real

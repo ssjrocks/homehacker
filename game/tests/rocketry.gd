@@ -1,6 +1,7 @@
 extends "res://tests/kit.gd"
 ## The rocket workbench: buying and building, liquids, bottles, stages and motors, the club, and the
-## flights that come of it. HH_PART picks at_bench, bottles, stages or motors.
+## flights that come of it. HH_PART picks at_bench, bottles, stages, nozzles
+## or motors.
 
 var bank: Bank
 var bench: RocketBench
@@ -15,7 +16,7 @@ func steps() -> void:
 	main.rocket.put_down(Vector3(2.9, 0.02, 7.5), 0.0)
 	await frames(4)
 	var part := OS.get_environment("HH_PART")
-	for p in ["at_bench", "bottles", "stages", "motors"]:
+	for p in ["at_bench", "bottles", "stages", "nozzles", "motors"]:
 		if part in ["", p]:
 			print("  -- " + p)
 			await call(p)
@@ -258,6 +259,86 @@ func stages() -> void:
 	check(main._prompt.text.contains("pack it up"), "it can be packed up: %s" % (main._prompt.text if main._prompt.text else "%s at %s, from %s, sees %s" % [old.global_position, old.global_rotation_degrees, main.player.global_position, seen.get_parent().name + "/" + seen.name if seen else "nothing"]))
 	await tap(KEY_F)
 	check(main.spent.is_empty() and bank.count("coupler") == 1, "its coupler is back: " + main._toast.text)
+
+
+func nozzles() -> void:
+	bank.free_parts = false
+	bank.give("bottle_15", 2)
+	bank.give("coupler", 2)
+	var r: RocketNode = main.rocket
+	stand(bench.global_position)
+	await frames(4)
+	await tap(KEY_F)
+	for i in 2:
+		button(panel, "Add one on top").pressed.emit()
+		await frames(2)
+		button(panel, "1.5 l (%d)" % (2 - i)).pressed.emit()
+		await frames(2)
+	var fills := [0.8, 0.5, 0.4]
+	var longest := {}
+	for hole in ["Open neck", "9 mm", "7 mm"]:
+		for i in 3:
+			r.design.stages[i].fill = fills[i]
+			panel._at = i
+			panel._fill()
+			await frames(1)
+			button(panel, hole).pressed.emit()
+			await frames(1)
+		panel._bar = 9.0
+		panel._at = 0
+		panel._fill()
+		longest[hole] = r.check(9.0).pushes[0]
+		print("  %s: %s %s" % [hole, panel._push.text, panel._forecast.text])
+		check(panel._push.visible and panel._push.text.begins_with("Pushes for %.2f s at 9.0 bar" % longest[hole]), "the bench says how long it pushes")
+	check(r.design.stages.all(func(s): return s.nozzle == "cap_7") and longest["9 mm"] > longest["Open neck"] * 4.5 and longest["7 mm"] > longest["9 mm"] * 1.4, "a cap with a hole goes on every bottle, for nothing")
+	await frames(2)
+	await shot("rocketry_c_nozzles")
+	main.save()
+	var kept: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Paths.save_file()))
+	check(Rocketry.read(kept.rocket).stages.all(func(s): return s.nozzle == "cap_7"), "the save keeps them")
+	check(Rocketry.read({"stages": [{"body": "bottle_2", "fill": 0.6}]}).stages[0].nozzle == "" and Rocketry.read({"stages": [{"body": "bottle_2", "nozzle": "cap_99"}]}).stages[0].nozzle == "", "a bottle from an older save has an open neck")
+	panel.close()
+	await frames(2)
+	# Flown: spray and noise last as long as the push, stage by stage.
+	r = await ready_to_go({"stages": [{"body": "bottle_2", "fill": 0.8, "nozzle": "cap_9", "fin_size": 1.3}, {"body": "bottle_15", "fill": 0.5, "nozzle": "cap_9", "fins": 4, "color": 1}, {"body": "bottle_15", "fill": 0.4, "nozzle": "cap_9", "color": 2}], "chute": "chute_100"})
+	for i in 45:
+		main.pump()
+	main.player.global_position = World.PAD_AT + Vector3(2.2, 0.02, 2.2)
+	face(World.PAD_AT + Vector3(0, 0.45, 0))
+	await shot("rocketry_c_caps")
+	main.player.global_position = World.PAD_AT + Vector3(5.0, 0.02, 9.0)
+	face(World.PAD_AT + Vector3(0, 4.0, 0))
+	var says: Array = r.check().pushes
+	main.launch()
+	var seen := [0.0, 0.0, 0.0]
+	var heard := [0.0, 0.0, 0.0]
+	var levels := []
+	var tick := 1.0 / Engine.physics_ticks_per_second
+	var watch := func():  # every step, also while a picture is taken
+		var i := 3 - r.sim.stage_count()
+		if r.flying and r.sim.phase() in ["water", "air"]:
+			seen[i] += tick
+			if r._spray.emitting and r._roar and r._roar.playing:
+				heard[i] += tick
+				if i == 0:
+					levels.append(r._roar.volume_db)
+	physics_frame.connect(watch)
+	var shots := 0
+	while r.flying and not (r.sim.phase() == "coast" and r.sim.stage_count() == 1):
+		await physics_frame
+		if shots < 4 and r.sim.flight_time() > [0.15, 0.45, 0.9, 1.35][shots]:
+			shots += 1
+			face(r.global_position)
+			await shot("rocketry_c_push_%d" % shots)
+	physics_frame.disconnect(watch)
+	for i in 3:
+		check(absf(seen[i] - says[i]) < 0.06 and heard[i] > seen[i] - 0.04, "stage %d pushes for %.2f s, as the bench says (%.2f), and is heard and seen for %.2f" % [i + 1, seen[i], says[i], heard[i]])
+	check(levels[0] > levels[-1] + 10.0 and levels[0] <= RocketNode.JET + 0.1, "the hiss dies down with the pressure, from %.0f to %.0f dB" % [levels[0], levels[-1]])
+	await physics_frame
+	check(r._roar == null and not r._spray.emitting, "then it is quiet")
+	var f := await fly()
+	check(f.height > 80.0 and f.stages == 3 and f.peak_g < 60.0, "three stages reach %.0f m with %.0f g" % [f.height, f.peak_g])
+	check(bank.flights[-1].name.contains("9 mm nozzle"), "the club's log tells it from an open neck: " + bank.flights[-1].name)
 
 
 func motors() -> void:

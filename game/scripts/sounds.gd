@@ -84,6 +84,17 @@ static func burn() -> AudioStreamWAV:
 	return _it._clips.burn
 
 
+## Water and air that keep streaming out of a narrow nozzle, for as long as it is played.
+static func jet() -> AudioStreamWAV:
+	if not _it._clips.has("jet"):
+		var w := _it._make(1.2, func(t, n): return clampf(n * 1.3 * (0.85 + 0.15 * sin(t * TAU * 35.0)), -1.0, 1.0), 0.35)
+		w.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		w.loop_begin = int(RATE * 0.05)
+		w.loop_end = w.data.size() / 2
+		_it._clips.jet = w
+	return _it._clips.jet
+
+
 ## A sound that is heard the same wherever the player is.
 static func tell(clip: String, db := -12.0) -> void:
 	var p := AudioStreamPlayer.new()

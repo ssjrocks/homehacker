@@ -11,7 +11,7 @@ name="homehacker-$version-linux-x86_64"
 [[ -z $(git status --porcelain) ]] || { echo "commit your changes first"; exit 1; }
 if gh release view "v$version" -R $repo >/dev/null 2>&1; then echo "v$version is already published"; exit 1; fi
 tools/release.sh
-git push -q origin main
+git push -q origin HEAD:main  # also from a worktree
 gh release create "v$version" -R $repo --target "$(git rev-parse HEAD)" -t "$version" -F "$notes" "release/$name.tar.gz" release/SHA256SUMS.txt
 rm -rf release/published && mkdir release/published
 gh release download "v$version" -R $repo -D release/published

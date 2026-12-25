@@ -130,6 +130,7 @@ of them read one shared description of the place they are in: pressure, temperat
 Compressed air expands adiabatically and pushes the water, then itself, out of the neck. Drag, fins, wind and the
 changing centre of mass act on a rigid body at 1 kHz. The stability figure in the panel is the distance between the
 centre of pressure and the centre of mass, in bottle diameters. Liquids differ in weight and in how they leave the neck,
+a narrower nozzle lets the same push out over a longer time,
 stages push and drop off one after another, and hobby motors follow a measured thrust curve. The parachute opens when the servo in the nose turns
 past 120 degrees, so releasing it is up to your code.
 

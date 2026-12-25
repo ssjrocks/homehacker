@@ -18,6 +18,7 @@ var _left: VBoxContainer
 var _facts: Label
 var _verdict: Label
 var _fill_text: Label
+var _push: Label
 var _forecast: Label
 var _hint: Label
 var _name := LineEdit.new()
@@ -220,6 +221,8 @@ func _liquids(s: Dictionary) -> void:
 		s.fill = minf(v, _most(s.liquid, b.volume))
 		rocket.restyle()
 		_tell())
+	_choice("Nozzle", Rocketry.NOZZLES.keys().map(func(k): return [Rocketry.NOZZLES[k].short, k, Rocketry.NOZZLES[k].about]), s.nozzle, func(v): return func(x): x.stages[_at].nozzle = v)
+	_push = Ui.label(_box, "", 13, Ui.DIM)
 
 
 ## Litres of a liquid that are there, up to what fits.
@@ -308,7 +311,7 @@ func _design(name_: String, about: String, d: Dictionary, own := false) -> void:
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	if not open_:
 		return
-	Ui.wrapped(_left, "%s\n%s" % [about, Rocketry.describe(d).capitalize() if d.stages.size() == 1 else Rocketry.describe(d)], WIDE, 14)
+	Ui.wrapped(_left, "%s\n%s" % [about, Rocketry.describe(d)], WIDE, 14)
 	var out := missing(d)
 	if out:
 		Ui.wrapped(_left, "Missing: " + Goods.amounts(out) + ".", WIDE, 14, Ui.ACCENT)
@@ -393,11 +396,12 @@ func _part(row: Node, text: String, kind: String, on: bool, action: Callable) ->
 		b.tooltip_text += "\nNot in your drawers. The Parts Bin sells it."
 
 
-## `make` turns a value into a function that sets it in a design.
+## Each option is a text, a value and perhaps a tip. `make` turns a value into a function that sets it
+## in a design.
 func _choice(name_: String, options: Array, now: Variant, make: Callable, after := "") -> void:
 	var row := _row(name_)
 	for o in options:
-		_toggle(row, o[0], now == o[1], func(): _change(make.call(o[1])))
+		_toggle(row, o[0], now == o[1], func(): _change(make.call(o[1])), o[2] if o.size() > 2 else "")
 	if after:
 		Ui.label(row, after, 13, Ui.DIM)
 
@@ -412,6 +416,9 @@ func _tell() -> void:
 		var own := Rocketry.fizz(s, 1e3)
 		_fill_text.text = text + (", makes %.1f bar" % own if own > 0.0 else "")
 		_fill_text.add_theme_color_override("font_color", Ui.BAD if own > b.bar else Ui.INK)
+		var bar: float = own + (_bar if bench else d.pressure)
+		_push.visible = bar > 0.05 and bar <= b.bar and c.pushes[_at] > 0.0
+		_push.text = "Pushes for %.2f s at %.1f bar." % [c.pushes[_at], bar]
 	var parts := []
 	for i in c.all.size():
 		parts.append("%.2f%s" % [c.all[i], "" if c.all.size() == 1 else " with all of it" if i == 0 else " for the top" if i == c.all.size() - 1 else " without the first"])
