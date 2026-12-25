@@ -14,6 +14,8 @@ pub struct Logic {
 pub enum LogicChip {
     Shift(Shift),
     Step(StepDriver),
+    /// The lines of a radio module, by its number.
+    Radio(u32),
 }
 
 impl Default for LogicChip {
@@ -29,6 +31,8 @@ pub fn lines(kind: &str) -> &'static [&'static str] {
     match kind {
         "hc595" => &["SER", "SRCLK", "RCLK"],
         "a4988" => &["STEP", "DIR"],
+        "nrf24" => &["CSN", "CE"],
+        "lora" => &["CS", "RST"],
         _ => &[],
     }
 }
@@ -54,6 +58,7 @@ impl Logic {
             LogicChip::Step(d) if level && line == 0 && self.alive && d.enabled => {
                 d.at += if self.levels >> 1 & 1 == 1 { d.size } else { -d.size };
             }
+            LogicChip::Radio(id) => super::radio::edge(*id, line, level),
             _ => {}
         }
     }

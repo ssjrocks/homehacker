@@ -12,6 +12,10 @@ pub trait SpiDevice: Send {
     /// device sends at the same time.
     fn byte(&mut self, out: u8, data: bool) -> u8;
     fn power_on(&mut self) {}
+    /// Its select line went low (on) or high again. Only for parts whose select line is watched.
+    fn select(&mut self, _on: bool) {}
+    /// A moment passes. `on`: it has power.
+    fn step(&mut self, _on: bool, _dt: f64) {}
     /// A display's picture: two bytes a pixel, 5 bits red, 6 green, 5 blue, low byte first.
     fn frame(&self) -> Option<Vec<u8>> {
         None

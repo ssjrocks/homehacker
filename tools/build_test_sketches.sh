@@ -32,3 +32,9 @@ c esp32:esp32:esp32doit-devkit-v1 wifi_esp32 wifi_proof &
 c esp32:esp32:esp32s3 wifi_s3 wifi_proof &
 c esp32:esp32:esp32c6:CDCOnBoot=cdc wifi_c6 wifi_proof &
 for job in $(jobs -p); do wait "$job"; done
+c arduino:avr:nano radio_avr radio_proof &
+c esp32:esp32:nologo_esp32c3_super_mini radio_c3 radio_proof &
+c esp32:esp32:esp32doit-devkit-v1 radio_esp32 radio_proof &
+c esp32:esp32:esp32s3 radio_s3 radio_proof &
+c esp32:esp32:esp32c6:CDCOnBoot=cdc radio_c6 radio_proof &
+for job in $(jobs -p); do wait "$job"; done

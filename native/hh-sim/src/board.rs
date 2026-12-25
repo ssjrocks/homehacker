@@ -214,6 +214,9 @@ fn module(kind: &str) -> Option<Module> {
         "tft" => (150.0, 2.8, 6.0),
         "stepper" => (5000.0, 3.5, 7.5),
         "a4988" => (1000.0, 2.9, 5.8),
+        // Both on a small adapter that makes 3.3 V of whatever it gets.
+        "nrf24" => (110.0, 3.0, 6.0),
+        "lora" => (300.0, 3.0, 6.0),
         _ => return None,
     };
     Some(Module { ohms, min, max })
@@ -248,6 +251,8 @@ fn part_pins(kind: &str) -> &'static [&'static str] {
         "sdcard" => &["VCC", "GND", "SCK", "MOSI", "MISO", "CS"],
         "stepper" => &["VCC", "GND", "IN1", "IN2", "IN3", "IN4"],
         "a4988" => &["VCC", "GND", "GND2", "VMOT", "STEP", "DIR", "ENABLE", "MS1", "MS2", "MS3", "RESET", "SLEEP", "1A", "1B", "2A", "2B"],
+        "nrf24" => &["VCC", "GND", "CE", "CSN", "SCK", "MOSI", "MISO", "IRQ"],
+        "lora" => &["VCC", "GND", "SCK", "MISO", "MOSI", "CS", "RST", "DIO0"],
         "nema17" => &["A+", "A-", "B+", "B-"],
         "lm7805" | "ld1117" => &["IN", "GND", "OUT"],
         "buck" => &["IN+", "IN-", "OUT+", "OUT-"],
@@ -561,6 +566,10 @@ impl Board {
                 "sdcard" if mem.spi.is_none() => mem.spi = Some(spi_slot(SdCard::new(card_file(&self.cfg.save_dir, pd.id)))),
                 "hc595" if mem.logic.is_none() => mem.logic = Some(Logic::slot(LogicChip::Shift(Shift::default()))),
                 "a4988" if mem.logic.is_none() => mem.logic = Some(Logic::slot(LogicChip::Step(StepDriver::default()))),
+                "nrf24" | "lora" if mem.spi.is_none() => {
+                    mem.spi = Some(spi_slot(RadioPort::new(&pd.kind, pd.id)));
+                    mem.logic = Some(Logic::slot(LogicChip::Radio(pd.id)));
+                }
                 "gps" if mem.gps.is_none() => mem.gps = Some(Gps::new(seed)),
                 _ => {}
             }
@@ -890,6 +899,11 @@ impl Board {
                         e.push(c.add(Elem::Resistor { a: n("BL"), b: gnd, ohms: 120.0 }));
                     }
                     "sdcard" => drop(c.add(Elem::Resistor { a: vcc, b: n("CS"), ohms: 10_000.0 })),
+                    "nrf24" => out("IRQ", 300.0),
+                    "lora" => {
+                        out("DIO0", 300.0);
+                        c.add(Elem::Resistor { a: vcc, b: n("RST"), ohms: 1e5 });
+                    }
                     "stepper" => {
                         for pin in ["IN1", "IN2", "IN3", "IN4"] {
                             c.add(Elem::Resistor { a: n(pin), b: gnd, ohms: 10_000.0 });
@@ -964,11 +978,11 @@ impl Board {
         for p in self.parts.iter().filter(|p| !p.mem.broken) {
             let n = |name: &str| p.nodes.get(name).copied();
             // Wired to ground, a select line keeps its device listening for ever.
-            let select = n("CS").filter(|c| Some(*c) != n("GND"));
+            let select = n(if p.def.kind == "nrf24" { "CSN" } else { "CS" }).filter(|c| Some(*c) != n("GND"));
             match p.def.kind.as_str() {
                 "ds18b20" => warm.entry(p.nodes["DATA"]).or_default().extend(p.mem.warm.clone()),
                 "tft" => spi.extend(p.mem.spi.clone().map(|s| (s, [select, n("SCK"), n("SDA"), None, n("DC")]))),
-                "sdcard" => spi.extend(p.mem.spi.clone().map(|s| (s, [select, n("SCK"), n("MOSI"), n("MISO"), None]))),
+                "sdcard" | "nrf24" | "lora" => spi.extend(p.mem.spi.clone().map(|s| (s, [select, n("SCK"), n("MOSI"), n("MISO"), None]))),
                 "hc595" => {
                     let first = |s: &Logic| matches!(&s.chip, LogicChip::Shift(Shift { feed: None, .. }));
                     if p.mem.logic.as_ref().is_some_and(|l| first(&l.lock().unwrap())) {
@@ -1508,6 +1522,10 @@ impl Board {
                         }
                     }
                 }
+                "nrf24" | "lora" => {
+                    let high = p.mem.alive && radio::ether().output(p.def.id);
+                    c.set_source(p.elems[1], if high { vcc.min(3.3) } else { 0.0 }, 300.0)
+                }
                 "stepper" => {
                     // Each coil that is on takes some 80 mA.
                     let on = p.mem.input[2];
@@ -1823,6 +1841,7 @@ impl Board {
                             s.dev.power_on();
                         }
                         s.alive = on && !held;
+                        s.dev.step(on, STEP);
                     }
                     if let Some(s) = &p.mem.logic {
                         let mut s = s.lock().unwrap();
@@ -1854,6 +1873,7 @@ impl Board {
                                     _ => 0.0625,
                                 };
                             }
+                            LogicChip::Radio(_) => {}
                         }
                         // Lines that no chip drives, and what was missed while it was off.
                         for (i, line) in lines(kind).iter().enumerate() {
@@ -2047,6 +2067,7 @@ impl Board {
                         l.powered = across(vin, gin) > 1.0;
                     }
                     "mq2" => l.level = p.mem.angle,
+                    "nrf24" | "lora" => l.level = radio::ether().last_signal(p.def.id),
                     "lipo" | "batt9v" => {
                         l.level = p.mem.charge;
                         l.powered = p.mem.input[0] > 0.5;

@@ -774,6 +774,12 @@ impl EspChip {
         let on = |l: &SpiLink| line.is_none() || l.to_device == line;
         let of_bus = self.spi.iter().find(|l| on(l)).map(|l| (l.clock, l.to_device));
         let back = self.spi.iter().filter(|l| on(l)).find_map(|l| l.to_chip);
+        // Of a select line that the SPI block drives itself, nobody sees the edges.
+        let hard = |on: bool| {
+            let of = |l: &&SpiLink| l.select.is_some_and(|p| (self.hard & !levels) >> p & 1 == 1);
+            self.spi.iter().filter(of).for_each(|l| l.slot.lock().unwrap().dev.select(on));
+        };
+        hard(true);
         // The game's devices take the first bit on the wire as the highest one.
         let turn = |b: u8| if pb::int(m, 11) != 0 { b.reverse_bits() } else { b };
         let mut put = |b: u8| {
@@ -791,6 +797,7 @@ impl EspChip {
         if back.len() < want {
             back = (0..want).map(|_| put(0xFF)).collect();
         }
+        hard(false);
         back.truncate(want);
         back
     }
