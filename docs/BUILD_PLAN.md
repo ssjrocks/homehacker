@@ -138,7 +138,7 @@ part `logger`.)
 - [x] A small-ads site with honest and dishonest sellers, and those who don't know themselves
 - [x] Laptops, phones, PCs, printers, toys and radios that open up, with boards, motors, screens and batteries inside
 - [x] Desoldering, testing and sorting; harvested parts have an age and may be faulty, and work in every circuit
-- Repairing: measuring inside an opened device, fitting other parts, using or selling what runs again
+- [x] Repairing: measuring inside an opened device, fitting other parts, using or selling what runs again
 - Flea market; bins on collection day.
 - PCs built from parts, which then really are your computers: more screens, faster compiling, mining.
 

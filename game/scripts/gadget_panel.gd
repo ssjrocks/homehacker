@@ -202,6 +202,9 @@ func _show_meter() -> void:
 		p.add_child(row)
 		Ui.label(row, r[0], 15, Color(0.08, 0.1, 0.07)).size_flags_horizontal = SIZE_EXPAND_FILL
 		Ui.label(row, r[1], 17, Color(0.08, 0.1, 0.07)).add_theme_font_override("font", Ui.mono())
+	var hint := Repair.expect(Gadgets.MODELS[gadget.state.model].bits[_measured].kind, gadget.on)
+	if hint:
+		Ui.wrapped(_info, hint, 280, 14, Ui.ACCENT)
 
 
 func close_lid() -> void:

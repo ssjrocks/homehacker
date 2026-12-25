@@ -71,6 +71,10 @@ func models() -> void:
 			bad.merge({"fault": f, "amount": 0.6 if f == "weak" else 1.0}, true)
 			if Wear.test(bad) == Wear.test(good):
 				blind.append("%s %s" % [k, f])
+	for m in Gadgets.MODELS.values():
+		for b in m.bits.values():
+			if b.nets and Repair.expect(b.kind, true) == "":
+				blind.append("no hint for " + b.kind)
 	check(blind.is_empty(), "the multimeter shows every kind of fault %s" % [blind if blind else ""])
 
 
@@ -397,6 +401,7 @@ func laptop() -> void:
 	Gadgets.give_fault(state, "B2", "dead")
 	var g := it.add_gadget(state)
 	g.put_down(Vector3(0.9, 0.0, -1.5), 0.0)
+	main.rocket.put_down(Vector3(-2, 0, 1.5), 0.0)
 	main.player.global_position = Vector3(0.9, 0.02, -0.7)
 	face(g.global_position)
 	await frames(8)

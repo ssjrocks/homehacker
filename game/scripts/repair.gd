@@ -62,6 +62,36 @@ static func put_in(g: Dictionary, ref: String, item: Dictionary) -> void:
 
 # ---- the multimeter inside
 
+## What one can expect at a part that is in order, switched on and switched off.
+const EXPECT := {
+	"lipo": ["A good cell has 3 to 4.2 V more on + than on -.", ""],
+	"batt9v": ["A good one has 7 V or more on +.", ""],
+	"supply": ["A good one has 12 V on +.", ""],
+	"capacitor": ["The + side has the volts of its line. Next to nothing means a short, or that nothing gets here.", "Near 0 ohm on + is a short: this one, or another part on the same line."],
+	"resistor": ["Volts on one end only: they stop here, or the rest of the way is broken.", ""],
+	"pot": ["The middle has part of what the top has.", ""],
+	"switch": ["Closed, it has the same volts on both sides.", ""],
+	"button": ["Pressed, it has the same volts on both sides.", ""],
+	"lm7805": ["7 V or more go in, and 5 V come out.", "Near 0 ohm on OUT is a short behind it."],
+	"ld1117": ["5 V go in, and 3.3 V come out.", "Near 0 ohm on OUT is a short behind it."],
+	"buck": ["More than 6 V go in, and 5 V come out.", "Near 0 ohm on OUT+ is a short behind it."],
+	"motor": ["With 2 V or more between its pins, a good one turns.", ""],
+	"nema17": ["A little current goes through each coil, so both ends have some volts.", ""],
+	"npn": ["With 0.7 V on the base, the collector goes down to almost nothing.", ""],
+	"mosfet": ["With a few volts on the gate, the drain goes down to almost nothing.", ""],
+	"diode": ["The volts on the ring are never much lower than on the other side.", ""],
+	"led": ["Lit, it has about 2 V on its long leg, or 3 V if it is white.", ""],
+	"buzzer": ["With volts between its pins, a good one makes a sound.", ""],
+	"lcd1602": ["If VCC has 5 V and it stays dark, it is the display.", ""],
+	"tft": ["If VCC has more than 3 V and it stays dark, it is the display.", ""],
+	"screen": ["If VCC has 5 V and it stays dark, it is the screen.", ""],
+}
+
+
+static func expect(kind: String, on: bool) -> String:
+	return EXPECT.get(kind, ["", ""])[0 if on else 1]
+
+
 ## What it shows on each pin of a bit, with the black probe on ground: [[pin, reading], ...]. With
 ## the power on it reads volts, without it ohms.
 static func measure(g: Dictionary, ref: String, on: bool) -> Array:
