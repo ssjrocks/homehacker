@@ -28,6 +28,9 @@ func _ready() -> void:
 
 
 var env := Environment.new()
+var _sock: Array[MeshInstance3D] = []
+var _sock_at := Vector3.ZERO
+var _sock_wind := Vector3.ZERO
 
 
 func _sky() -> void:
@@ -371,12 +374,23 @@ func _launch_site() -> void:
 	# Windsock.
 	var pole := Vector3(7.5, 0, 24)
 	MeshKit.cyl(self, 0.03, 4.0, steel, pole + Vector3(0, 2.0, 0))
-	var wind := Game.wind.normalized()
-	var a := pole + Vector3(0, 3.9, 0)
 	for i in 5:
-		var seg := MeshKit.cyl(self, 0.16 - i * 0.02, 0.24, MeshKit.mat(Color(0.95, 0.4, 0.08) if i % 2 == 0 else Color(0.95, 0.95, 0.95), 0.8), Vector3.ZERO, Vector3.ZERO, 0.14 - i * 0.02)
-		seg.basis = Basis(Quaternion(Vector3.UP, (wind + Vector3(0, -0.25, 0)).normalized()))
-		seg.position = a + (wind + Vector3(0, -0.25, 0)).normalized() * (0.12 + i * 0.24)
+		_sock.append(MeshKit.cyl(self, 0.16 - i * 0.02, 0.24, MeshKit.mat(Color(0.95, 0.4, 0.08) if i % 2 == 0 else Color(0.95, 0.95, 0.95), 0.8), Vector3.ZERO, Vector3.ZERO, 0.14 - i * 0.02))
+	_sock_at = pole + Vector3(0, 3.9, 0)
+	show_wind(10.0)
+
+
+## Lets the windsock point where the wind goes, the flatter the harder it blows.
+func show_wind(delta: float) -> void:
+	_sock_wind = _sock_wind.lerp(Game.wind, 1.0 - exp(-delta * 1.5))
+	var from := _sock_at
+	var flutter := sin(Time.get_ticks_msec() / 170.0) * 0.05 * _sock_wind.length()
+	for i in _sock.size():
+		var hang := 0.55 + i * 0.12
+		var way := (_sock_wind.rotated(Vector3.UP, flutter * i * 0.5) * 0.9 + Vector3(0, -hang, 0)).normalized()
+		_sock[i].basis = Basis(Quaternion(Vector3.UP, way))
+		_sock[i].position = from + way * 0.12
+		from += way * 0.24
 
 
 func _trees() -> void:

@@ -133,7 +133,7 @@ func _physics_process(delta: float) -> void:
 		_step += ground_speed * delta
 		if _step > (0.85 if ground_speed < 4.0 else 1.5):
 			_step = 0.0
-			Sounds.play("step", global_position, -20.0, randf_range(0.85, 1.1))
+			Sounds.play("step", global_position, -30.0, randf_range(0.85, 1.1))
 	if active:
 		_find_target()
 	else:

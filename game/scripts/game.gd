@@ -6,7 +6,7 @@ const WIFI_PASSWORD := "solderfumes"
 
 static var temperature := 19.0
 static var clock := 13.0 * 3600.0  ## seconds since midnight
-static var wind := Vector3(1.2, 0, 0.5)
+static var wind := Vector3(1.2, 0, 0.5)  ## at the height of the windsock; it turns and comes and goes
 ## Insides, for whether a GPS can see the sky and how light it is. The garage comes first.
 static var rooms: Array[AABB] = [AABB(Vector3(-3.6, -0.1, -3.1), Vector3(7.2, 3.2, 6.2))]
 ## Degrees the garage is warmer than outside, from machines that run hot.
@@ -16,6 +16,14 @@ static var walk_speed := 0.0
 static var lamps: Array[Node3D] = []  ## work lights that are on
 
 static var _smoke: Array = []  ## of [where, parts per million, when]
+
+
+## The wind changes within minutes: mostly a breeze from the west, now and then nearly calm or quite
+## fresh. `t` is in seconds.
+static func blow(t: float) -> void:
+	var speed := 1.4 + 0.7 * sin(t / 47.0) + 0.45 * sin(t / 19.0 + 1.0) + 0.25 * sin(t / 7.3 + 2.0)
+	var way := 0.4 + 0.7 * sin(t / 83.0 + 0.5) + 0.3 * sin(t / 23.0)
+	wind = Vector3(cos(way), 0, sin(way)) * maxf(speed, 0.15)
 
 
 static func open_sky(p: Vector3) -> bool:

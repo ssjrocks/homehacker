@@ -89,8 +89,15 @@ void obey(const String &line) {
   }
 }
 
+// A second loop, as busy with delay() as the first.
+void besides(void *) {
+  while (true) delay(1);
+}
+
 void setup() {
   Serial.begin(115200);
+  xTaskCreate(besides, "besides", 2048, NULL, 1, NULL);
+  xTaskCreate(besides, "besides", 2048, NULL, 1, NULL);
   WiFi.mode(WIFI_STA);
   WiFi.onEvent([](WiFiEvent_t, WiFiEventInfo_t info) {
     Serial.printf("lost %d\n", info.wifi_sta_disconnected.reason);

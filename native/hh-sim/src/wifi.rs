@@ -269,6 +269,11 @@ impl Wifi {
     /// The firmware is about to run one of the functions.
     fn enter(&mut self, g: &mut Gdb, cpu: &mut Cpu, fun: Fun, more: &mut Vec<String>) -> Option<()> {
         let (a, b, c) = (cpu.arg(0), cpu.arg(1), cpu.arg(2));
+        // One of the sketch's loops is away on our behalf, and comes back to a stop like this one.
+        // Until then the others just pass: they must not take the stops away.
+        if fun == Fun::Idle && self.calls.iter().any(|c| self.entries.get(&c.at) == Some(&Fun::Idle)) {
+            return Some(());
+        }
         if self.memory == 0 && matches!(fun, Fun::Connect | Fun::Idle) {
             let malloc = *self.known.get("malloc")?;
             self.call(cpu, malloc, &[2048], Then::Memory(fun));

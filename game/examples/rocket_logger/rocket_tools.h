@@ -41,7 +41,7 @@ bool recording = false, saved = false;
 
 float ground = 0;                   // air pressure at height zero
 uint32_t launchMs = 0, highestMs = 0, chuteMs = 0;
-String place = "";                  // where the GPS says it is
+char place[32] = "";                // where the GPS says it is
 WebServer server(80);
 
 
@@ -152,7 +152,7 @@ void readGps() {
         double lat = angle(1, 2), lon = angle(3, 3);
         if (line[at[2] + 1] == 'S') lat = -lat;
         if (line[at[4] + 1] == 'W') lon = -lon;
-        place = String(lat, 6) + ", " + String(lon, 6);
+        snprintf(place, sizeof(place), "%.6f, %.6f", lat, lon);
       }
     }
     line = "";
@@ -255,32 +255,40 @@ void saveRecording() {
 // ---------- the web page and the serial monitor ----------
 
 const char* status() {
-  return recording ? "recording" : saved ? "flight saved, ready for the next launch" : "ready, waiting for launch";
+  return recording ? "flying" : saved ? "flight saved, ready for the next launch" : "ready, waiting for launch";
 }
 
 void page() {
-  String h = "<h1>Rocket logger</h1><p>State: <b>" + String(status()) + "</b></p>";
-  h += "<p>" + summary() + "</p>";
-  h += "<p>Height now: " + String(height, 1) + " m</p>";
-  h += "<p>Position: " + (place == "" ? String("no GPS fix") : place) + "</p>";
-  h += "<p><a href='/flight.csv'>Download flight.csv</a></p>";
+  String h = "<meta http-equiv='refresh' content='1'>";    // "load me again in 1 second"
+  h += "<h1>Rocket logger</h1><p>State: <b>" + String(status()) + "</b></p>";
+  h += "<p>Height now: <b>" + String(height, 1) + " m</b></p>";
+  if (recording) h += "<p>Highest so far: <b>" + String(highest, 1) + " m</b></p>";
+  else h += "<p>Last flight: " + summary() + "</p>";
+  h += "<p>Position: " + String(place[0] ? place : "no GPS fix") + "</p>";
+  if (!recording) h += "<p><a href='/flight.csv'>Download flight.csv</a></p>";
   server.send(200, "text/html", h);
 }
 
 void sendRecording() {
-  File f = LittleFS.open("/flight.csv");
+  File f;
+  if (!recording) f = LittleFS.open("/flight.csv");
   if (f) server.streamFile(f, "text/csv");
-  else server.send(404, "text/plain", "No flight saved yet");
+  else server.send(404, "text/plain", recording ? "It is still flying" : "No flight saved yet");
 }
 
-void answerLaptop() {
-  static bool online = false;
-  if (!online && WiFi.status() == WL_CONNECTED) {
-    online = true;
-    server.begin();
-    Serial.printf("open http://%s/ in the browser\n", WiFi.localIP().toString().c_str());
+// The page has a task of its own: a second loop() that runs next to the first. So it also answers
+// during a flight, and when the signal is bad only the page has to wait, never the parachute.
+void webLoop(void*) {
+  while (WiFi.status() != WL_CONNECTED) delay(50);
+  server.begin();
+  Serial.printf("open http://%s/ in the browser\n", WiFi.localIP().toString().c_str());
+  while (true) {
+    server.handleClient();
+    delay(5);
   }
-  if (online) server.handleClient();
+}
+
+void answerSerial() {
   while (Serial.available()) {
     char c = Serial.read();
     if (c == 's') Serial.printf("%s. %s. Height %.1f m\n", status(), summary().c_str(), height);
@@ -311,13 +319,14 @@ void startEverything() {
   WiFi.begin(WIFI_NAME, WIFI_PASSWORD);
   server.on("/", page);
   server.on("/flight.csv", sendRecording);
+  xTaskCreate(webLoop, "web", 8192, NULL, 1, NULL);
   Serial.println("ready");
 }
 
 void readSensors() {
   static uint32_t next = millis();
   readGps();
-  if (!recording) answerLaptop();
+  if (!recording) answerSerial();
   while ((int32_t)(millis() - next) < 0) delay(1);
   next += 10;
   if ((int32_t)(millis() - next) > 100) next = millis();  // it was busy saving or sending: don't rush to catch up

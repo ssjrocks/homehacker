@@ -152,6 +152,12 @@ const OLD_EXAMPLES := [
 	"9f5fdcfae52bb0ad3cd2472a043a7ac4",  # rocket_logger up to 0.1.6: hard to read
 ]
 
+## The same for files that sketches of the player's own share with an example. The editor doesn't
+## show them, so nobody has changed them.
+const OLD_FILES := {"rocket_logger/rocket_tools.h": [
+	"2bd52b4c008575f67bbd0007e91d2173", "8e579a5afe8bb29cfb8699efe0942527",  # up to 0.3.0: its page stopped during a flight
+]}
+
 
 func _install_examples() -> void:
 	for e in EXAMPLES:
@@ -161,6 +167,11 @@ func _install_examples() -> void:
 			DirAccess.make_dir_recursive_absolute(to)
 			for f in [e + ".ino"] + EXTRA_FILES.get(e, []):
 				_write(to.path_join(f), FileAccess.get_file_as_string("res://examples".path_join(e).path_join(f)))
+	for f in OLD_FILES:
+		for d in DirAccess.get_directories_at(Paths.sketches()):
+			var file := Paths.sketches().path_join(d).path_join(f.get_file())
+			if FileAccess.get_md5(file) in OLD_FILES[f]:
+				_write(file, FileAccess.get_file_as_string("res://examples".path_join(f)))
 	# The compiler needs the parts library as real files.
 	for f in LIBRARY:
 		var text := FileAccess.get_file_as_string("res://libraries/MakerParts".path_join(f))

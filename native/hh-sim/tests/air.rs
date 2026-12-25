@@ -94,7 +94,16 @@ fn one_chip(id: u32, model: Model, dir: &str) {
     assert!(t > 2.0, "not at once: {t}");
     until(&mut [&mut c], "lost 201", 8.0);
     assert!(air().stations[&c.id].joined.is_none());
-    c.log.clear();
+    // Again and again: the sketch's loops all have to survive that.
+    for rssi in [-70, -71, -72] {
+        c.log.clear();
+        c.hears(&[shed(rssi)]);
+        until(&mut [&mut c], &format!("st 3 {rssi} 'shed' 10.77."), 15.0);
+        c.hears(&[]);
+        until(&mut [&mut c], "lost 200", 8.0);
+        c.log.clear();
+        until(&mut [&mut c], "st ", 3.0);
+    }
     c.hears(&[shed(-70)]);
     until(&mut [&mut c], "st 3 -70 'shed' 10.77.", 15.0);
     c.say("join nowhere password");

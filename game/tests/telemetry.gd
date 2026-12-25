@@ -100,6 +100,37 @@ func steps() -> void:
 	check(trip.all(func(o): return o[1] < 2.2), "the page stays up to date all the way: at most %.1f s old" % trip.reduce(func(m, o): return maxf(m, o[1]), 0.0))
 	fetch(Vector3(0.5, World.BENCH_TOP, -2.3))
 
+	# The rocket logger's page as well, although the sketch is busy recording.
+	await upload(b, chip, "rocket_logger")
+	await until(func(): return chip_on() == mast.uid, 20)
+	for i in 10:
+		if browser.devices():
+			browser.go("http://%s/" % browser.devices().keys()[0])
+			if await until(func(): return browser._page.text.contains("Height now"), 2):
+				break
+		await wait(0.5)
+	await need(browser._page.text.contains("Height now"), "the logger's page is up: " + browser._page.get_parsed_text().c_escape())
+	var heights := {}
+	trip = await fly("with the logger", func():
+		if browser._page.text.contains("flying"):
+			heights[browser._page.get_parsed_text().get_slice("Height now: ", 1).to_float()] = true
+		return age.call())
+	check(trip.all(func(o): return o[1] < 2.2) and heights.size() > 2, "its page is live in flight: heights %s" % [heights.keys()])
+	check(await until(func(): return browser._page.text.contains("flight saved"), 40), "and tells of the flight afterwards: " + browser._page.get_parsed_text().c_escape())
+	var file := HTTPRequest.new()
+	root.add_child(file)
+	file.timeout = 15.0
+	file.request("http://127.0.0.1:%d/flight.csv" % BoardSim.radio_open(Network.LAPTOP, browser.devices().keys()[0], 80))
+	var got: Array = await file.request_completed
+	var rows: PackedStringArray = (got[3] as PackedByteArray).get_string_from_utf8().split("\n", false)
+	var best := 0.0
+	var gap := 0.0
+	for i in range(2, rows.size()):
+		best = maxf(best, rows[i].get_slice(",", 1).to_float())
+		gap = maxf(gap, rows[i].get_slice(",", 0).to_float() - rows[i - 1].get_slice(",", 0).to_float())
+	check(rows.size() > 300 and absf(best - highest(trip)) < 3.0 and gap < 0.08, "the recording has %d rows up to %.1f m (really %.1f), at most %.0f ms apart" % [rows.size() - 1, best, highest(trip), gap * 1000.0])
+	fetch(Vector3(0.5, World.BENCH_TOP, -2.3))
+
 	# Without any network: straight to a board at the pad.
 	mast.on = false
 	net.find_gear(Network.HOME).on = false

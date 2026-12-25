@@ -1,6 +1,8 @@
 //! A water bottle rocket: compressed air pushes water, then itself, out of the neck; fins and
 //! weight decide whether it flies or tumbles. Body axis +Y points to the nose, as in Godot.
 
+use crate::devices::Noise;
+
 pub const DT: f64 = 1e-3;
 const G: f64 = 9.81;
 const WATER: f64 = 997.0;
@@ -106,7 +108,10 @@ pub struct Rocket {
     pub vel: V3,
     pub rot: Quat,
     pub spin: V3,
+    /// As the windsock shows it, 4 m up; higher it blows harder, and never evenly.
     pub wind: V3,
+    gust: V3,
+    noise: Noise,
     /// What an accelerometer in the nose feels, m/s^2, body axes.
     pub felt: V3,
     pub chute_open: bool,
@@ -118,8 +123,11 @@ pub struct Rocket {
     pub max_height: f64,
     pub time: f64,
     start: V3,
-    /// Slight nozzle misalignment, so no two flights are the same.
+    /// What isn't quite the same in any two flights, in radians: how straight the nozzle lets go,
+    /// and how straight the fins stand after the last landing.
     skew: V3,
+    trim: V3,
+    cant: f64,
 }
 
 /// Bottle shapes: volume in litres, length and diameter in metres, empty mass.
@@ -137,11 +145,15 @@ const NOSE_LEN: f64 = 0.16;
 
 impl Rocket {
     pub fn new(d: Design, pos: V3, rot: Quat, wind: V3, seed: u64) -> Self {
-        let mut n = crate::devices::Noise::new(seed);
+        let mut n = Noise::new(seed);
         let air = (d.bottle - d.water).max(0.0) * 1e-3;
-        let p = P_ATM + d.pressure * 1e5;
+        // The gauge isn't exact, the air may still be warm from the pump, and some water runs out
+        // while the rocket is put on the pad.
+        let p = P_ATM + d.pressure * 1e5 * (1.0 + 0.025 * n.normal());
+        let water = d.water * (1.0 - 0.04 * n.uniform());
         let temp = 293.0;
         Self {
+            gust: [0.0; 3],
             phase: Phase::Pad,
             pos,
             vel: [0.0; 3],
@@ -151,13 +163,16 @@ impl Rocket {
             felt: rot.unrotate([0.0, G, 0.0]),
             chute_open: false,
             fill: 0.0,
-            water: d.water * 1e-3 * WATER,
+            water: water * 1e-3 * WATER,
             air_mass: p * air / (R_AIR * temp),
             air_temp: temp,
             max_height: 0.0,
             time: 0.0,
             start: pos,
-            skew: [n.normal() * 0.004, 0.0, n.normal() * 0.004],
+            skew: [n.normal() * 0.006, 0.0, n.normal() * 0.006],
+            trim: [n.normal() * 0.007, 0.0, n.normal() * 0.007],
+            cant: n.normal() * 0.006,
+            noise: n,
             d,
         }
     }
@@ -190,22 +205,27 @@ impl Rocket {
         (m, c, second - m * c * c)
     }
 
-    /// Barrowman's sums: normal force slope and centre of pressure from the nozzle.
-    pub fn aero(&self) -> (f64, f64) {
-        let (l, dia, _) = shell(self.d.bottle);
-        let nose = 2.0;
-        let nose_at = if self.d.nose_cone { l + NOSE_LEN * 0.45 } else { l - 0.03 };
-        // Fins 9 cm by 10 cm, from the bottle's lower end.
+    /// The normal force slope of the fins: 9 cm by 10 cm, at the bottle's lower end.
+    fn fins(&self) -> f64 {
+        let dia = shell(self.d.bottle).1;
         let n = self.d.fins as f64;
         let (span, chord): (f64, f64) = (0.09, 0.10);
         let r = dia / 2.0;
-        let fins = if self.d.fins < 3 {
+        if self.d.fins < 3 {
             // Two fins steady only one plane; count half their effect.
             n * 0.5 * 2.0
         } else {
             let mid = 1.0 + (2.0 * span / (2.0 * chord)).powi(2);
             (1.0 + r / (span + r)) * 4.0 * n * (span / dia).powi(2) / (1.0 + mid.sqrt())
-        };
+        }
+    }
+
+    /// Barrowman's sums: normal force slope and centre of pressure from the nozzle.
+    pub fn aero(&self) -> (f64, f64) {
+        let l = shell(self.d.bottle).0;
+        let nose = 2.0;
+        let nose_at = if self.d.nose_cone { l + NOSE_LEN * 0.45 } else { l - 0.03 };
+        let fins = self.fins();
         // A long blunt body adds lift of its own near its middle.
         let body = 0.6;
         let slope = nose + fins + body;
@@ -285,6 +305,20 @@ impl Rocket {
         impulse / dt
     }
 
+    /// The wind where the rocket is: stronger further up, and in gusts that it flies through.
+    fn blow(&mut self) -> V3 {
+        let h = self.pos[1].max(1.0);
+        let mean = mul(self.wind, (h / 4.0).powf(0.15));
+        let rough = 0.1 + 0.2 * len(mean);
+        // Gusts are a few metres across near the ground and some tens of metres higher up.
+        let size = (h * 1.2).clamp(6.0, 60.0);
+        let share = DT * len(sub(self.vel, mean)).max(2.0) / size;
+        for (i, much) in [1.0, 0.5, 1.0].into_iter().enumerate() {
+            self.gust[i] += -self.gust[i] * share + rough * much * (2.0 * share).sqrt() * self.noise.normal();
+        }
+        add(mean, self.gust)
+    }
+
     /// Advances one millisecond. Ground and obstacles are the caller's business.
     pub fn step(&mut self) {
         if matches!(self.phase, Phase::Pad | Phase::Down) {
@@ -298,7 +332,8 @@ impl Rocket {
         let (_, dia, _) = shell(self.d.bottle);
         let area = std::f64::consts::PI / 4.0 * dia * dia;
         let rho = 1.2 * (-self.pos[1].max(0.0) / 8500.0).exp();
-        let air = sub(self.vel, self.wind);
+        let wind = self.blow();
+        let air = sub(self.vel, wind);
         let speed = len(air);
         let q = 0.5 * rho * speed * speed;
         let mut force = mul(up, thrust);
@@ -317,6 +352,11 @@ impl Rocket {
             // The normal force acts at the centre of pressure and turns the rocket about its
             // centre of mass.
             torque = cross(mul(up, cp - cg), normal);
+            // Fins that stand a little crooked push sideways and make it roll.
+            let push = mul(self.rot.rotate(self.trim), q * area * self.fins());
+            force = add(force, push);
+            torque = add(torque, cross(mul(up, 0.05 - cg), push));
+            torque = add(torque, mul(up, q * area * self.fins() * self.cant * dia));
             // Fins sweeping through the air damp the swing.
             let damping = rho * speed * area * (0.12 + 0.25 * self.d.fins as f64) * 0.1;
             let spin_world = self.rot.rotate(self.spin);
@@ -362,6 +402,30 @@ impl Rocket {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn no_two_flights_are_the_same() {
+        let d = Design { payload: 0.08, ..Default::default() };
+        let mut tops = Vec::new();
+        let mut spots: Vec<V3> = Vec::new();
+        for seed in 1..=12 {
+            let mut r = Rocket::new(d, [0.0, 0.3, 0.0], UP, [1.8, 0.0, 0.7], seed);
+            r.launch();
+            while r.pos[1] > 0.0 && r.time < 30.0 {
+                r.step();
+            }
+            tops.push(r.max_height);
+            spots.push(r.pos);
+        }
+        let mean = tops.iter().sum::<f64>() / 12.0;
+        let spread = (tops.iter().map(|t| (t - mean).powi(2)).sum::<f64>() / 11.0).sqrt();
+        println!("tops {tops:.1?}");
+        println!("spots {:.0?}", spots.iter().map(|s| (s[0], s[2])).collect::<Vec<_>>());
+        assert!((0.005..0.12).contains(&(spread / mean)), "{spread} of {mean}");
+        let far = |a: &V3| spots.iter().map(|b| len(sub(*a, *b))).fold(0.0, f64::max);
+        let widest = spots.iter().map(far).fold(0.0, f64::max);
+        assert!((8.0..80.0).contains(&widest), "they come down within {widest} m");
+    }
 
     const UP: Quat = Quat([0.0, 0.0, 0.0, 1.0]);
 

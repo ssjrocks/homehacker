@@ -23,6 +23,20 @@ func steps() -> void:
 	check(levels[3] > -40.0 and levels[4] > -50.0, "heard across the field")
 	check(range(4).all(func(i): return levels[i] > levels[i + 1] + 1.0), "louder with every step closer")
 	check(levels[0] < -10.0, "not painful up close")
+	# One's own steps and pumping, as loud as they get while they last.
+	for s in [["step", -30.0, 0.1], ["pump", -22.0, 0.3], ["pop", 0.0, 0.1]]:
+		main.player.global_position = Vector3(0, 0, 90)
+		await wait(0.3)
+		_cap.clear_buffer()
+		Sounds.play(s[0], main.player.global_position, s[1])
+		await wait(0.5)
+		var f := _cap.get_buffer(_cap.get_frames_available())
+		var sum := 0.0
+		for v in f:
+			sum += v.x * v.x
+		var loud := linear_to_db(sqrt(sum / (s[2] * AudioServer.get_mix_rate())) + 1e-6)
+		if s[0] != "pop":
+			check(loud < -28.0 and loud > -55.0, "a %s is quiet, %.0f dB" % [s[0], loud])
 	var left := await hear(25.0, 90.0)
 	var right := await hear(25.0, -90.0)
 	check(left.y > left.x + 8.0 and right.x > right.y + 8.0 and left.x > -70.0, "the ears tell the direction: %.0f/%.0f dB looking left of it, %.0f/%.0f looking right" % [left.x, left.y, right.x, right.y])

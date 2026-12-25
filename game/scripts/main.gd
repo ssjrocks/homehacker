@@ -309,7 +309,7 @@ func pump() -> void:
 		toast("There is no rocket on the pad to pump up.")
 		return
 	_pump_wait = 0.32
-	Sounds.play("pump", player.global_position, -10.0, 0.9 + rocket.design.pressure * 0.04)
+	Sounds.play("pump", player.global_position, -22.0, 0.9 + rocket.design.pressure * 0.04)
 	if not rocket.pump(0.2):
 		toast("The bottle burst! It held 9.6 bar. You fit a new one.")
 
@@ -644,6 +644,8 @@ func _close_menu() -> void:
 
 func _process(delta: float) -> void:
 	Game.clock = fmod(Game.clock + delta, 86400.0)
+	Game.blow(Game.clock)
+	world.show_wind(delta)
 	Game.walker = player.global_position
 	Game.walk_speed = Vector2(player.velocity.x, player.velocity.z).length()
 	for goods in bank.arrivals(delta):
