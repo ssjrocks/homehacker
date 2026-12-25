@@ -20,8 +20,8 @@ const MODELS := {
 		"screws": [Vector2(-80, -44), Vector2(80, -44), Vector2(-80, 44), Vector2(80, 44)],
 		"about": "A radio from before phones could do it. Everything in it is large enough to see and to solder.",
 		"bits": {
-			"B1": {"kind": "batt9v", "value": 500.0, "at": Vector2(-60, 20), "turn": 90, "by": "clip", "nets": {"+": "BAT", "-": "GND"}},
-			"LS1": {"kind": "buzzer", "at": Vector2(-60, -26), "by": "plug", "look": "speaker", "nets": {"+": "5V", "-": "SPK"}},
+			"B1": {"kind": "batt9v", "value": 500.0, "at": Vector2(-60, 32), "by": "clip", "nets": {"+": "BAT", "-": "GND"}},
+			"LS1": {"kind": "buzzer", "at": Vector2(-60, -22), "by": "plug", "look": "speaker", "nets": {"+": "5V", "-": "SPK"}},
 			"S1": {"kind": "switch", "at": Vector2(66, -30), "by": "solder", "input": 1.0, "nets": {"C": "BAT", "3": "ON"}},
 			"C1": {"kind": "capacitor", "value": 4.7e-4, "at": Vector2(46, -30), "by": "solder", "nets": {"1": "ON", "2": "GND"}},
 			"U1": {"kind": "lm7805", "at": Vector2(24, -30), "by": "solder", "nets": {"IN": "ON", "GND": "GND", "OUT": "5V"}},
@@ -47,7 +47,7 @@ const MODELS := {
 		"screws": [Vector2(-30, -82), Vector2(30, -82), Vector2(-30, 82), Vector2(30, 82)],
 		"about": "Drives forwards until it meets something. Two good motors for very little money.",
 		"bits": {
-			"M1": {"kind": "motor", "at": Vector2(0, 68), "turn": 90, "by": "plug", "screws": 2, "look": "motor", "nets": {"+": "ON", "-": "DRIVE"}},
+			"M1": {"kind": "motor", "at": Vector2(0, 73), "turn": 90, "by": "plug", "screws": 2, "look": "motor", "nets": {"+": "ON", "-": "DRIVE"}},
 			"M2": {"kind": "motor", "at": Vector2(0, -66), "turn": 90, "by": "plug", "screws": 2, "look": "motor", "nets": {"+": "ON", "-": "DRIVE"}},
 			"B1": {"kind": "lipo", "value": 500.0, "at": Vector2(-13, 42), "by": "plug", "nets": {"+": "BAT", "-": "GND"}},
 			"S1": {"kind": "switch", "at": Vector2(24, 22), "turn": 90, "by": "solder", "input": 1.0, "nets": {"C": "BAT", "3": "ON"}},
@@ -77,7 +77,7 @@ const MODELS := {
 		"about": "The battery used to last a week. The color screen in it is one that your chips can draw on.",
 		"bits": {
 			"B1": {"kind": "lipo", "value": 900.0, "at": Vector2(0, 38), "by": "clip", "nets": {"+": "BAT", "-": "GND"}},
-			"SCR": {"kind": "tft", "at": Vector2(0, -30), "up": 4.0, "by": "plug", "under": ["B1"], "nets": {"VCC": "VCC", "GND": "GND", "BL": "VCC"}},
+			"SCR": {"kind": "tft", "at": Vector2(0, -30), "up": 6.5, "by": "plug", "under": ["B1"], "nets": {"VCC": "VCC", "GND": "GND", "BL": "VCC"}},
 			"S1": {"kind": "button", "at": Vector2(-18, 6), "by": "solder", "under": ["B1"], "nets": {"A1": "BAT", "B1": "SENSE"}},
 			"C1": {"kind": "capacitor", "value": 1e-5, "at": Vector2(-5, 7), "by": "solder", "under": ["B1"], "nets": {"1": "VCC", "2": "GND"}},
 			"LS1": {"kind": "buzzer", "at": Vector2(17, 5), "by": "solder", "under": ["B1"], "nets": {"+": "VCC", "-": "TONE"}},

@@ -93,7 +93,7 @@ func open(g: Gadget) -> void:
 	_yaw = 0.0
 	_pitch = 1.2
 	_pan = Vector3.ZERO
-	_dist = maxf(maxf(g.size.x / 0.55, g.size.z / 0.44), 0.26)
+	_dist = _far_enough()
 	_seen = []
 	_place_cam()
 	cam.make_current()
@@ -123,6 +123,13 @@ func pick_tool(t: String) -> void:
 
 
 # ---- what one sees
+
+## From how far away the whole thing fits between the panels.
+func _far_enough() -> float:
+	var view := get_viewport_rect().size
+	var tall := 2.0 * tan(deg_to_rad(cam.fov / 2))  # what one sees from a metre away
+	return maxf(maxf(gadget.size.x * 1.12 / (tall * maxf(view.x - 690.0, 300.0) / view.y), gadget.size.z * 1.12 / (tall * maxf(view.y - 170.0, 300.0) / view.y)) + gadget.size.y, 0.24)
+
 
 func _place_cam() -> void:
 	var from := Basis(Vector3.UP, _yaw) * Basis(Vector3.RIGHT, -_pitch) * Vector3(0, 0, _dist)
@@ -242,7 +249,7 @@ func _gui_input(e: InputEvent) -> void:
 	elif e is InputEventMouseButton:
 		if e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN] and e.pressed:
 			var was := _dist
-			_dist = clampf(_dist * (0.88 if e.button_index == MOUSE_BUTTON_WHEEL_UP else 1.14), 0.12, 1.4)
+			_dist = clampf(_dist * (0.88 if e.button_index == MOUSE_BUTTON_WHEEL_UP else 1.14), 0.12, maxf(_far_enough() * 1.2, 0.5))
 			# Closer means closer to what the mouse points at.
 			var to := _ground(e.position)
 			if to.is_finite() and _dist < was:

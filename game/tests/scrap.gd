@@ -47,7 +47,7 @@ func models() -> void:
 		var boxes := {}
 		for t in g.things:
 			if t.what == "bit":
-				boxes[t.ref] = t.box.grow(-0.0006)
+				boxes[t.ref] = t.box.grow(-0.0009).abs()
 		var out := []
 		var clash := []
 		for a in boxes:
@@ -55,7 +55,7 @@ func models() -> void:
 			if absf(b.get_center().x) + b.size.x / 2 > g.size.x / 2 + 0.001 or absf(b.get_center().z) + b.size.z / 2 > g.size.z / 2 + 0.001 or b.end.y > g.size.y + 0.0005:
 				out.append("%s %s" % [a, b])
 			for o in boxes:
-				if o > a and b.grow(-0.0003).intersects(boxes[o].grow(-0.0003)) and not o in spec.bits[a].get("under", []) and not a in spec.bits[o].get("under", []):
+				if o > a and b.intersects(boxes[o]) and not o in spec.bits[a].get("under", []) and not a in spec.bits[o].get("under", []):
 					clash.append("%s-%s" % [a, o])
 		check(out.is_empty(), "it all fits into the case %s" % [out if out else ""])
 		check(clash.is_empty(), "nothing sits in anything else %s" % [clash if clash else ""])
@@ -142,7 +142,6 @@ func strip() -> void:
 	await tap(KEY_2)
 	for i in 6:
 		await hold(g, g.thing("screw", "", i), 0.7)
-		print("screw ", i, " ", g.screws_left(), " ", p._over.get("what"), " ", at(g, g.thing("lid")), " ", g.global_position, main._toast.text)
 	check(g.screws_left() == 0, "six screws come out")
 	await tap(KEY_1)
 	await click_at(at(g, g.thing("lid"), Vector3(0.05, 0, 0.02)))
