@@ -54,6 +54,8 @@ missing if it can't.
 | F | use: open the laptop, the protoboard, the rocket, the launch box; unpack a parcel; sit down |
 | R or mouse wheel | turn the furniture you carry; turn and tilt a camera |
 | C | fly along with the rocket |
+| WASD or arrows, Shift, Tab | with the transmitter switched on (F): steer, full power, the next receiver. C looks from behind |
+| R, T, G, Del | building a frame: turn the piece, use another of its holes, glue instead of screws, take it off |
 | Esc | leave, menu |
 | 1 to 9, R, Del | on a board: tools, rotate, remove |
 | Ctrl+Z, Ctrl+Y | on the protoboard: undo and redo |
@@ -69,6 +71,13 @@ stick) go anywhere: strap one to a rocket, a board, a table or a wall. They film
 battery, and film from a flying rocket earns the most. The camera has to come back first: a hard landing breaks an old phone,
 but its card survives. Computers and miners turn electricity into garagecoins, which only exist in
 this game. A switch in the menu makes all parts free.
+
+### Cars and robots
+
+The Parts Bin sells an RC car that is ready to drive, a robot on two wheels and a self-driving car. Or start from nothing: F at
+the crate of frame parts next to the bench opens an empty stand, and plates, tubes, brackets, wheels, motors and batteries snap
+together hole by hole. A board from the bench goes on it with F, and its motors and servos hang on that board, driven by the
+pulses your sketch or a receiver sends. Crash it hard enough and pieces break off. Look at it, press F, and **Repair it** puts them back.
 
 The shop also has furniture for the yard and the garage: tables, benches, chairs, shelves, a parasol and a work light. Work
 on them, sit at them, and move a table with everything on it.

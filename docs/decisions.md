@@ -129,3 +129,19 @@ file manager with a card reader would be true to life and a chore each time.
 
 **2026-12-25, one camera for walls and rockets, one key.** E straps a camera to what the player looks at, if it moves or stands
 upright, and puts it down on anything flat. No straps, mounts or tape to buy.
+
+**2026-12-26, a frame is data, not Godot bodies.** Joints between dozens of rigid bodies wobble in any game engine, and its clock is far
+too slow for a flight controller. So a frame is one rigid body of our own at 1 kHz, and the load on each joint is calculated. It
+also makes building simple: pieces and holes in a list, which printed parts and robots can use as well.
+
+**2026-12-26, screws put themselves in.** Whatever holes meet are screwed together, and screws, glue and straps cost nothing. Setting
+forty screws by hand would be work, not fun; where to put a piece so that many holes meet is the interesting part.
+
+**2026-12-26, a crash can be repaired with one button.** What broke off lies about and has to be near, then everything goes back
+where it was. Rebuilding a car by hand after each crash would make people drive carefully, and that is the opposite of the plan.
+
+**2026-12-26, the RC car needs no chip.** Its receiver talks straight to the servo and the speed controller, as in a real one. It drives
+out of the box, and taking the receiver out and putting an ESP32 in its place is the next step.
+
+**2026-12-26, the driver stands still and looks after the car.** The keys that walk move the sticks. The head turns by itself, because
+nobody can steer a car and turn their head with the same mouse; C flies the camera along behind it.

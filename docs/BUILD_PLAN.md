@@ -105,8 +105,10 @@ part `logger`.)
 
 **You can** buy an RC car, plane or drone, open it, and put your own board in; or build one from nothing.
 
-- A building system for frames: tubes, plates, printed parts, screws, hinges, glue. Joints break under load.
-- Motors, speed controllers, propellers, wheels, control surfaces and flight batteries, driven by real PWM signals.
+- [x] A building system for frames: tubes, plates, screws, hinges, glue. Joints break under load. Printed parts fit on later.
+- [x] Motors, speed controllers, wheels and flight batteries, driven by real PWM signals: an RC car, a robot and a self-driving car,
+  from a kit or from nothing, and a transmitter to drive with
+- Propellers and control surfaces.
 - RC transmitter and receiver that a sketch reads as it would a real one.
 - Aerodynamics for wings and propellers, tyres on grass and gravel.
 - A scooter to fetch rockets that came down far away: from the Parts Bin, charged in the garage, with a rack for the rocket and
