@@ -673,7 +673,7 @@ fn vec(v: [f64; 3]) -> Vector3 {
 }
 
 /// `stages` from the ground up, each with length, diameter, shell, volume, density, flow, foam, fill,
-/// pressure, fins, fin_scale, wait, and for a motor `curve` (seconds and newtons), propellant, case,
+/// pressure, nozzle (in mm), fins, fin_scale, wait, and for a motor `curve` (seconds and newtons), propellant, case,
 /// motor_length and delay; `nose` in metres, `payload` in kg, `chute` in metres.
 fn design_of(design: &VarDictionary) -> Design {
     let num = |d: &VarDictionary, k: &str, or: f64| d.get(k).and_then(|v| v.try_to_relaxed().ok()).unwrap_or(or);
@@ -697,11 +697,11 @@ fn design_of(design: &VarDictionary) -> Design {
             liquid: Liquid { density: n("density", 997.0), flow: n("flow", 0.97), foam: n("foam", 0.0) },
             fill: n("fill", 0.0),
             pressure: n("pressure", 0.0),
+            nozzle_mm: n("nozzle", 21.5),
             fins: n("fins", 3.0) as u32,
             fin_scale: n("fin_scale", 1.0),
             motor,
             wait: n("wait", 0.0),
-            ..Stage::default()
         })
     };
     Design {
@@ -727,8 +727,8 @@ impl RocketSim {
         self.r = Some(Rocket::new(design_of(&design), v3(pos), q, v3(wind), seed as u64));
     }
 
-    /// What it would do in still air: height, speed, time, peak_g, landing, exit, coast, eject; and stability as
-    /// a list, for all of it and then for what is left after each stage.
+    /// What it would do in still air: height, speed, time, peak_g, landing, exit, coast, eject; the
+    /// seconds each stage `pushes`; and stability as a list, for all of it and then for what is left after each stage.
     #[func]
     fn forecast(design: VarDictionary) -> VarDictionary {
         let d = design_of(&design);
@@ -737,6 +737,7 @@ impl RocketSim {
         for (k, v) in [("height", f.height), ("speed", f.speed), ("time", f.time), ("peak_g", f.peak_g), ("landing", f.landing), ("exit", f.exit), ("coast", f.coast), ("eject", f.eject)] {
             out.set(k, v);
         }
+        out.set("pushes", &PackedFloat64Array::from(f.pushes));
         out.set("stability", &PackedFloat64Array::from(Rocket::stabilities(&d)));
         out
     }

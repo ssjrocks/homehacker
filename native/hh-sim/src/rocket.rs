@@ -227,7 +227,7 @@ pub struct Rocket {
 }
 
 /// What the workbench says about a design before it flies.
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub struct Forecast {
     pub height: f64,
     pub speed: f64,
@@ -241,6 +241,8 @@ pub struct Forecast {
     pub coast: f64,
     /// How fast it is when its motor's charge goes off; 0 without a motor.
     pub eject: f64,
+    /// Seconds each stage pushes, from the ground up.
+    pub pushes: Vec<f64>,
 }
 
 /// Seconds an igniter takes.
@@ -457,12 +459,15 @@ impl Rocket {
             t.liquid = s.fill.min(s.volume) * 1e-3 * s.liquid.density;
             t.air = (P_ATM + s.pressure * 1e5) * (s.volume - s.fill).max(0.0) * 1e-3 / (R_AIR * t.temp);
         }
-        let mut f = Forecast::default();
+        let mut f = Forecast { pushes: vec![0.0; d.stages.len()], ..Default::default() };
         r.launch();
         let mut opened = false;
         while r.time < 60.0 && r.pos[1] > -1.0 && (r.vel[1] > 0.0 || r.phase != Phase::Coast || r.d.stages.len() > 1 || !opened && delay.is_some()) {
             r.step();
             r.dropped.clear();
+            if r.phase != Phase::Coast {
+                f.pushes[d.stages.len() - r.d.stages.len()] += DT;
+            }
             f.speed = f.speed.max(len(r.vel));
             f.peak_g = f.peak_g.max(len(r.felt) / G);
             if r.on_rail {
@@ -937,6 +942,31 @@ mod tests {
         }
         println!("down after {:.1} s at {:.0} m/s, it had reached {:.0} m", old.time, -old.vel[1], old.pos[1].max(old.max_height));
         assert!(old.time < 20.0 && old.vel[1] > -40.0);
+    }
+
+    #[test]
+    fn a_narrow_nozzle_pushes_softer_and_longer() {
+        let bottle = Stage { length: 0.32, diameter: 0.09, shell: 0.040, volume: 1.5, fill: 0.5, pressure: 9.6, fins: 4, fin_scale: 0.9, ..Default::default() };
+        let stack = |mm: f64| Design {
+            stages: vec![Stage { fill: 0.8, pressure: 9.6, ..Default::default() }, bottle.clone(), Stage { fill: 0.4, fins: 3, ..bottle.clone() }]
+                .into_iter()
+                .map(|s| Stage { nozzle_mm: mm, ..s })
+                .collect(),
+            payload: 0.064,
+            ..Default::default()
+        };
+        let [open, nine, seven] = [21.5, 9.0, 7.0].map(|mm| Rocket::forecast(&stack(mm)));
+        for f in [&open, &nine, &seven] {
+            println!("{:.0} m, {:.0} g, off the guide at {:.1} m/s, pushes {:.2?}", f.height, f.peak_g, f.exit, f.pushes);
+        }
+        // The same air and water through a hole of a sixth of the area take about six times as long.
+        for i in 0..3 {
+            let longer = nine.pushes[i] / open.pushes[i];
+            assert!((4.5..7.5).contains(&longer) && seven.pushes[i] > nine.pushes[i] * 1.4, "stage {i}: {longer:.1} times");
+        }
+        assert!(nine.peak_g < open.peak_g / 4.0 && seven.peak_g < nine.peak_g);
+        // Nothing is gained or lost but by gravity and drag.
+        assert!((0.8..1.15).contains(&(nine.height / open.height)), "{} against {}", nine.height, open.height);
     }
 
     #[test]

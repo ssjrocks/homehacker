@@ -1,8 +1,8 @@
 class_name Rocketry
 ## What rockets are made of: bottles and tubes, liquids, motors, and the small things around them.
 ## A design is a dictionary: `stages` from the ground up, `pressure` from the pump, `nose_cone`,
-## `chute`, and `clay`, the grams of modelling clay in the nose. A stage has a body, liquid and fill
-## (litres), motor and delay, fins, fin_size, color, and wait: the seconds until it lets go of the
+## `chute`, and `clay`, the grams of modelling clay in the nose. A stage has a body, liquid, fill
+## (litres) and nozzle, motor and delay, fins, fin_size, color, and wait: the seconds until it lets go of the
 ## stage above.
 
 ## volume in litres, length and wide in metres, mass in kg, bar is what it holds, fin the size of the
@@ -82,6 +82,13 @@ const LIQUIDS := {
 		"about": "They fizz as soon as the rocket stands on the pad: no pump needed. The more you fill in, the more gas and the less room for it, until the bottle bursts.",
 	},
 }
+## What the liquid leaves a bottle through. mm is how wide the hole is, mass in kg. All of them come
+## with the bottles: the caps only need a hole.
+const NOZZLES := {
+	"": {"short": "Open neck", "mm": 21.5, "mass": 0.0, "about": "Everything is out in about a tenth of a second: a hard kick, and a fast start that wind can't turn."},
+	"cap_9": {"short": "9 mm", "mm": 9.0, "mass": 0.003, "about": "A bottle cap with a 9 mm hole, as wide as a garden hose fitting. Pushes about six times longer and much softer."},
+	"cap_7": {"short": "7 mm", "mm": 7.0, "mass": 0.003, "about": "A bottle cap with a 7 mm hole. Pushes about ten times longer. A heavy rocket may be too slow to fly straight."},
+}
 ## curve is thrust in newtons over seconds, stretched to give `impulse` newton seconds. The letter says
 ## how much push there is in total, twice as much with each one; the number is the average push.
 const MOTORS := {
@@ -159,7 +166,7 @@ static func is_free(goods: String) -> bool:
 # ---- designs
 
 static func new_stage(body := "bottle_2") -> Dictionary:
-	return {"body": body, "liquid": "water", "fill": 0.0, "motor": "", "delay": 5, "fins": 3, "fin_size": 1.0, "wait": 0.0, "color": 0}
+	return {"body": body, "liquid": "water", "fill": 0.0, "nozzle": "", "motor": "", "delay": 5, "fins": 3, "fin_size": 1.0, "wait": 0.0, "color": 0}
 
 
 static func new_design() -> Dictionary:
@@ -186,6 +193,8 @@ static func read(s: Dictionary) -> Dictionary:
 		t.color = int(t.color)
 		if not LIQUIDS.has(t.liquid):
 			t.liquid = "water"
+		if not NOZZLES.has(t.nozzle):
+			t.nozzle = ""
 		if not MOTORS.has(t.motor):
 			t.motor = ""
 	d.clay = int(d.clay)
@@ -241,7 +250,8 @@ static func flight(design: Dictionary, payload: float, seconds := 1e3) -> Dictio
 				t.merge({"curve": thrust(s.motor), "propellant": m.propellant, "case": m.case, "motor_length": m.length, "delay": s.delay if top else 0.0})
 		else:
 			var l: Dictionary = LIQUIDS[s.liquid]
-			t.merge({"density": l.density, "flow": l.flow, "foam": l.get("foam", 0.0), "fill": s.fill, "pressure": design.pressure + fizz(s, seconds)})
+			t.shell += NOZZLES[s.nozzle].mass
+			t.merge({"nozzle": NOZZLES[s.nozzle].mm, "density": l.density, "flow": l.flow, "foam": l.get("foam", 0.0), "fill": s.fill, "pressure": design.pressure + fizz(s, seconds)})
 		out.stages.append(t)
 	return out
 
@@ -289,11 +299,12 @@ static func liquids_of(design: Dictionary) -> Dictionary:
 	return out
 
 
-## "Two stages, 2 l + 0.5 l", "2 l, water" or "25 mm, C6"
+## "2 l water under 0.5 l water, 9 mm nozzle" or "25 mm C6"
 static func describe(design: Dictionary) -> String:
 	var words := []
 	for s in design.stages:
-		words.append("%s %s" % [BODIES[s.body].short, MOTORS[s.motor].short if s.motor else "" if is_tube(s) else LIQUIDS[s.liquid].short.to_lower()])
+		words.append("%s %s%s" % [BODIES[s.body].short, MOTORS[s.motor].short if s.motor else "" if is_tube(s) else LIQUIDS[s.liquid].short.to_lower(),
+			", %s nozzle" % NOZZLES[s.nozzle].short if s.nozzle and not is_tube(s) else ""])
 	return " under ".join(words.map(func(w): return w.strip_edges()))
 
 

@@ -210,7 +210,7 @@ void startRecording() {
   for (int i = 0; i < BEFORE; i++) {
     sorted[i].height -= pad;  // count heights from the launch pad
     readings[i] = sorted[i];
-    if (launchMs == 0 && pushOf(sorted[i]) > 4.0) launchMs = sorted[i].ms;
+    if (launchMs == 0 && pushOf(sorted[i]) > 2.0) launchMs = sorted[i].ms;
   }
   if (launchMs == 0) launchMs = now.ms;
   ground *= pow(1.0 - pad / 44330.0, 5.255);

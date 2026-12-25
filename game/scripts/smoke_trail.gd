@@ -1,38 +1,55 @@
 class_name SmokeTrail
 extends MeshInstance3D
-## The smoke behind a rocket motor: one ribbon that always faces the camera, widens, drifts with the
-## wind and thins out. Particles would come in clumps, one for each frame of a fast rocket.
+## The smoke behind a rocket motor, or the spray behind a bottle: one ribbon that always faces the
+## camera, widens, drifts with the wind and thins out. Particles would come in clumps, one for each
+## frame of a fast rocket.
 
-const LIFE := 9.0
 const MOST := 700
 
 var _at := PackedVector3Array()
 var _way := PackedVector3Array()
 var _along := PackedFloat32Array()
 var _born := PackedFloat32Array()
+var _thick := PackedFloat32Array()
+var _life := 9.0
 var _now := 0.0
 var _new := false
 var _paint: ShaderMaterial
 
 
-func _init(width: float) -> void:
+## Without a liquid it is smoke. Spray is gone sooner, and falls.
+func _init(width: float, liquid := "") -> void:
 	top_level = true
 	cast_shadow = SHADOW_CASTING_SETTING_OFF
-	_paint = MeshKit.shader_mat("res://shaders/smoke.gdshader", {"width": width, "life": LIFE})
+	_life = 2.2 if liquid else 9.0
+	_paint = MeshKit.shader_mat("res://shaders/smoke.gdshader", {"width": width, "life": _life})
+	if liquid:
+		_paint.set_shader_parameter("tint", Rocketry.LIQUIDS[liquid].spray)
+		_paint.set_shader_parameter("fall", 2.0)
 	custom_aabb = AABB(Vector3(-600, -10, -600), Vector3(1200, 900, 1200))
 
 
 ## The nozzle is here now.
-func add(at: Vector3) -> void:
+func add(at: Vector3, thick := 1.0) -> void:
 	var n := _at.size()
 	var far := at.distance_to(_at[-1]) if n else 0.0
 	if n and far < 0.12 or n >= MOST:
 		return
 	_way.append((at - _at[-1]) / far if n else Vector3.UP)
+	if n == 1:
+		_way[0] = _way[1]  # known only now
 	_along.append(_along[-1] + far if n else 0.0)
 	_at.append(at)
 	_born.append(_now)
+	_thick.append(thick if n or _life > 5.0 else 0.0)  # spray fades in
 	_new = true
+
+
+## Nothing more comes, and the end is soft.
+func finish() -> void:
+	if _thick:
+		_thick[-1] = 0.0
+		_new = true
 
 
 func _build() -> void:
@@ -46,7 +63,7 @@ func _build() -> void:
 			v.append(_at[i])
 			way.append(_way[i])
 			uv.append(Vector2(side, _along[i]))
-			uv2.append(Vector2(_born[i], 0.0))
+			uv2.append(Vector2(_born[i], _thick[i]))
 	var a := []
 	a.resize(Mesh.ARRAY_MAX)
 	a[Mesh.ARRAY_VERTEX] = v
@@ -65,7 +82,7 @@ func _process(delta: float) -> void:
 		_build()
 	_paint.set_shader_parameter("now", _now)
 	_paint.set_shader_parameter("wind", Game.wind * 0.8)
-	if _born and _now > _born[-1] + LIFE:
+	if _born and _now > _born[-1] + _life:
 		queue_free()
 
 
