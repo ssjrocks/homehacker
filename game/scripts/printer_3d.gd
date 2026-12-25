@@ -189,7 +189,7 @@ func gap_at(x: float, y: float) -> float:
 
 ## Finished parts that are still on the bed.
 func on_bed() -> Array:
-	return get_tree().get_nodes_in_group("carryable").filter(func(c): return c is PrintedPart and not c.held and _bed.to_local(c.global_position).abs() < Vector3(0.12, 0.02, 0.12) and AABB(Vector3(-0.12, -0.01, -0.12), Vector3(0.24, 0.03, 0.24)).has_point(_bed.to_local(c.global_position)))
+	return get_tree().get_nodes_in_group("carryable").filter(func(c): return c is PrintedPart and not c.held and not c.is_queued_for_deletion() and _bed.to_local(c.global_position).abs() < Vector3(0.12, 0.02, 0.12) and AABB(Vector3(-0.12, -0.01, -0.12), Vector3(0.24, 0.03, 0.24)).has_point(_bed.to_local(c.global_position)))
 
 
 ## Puts filament on it, out of the drawers, and what was on it back into them.
@@ -253,6 +253,11 @@ func send(j: Dictionary) -> void:
 	Sounds.play("bell", global_position, -24.0, 1.6)
 
 
+## Where a copy stands on the bed, in the printer's space. A third number of 1 means a quarter turn.
+static func spot(s: Array) -> Transform3D:
+	return Transform3D(Basis(Vector3(0, 0, 1), PI / 2 if s.size() > 2 and s[2] else 0.0), Vector3(s[0], s[1], 0))
+
+
 func _down() -> Vector3:
 	return Vector3(job.down[0], job.down[1], job.down[2])
 
@@ -300,7 +305,7 @@ func _take_up() -> void:
 		var b := MeshInstance3D.new()
 		b.mesh = Prints.mesh(job.mesh)
 		b.material_override = _stuff
-		b.transform = Transform3D(Prints.to_world(), Vector3.ZERO) * Transform3D(turn, Vector3(s[0], s[1], 0) - mid)
+		b.transform = Transform3D(Prints.to_world(), Vector3.ZERO) * spot(s) * Transform3D(turn, -mid)
 		_bed.add_child(b)
 		_shown.append(b)
 	_props = MeshInstance3D.new()
@@ -315,17 +320,19 @@ func _take_up() -> void:
 static func support_mesh(plan: Dictionary, spots: Array, brim: float) -> ArrayMesh:
 	var all := PackedVector3Array()
 	for s in spots:
-		var at := Vector2(s[0], s[1])
+		var from := all.size()
 		for p: Vector4 in plan.pillars:
 			var flat := (roundi(p.x / 4.0) + roundi(p.y / 4.0)) % 2 == 0
-			all.append_array(Solid.prism(Solid.rect(4.0 if flat else 0.6, 0.6 if flat else 4.0, 0.0, at + Vector2(p.x, p.y)), p.z, p.w))
+			all.append_array(Solid.prism(Solid.rect(4.0 if flat else 0.6, 0.6 if flat else 4.0, 0.0, Vector2(p.x, p.y)), p.z, p.w))
 		if brim > 0.0:
 			var foot := PackedVector2Array()
 			for i in range(plan.start[0], plan.start[1] if plan.start.size() > 1 else plan.path.size()):
 				foot.append(plan.path[i])
 			for line in Geometry2D.offset_polygon(Geometry2D.convex_hull(foot), brim, Geometry2D.JOIN_ROUND):
 				line = Solid.tidy(line)
-				all.append_array(Solid.prism(Transform2D(0.0, at) * line, 0.0, 0.2))
+				all.append_array(Solid.prism(line, 0.0, 0.2))
+		if s.size() > 2 and s[2] or s[0] or s[1]:
+			all = all.slice(0, from) + spot(s) * all.slice(from)
 	return Solid.mesh(all, Triangles.shade(all, 20.0)) if all else ArrayMesh.new()
 
 
@@ -410,7 +417,8 @@ func fault(up: float) -> String:
 	var worst := 0.0
 	for s in job.spots:
 		for c in CORNERS + [Vector2.ZERO]:
-			var gap := gap_at(s[0] + c.x * job.size[0] / 2, s[1] + c.y * job.size[1] / 2)
+			var at := spot(s) * Vector3(c.x * job.size[0] / 2, c.y * job.size[1] / 2, 0)
+			var gap := gap_at(at.x, at.y)
 			worst = gap if absf(gap) > absf(worst) else worst
 	if absf(worst) > SLACK + 0.001 and up < 2.0:
 		return ("high" if worst > 0.0 else "low") if up >= minf(0.2, _plan.tops[-1] * 0.5) else ""
@@ -458,7 +466,7 @@ func _finish() -> void:
 	job = {}
 	_pose(1.0)
 	for s in spots:
-		finished.emit(goods, _bed.global_transform * (Prints.to_world() * Vector3(s[0], s[1], 0)), global_rotation.y)
+		finished.emit(goods, _bed.global_transform * (Prints.to_world() * Vector3(s[0], s[1], 0)), global_rotation.y + (PI / 2 if s.size() > 2 and s[2] else 0.0))
 	Sounds.play("bell", global_position, -10.0, 1.3)
 
 
@@ -479,7 +487,7 @@ func _pose(k: float) -> void:
 		if count > 0:
 			_along = fmod(_along + get_process_delta_time() * 26.0, count)
 			var p: Vector2 = _plan.path[from + int(_along)].lerp(_plan.path[from + (int(_along) + 1) % count], fmod(_along, 1.0))
-			goal = Vector3(p.x + job.spots[_copy][0], p.y + job.spots[_copy][1], up)
+			goal = spot(job.spots[_copy]) * Vector3(p.x, p.y, up)
 		if job.paused:
 			goal = Vector3(-105, 100, minf(up + 20.0, ROOM.z))
 		var shown: float = job.fail.at if job.has("fail") else up

@@ -135,20 +135,47 @@ func _choice(name_: String, from: Array, now: Variant, action: Callable) -> void
 	row.add_child(o)
 
 
-## Where the copies stand, in mm from the middle of the bed.
+## Where the copies stand: [x, y, 1 when it is turned a quarter], in mm from the middle of the bed.
 func spots() -> Array:
-	var step := Vector2(_size.x, _size.y) + Vector2.ONE * (GAP + brim * 2)
-	var many := Vector2i(maxi(int((Printer3D.ROOM.x + GAP) / step.x), 1), maxi(int((Printer3D.ROOM.y + GAP) / step.y), 1))
+	var need := Vector2(_size.x, _size.y) + Vector2.ONE * (GAP + brim * 2)
+	var room := Vector2(Printer3D.ROOM.x, Printer3D.ROOM.y) + Vector2.ONE * GAP
+	var many := Vector2i(maxi(int(room.x / need.x), 1), maxi(int(room.y / need.y), 1))
 	_most = many.x * many.y
-	var n := mini(copies, _most)
-	var cols := clampi(ceili(sqrt(n * step.y / step.x)), 1, many.x)
-	while ceili(float(n) / cols) > many.y:
-		cols += 1
-	var rows := ceili(float(n) / cols)
 	var out := []
+	if copies <= _most or _most > 8:  # in rows
+		var n := mini(copies, _most)
+		var cols := clampi(ceili(sqrt(n * need.y / need.x)), 1, many.x)
+		while ceili(float(n) / cols) > many.y:
+			cols += 1
+		for i in n:
+			out.append(Rect2(Vector2(i % cols, i / cols) * need, need))
+	else:  # turn some of them, if that makes room
+		out = _packed(need, room, copies)
+	_most = maxi(_most, _packed(need, room, 12).size())
+	var all := Rect2(out[0])
+	for r in out:
+		all = all.merge(r)
+	return out.map(func(r):
+		var at: Vector2 = r.get_center() - all.get_center()
+		return [at.x, at.y, 0 if r.size.is_equal_approx(need) else 1])
+
+
+## Puts so many of a size next to each other, each as near to the corner as it goes, turned or not.
+static func _packed(need: Vector2, room: Vector2, n: int) -> Array:
+	var out := []
+	var corners := [Vector2.ZERO]
 	for i in n:
-		out.append([(i % cols - (cols - 1) / 2.0) * step.x, (i / cols - (rows - 1) / 2.0) * step.y])
-	return out
+		var best := Rect2()
+		for c: Vector2 in corners:
+			for size_: Vector2 in [need, Vector2(need.y, need.x)]:
+				var r := Rect2(c, size_)
+				if r.end.x <= room.x + 0.01 and r.end.y <= room.y + 0.01 and (best.size == Vector2.ZERO or maxf(r.end.x, r.end.y) < maxf(best.end.x, best.end.y) - 0.01) and not out.any(func(o): return o.grow(-0.01).intersects(r)):
+					best = r
+		if best.size == Vector2.ZERO:
+			break
+		out.append(best)
+		corners.append_array([Vector2(best.end.x, best.position.y), Vector2(best.position.x, best.end.y), Vector2(best.end.x, 0), Vector2(0, best.end.y)])
+	return out if out else [Rect2(Vector2.ZERO, need)]
 
 
 func fits() -> bool:
@@ -183,10 +210,10 @@ func refresh() -> void:
 	var dot := BoxMesh.new()
 	dot.size = Vector3(2.2, 2.2, 0.8)
 	for s in at:
-		var where := Vector3(s[0], s[1], 0)
-		MeshKit.add(_things, mesh, look, where)
+		var where := Printer3D.spot(s)
+		MeshKit.add(_things, mesh, look).transform = where
 		if props.get_surface_count():
-			MeshKit.add(_things, props, faint, where)
+			MeshKit.add(_things, props, faint).transform = where
 		if plan.hanging:
 			var many := MultiMesh.new()
 			many.transform_format = MultiMesh.TRANSFORM_3D
@@ -197,7 +224,7 @@ func refresh() -> void:
 			var mm := MultiMeshInstance3D.new()
 			mm.multimesh = many
 			mm.material_override = red
-			mm.position = where
+			mm.transform = where
 			_things.add_child(mm)
 	_look()
 	_show()
@@ -284,10 +311,10 @@ func lay_side(at: Vector2) -> void:
 	var way := _cam.project_ray_normal(at)
 	var best := {}
 	for s in spots():
-		var where := Vector3(s[0], s[1], 0)
-		var hit := Triangles.hit(_laid, from - where, way)
-		if hit and (best.is_empty() or hit.at.distance_to(from - where) < best.far):
-			best = {"far": hit.at.distance_to(from - where), "normal": hit.normal}
+		var here := Printer3D.spot(s).affine_inverse()
+		var hit := Triangles.hit(_laid, here * from, here.basis * way)
+		if hit and (best.is_empty() or hit.at.distance_to(here * from) < best.far):
+			best = {"far": hit.at.distance_to(here * from), "normal": hit.normal}
 	if best:
 		down = (Prints.lay(down).inverse() * best.normal).normalized()
 		for i in 3:  # so that straight things lie straight
