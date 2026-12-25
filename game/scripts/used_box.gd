@@ -92,6 +92,21 @@ static func put_back(bank: Bank, board: ProtoBoard, d: Dictionary) -> void:
 		bank.give(Parts.drawer(d))
 
 
+## Whether the used parts that a board had back then are still in the crate.
+func can_go_back(board: ProtoBoard, then: Dictionary) -> bool:
+	return then.parts.all(func(d): return not d.has("used") or board.find(d.id) or find(d.used.uid))
+
+
+## Moves the used parts between crate and board for a step of undo.
+func go_back(board: ProtoBoard, then: Dictionary) -> void:
+	for d in board.parts:
+		if d.has("used") and not then.parts.any(func(o): return o.id == d.id) and not board.looks.get(d.id, {}).get("broken", false):
+			put_back(null, board, d)
+	for d in then.parts:
+		if d.has("used") and not board.find(d.id):
+			take(d.used.uid)
+
+
 # ---- in words
 
 static func title(item: Dictionary) -> String:

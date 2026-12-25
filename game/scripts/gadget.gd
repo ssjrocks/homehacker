@@ -104,8 +104,7 @@ func _bit(ref: String) -> void:
 	var b: Dictionary = spec.bits[ref]
 	var on_board: bool = spec.board.any(func(r): return r.has_point(b.at))
 	var up := GadgetLook.floor_of(state.model) if on_board else GadgetLook.WALL
-	if b.has("under"):
-		up += 0.5
+	up += b.get("up", 0.0)
 	var n := Node3D.new()
 	n.position = Vector3(b.at.x, up, b.at.y) * MM
 	n.rotation_degrees.y = b.get("turn", 0)
@@ -127,11 +126,28 @@ func _bit(ref: String) -> void:
 			MeshKit.cyl(_inner, (r + 1.2) * MM, 3 * MM, MeshKit.mat(Color(0.5, 0.51, 0.53), 0.4, 0.7), Vector3(foot.x, up + 1.5, foot.y) * MM)
 			if i < state.bits[ref].screws.size() and state.bits[ref].screws[i]:
 				_screw(ref, i, Vector3(foot.x, up + 3, foot.y), r)
-	if b.by == "plug" and b.get("look", "") != "ribbon":
+	if b.get("look", "") == "ribbon":
+		_socket(ref, n)
+	elif b.by == "plug":
 		_cable(ref, box)
-	elif b.get("look", "") == "ribbon" and state.bits[ref].loose:
-		n.position += Vector3(4, 5, 14) * MM
-		n.rotation_degrees = Vector3(-8, 12, 0)
+
+
+## The socket of a flat cable, which is a plug as well: a lever on it holds the cable or lets go.
+func _socket(ref: String, ribbon: Node3D) -> void:
+	var loose: bool = state.bits[ref].loose
+	var p := Node3D.new()
+	p.transform = ribbon.transform
+	_inner.add_child(p)
+	MeshKit.box(p, Vector3(30, 4, 7) * MM, MeshKit.mat(Color(0.93, 0.92, 0.88), 0.5), Vector3(0, 2, -14) * MM)
+	MeshKit.box(p, Vector3(27, 1, 5) * MM, MeshKit.mat(Color(0.12, 0.12, 0.13), 0.5), Vector3(0, 6.5 if loose else 4.4, -16 if loose else -14) * MM, Vector3(70 if loose else 0, 0, 0))
+	MeshKit.label(p, "SCREEN", Vector3(0, 0.3, -21) * MM, 3.6, Color(0.9, 0.9, 0.86))
+	_thing("plug", ref, 0, p, 0.001)
+	if loose:
+		ribbon.position += Vector3(5, 3, 9) * MM
+		ribbon.rotation_degrees = Vector3(-6, 14, 0)
+		for t in things:
+			if t.node == ribbon:
+				t.box = Photo.bounds(ribbon, ribbon.transform).grow(0.0006)
 
 
 ## The cable from a bit to its plug on the board. A loose one lies beside its socket.
@@ -198,6 +214,13 @@ func unscrew(ref: String, i: int) -> void:
 
 func screws_left(ref := "") -> int:
 	return (state.screws if ref == "" else state.bits[ref].screws).count(1)
+
+
+## Pulls the plug of a bit, or pushes it back in. True when it is in now.
+func replug(ref: String) -> bool:
+	state.bits[ref].loose = not state.bits[ref].loose
+	rebuild()
+	return not state.bits[ref].loose
 
 
 func lift_lid() -> void:

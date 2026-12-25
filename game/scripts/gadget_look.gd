@@ -222,7 +222,7 @@ static func bit(n: Node3D, item: Dictionary, look := "", lay := false) -> void:
 		"lipo", "batt9v":
 			ProtoBoard.battery_body(m, kind, Vector3.ZERO)
 			if kind == "lipo":
-				_cell_text(m, item.get("value", 500.0))
+				cell_text(m, item)
 				m.scale = Vector3(1, 1, 1) * pow(item.get("value", 500.0) / 500.0, 0.36)
 		"tuner", "brain", "supply", "disk", "memory", "cpu", "screen", "fan", "blower", "speaker", "ribbon":
 			piece(m, look if look else kind)
@@ -235,14 +235,17 @@ static func bit(n: Node3D, item: Dictionary, look := "", lay := false) -> void:
 			if lay:
 				m.rotation_degrees.x = -90
 	var b := Photo.bounds(m, m.transform)
+	if look == "ribbon":
+		return
 	var low := b.position.y if lay or look or kind in ["lipo", "batt9v", "nema17", "stepper"] or Gadgets.PIECES.has(kind) else 0.0
 	m.position -= Vector3(b.get_center().x, low, b.get_center().z)
 
 
-static func _cell_text(m: Node3D, mah: float) -> void:
+## Prints on a lithium cell how much it holds: used ones come in more sizes than the shop has.
+static func cell_text(m: Node3D, item: Dictionary) -> void:
 	for c in m.get_children():
-		if c is Label3D:
-			c.text = "3.7V %dmAh" % mah
+		if c is Label3D and item.kind == "lipo":
+			c.text = "3.7V %dmAh" % item.value
 
 
 ## The pieces that aren't parts for a circuit.
@@ -288,9 +291,8 @@ static func piece(m: Node3D, what: String) -> void:
 			MeshKit.box(m, Vector3(304, 0.4, 178) * MM, MeshKit.mat(Color(0.05, 0.06, 0.08), 0.05), Vector3(0, 5.1, -4) * MM)
 			MeshKit.box(m, Vector3(60, 1, 14) * MM, green, Vector3(0, 5.2, 90) * MM)
 		"ribbon":  # all of the screen that shows from below: the end of its flat cable
-			MeshKit.box(m, Vector3(26, 0.5, 34) * MM, MeshKit.mat(Color(0.85, 0.45, 0.08), 0.4), Vector3(0, 3.2, 12) * MM, Vector3(6, 0, 0))
-			MeshKit.box(m, Vector3(30, 4, 7) * MM, MeshKit.mat(Color(0.93, 0.92, 0.88), 0.5), Vector3(0, 2, -6) * MM)
-			MeshKit.label(m, "SCREEN", Vector3(0, 4.2, -6) * MM, 3.6, Color(0.1, 0.1, 0.1))
+			MeshKit.box(m, Vector3(26, 0.5, 26) * MM, MeshKit.mat(Color(0.85, 0.45, 0.08), 0.4), Vector3(0, 2.2, 0) * MM)
+			MeshKit.box(m, Vector3(20, 0.52, 3) * MM, MeshKit.mat(Color(0.12, 0.12, 0.13), 0.5), Vector3(0, 2.2, 7) * MM)
 		"fan", "blower":
 			var big := what == "fan"
 			var r := 38.0 if big else 24.0

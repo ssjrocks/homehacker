@@ -244,6 +244,7 @@ func replace_part(id: int) -> int:
 	d.id = next_id
 	next_id += 1
 	d.erase("charge")
+	d.erase("used")
 	rebuild()
 	return d.id
 
@@ -960,6 +961,8 @@ func _draw_battery(m: Node3D, d: Dictionary) -> void:
 			_draw_cable(m, d, foot + Vector3(-0.017, 0.004, -body.z / 2), ["orange", "yellow", "green", "blue", "red", "black"])
 		return
 	battery_body(m, d.kind, at)
+	if d.has("used"):
+		GadgetLook.cell_text(m, d)
 	if d.kind == "psu":
 		_draw_leads(m, d, at + Vector3(-0.024, 0.012 - body.y / 2, body.z / 2 + 0.006), 0.008)
 	else:

@@ -77,7 +77,7 @@ const MODELS := {
 		"about": "The battery used to last a week. The color screen in it is one that your chips can draw on.",
 		"bits": {
 			"B1": {"kind": "lipo", "value": 900.0, "at": Vector2(0, 38), "by": "clip", "nets": {"+": "BAT", "-": "GND"}},
-			"SCR": {"kind": "tft", "at": Vector2(0, -30), "by": "plug", "under": ["B1"], "nets": {"VCC": "VCC", "GND": "GND", "BL": "VCC"}},
+			"SCR": {"kind": "tft", "at": Vector2(0, -30), "up": 4.0, "by": "plug", "under": ["B1"], "nets": {"VCC": "VCC", "GND": "GND", "BL": "VCC"}},
 			"S1": {"kind": "button", "at": Vector2(-18, 6), "by": "solder", "under": ["B1"], "nets": {"A1": "BAT", "B1": "SENSE"}},
 			"C1": {"kind": "capacitor", "value": 1e-5, "at": Vector2(-5, 7), "by": "solder", "under": ["B1"], "nets": {"1": "VCC", "2": "GND"}},
 			"LS1": {"kind": "buzzer", "at": Vector2(17, 5), "by": "solder", "under": ["B1"], "nets": {"+": "VCC", "-": "TONE"}},
@@ -236,8 +236,8 @@ static func make(model: String, age: int, how: String, rng: RandomNumberGenerato
 			if g.bits[c[0]].fault != "weak":
 				g.bits[c[0]].merge({"fault": "", "amount": 0.0}, true)
 		if not power(g).runs:
-			for c in spec.culprits:
-				g.bits[c[0]].merge({"fault": "", "amount": 0.0}, true)
+			for ref in g.bits:
+				g.bits[ref].merge({"fault": "", "amount": 0.0}, true)
 	if how != "works":
 		for i in 1 if how == "dead" else rng.randi_range(2, 4):
 			var c: Array = spec.culprits[rng.randi() % spec.culprits.size()]

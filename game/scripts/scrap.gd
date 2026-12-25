@@ -1,0 +1,141 @@
+class_name Scrap
+extends Addon
+## Second-hand things: the small ads and what comes from there, appliances to open up, and the crate
+## for the used parts that come out of them.
+
+static var it: Scrap
+
+const CRATE_AT := Vector3(3.0, 0.0, 0.72)
+const RADIO_AT := Vector3(2.9, 0.5, 1.5)  ## on the old television
+
+var ads := Ads.new()
+var box := UsedBox.new()
+var gadgets: Array[Gadget] = []
+var boxes: Array[GadgetBox] = []
+var crate := UsedCrate.new()
+var panel := GadgetPanel.new()
+var sorting := UsedPanel.new()
+
+
+func key() -> String:
+	return "scrap"
+
+
+func _init() -> void:
+	it = self
+
+
+## A garage that has never seen this gets the crate, and an old radio to begin with: its loudspeaker
+## has come unplugged, which one can see.
+func start() -> void:
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	panel.main = main
+	for p in [panel, sorting]:
+		layer.add_child(p)
+		p.done.connect(main._set_mode.bind("walk"))
+	main.add_child(crate)
+	crate.put_down(CRATE_AT, -PI / 2)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4
+	var radio := Gadgets.make("radio", 31, "works", rng)
+	Gadgets.give_fault(radio, "LS1", "loose")
+	add_gadget(radio).put_down(RADIO_AT, deg_to_rad(-62))
+	ads.fill()
+
+
+func sites() -> Dictionary:
+	return {"attic": [Ads.NAME, "Small ads: old laptops, radios, printers", PageAds]}
+
+
+func things() -> Array:
+	return [crate] + gadgets + boxes
+
+
+func _process(delta: float) -> void:
+	ads.pass_time(delta)
+	for o in ads.arrivals(delta):
+		deliver(o.thing)
+
+
+# ---- things
+
+func add_gadget(state: Dictionary) -> Gadget:
+	var g := Gadget.new(state)
+	main.add_child(g)
+	gadgets.append(g)
+	return g
+
+
+func remove(g: Gadget) -> void:
+	gadgets.erase(g)
+	if main.player.held == g:
+		main.player.held = null
+	g.queue_free()
+
+
+func add_box(thing: Dictionary, fresh := true) -> GadgetBox:
+	var b := GadgetBox.new(thing)
+	b.fresh = fresh
+	main.add_child(b)
+	boxes.append(b)
+	return b
+
+
+func deliver(thing: Dictionary) -> void:
+	var b := add_box(thing)
+	b.put_down(main._free_spot(b.size), 0.0)
+	Sounds.tell("bell", -10.0)
+	main.toast("Ding dong! The %s from the small ads is at the front door of the house." % Gadgets.title(thing), 9.0)
+
+
+## Takes a thing out of its box: it stands where the box stood, or where you look with it in hand.
+func unpack(b: GadgetBox) -> void:
+	var in_hand: bool = main.player.held == b
+	var at: Variant = main.player.spot() if in_hand else b.global_position
+	if in_hand:
+		main.player.held = null
+	var g := add_gadget(b.thing)
+	g.global_transform = b.global_transform
+	if at == null:
+		g.let_go(Vector3.ZERO)
+	else:
+		g.put_down(at, main.player.rotation.y if in_hand else b.global_rotation.y)
+	boxes.erase(b)
+	b.queue_free()
+	Sounds.play("rip", g.global_position)
+	main.toast("%s, %s old. Look at it with F, or carry it to a place with more light first." % [g.title, Ui.count(g.state.age, "year")], 7.0)
+
+
+func open_gadget(g: Gadget) -> void:
+	main._set_mode("scrap")
+	panel.open(g)
+
+
+func open_crate() -> void:
+	main._set_mode("scrap")
+	sorting.open()
+
+
+# ---- saving
+
+func to_save() -> Variant:
+	return {"ads": ads.to_save(), "box": box.to_save(), "crate": main._xf(crate),
+		"gadgets": gadgets.map(func(g): return {"thing": g.state, "at": main._xf(g)}),
+		"boxes": boxes.map(func(b): return {"thing": b.thing, "at": main._xf(b), "fresh": b.fresh})}
+
+
+func from_save(d: Variant) -> void:
+	for g in gadgets.duplicate():
+		remove(g)
+	ads.from_save(d.get("ads", {}))
+	ads.fill()
+	box.from_save(d.get("box", {}))
+	if d.has("crate"):
+		crate.global_transform = main._to_xf(d.crate)
+	for s in d.get("gadgets", []):
+		if Gadgets.MODELS.has(s.thing.model):
+			add_gadget(Gadgets.read(s.thing)).global_transform = main._to_xf(s.at)
+	for s in d.get("boxes", []):
+		if Gadgets.MODELS.has(s.thing.model):
+			add_box(Gadgets.read(s.thing), s.fresh).global_transform = main._to_xf(s.at)
