@@ -98,6 +98,29 @@ static func plugs(b: ProtoBoard, d: Dictionary) -> Dictionary:
 	return {}
 
 
+## Puts a part on the board in holes that nothing is joined to yet, the first that are free. Returns its
+## id, or 0 when there is no room.
+static func wire_in(b: ProtoBoard, kind: String) -> int:
+	var d := {"kind": kind, "c": 0, "y": 3, "rot": 0}
+	if Parts.INFO[kind].has("value"):
+		d.value = Parts.INFO[kind].value
+	if PLUGS.has(kind):
+		return maxi(b.add_part(d), 0)
+	if b is CircuitBoard:
+		return 0
+	var used := {}
+	for h in b.taken():
+		used[b.strip(h)] = true
+	for y in [13, 4]:
+		for c in range(b.cols - 1, -1, -1):
+			var at := d.merged({"c": c, "y": y}, true)
+			if Parts.INFO[kind].has("leads"):
+				at.merge({"c2": c + 1, "y2": y})
+			if b.fits(at) and not b.pins_of(at).values().any(func(h): return used.has(b.strip(h))):
+				return maxi(b.add_part(at), 0)
+	return 0
+
+
 # ---- on the bench
 
 ## Charges what is on the charger. Called once a second.

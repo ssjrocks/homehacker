@@ -217,14 +217,41 @@ static func meet(piece: Dictionary, h: int, to: Dictionary, quarter: float, upri
 	return Transform3D(b, to.at - b * mine.at).orthonormalized()
 
 
+## Whether two pieces are in each other's way: their boxes, a little smaller than they are, overlap.
+static func clash(a: Dictionary, b: Dictionary) -> bool:
+	const LESS := 0.0005
+	var ha: Vector3 = of(a).size / 2 - Vector3.ONE * LESS
+	var hb: Vector3 = of(b).size / 2 - Vector3.ONE * LESS
+	var ba: Basis = a.at.basis
+	var bb: Basis = b.at.basis
+	var off: Vector3 = b.at * middle(b) - a.at * middle(a)
+	if off.length() > ha.length() + hb.length():
+		return false
+	var ways := [ba.x, ba.y, ba.z, bb.x, bb.y, bb.z]
+	for i in 3:
+		for j in 3:
+			var c := ba[i].cross(bb[j])
+			if c.length() > 0.01:
+				ways.append(c.normalized())
+	for w in ways:
+		var reach := 0.0
+		for i in 3:
+			reach += absf(ba[i].dot(w)) * ha[i] + absf(bb[i].dot(w)) * hb[i]
+		if absf(off.dot(w)) >= reach:
+			return false  # they can be told apart along this line
+	return true
+
+
 ## The joints that a piece makes with others by its holes: [{a, b, how, at, out}], with `at` and `out` in
 ## the frame's space, out of the other one.
 static func joints_of(piece: Dictionary, others: Array) -> Array:
 	var out := []
 	var mine := holes(piece).map(func(h): return moved(h, piece.at))
 	var box: AABB = (piece.at as Transform3D) * AABB(middle(piece) - of(piece).size / 2, of(piece).size)
+	for m in mine:
+		box = box.expand(m.at)
 	for o in others:
-		if o.id == piece.id or not ((o.at as Transform3D) * AABB(middle(o) - of(o).size / 2, of(o).size)).grow(0.03).intersects(box):
+		if o.id == piece.id or not ((o.at as Transform3D) * AABB(middle(o) - of(o).size / 2, of(o).size)).grow(0.045).intersects(box):
 			continue
 		for h in holes(o):
 			var there := moved(h, o.at)

@@ -46,22 +46,22 @@ static func plan(which: String) -> Dictionary:
 				[3, 4, 22, 5, "white"], [4, 3, 27, 5, "yellow"],
 			]}
 		"Robot":
-			return {"size": "half", "at": Vector3(0, 1.5, -25), "turn": 180.0, "pieces": [
+			return {"size": "half", "at": Vector3(0, 1.5, -30), "turn": 180.0, "pieces": [
 				["plate_100", Vector3.ZERO, Vector3.ZERO, {}],
-				["gearmotor", Vector3(-20, -15.5, -10), Vector3.ZERO, {}],
-				["gearmotor", Vector3(20, -15.5, -10), Vector3.ZERO, {}],
-				["wheel_65", Vector3(-47, -15.5, -30), Vector3(0, 180, 0), {}],
-				["wheel_65", Vector3(47, -15.5, -30), Vector3.ZERO, {}],
-				["standoff_20", Vector3(0, -11.5, 20), Vector3.ZERO, {}],
-				["standoff_20", Vector3(0, -11.5, 40), Vector3.ZERO, {}],
-				["caster", Vector3(0, -34.5, 30), Vector3.ZERO, {}],
+				["gearmotor", Vector3(-20, -15.5, 10), Vector3(0, 180, 0), {}],
+				["gearmotor", Vector3(20, -15.5, 10), Vector3(0, 180, 0), {}],
+				["wheel_65", Vector3(-47, -15.5, 30), Vector3(0, 180, 0), {}],
+				["wheel_65", Vector3(47, -15.5, 30), Vector3.ZERO, {}],
+				["standoff_20", Vector3(0, -11.5, -20), Vector3.ZERO, {}],
+				["standoff_20", Vector3(0, -11.5, -40), Vector3.ZERO, {}],
+				["caster", Vector3(0, -34.5, -30), Vector3.ZERO, {}],
 				["lipo", Vector3(0, 4.5, 30), Vector3.ZERO, {"on": 0}],
 			], "parts": [
 				{"kind": "esp32c3", "c": 0, "y": 6, "rot": 0},
 				{"kind": "drv8833", "c": 10, "y": 6, "rot": 0},
 				{"kind": "hcsr04", "c": 20, "y": 14, "rot": 0},
-				{"kind": "gearmotor", "c": 11, "y": 12, "c2": 10, "y2": 12},
-				{"kind": "gearmotor", "c": 13, "y": 12, "c2": 12, "y2": 12},
+				{"kind": "gearmotor", "c": 10, "y": 12, "c2": 11, "y2": 12},
+				{"kind": "gearmotor", "c": 12, "y": 12, "c2": 13, "y2": 12},
 				{"kind": "lipo", "c": 0, "y": 3, "c2": 1, "y2": 3, "value": 500.0},
 			], "wires": [
 				[0, 4, 0, 0, "red"], [1, 4, 1, 1, "black"], [10, 4, 10, 0, "red"], [11, 4, 11, 1, "black"], [20, 13, 20, 0, "red"], [23, 13, 23, 1, "black"],

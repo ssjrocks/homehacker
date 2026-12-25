@@ -81,8 +81,9 @@ func holes() -> Array:
 
 
 func add_piece(d: Dictionary) -> int:
-	d.id = next_id
-	next_id += 1
+	if not d.has("id"):  # a piece that was only moved keeps its own
+		d.id = next_id
+		next_id += 1
 	joints.append_array(Framing.joints_of(d, pieces))
 	pieces.append(d)
 	return d.id
@@ -93,11 +94,11 @@ func hold(a: int, b: int, how: String, at: Vector3, out: Vector3) -> void:
 	joints.append({"a": a, "b": b, "how": how, "at": at, "out": out})
 
 
-func remove_piece(id: int) -> void:
+func remove_piece(id: int, for_good := true) -> void:
 	pieces = pieces.filter(func(p): return p.id != id)
 	joints = joints.filter(func(j): return not id in [j.a, j.b])
 	for p in pieces:
-		if p.has("link") and p.link.servo == id:
+		if for_good and p.has("link") and p.link.servo == id:
 			p.erase("link")
 
 
@@ -293,13 +294,16 @@ func rebuild() -> void:
 	hold_offset = Vector3(0, -0.12 - box.end.y, -0.25 - box.size.length() / 2)
 	hold_turn = Vector3(12, 0, 0)
 	mass = maxf(all_mass(), 0.01)
-	if board:
+	if board and pieces.any(func(p): return p.kind == "board"):
 		_seat_bodies()
 	for p in pieces:
 		p.erase("arm")
-	var err := sim.build(JSON.stringify(definition()))
-	if err:
-		push_error("frame: " + err)
+	if pieces:
+		var err := sim.build(JSON.stringify(definition()))
+		if err:
+			push_error("frame: " + err)
+	if is_inside_tree():
+		_start(Vector3.ZERO)
 	_draw()
 	changed.emit()
 

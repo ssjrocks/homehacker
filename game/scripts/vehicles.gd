@@ -26,6 +26,7 @@ const GOODS := {
 	},
 }
 const SHELF := "Cars and robots"
+const CRATE_AT := Vector3(1.72, 0, -2.72)
 
 var frames: Array[Frame] = []
 var senders: Array[Transmitter] = []
@@ -54,7 +55,35 @@ func key() -> String:
 func start() -> void:
 	editor = FrameEditor.new()
 	editor.vehicles = self
-	add_child(editor)
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	layer.add_child(editor)
+	_crate(CRATE_AT)
+
+
+## The box of odds and ends next to the bench, where new frames begin.
+func _crate(at: Vector3) -> void:
+	var wood := MeshKit.shader_mat("res://shaders/wood.gdshader", {"plank": 0.09, "light_tone": Color(0.70, 0.56, 0.38), "dark_tone": Color(0.5, 0.38, 0.24)})
+	var n := Node3D.new()
+	n.position = at
+	main.add_child(n)
+	const S := Vector3(0.46, 0.26, 0.34)
+	MeshKit.box(n, Vector3(S.x, 0.012, S.z), wood, Vector3(0, 0.012, 0))
+	for s in [-1, 1]:
+		MeshKit.box(n, Vector3(S.x, S.y, 0.012), wood, Vector3(0, S.y / 2, s * S.z / 2))
+		MeshKit.box(n, Vector3(0.012, S.y, S.z), wood, Vector3(s * S.x / 2, S.y / 2, 0))
+	for i in 9:
+		var m := Node3D.new()
+		m.position = Vector3(-0.17 + i * 0.042, 0.19 + 0.02 * (i % 3), 0.05 * ((i * 7) % 5 - 2))
+		m.rotation_degrees = Vector3(62 + (i * 13) % 30, (i * 47) % 180, 8 * (i % 3))
+		n.add_child(m)
+		FrameLook.goods(m, ["tube_200", "plate_100", "tube_300", "wheel_65", "tube_200", "plate_60", "tube_100", "wheel_rc", "tube_200"][i])
+	MeshKit.label(n, "FRAMES", Vector3(0, 0.13, S.z / 2 + 0.007), 60.0, Color(0.12, 0.09, 0.06), Vector3.ZERO)
+	Usable.make(main, "frame parts", "start something new", S, at, func():
+		if main.player.held:
+			main.toast("Your hands are full.")
+		else:
+			editor.open(null))
 
 
 func things() -> Array:
@@ -77,6 +106,8 @@ func add_sender() -> Transmitter:
 
 func drop_frame(f: Frame) -> void:
 	frames.erase(f)
+	if f.board:
+		f.take_board()
 	f.queue_free()
 
 
