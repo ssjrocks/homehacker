@@ -128,6 +128,16 @@ old save.
 **2026-12-25, a push mower that wants a walk.** Running bends the grass instead of cutting it. Otherwise everybody would run,
 and mowing would be a race over the lawn instead of steering around flower beds.
 
+**2026-12-25, shapes start from something.** A beginner who meets an empty sheet has to learn drawing before the first fin. So
+a design starts from a shape near to the goal, and a few numbers get one there. Drawing comes on top, with only outlines and
+depths: no constraints, no assemblies, no roundings along edges.
+
+**2026-12-25, Godot's own solid modelling.** CSG is in the engine, needs no download, and gives closed skins (every shape to start
+from is tested in small and large for that). It knows nothing of curves, only of triangles, which is what a printer gets anyway.
+
+**2026-12-25, a file with holes in its skin is refused.** Real slicers guess what was meant. Here every weight and every layer
+comes from the skin, so the program says what is wrong instead.
+
 **2026-12-25, films are really recorded.** A video could be a picture and a number. But fetching a camera from the field and
 seeing what it saw on the way up is the reward, so every film is there to watch. Small pictures, 12 a second, are enough for
 that and keep the game smooth.

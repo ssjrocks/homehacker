@@ -142,6 +142,14 @@ flowers. A lawn (`lawn.gd`) keeps the height of its grass for every ten centimet
 the blades reads. The mower tells where its blades went between two physics steps, and exactly those cells are cut. It has
 nothing to do with who pushes: `Lawn.cut` takes any path, so a mower that drives itself needs only that call.
 
+### Shapes (`shape.gd`, `shape_kit.gd`, `solid.gd`, `shape.rs`)
+
+A design is a shape to start from with its numbers, and a list of steps: an outline seen from above, the front or the side, pulled
+through a depth and added or cut. The solid is worked out from that list each time something changes, by the solid modelling that
+comes with Godot (CSG), in a few milliseconds. From there on a shape is only its triangles, in millimetres with z up, as in an STL
+file; `shape.rs` measures them: volume, centre of mass, whether the skin is closed, slices through it. Everything that needs to know
+a shape asks for one of those and not for how it was drawn, so an STL file from elsewhere is as good as a design of the game's.
+
 ### Cameras and films (`film_eye.gd`, `film_cam.gd`, `cameras.gd`, `film.gd`, `channel.gd`)
 
 The laptop's webcam and the cameras from the shop share one eye (`film_eye.gd`). It draws the world a second time from where
@@ -174,7 +182,7 @@ manager is arduino-cli's, with a folder of the game's own.
 
 | | |
 |---|---|
-| `game/scripts/` | the game: `main.gd` ties it together, `proto_board.gd` and `board_editor.gd` are the bench, `pcb*.gd`, `layout_view.gd` and `circuit_board.gd` the player's own circuit boards, `app_*.gd` the laptop's programs |
+| `game/scripts/` | the game: `main.gd` ties it together, `proto_board.gd` and `board_editor.gd` are the bench, `pcb*.gd`, `layout_view.gd` and `circuit_board.gd` the player's own circuit boards, `shape*.gd` and `solid.gd` the player's own parts, `app_*.gd` the laptop's programs |
 | `game/scripts/parts.gd` | the part catalogue: pins, sizes, limits, looks |
 | `native/hh-sim/` | the simulation; `native/hh-gdext/` binds it to Godot |
 | `game/tests/`, `tools/test_game.sh` | the game, played by script |
@@ -182,7 +190,7 @@ manager is arduino-cli's, with a folder of the game's own.
 | `third_party/` | the emulator's protocol file and one register header |
 
 The garage is saved in `~/.local/share/godot/app_userdata/Homehacker`: `save.json`, `sketches/`, `downloads/`, and one
-flash image per chip in `chips/`. Circuit board designs are JSON files in `circuits/`.
+flash image per chip in `chips/`. Circuit board designs are JSON files in `circuits/`, shapes in `shapes/`, with STL files in `shapes/stl/`.
 
 ## Adding a feature
 
