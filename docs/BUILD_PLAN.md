@@ -119,7 +119,9 @@ part `logger`.)
 
 **You can** strap an old phone or a webcam to anything, film it, cut the video and upload it to a made-up video site.
 
-- Cameras record what they really see, on their own storage and battery; ESP32-CAM streams to a page.
+- [x] Cameras from the shop strap to anything and record what they really see, on their own storage and battery; a player for
+  the films in the Camera program
+- ESP32-CAM streams to a page.
 - A simple editor on the laptop. Uploads take time over your internet connection.
 - Views and income follow what is in the film: height, speed, crashes, a first success, something nobody has shown yet.
   Repeating the same video earns less.
@@ -131,9 +133,11 @@ part `logger`.)
 
 **You can** buy a dead laptop cheaply and either fix it or strip it.
 
-- A small-ads site with honest and dishonest sellers; flea market; bins on collection day.
-- Laptops, phones, PCs, printers, toys and radios that open up, with boards, motors, screens and batteries inside.
-- Desoldering, testing and sorting; harvested parts have an age and may be faulty.
+- [x] A small-ads site with honest and dishonest sellers, and those who don't know themselves
+- [x] Laptops, phones, PCs, printers, toys and radios that open up, with boards, motors, screens and batteries inside
+- [x] Desoldering, testing and sorting; harvested parts have an age and may be faulty, and work in every circuit
+- Repairing: measuring inside an opened device, fitting other parts, using or selling what runs again
+- Flea market; bins on collection day.
 - PCs built from parts, which then really are your computers: more screens, faster compiling, mining.
 
 **Done when** a robot can be built entirely from scrap.

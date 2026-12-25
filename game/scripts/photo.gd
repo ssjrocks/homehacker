@@ -58,6 +58,10 @@ static func model(goods: String) -> Node3D:
 	var n := Node3D.new()
 	if Goods.is_machine(goods):
 		Machines.build(n, goods)
+	elif Goods.CAMERAS.has(goods):
+		var head := Node3D.new()
+		n.add_child(head)
+		FilmCam.build(n, head, goods)
 	elif Goods.is_thing(goods):
 		Furniture.build(n, goods)
 	elif Goods.CABLES.has(goods):

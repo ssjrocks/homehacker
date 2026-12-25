@@ -97,9 +97,14 @@ func payload() -> float:
 	return board.payload_mass() if board else 0.0
 
 
+## Cameras strapped to it, or to the board in its nose: mass, place and what the air meets of them.
+func loads() -> Array:
+	return get_tree().get_nodes_in_group("film_cams").filter(func(c): return c.fixed and c._ridden() == self).map(func(c): return c.load_on(self)) if is_inside_tree() else []
+
+
 ## The design as the flight model wants it, with whatever is in the nose weighed.
 func flight_design() -> Dictionary:
-	return Rocketry.flight(design, payload(), waited)
+	return Rocketry.flight(design, payload(), waited).merged({"loads": loads()})
 
 
 ## What it weighs, and what it would do at this pressure. `stability` is the least of all the ways it
@@ -108,7 +113,7 @@ func check(bar := -1.0) -> Dictionary:
 	var d := design.duplicate(true)
 	if bar >= 0.0:
 		d.pressure = bar
-	var full := Rocketry.flight(d, payload())
+	var full := Rocketry.flight(d, payload()).merged({"loads": loads()})
 	var s := RocketSim.new()
 	s.setup(full, Vector3.ZERO, Quaternion(), Vector3.ZERO, 1)
 	var out := RocketSim.forecast(full)

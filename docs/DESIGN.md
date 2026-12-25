@@ -134,6 +134,51 @@ a narrower nozzle lets the same push out over a longer time,
 stages push and drop off one after another, and hobby motors follow a measured thrust curve. The parachute opens when the servo in the nose turns
 past 120 degrees, so releasing it is up to your code.
 
+### Cameras and films (`film_eye.gd`, `film_cam.gd`, `cameras.gd`, `film.gd`, `channel.gd`)
+
+The laptop's webcam and the cameras from the shop share one eye (`film_eye.gd`). It draws the world a second time from where
+the lens is, into a picture of 480 by 270, 12 times a second, and only while it records or somebody looks at its screen. Two
+cameras never draw in the same frame of the game. One picture takes 2 to 3 ms on an RTX 5080, about half of what the screen
+takes, and 1 to 2 ms on the processor (`tools/test_game.sh cameras:cost`). The finished picture comes back from the graphics
+card without waiting for it, and is packed as a JPEG on another thread.
+
+Five times a second the eye also notes what there is to see: a rocket in the picture and flying, a lit LED, the player, a
+motor turning, and for a camera that rides on something its height and speed. Something counts when it is in the picture, near
+enough, and nothing solid stands in front of it. This works without graphics as well, which is how the tests run.
+
+A film (`film.gd`) is one file with the pictures one after another, and a log of what was seen when, with height and speed
+every quarter of a second. A minute takes about 9 MB. All films together get 250 MB: after that the pictures of the oldest
+ones that are already online go, then of the oldest that wait. The log and one picture stay, so a film can still be uploaded.
+
+A camera strapped to something isn't its child: it follows by itself after the other has moved, and the save remembers what
+it sat on. For a rocket it is a load (`Load` in `rocket.rs`): its mass moves the centre of mass, also sideways, and the wind
+pushes on it, so a phone on one side makes a bottle rocket lean and takes half its height. Each camera has a hardest blow it
+survives. A rocket's landing speed becomes a push in g over 6 cm of give, which breaks a phone at 13 m/s and an action camera
+at 47 m/s.
+
+### Second-hand things (`scrap.gd`, `gadget*.gd`, `ads.gd`, `used_*.gd`, `wear.gd`, `worn.rs`)
+
+An old appliance is a circuit like one on a protoboard. `gadgets.gd` has a table for each model: which parts are in it, where
+they sit, what holds them, and to which nets their pins go. `Trial` (`worn.rs`) solves that circuit once, for a second of
+simulated time, when somebody switches the thing on or asks its seller a question. A radio is silent because its capacitor is
+shorted, not because a flag says so, and the same capacitor shorts a board of the player's.
+
+A used part is the same kind of part to the simulator as a new one. It may bring a fault along: `dead` (open inside), `short`,
+`weak` with an amount, or `stuck`. `board.rs` honours these in the part's own equations, so a weak motor draws less and turns
+slower, and a weak cell sags under load. `wear.gd` decides what years do to a part, and which readings a multimeter gives of
+it; those readings are solved as well. The game never says that a part is faulty. It shows the reading next to what a good
+part gives, and the player marks it.
+
+The drawers count new parts by kind. Used ones never go in there: each is one item in the crate (`used_box.gd`), with where it
+comes from, its age and the player's verdict. The workbench lists them above the drawers. On a board such a part has a `used`
+with the same facts, and taking it off, clearing the board and undo bring it back into the crate.
+
+An ad (`ads.gd`) holds the finished thing, with all its faults, before anybody buys it. Eight sellers each have a character:
+some have tried it, one measures, some don't know, some lie. Their answers come from switching that very thing on.
+
+A new model is an entry in `MODELS`, with its case in `gadget_look.gd`. `tools/test_game.sh scrap:models` checks that it
+works when whole, that each fault in `culprits` stops it, and that nothing in it overlaps.
+
 ### The laptop
 
 A real screen in the world: a viewport drawn on the lid, with the mouse mapped through the glass. **E** picks it up and
