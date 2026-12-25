@@ -13,6 +13,9 @@ shapes:starts shapes:drawing shapes:files
 cameras:onboard cameras:crash cameras:hands cameras:keep cameras:cut cameras:upload cameras:income cameras:board
 scrap:models scrap:strip scrap:used scrap:keep
 bench extras hands ears look shop yard yard_look joined scope updates"
+# Examples that came with somebody else's work aren't compiled in this copy yet.
+missing=$(for e in $(ls game/examples); do [[ -e build/examples/$e/$e.ino.bin ]] || echo "$e"; done)
+[[ -n $missing ]] && tools/build_examples.sh $missing
 start=$SECONDS
 { tools/test_native.sh > "$out/simulator.txt" 2>&1; echo "code $?" >> "$out/simulator.txt"; } &
 printf '%s\n' $all | xargs -P 8 -I{} bash -c 't={}; f="$0/${t//:/-}.txt"; tools/test_game.sh "$t" > "$f" 2>&1; echo "code $?" >> "$f"' "$out"

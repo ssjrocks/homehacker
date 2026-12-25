@@ -684,7 +684,7 @@ func board() -> void:
 	await wait(0.5)
 	check(seen.eyes.is_empty(), "without a sketch nothing is drawn")
 	b.sim.flash(chip, ProjectSettings.globalize_path("res://../build/examples/live_camera"), "live_camera", Paths.boot_app0())
-	await need(await until(func(): return b.logs[chip].contains("Open http://"), 40), "the sketch has started: " + b.logs[chip].right(200))
+	await need(await until(func(): return b.logs[chip].contains("Open http://"), 40 if DisplayServer.get_name() == "headless" else 150), "the sketch has started: " + b.logs[chip].right(200))
 	check(not b.logs[chip].contains("No camera"), "and found its camera")
 	await need(await until(func(): return seen.eyes.has(chip), 5), "it takes pictures")
 	var eye: BoardEye = seen.eyes[chip]

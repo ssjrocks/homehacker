@@ -5,7 +5,7 @@ extends FilmEye
 const RATE := 10.0  ## pictures a second
 const MOST := Vector2(800, 600)  ## larger ones are drawn this size and enlarged
 
-var wish: PackedInt32Array  ## width, height, JPEG or not, mirrored, upside down
+var wish: PackedInt32Array  ## width, height, 1 for JPEG files, mirrored, upside down
 var board: ProtoBoard
 var id := 0
 var lens: Node3D
@@ -72,7 +72,7 @@ static func make(raw: PackedByteArray, size: Vector2i, want: PackedInt32Array) -
 		img.flip_x()
 	if want[4]:
 		img.flip_y()
-	if not want[2]:
+	if want[2] != 1:
 		return img.get_data()
 	# The driver keeps a fifth of a byte for every point. What doesn't fit gets lost.
 	var quality := 0.65

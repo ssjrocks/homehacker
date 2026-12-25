@@ -1,6 +1,6 @@
 //! The camera of the XIAO ESP32-S3 Sense, with the game's own example on it: tools/build_examples.sh live_camera
 
-use hh_sim::camera::Wish;
+use hh_sim::camera::{Form, Wish};
 use hh_sim::esp::{EspChip, EspConfig, Model, upload_parts};
 use hh_sim::mcu::Mcu;
 use std::io::{Read, Write};
@@ -63,7 +63,7 @@ fn a_sketch_shows_what_its_camera_sees() {
     println!("ready after {ms} ms of its time, {:?} of ours", start.elapsed());
     assert!(!log.contains("No camera"), "{log}");
     let wish = mcu.wish().expect("it takes pictures");
-    assert_eq!(wish, Wish { width: 320, height: 240, jpeg: true, flip: (false, false) });
+    assert_eq!(wish, Wish { width: 320, height: 240, form: Form::Jpeg, flip: (false, false) });
 
     let page = fetch(&mut mcu, "/", |b| b.ends_with(b"</h1><img src='/camera' width=640>"), |_| {});
     assert!(page.starts_with(b"HTTP/1.1 200"));

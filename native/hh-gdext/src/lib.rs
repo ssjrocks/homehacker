@@ -6,7 +6,7 @@ mod shapes;
 use godot::prelude::*;
 use hh_sim::air::{LAPTOPS, air, forward};
 use hh_sim::bt::{self, Host, bluetooth};
-use hh_sim::camera::Wish;
+use hh_sim::camera::{Form, Wish};
 use hh_sim::board::{BOARDS, Board, BoardDef, COPPER, Config, HOLES, Look, Luggage};
 use hh_sim::copper;
 use hh_sim::devices::{Env, radio};
@@ -532,11 +532,12 @@ impl BoardSim {
     }
 
     /// A new picture in front of a board's camera, as `poll` asks for it under "camera": width, height,
-    /// 1 for a JPEG file or 0 for three bytes for every point, 1 for mirrored, 1 for upside down.
+    /// 1 when it has to be a JPEG file (else three bytes for every point), 1 for mirrored, 1 for upside down.
     #[func]
     fn show_camera(&self, id: i64, wish: PackedInt32Array, data: PackedByteArray) {
-        if let [w, h, jpeg, x, y] = *wish.as_slice() {
-            let wish = Wish { width: w as u32, height: h as u32, jpeg: jpeg != 0, flip: (x != 0, y != 0) };
+        if let [w, h, form, x, y] = *wish.as_slice() {
+            let form = [Form::Yuv, Form::Jpeg, Form::Rgb565][form.clamp(0, 2) as usize];
+            let wish = Wish { width: w as u32, height: h as u32, form, flip: (x != 0, y != 0) };
             self.cmd(Cmd::Show(id as u32, wish, data.to_vec()));
         }
     }
@@ -632,7 +633,7 @@ impl BoardSim {
                 d.set("frame", &PackedByteArray::from(f));
             }
             if let Some(w) = l.camera {
-                let wish = [w.width as i32, w.height as i32, w.jpeg as i32, w.flip.0 as i32, w.flip.1 as i32];
+                let wish = [w.width as i32, w.height as i32, w.form as i32, w.flip.0 as i32, w.flip.1 as i32];
                 d.set("camera", &PackedInt32Array::from(wish));
             }
             if let Some((port, ip)) = l.web {

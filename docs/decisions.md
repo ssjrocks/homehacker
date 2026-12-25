@@ -188,3 +188,14 @@ the player wants to order parts now. What takes time is the upload, and that dep
 
 **2026-12-26, sponsors ask once.** One letter at a time, two deals at most, no deadline, and "No, thank you" is final. Their gifts
 point at the next thing to build: a rocket film brings a barometer, the first smoke brings a new chip.
+
+**2026-12-26, a XIAO ESP32-S3 Sense instead of an ESP32-CAM.** The ESP32 reads a camera through its I2S block, and the emulator
+says that it doesn't model that mode, so an ESP32-CAM would have needed a faked driver. The ESP32-S3 has a camera port of its own,
+which the emulator does model: there the unmodified driver finds the sensor, sets it up and gets every byte of the pictures.
+The Sense is a real board of the same size as the XIAO the game already had, and light enough for a rocket.
+
+**2026-12-26, live pictures are small.** The example takes 320 by 240 points, as most real sketches for these boards do. Larger
+ones work, up to what the sensor can do, but the game draws at most 800 by 600 and enlarges the rest.
+
+**2026-12-26, the camera of a board has a slider for its tilt.** A real one hangs on a ribbon and is bent by hand. Without that a board on the bench would
+film the ceiling, and one in a rocket's nose the sky.

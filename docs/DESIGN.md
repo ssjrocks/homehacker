@@ -105,6 +105,9 @@ changing the firmware:
   the game then looks up in the flash which program runs now.
 - **The home server** (`mqtt.rs`) is an MQTT broker inside the library. A chip's connection to it is accepted like any other.
 
+- **Pictures on a page** (`page_pictures.gd`): the Browser shows `<img>`, as a JPEG or PNG file or as a stream
+  (`multipart/x-mixed-replace`), which is how camera boards show live pictures. It closes the line while nobody looks.
+
 What differs from reality: a chip sees its router as the sender of what other chips send; only the usual ports are open
 (TCP 23, 80, 81, 5000, 8080; UDP 4210, 5005, 8888); UDP broadcast isn't carried; all networks share one channel.
 
@@ -177,6 +180,13 @@ full value when they are the channel's best so far.
 
 Uploading (`uploads.gd`) sends 0.15 MB for a second of film at 0.08 to 0.6 MB/s, depending on the computer's Wi-Fi bars. It
 stops while the network has no internet and goes on by itself, also after loading. The ads pay when a video is online.
+
+**A camera on a board** (`camera.rs`, `board_cams.gd`, `board_eye.gd`) is the part `xiao_sense`. The emulator models the camera port of the
+ESP32-S3 and takes whole pictures over its co-simulation socket; `camera.rs` is the OV2640 on the other end, with the registers
+the driver looks for and writes to. From them the simulator knows the size and format the sketch wants (`Wish`), and `poll` hands
+that to the game while pictures are being taken. The game draws the world from the lens ten times a second, packs it as a JPEG file and gives it
+back with `show_camera`. The sketch uses Espressif's own `esp_camera.h`; `MakerCamera.h` only knows the pins and how to keep
+a web page's line open.
 
 Sponsors (`sponsors.gd`) are a table: what a company likes, how many videos of it make it write, what it sends, and what the next
 video has to show for a bonus. A new one is one more entry there.
