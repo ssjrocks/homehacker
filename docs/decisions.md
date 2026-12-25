@@ -116,3 +116,16 @@ next to the main program and before it, and the sketch only says what they shoul
 
 **2026-12-25, zoom while you hold it.** Shift and the right mouse button, up to 24 times: enough to see a bottle rocket at
 250 m. The mouse slows down as much as the picture grows.
+
+**2026-12-25, films are really recorded.** A video could be a picture and a number. But fetching a camera from the field and
+seeing what it saw on the way up is the reward, so every film is there to watch. Small pictures, 12 a second, are enough for
+that and keep the game smooth.
+
+**2026-12-25, a card survives what breaks its camera.** Losing the film of the crash that broke the phone would punish the best
+footage there is. The lens breaks, a new one costs 40 % of the price, and the film is safe.
+
+**2026-12-25, films copy themselves.** A camera within a cable's reach of a computer is plugged in, charges and copies. A
+file manager with a card reader would be true to life and a chore each time.
+
+**2026-12-25, one camera for walls and rockets, one key.** E straps a camera to what the player looks at, if it moves or stands
+upright, and puts it down on anything flat. No straps, mounts or tape to buy.
