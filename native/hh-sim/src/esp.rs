@@ -2,6 +2,7 @@
 //! clock over the co-simulation socket, so it only runs as far as the game lets it.
 
 use crate::air::{self, Station};
+use crate::bt;
 use crate::gdb::{Gdb, symbols};
 use crate::mcu::*;
 use crate::pb::{self, Fields, Out};
@@ -56,6 +57,9 @@ const PORTS: [(bool, u16); 8] =
 static NO_SANDBOX: AtomicBool = AtomicBool::new(false);
 /// In place of an address in `FlashPart`: where functions are, for the simulator, as lines of text.
 pub const SYMBOLS: u32 = u32::MAX;
+/// And the program as the compiler made it, when it uses Bluetooth: the emulator has to know where
+/// its functions are. Empty for other programs.
+pub const PROGRAM: u32 = u32::MAX - 1;
 
 #[derive(Clone, Copy, Default)]
 struct PinState {
@@ -110,9 +114,13 @@ pub struct EspChip {
     /// A serial device's pads: the one it talks on, and the one it listens on.
     uart: Option<(u8, u8)>,
     uart_link: Option<UartLink>,
+    /// What the chip sent to the serial device.
+    uart_out: Vec<u8>,
     /// Unattached pads the sketch uses for something of its own, bit N = GPIO N.
     uart_busy: u64,
     trace: Trace,
+    /// Another emulator took over from this one.
+    replaced: bool,
 }
 
 unsafe extern "C" {
@@ -330,6 +338,12 @@ impl EspChip {
                 Some(p) => std::fs::OpenOptions::new().create(true).append(true).open(p)?.into(),
                 None => Stdio::null(),
             });
+        let program = cfg.flash.with_extension("elf");
+        if program.exists() {
+            // The address for Bluetooth is the chip's second one after that for Wi-Fi.
+            let port = bt::open(cfg.id, [mac[0], mac[1], mac[2], mac[3], mac[4], mac[5] + 2])?;
+            cmd.arg("--elf").arg(&program).arg("--ble-hci").arg(format!("tcp:127.0.0.1:{port}"));
+        }
         // SAFETY: prctl is async-signal-safe. PR_SET_PDEATHSIG (1) with SIGKILL (9): the emulator
         // must not outlive a crashed game. It dies with the thread that started it, so that has to
         // be one that stays: a chip may outlive the thread of the board it was first on.
@@ -419,8 +433,10 @@ impl EspChip {
             hard: 0,
             uart: None,
             uart_link: None,
+            uart_out: Vec::new(),
             uart_busy: 0,
             trace: Trace::default(),
+            replaced: false,
             model,
             cfg,
         };
@@ -491,6 +507,28 @@ impl EspChip {
                 (self.gdb, self.wifi) = (None, None);
             }
         }
+    }
+
+    /// Goes on with a new emulator, that begins with what is in flash.
+    fn restart(&mut self) -> std::io::Result<()> {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+        bt::close(self.cfg.id);
+        let mut new = Self::new(self.model, self.cfg.clone())?;
+        std::mem::swap(self, &mut new);
+        let mut old = new;
+        old.replaced = true;
+        let said = old.serial_take();
+        self.serial.lock().unwrap().splice(0..0, said);
+        self.trace.set(old.trace.on);
+        for (p, o) in self.pins.iter_mut().zip(&old.pins) {
+            (p.driven, p.millivolts) = (o.driven, o.millivolts);
+        }
+        self.wire_spi(std::mem::take(&mut old.spi), std::mem::take(&mut old.logic));
+        self.wire_pulses(std::mem::take(&mut old.pulses));
+        self.wire(&old.wired, std::mem::take(&mut old.i2c), old.uart_link);
+        self.set_power(old.powered);
+        Ok(())
     }
 
     fn command(&mut self, line: &str) -> std::io::Result<String> {
@@ -611,6 +649,13 @@ impl EspChip {
                 15 => self.on_edges(v.bytes(), t),
                 7 => self.on_bus(v.bytes(), t),
                 8 => self.on_reset(),
+                10 => {
+                    let data = pb::bytes(v.bytes(), 2);
+                    if let Some((_, pin)) = self.uart {
+                        self.trace.serial(t, pin, data);
+                    }
+                    self.uart_out.extend(data);
+                }
                 12 => {
                     let b = v.bytes();
                     if let Some(p) = self.pins.get_mut(pb::int(b, 1) as usize) {
@@ -719,6 +764,8 @@ impl EspChip {
         self.uart_busy = 0;
         self.next_air = 0;
         self.trace.clear();
+        self.uart_out.clear();
+        bt::bluetooth().silence(self.cfg.id);
         if let Some(w) = &mut self.wifi {
             w.restart();
         } else if let Some(s) = air::air().stations.get_mut(&self.cfg.id) {
@@ -1067,9 +1114,13 @@ fn i2c_transaction(dev: &mut dyn crate::devices::I2cDevice, body: &[u8]) -> Vec<
 
 impl Drop for EspChip {
     fn drop(&mut self) {
+        if self.replaced {
+            return;
+        }
         self.save();
         let _ = self.child.kill();
         let _ = self.child.wait();
+        bt::close(self.cfg.id);
         air::air().stations.remove(&self.cfg.id);
     }
 }
@@ -1273,8 +1324,9 @@ impl Mcu for EspChip {
 
     fn flash(&mut self, parts: &[FlashPart]) -> Result<(), String> {
         let tmp = self.cfg.flash.with_extension("part");
-        let names = parts.iter().find(|p| p.0 == SYMBOLS).map(|p| p.1.clone()).unwrap_or_default();
-        for (at, data) in parts.iter().filter(|p| p.0 != SYMBOLS) {
+        let extra = |what: u32| parts.iter().find(|p| p.0 == what).map(|p| p.1.clone()).unwrap_or_default();
+        let (names, program) = (extra(SYMBOLS), extra(PROGRAM));
+        for (at, data) in parts.iter().filter(|p| p.0 < PROGRAM) {
             if *at as usize + data.len() > self.cfg.flash_mb << 20 {
                 return Err("the image does not fit in the flash".into());
             }
@@ -1285,6 +1337,12 @@ impl Mcu for EspChip {
         let _ = std::fs::remove_file(&tmp);
         self.save();
         let _ = std::fs::write(self.cfg.flash.with_extension("sym"), names);
+        let file = self.cfg.flash.with_extension("elf");
+        if !program.is_empty() || file.exists() {
+            // The emulator only looks for Bluetooth when it starts.
+            let kept = if program.is_empty() { std::fs::remove_file(&file) } else { std::fs::write(&file, program) };
+            return kept.and_then(|_| self.restart()).map_err(|e| e.to_string());
+        }
         if self.gdb.as_mut().is_some_and(|g| g.halt().is_some()) {
             self.find_radio();
             if let Some(g) = &mut self.gdb {
@@ -1310,6 +1368,10 @@ impl Mcu for EspChip {
             self.trace.serial(self.now, pin, data);
             self.send(Out::new().int(1, self.now).msg(11, Out::new().bytes(1, data)));
         }
+    }
+
+    fn uart_take(&mut self) -> Vec<u8> {
+        std::mem::take(&mut self.uart_out)
     }
 
     fn web(&self) -> Option<(u16, String)> {
@@ -1339,12 +1401,15 @@ pub fn upload_parts(model: Model, dir: &std::path::Path, sketch: &str, boot_app0
     let elf = read(dir.join(format!("{sketch}.ino.elf"))).unwrap_or_default();
     let known: String = symbols(&elf, &NEEDED).iter().map(|(name, at)| format!("{name} {at}\n")).collect();
     let boot_at = if model == Model::Esp32 { 0x1000 } else { 0 };
+    let bluetooth = bt::is_bluetooth(&elf);
+    let image = part("")?;
     Ok(vec![
         (boot_at, part(".bootloader")?),
         (0x8000, part(".partitions")?),
         (0xE000, read(boot_app0.to_path_buf())?),
-        (0x10000, part("")?),
+        (0x10000, if bluetooth { bt::roomier(image, &elf) } else { image }),
         (SYMBOLS, known.into_bytes()),
+        (PROGRAM, if bluetooth { bt::stripped(&elf).unwrap_or(elf) } else { Vec::new() }),
     ])
 }
 

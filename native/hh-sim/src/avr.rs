@@ -48,6 +48,9 @@ unsafe extern "C" {
 struct Io {
     i2c: Vec<I2cLink>,
     serial: Vec<u8>,
+    /// What went to the serial device, and whether that is on D1, where USB is as well.
+    device: Vec<u8>,
+    on_d1: bool,
     trace: Trace,
     shim: Option<*mut Shim>,
     spi: Vec<SpiLink>,
@@ -146,7 +149,25 @@ extern "C" fn on_spi(user: *mut c_void, out: u8) -> i32 {
 
 extern "C" fn on_uart(user: *mut c_void, byte: u8) {
     // SAFETY: as in on_i2c.
-    unsafe { &mut *(user as *mut Io) }.serial.push(byte);
+    let io = unsafe { &mut *(user as *mut Io) };
+    io.serial.push(byte);
+    if io.on_d1 {
+        io.device.push(byte);
+    }
+}
+
+/// A serial device on pins that the sketch handles itself, bit by bit (SoftwareSerial).
+struct Soft {
+    /// Cycles for a bit.
+    bit: u64,
+    to_chip: u8,
+    from_chip: Option<u8>,
+    queue: VecDeque<u8>,
+    /// When the byte that comes from the chip began, how many bits there were, and which.
+    start: Option<u64>,
+    bits: u32,
+    byte: u8,
+    high: bool,
 }
 
 pub struct AvrChip {
@@ -167,6 +188,8 @@ pub struct AvrChip {
     stirred: [u64; 20],
     /// Levels still to be put on pins: cycle, pin, level.
     due: VecDeque<(u64, u8, bool)>,
+    uart: Option<UartLink>,
+    soft: Option<Soft>,
     /// When the last run began, in nanoseconds.
     began: u64,
 }
@@ -218,6 +241,8 @@ impl AvrChip {
             heard: Vec::new(),
             stirred: [0; 20],
             due: VecDeque::new(),
+            uart: None,
+            soft: None,
         };
         unsafe { hh_avr_erase(shim) };
         if let Some(code) = chip.flash_file.as_ref().and_then(|p| std::fs::read(p).ok()) {
@@ -236,12 +261,14 @@ impl AvrChip {
     fn run_to(&mut self, target: u64) {
         // How often pulse devices look at their line, in cycles.
         let answering = self.pulses.iter().filter(|l| l.answer.is_some());
-        let look = answering.map(|l| l.slot.lock().unwrap().dev.look() * 2 / 125).min();
+        let look = answering.map(|l| l.slot.lock().unwrap().dev.look() * 2 / 125);
+        let look = look.chain(self.soft.iter().filter(|s| s.from_chip.is_some()).map(|s| s.bit / 8)).min();
         // SAFETY: calls into the simulator with exclusive access.
         unsafe {
             hh_avr_begin(self.shim);
             loop {
                 let now = hh_avr_cycle(self.shim);
+                self.say_byte(now);
                 while let Some(&(at, pin, level)) = self.due.front()
                     && at <= now
                 {
@@ -263,9 +290,73 @@ impl AvrChip {
                 for i in 0..self.pulses.len() {
                     self.look(i);
                 }
+                self.hear_bit();
             }
         }
         self.io().drain();
+    }
+
+    /// Whether the chip holds a line high, or lets go of it.
+    fn line(&self, pin: u8) -> bool {
+        let (mut ddr, mut port, mut level) = (0, 0, 0);
+        let (mut high, mut span, mut pulse, mut period, mut quiet) = (0, 0, 0, 0, 0);
+        // SAFETY: as in run_to.
+        unsafe {
+            hh_avr_pin(
+                self.shim, index(pin), &mut ddr, &mut port, &mut level, &mut high, &mut span,
+                &mut pulse, &mut period, &mut quiet,
+            )
+        };
+        ddr == 0 || port == 1
+    }
+
+    /// Plans a level for a pin.
+    fn plan(&mut self, at: u64, pin: u8, level: bool) {
+        let i = self.due.partition_point(|d| d.0 <= at);
+        self.due.insert(i, (at, pin, level));
+    }
+
+    /// Puts the next byte of the serial device on its line, once the last one is through.
+    fn say_byte(&mut self, now: u64) {
+        let Some(s) = &mut self.soft else { return };
+        let (pin, bit) = (s.to_chip, s.bit);
+        if s.queue.is_empty() || self.due.iter().any(|d| d.1 == pin) {
+            return;
+        }
+        let byte = s.queue.pop_front().unwrap();
+        self.plan(now, pin, false);
+        for i in 0..8 {
+            self.plan(now + bit * (i + 1), pin, byte >> i & 1 == 1);
+        }
+        self.plan(now + bit * 9, pin, true);
+        self.plan(now + bit * 10, pin, true);
+    }
+
+    /// Looks at the line that the chip sends on.
+    fn hear_bit(&mut self) {
+        let Some(pin) = self.soft.as_ref().and_then(|s| s.from_chip) else { return };
+        let line = self.line(pin);
+        // SAFETY: only reads the cycle counter.
+        let now = unsafe { hh_avr_cycle(self.shim) };
+        let s = self.soft.as_mut().unwrap();
+        if s.start.is_none() && s.high && !line {
+            (s.start, s.bits, s.byte) = (Some(now), 0, 0);
+        }
+        s.high = line;
+        if s.start.is_none_or(|t| now < t + s.bit * 3 / 2 + s.bit * s.bits as u64) {
+            return;
+        }
+        if s.bits < 8 {
+            s.byte |= (line as u8) << s.bits;
+            s.bits += 1;
+            return;
+        }
+        // The stop bit, or it was no byte at this speed.
+        s.start = None;
+        let byte = s.byte;
+        if line {
+            self.io().device.push(byte);
+        }
     }
 
     /// Shows a pulse device its line, and plans its answer.
@@ -299,7 +390,7 @@ impl AvrChip {
         if let Some(r) = reply {
             let (mut at, mut level) = (now + r.after as u64 * 2 / 125, r.first);
             for w in r.widths.iter().chain(&[0]) {
-                self.due.push_back((at, answer, level));
+                self.plan(at, answer, level);
                 self.io().trace.device(at * 125 / 2, answer, Some(level));
                 at += *w as u64 * 2 / 125;
                 level = !level;
@@ -453,13 +544,34 @@ impl Mcu for AvrChip {
     fn reset(&mut self) {
         self.crashed = false;
         self.due.clear();
+        self.io().device.clear();
+        if let Some(s) = &mut self.soft {
+            (s.start, s.high) = (None, false);
+            s.queue.clear();
+        }
         self.heard.iter_mut().zip(&self.pulses).for_each(|(h, l)| *h = l.answer == Some(l.listen));
         self.driven = [None; 20];
         self.pins = Default::default();
         unsafe { hh_avr_reset(self.shim) };
     }
 
-    fn wire(&mut self, _pins: &[u8], i2c: Vec<I2cLink>, _uart: Option<UartLink>) {
+    fn wire(&mut self, _pins: &[u8], i2c: Vec<I2cLink>, uart: Option<UartLink>) {
+        let uart = uart.filter(|u| u.to_chip < 20 && u.from_chip.is_none_or(|p| p < 20));
+        if uart.map(|u| UartLink { free: 0, ..u }) != self.uart {
+            self.uart = uart.map(|u| UartLink { free: 0, ..u });
+            self.io().on_d1 = uart.is_some_and(|u| u.from_chip == Some(1));
+            // Only D0 and D1 lead to the chip's own serial port.
+            self.soft = uart.filter(|u| u.to_chip != 0).map(|u| Soft {
+                bit: HZ / u.baud.max(300) as u64,
+                to_chip: u.to_chip,
+                from_chip: u.from_chip.filter(|p| *p != 1),
+                queue: VecDeque::new(),
+                start: None,
+                bits: 0,
+                byte: 0,
+                high: false,
+            });
+        }
         // The ATmega's I2C is fixed to A4 (SDA) and A5 (SCL).
         self.io().i2c = i2c.into_iter().filter(|l| l.sda == 18 && l.scl == 19).collect();
     }
@@ -519,10 +631,19 @@ impl Mcu for AvrChip {
     }
 
     fn uart_feed(&mut self, data: &[u8]) {
-        // Only the hardware serial port on D0; SoftwareSerial isn't simulated yet.
+        if let Some(s) = &mut self.soft {
+            s.queue.extend(data);
+            let extra = s.queue.len().saturating_sub(1024);
+            s.queue.drain(..extra);
+            return;
+        }
         let now = unsafe { hh_avr_cycle(self.shim) } * 125 / 2;
         self.io().trace.serial(now, 0, data);
         self.rx.extend(data);
+    }
+
+    fn uart_take(&mut self) -> Vec<u8> {
+        std::mem::take(&mut self.io().device)
     }
 }
 

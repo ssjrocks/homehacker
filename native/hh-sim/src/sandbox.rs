@@ -6,6 +6,7 @@
 //! emulator runs with its outgoing connections switched off instead.
 
 use crate::air::{self, Way};
+use crate::bt;
 use std::io::{Error, Result};
 use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
 use std::os::unix::fs::FileExt;
@@ -227,6 +228,9 @@ fn decide(call: &Call, pidfd: &OwnedFd, mem: &std::fs::File, chip: u32) -> Resul
             let mut d = vec![0; (len as usize).min(65536)];
             mem.read_exact_at(&mut d, data)?;
             return check(sendto(sock, d.as_ptr(), d.len(), 0, to.as_ptr(), 16) as i32);
+        }
+        if ip == [127, 0, 0, 1] && bt::port(chip) == Some(port) {
+            return check(connect(sock, local(port).as_ptr(), 16)); // its Bluetooth controller
         }
         match air::route(chip, ip, port, false) {
             Way::To(target, host) => {

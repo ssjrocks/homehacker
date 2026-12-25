@@ -42,6 +42,8 @@ pub struct I2cLink {
 pub struct UartLink {
     pub to_chip: u8,
     pub from_chip: Option<u8>,
+    /// Bits a second.
+    pub baud: u32,
     /// Pins with nothing attached, bit N = GPIO N.
     pub free: u64,
 }
@@ -257,6 +259,8 @@ pub trait Mcu: Send {
     fn serial_send(&mut self, data: &[u8]);
     /// Bytes from a wired serial device (a GPS) to the chip.
     fn uart_feed(&mut self, data: &[u8]);
+    /// Bytes from the chip to it since the last call.
+    fn uart_take(&mut self) -> Vec<u8>;
     /// Port on 127.0.0.1 that leads to the chip's web server, and its address in the game's network.
     fn web(&self) -> Option<(u16, String)> {
         None

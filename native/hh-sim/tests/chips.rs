@@ -73,7 +73,7 @@ fn esp(model: Model, dir: &str, adc: u8, btn: u8, pwm: u8, sda: u8, scl: u8, gps
     let baro = slot(Bmp280::new(1));
     baro.lock().unwrap().alive = true;
     let link = I2cLink { addr: 0x76, scl, sda, slot: baro };
-    let uart = Some(UartLink { to_chip: gps, from_chip: None, free: 1 << 5 | 1 << 19 });
+    let uart = Some(UartLink { to_chip: gps, from_chip: None, baud: 9600, free: 1 << 5 | 1 << 19 });
     c.wire(&[2, adc, btn, pwm, sda, scl, gps], vec![link.clone()], uart);
     c.flash(&parts).unwrap();
     c.set_power(true);

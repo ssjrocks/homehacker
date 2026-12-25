@@ -215,6 +215,7 @@ fn module(kind: &str) -> Option<Module> {
         "stepper" => (5000.0, 3.5, 7.5),
         "a4988" => (1000.0, 2.9, 5.8),
         // Both on a small adapter that makes 3.3 V of whatever it gets.
+        "hc05" => (125.0, 3.5, 6.5),
         "nrf24" => (110.0, 3.0, 6.0),
         "lora" => (300.0, 3.0, 6.0),
         _ => return None,
@@ -251,6 +252,7 @@ fn part_pins(kind: &str) -> &'static [&'static str] {
         "sdcard" => &["VCC", "GND", "SCK", "MOSI", "MISO", "CS"],
         "stepper" => &["VCC", "GND", "IN1", "IN2", "IN3", "IN4"],
         "a4988" => &["VCC", "GND", "GND2", "VMOT", "STEP", "DIR", "ENABLE", "MS1", "MS2", "MS3", "RESET", "SLEEP", "1A", "1B", "2A", "2B"],
+        "hc05" => &["STATE", "RXD", "TXD", "GND", "VCC", "EN"],
         "nrf24" => &["VCC", "GND", "CE", "CSN", "SCK", "MOSI", "MISO", "IRQ"],
         "lora" => &["VCC", "GND", "SCK", "MISO", "MOSI", "CS", "RST", "DIO0"],
         "nema17" => &["A+", "A-", "B+", "B-"],
@@ -362,6 +364,9 @@ struct Memory {
     slot: Option<I2cSlot>,
     pulse: Option<PulseSlot>,
     gps: Option<Gps>,
+    bt: Option<Hc05>,
+    /// The serial device that a chip's wires lead to, by its number.
+    serial: Option<u32>,
     spi: Option<SpiSlot>,
     logic: Option<LogicSlot>,
     warm: Option<Thermometer>,
@@ -499,8 +504,11 @@ impl Board {
     /// Applies a new layout. Parts that stay keep their state: a chip that is still powered
     /// carries on running.
     pub fn rewire(&mut self, def: BoardDef) {
+        let kinds: HashMap<u32, String> = def.parts.iter().map(|p| (p.id, p.kind.clone())).collect();
+        // A number may have gone to something else in the meantime, which begins afresh.
+        let stays = self.parts.drain(..).filter(|p| kinds.get(&p.def.id) == Some(&p.def.kind));
         let mut old: HashMap<u32, Memory> =
-            self.parts.drain(..).map(|p| (p.def.id, p.mem)).chain(self.arrived.drain(..)).collect();
+            stays.map(|p| (p.def.id, p.mem)).chain(self.arrived.drain(..)).collect();
         // Join the strips that jumper wires connect.
         let mut root: HashMap<u16, u16> = HashMap::new();
         fn find(root: &mut HashMap<u16, u16>, s: u16) -> u16 {
@@ -569,6 +577,9 @@ impl Board {
                 "nrf24" | "lora" if mem.spi.is_none() => {
                     mem.spi = Some(spi_slot(RadioPort::new(&pd.kind, pd.id)));
                     mem.logic = Some(Logic::slot(LogicChip::Radio(pd.id)));
+                }
+                "hc05" if mem.bt.is_none() => {
+                    mem.bt = Some(Hc05::new(pd.id, self.cfg.save_dir.join(format!("hc05-{}.json", pd.id))));
                 }
                 "gps" if mem.gps.is_none() => mem.gps = Some(Gps::new(seed)),
                 _ => {}
@@ -860,10 +871,11 @@ impl Board {
                     e.push(c.add(Elem::Source { p, n: gnd, volts: 0.0, ohms }));
                 };
                 match kind {
-                    "gps" => {
-                        if let Some(&tx) = p.nodes.get("TX") {
-                            c.add(Elem::Resistor { a: vcc, b: tx, ohms: 300.0 });
-                        }
+                    "gps" => out("TX", 300.0),
+                    "hc05" => {
+                        out("TXD", 300.0);
+                        out("STATE", 300.0);
+                        c.add(Elem::Resistor { a: n("EN"), b: gnd, ohms: 1e5 });
                     }
                     "tmp36" => out("OUT", 200.0),
                     "pir" => out("OUT", 1000.0),
@@ -1023,7 +1035,10 @@ impl Board {
                 i2c.push((s.clone(), scl, sda));
             }
             if p.mem.gps.is_some() && p.nodes.contains_key("TX") {
-                uarts.push((p.nodes["TX"], p.nodes.get("RX").copied()));
+                uarts.push((p.def.id, p.nodes["TX"], p.nodes.get("RX").copied(), 9600));
+            }
+            if let Some(b) = &p.mem.bt {
+                uarts.push((p.def.id, p.nodes["TXD"], Some(p.nodes["RXD"]), b.baud()));
             }
         }
         for p in &mut self.parts {
@@ -1052,9 +1067,10 @@ impl Board {
                 quick.push(PulseLink { listen, answer: None, slot: s.clone() });
             }
             let free = p.pins.iter().filter(|x| x.alone && Some(x.gpio) != led).fold(0, |m, x| m | 1u64 << x.gpio);
-            let uart = uarts.iter().find_map(|(tx, rx)| {
-                Some(UartLink { to_chip: at(*tx)?, from_chip: rx.and_then(at), free })
+            let uart = uarts.iter().find_map(|&(id, tx, rx, baud)| {
+                Some((id, UartLink { to_chip: at(tx)?, from_chip: rx.and_then(at), baud, free }))
             });
+            p.mem.serial = uart.map(|u| u.0);
             let mut pins: Vec<u8> = p.pins.iter().map(|x| x.gpio).collect();
             pins.extend(led.filter(|l| *l != NO_LED).into_iter().chain(rgb));
             pins.sort();
@@ -1080,7 +1096,7 @@ impl Board {
                     (!pins.is_empty()).then(|| LogicLink { pins, slot: s.clone() })
                 });
                 chip.wire_spi(buses.collect(), counts.collect());
-                chip.wire(&pins, links, uart);
+                chip.wire(&pins, links, uart.map(|u| u.1));
             }
         }
     }
@@ -1350,7 +1366,12 @@ impl Board {
                 s.dev.step(env, STEP);
             }
             if let Some(s) = &p.mem.spi {
-                s.lock().unwrap().alive = false;
+                let mut s = s.lock().unwrap();
+                s.alive = false;
+                s.dev.step(false, STEP);
+            }
+            if let Some(b) = &mut p.mem.bt {
+                b.power(false, false);
             }
             if let Some(s) = &p.mem.logic {
                 s.lock().unwrap().alive = false;
@@ -1522,6 +1543,13 @@ impl Board {
                         }
                     }
                 }
+                "gps" => c.set_source(p.elems[1], if p.mem.alive { vcc.min(3.3) } else { 0.0 }, 300.0),
+                "hc05" => {
+                    let volts = if p.mem.alive { vcc.min(3.3) } else { 0.0 };
+                    let linked = p.mem.bt.as_ref().is_some_and(|b| b.connected());
+                    c.set_source(p.elems[1], volts, 300.0);
+                    c.set_source(p.elems[2], if linked { volts } else { 0.0 }, 300.0);
+                }
                 "nrf24" | "lora" => {
                     let high = p.mem.alive && radio::ether().output(p.def.id);
                     c.set_source(p.elems[1], if high { vcc.min(3.3) } else { 0.0 }, 300.0)
@@ -1592,7 +1620,13 @@ impl Board {
                 }
             }
         }
-        let mut uart_bytes: Vec<(Node, Vec<u8>)> = Vec::new();
+        let mut uart_bytes: Vec<(u32, Vec<u8>)> = Vec::new();
+        let (mut from_chips, mut relink) = (BTreeMap::new(), false);
+        for p in &mut self.parts {
+            if let (Some(id), Some(chip)) = (p.mem.serial, &mut p.mem.chip) {
+                from_chips.insert(id, chip.uart_take());
+            }
+        }
         let mut rewire = false;
         for p in &mut self.parts {
             let env = &p.env(envs);
@@ -1753,9 +1787,7 @@ impl Board {
                     p.mem.alive = on;
                     if on {
                         let bytes = gps.step(env, STEP);
-                        if !bytes.is_empty() && p.nodes.contains_key("TX") {
-                            uart_bytes.push((p.nodes["TX"], bytes));
-                        }
+                        uart_bytes.push((id, bytes));
                     }
                 }
                 "nema17" => {
@@ -1826,6 +1858,13 @@ impl Board {
                         s.dev.step(env, STEP);
                     }
                     let high = |n: &str| across(n, "GND") > v / 2.0;
+                    if let Some(b) = &mut p.mem.bt {
+                        let baud = b.baud();
+                        b.power(on, high("EN"));
+                        b.hear(from_chips.get(&id).map_or(&[], |d| &d[..]));
+                        uart_bytes.push((id, b.step(high("EN"), STEP)));
+                        relink |= b.baud() != baud;
+                    }
                     if let Some(s) = &p.mem.warm {
                         let mut s = s.lock().unwrap();
                         if on && !s.alive {
@@ -1892,13 +1931,15 @@ impl Board {
                 _ => {}
             }
         }
-        for (node, bytes) in uart_bytes {
-            for p in &mut self.parts {
-                let hit = p.pins.iter().any(|x| x.node == node && (!is_avr(&p.def.kind) || x.gpio == 0));
-                if let (true, true, Some(chip)) = (hit, p.mem.alive, &mut p.mem.chip) {
+        for (id, bytes) in uart_bytes.into_iter().filter(|b| !b.1.is_empty()) {
+            for p in self.parts.iter_mut().filter(|p| p.mem.serial == Some(id) && p.mem.alive) {
+                if let Some(chip) = &mut p.mem.chip {
                     chip.uart_feed(&bytes);
                 }
             }
+        }
+        if relink && !rewire {
+            self.link_buses();
         }
         self.events.extend(events);
         if rewire {
@@ -2067,6 +2108,7 @@ impl Board {
                         l.powered = across(vin, gin) > 1.0;
                     }
                     "mq2" => l.level = p.mem.angle,
+                    "hc05" => l.level = p.mem.bt.as_ref().map_or(0.0, |b| b.light() as f64),
                     "nrf24" | "lora" => l.level = radio::ether().last_signal(p.def.id),
                     "lipo" | "batt9v" => {
                         l.level = p.mem.charge;

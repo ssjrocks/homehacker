@@ -46,6 +46,11 @@ impl Ether {
         self.paths = Some([near, far]);
     }
 
+    /// What gets lost between two of them: at 2.4 GHz (0) or 868 MHz (1), in dB.
+    pub fn loss(&self, band: usize, a: u32, b: u32) -> f64 {
+        between(&self.paths, band, a, b)
+    }
+
     fn random(&mut self) -> f64 {
         self.seed = self.seed.max(1);
         self.seed ^= self.seed << 13;

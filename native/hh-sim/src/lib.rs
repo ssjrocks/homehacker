@@ -4,6 +4,7 @@
 pub mod air;
 pub mod avr;
 pub mod board;
+pub mod bt;
 pub mod circuit;
 pub mod devices;
 pub mod esp;

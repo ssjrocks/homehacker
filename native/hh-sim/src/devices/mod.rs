@@ -3,6 +3,7 @@
 mod bmp280;
 mod climate;
 mod gps;
+mod hc05;
 mod lcd;
 mod logic;
 mod meters;
@@ -16,6 +17,7 @@ mod ssd1306;
 pub use bmp280::Bmp280;
 pub use climate::{Bh1750, Mlx90614, Sht31};
 pub use gps::Gps;
+pub use hc05::Hc05;
 pub use lcd::Lcd1602;
 pub use logic::{Logic, LogicChip, LogicSlot, Shift, ShiftBus, StepDriver, field, follow, lines};
 pub use meters::{Ads1115, Ds3231, Hmc5883, Ina219};
