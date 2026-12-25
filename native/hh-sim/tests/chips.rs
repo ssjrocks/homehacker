@@ -63,6 +63,7 @@ fn esp(model: Model, dir: &str, adc: u8, btn: u8, pwm: u8, sda: u8, scl: u8, gps
         password: "solderfumes".into(),
         own_usb: matches!(model, Model::Esp32C3 | Model::Esp32C6),
         flash_mb: 4,
+        camera: false,
     };
     let boot_app0 = std::env::home_dir()
         .unwrap()
@@ -165,6 +166,7 @@ fn many_chips_start_at_once() {
                     password: "solderfumes".into(),
                     own_usb: false,
                     flash_mb: 4,
+                    camera: false,
                 };
                 let model = if i % 2 == 0 { Model::Esp32C3 } else { Model::Esp32 };
                 let mut c = EspChip::new(model, cfg).unwrap();

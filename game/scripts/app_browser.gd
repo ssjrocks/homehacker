@@ -21,6 +21,8 @@ var _again := 0.0  ## seconds between reloads, 0 for a page that stays as it is
 var _next := 0.0
 var _good := -1.0  ## when the page was last loaded, in seconds since the start; -1: not yet
 var _box := GearBox.new()
+var _pictures := PagePictures.new()
+var _plain := ""  ## the page's text, with the addresses of its pictures
 var _settings := PanelContainer.new()
 
 
@@ -64,6 +66,9 @@ func _ready() -> void:
 	_http.max_redirects = 0
 	add_child(_http)
 	_http.request_completed.connect(_loaded)
+	_pictures.open = func(url: String) -> int: return _port(url.get_slice("/", 2))
+	_pictures.resized.connect(func(): _page.text = _pictures.put_in(_plain, _absolute))
+	add_child(_pictures)
 	go(HOME, false)
 
 
@@ -114,6 +119,7 @@ func go(url: String, remember := true) -> void:
 	_good = -1.0
 	_live.visible = false
 	_http.cancel_request()
+	_pictures.clear()
 	var host := url.get_slice("/", 2).get_slice(":", 0)
 	var here: Dictionary = desk.laptop.wifi.on
 	var server := _server(host)
@@ -142,11 +148,16 @@ func _fail(head: String, why: String) -> void:
 	_page.text = "[font_size=28][b]%s[/b][/font_size]\n\n%s" % [head.replace("[", "[lb]"), why.replace("[", "[lb]")]
 
 
+## The port on this computer that leads to a board's: 0 when nobody has that address, less when nothing listens.
+func _port(where: String) -> int:
+	return BoardSim.radio_open(Network.LAPTOP + desk.main.computers.find(desk.laptop), where.get_slice(":", 0), where.get_slice(":", 1).to_int() if where.contains(":") else 80)
+
+
 ## Fetches the page from the board that has its address.
 func _load() -> void:
 	var where := _at.get_slice("/", 2)
 	var host := where.get_slice(":", 0)
-	var to := BoardSim.radio_open(Network.LAPTOP + desk.main.computers.find(desk.laptop), host, where.get_slice(":", 1).to_int() if where.contains(":") else 80)
+	var to := _port(where)
 	if to == 0:
 		_no_answer("Can't reach " + host, "Nobody with that address answers on \"%s\". It may be out of range, or on another network. The Devices button lists who is there." % desk.laptop.wifi.on.get("ssid", ""))
 	elif to < 0:
@@ -252,11 +263,17 @@ func _loaded(result: int, code: int, headers: PackedStringArray, body: PackedByt
 		desk.data.open(name_)
 		return
 	var text := body.get_string_from_utf8()
-	var page := to_bbcode(text) if type.contains("html") else text.replace("[", "[lb]")
+	_plain = to_bbcode(text) if type.contains("html") else _picture(_at) if type.begins_with("image/") else text.replace("[", "[lb]")
+	var page := _pictures.put_in(_plain, _absolute)
 	if page != _page.text:
 		_page.text = page
 	_again = reload_after(text) if type.contains("html") else 0.0
 	_next = _good + _again
+
+
+## The text for a picture on a page.
+static func _picture(src: String, width := "") -> String:
+	return "[img%s]%s[/img]" % [" width=%d" % width.to_int() if width.to_int() > 0 else "", src.replace("[", "").replace("]", "")]
 
 
 static func _now() -> float:
@@ -314,6 +331,9 @@ static func to_bbcode(html: String) -> String:
 			"td", "th":
 				if closing:
 					out += "    "
+			"img":
+				if _attr(tag, "src") != "":
+					out += _picture(_attr(tag, "src"), _attr(tag, "width"))
 			"hr":
 				out += "\n" + "_".repeat(40) + "\n"
 			"a", "button":
@@ -335,9 +355,19 @@ static func _attr(tag: String, name_: String) -> String:
 	return m.get_string(1) + m.get_string(2) + m.get_string(3) if m else ""
 
 
-func _process(_d: float) -> void:
+func _process(delta: float) -> void:
 	if not is_visible_in_tree():
+		_pictures.rest()
 		return
+	_pictures.poll(delta)
+	# An address that never stops sending is a live picture without a page around it.
+	if _http.get_http_client_status() == HTTPClient.STATUS_BODY and _http.get_body_size() < 0 and _http.get_downloaded_bytes() > 30000:
+		_http.cancel_request()
+		_plain = _picture(_at)
+		_page.text = _pictures.put_in(_plain, _absolute)
+	var since := _pictures.age()
+	if since >= 0.0:
+		_say_live(since > 2.0, since)
 	if _at == HOME and Engine.get_process_frames() % 60 == 0:
 		_show_router()
 	if _again > 0.0:
@@ -345,7 +375,10 @@ func _process(_d: float) -> void:
 			_next = _now() + _again
 			_load()
 		var age := _now() - _good
-		var late := age > maxf(_again * 2.0, _again + 1.5)
-		_live.visible = true
-		_live_text.text = "No signal for %d s. This is the last that came through." % age if late else "Live"
-		_live.add_theme_stylebox_override("panel", Ui.box(Color(0.75, 0.2, 0.12) if late else Color(0.12, 0.45, 0.22), 4, Color.TRANSPARENT, Vector2(12, 5)))
+		_say_live(age > maxf(_again * 2.0, _again + 1.5), age)
+
+
+func _say_live(late: bool, age: float) -> void:
+	_live.visible = true
+	_live_text.text = "No signal for %d s. This is the last that came through." % age if late else "Live"
+	_live.add_theme_stylebox_override("panel", Ui.box(Color(0.75, 0.2, 0.12) if late else Color(0.12, 0.45, 0.22), 4, Color.TRANSPARENT, Vector2(12, 5)))

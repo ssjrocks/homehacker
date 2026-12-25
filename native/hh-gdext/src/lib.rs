@@ -6,6 +6,7 @@ mod shapes;
 use godot::prelude::*;
 use hh_sim::air::{LAPTOPS, air, forward};
 use hh_sim::bt::{self, Host, bluetooth};
+use hh_sim::camera::Wish;
 use hh_sim::board::{BOARDS, Board, BoardDef, COPPER, Config, HOLES, Look, Luggage};
 use hh_sim::copper;
 use hh_sim::devices::{Env, radio};
@@ -72,6 +73,8 @@ enum Cmd {
     Break(u32),
     Reset(u32),
     Send(u32, Vec<u8>),
+    /// What a board's camera sees.
+    Show(u32, Wish, Vec<u8>),
     Flash { id: u32, dir: PathBuf, sketch: String, boot_app0: PathBuf },
     Update { id: u32, dir: PathBuf, sketch: String, boot_app0: PathBuf, from: u32, password: String },
     Probe(Option<(u16, u16)>),
@@ -126,6 +129,7 @@ fn work(cfg: Config, rx: Receiver<Cmd>, shared: Arc<Mutex<Shared>>, backlog: Arc
             Cmd::Break(id) => board.break_part(id),
             Cmd::Reset(id) => board.reset_chip(id),
             Cmd::Send(id, data) => board.serial_send(id, &data),
+            Cmd::Show(id, wish, data) => board.show_camera(id, wish, data),
             Cmd::Flash { id, dir, sketch, boot_app0 } => {
                 if let Some(r) = board.upload(id, &dir, &sketch, &boot_app0) {
                     shared.lock().unwrap().flashed.push((id, r.err().unwrap_or_default()));
@@ -527,6 +531,16 @@ impl BoardSim {
         self.cmd(Cmd::Send(id as u32, data.to_vec()));
     }
 
+    /// A new picture in front of a board's camera, as `poll` asks for it under "camera": width, height,
+    /// 1 for a JPEG file or 0 for three bytes for every point, 1 for mirrored, 1 for upside down.
+    #[func]
+    fn show_camera(&self, id: i64, wish: PackedInt32Array, data: PackedByteArray) {
+        if let [w, h, jpeg, x, y] = *wish.as_slice() {
+            let wish = Wish { width: w as u32, height: h as u32, jpeg: jpeg != 0, flip: (x != 0, y != 0) };
+            self.cmd(Cmd::Show(id as u32, wish, data.to_vec()));
+        }
+    }
+
     /// Uploads arduino-cli's output. The result arrives in `poll` under "flashed".
     #[func]
     fn flash(&self, id: i64, dir: GString, sketch: GString, boot_app0: GString) {
@@ -616,6 +630,10 @@ impl BoardSim {
             d.set("amps", l.amps);
             if let Some(f) = l.frame {
                 d.set("frame", &PackedByteArray::from(f));
+            }
+            if let Some(w) = l.camera {
+                let wish = [w.width as i32, w.height as i32, w.jpeg as i32, w.flip.0 as i32, w.flip.1 as i32];
+                d.set("camera", &PackedInt32Array::from(wish));
             }
             if let Some((port, ip)) = l.web {
                 d.set("port", port as i64);

@@ -14,6 +14,7 @@ static func build(n: Node3D, d: Dictionary) -> void:
 		"esp32c6": _devkit(n, "esp32c6", 16, 9, Vector2(52, 25.5), "ESP32-C6-WROOM-1", Vector2(18, 18), 2)
 		"xiao_c3": _xiao(n, "xiao_c3", "ESP32-C3")
 		"xiao_s3": _xiao(n, "xiao_s3", "ESP32-S3")
+		"xiao_sense": _xiao_sense(n)
 		"uno": _uno_plug(n)
 		"switch": _switch(n)
 		"npn": _to92(n, "2N2222")
@@ -208,6 +209,24 @@ static func _xiao(n: Node3D, kind: String, text: String) -> void:
 	Parts._led_smd(n, "led", mid + Vector3(-2.6, 4.0, 6.2) * MM, Color(1.0, 0.55, 0.05))
 	Parts._led_smd(n, "power", mid + Vector3(-2.6, 4.0, -6.2) * MM, Color(1.0, 0.1, 0.05))
 	Parts._pin_labels(n, kind, 3.75 * MM, 0.05)
+
+
+## The same with a second board on top, and the camera on its ribbon. The lens looks along its own -z.
+static func _xiao_sense(n: Node3D) -> void:
+	_xiao(n, "xiao_sense", "")
+	var mid := Vector3(3 * P, 0, 3 * P)
+	Parts._pcb(n, Vector2(15, 17.8), Color(0.04, 0.045, 0.05), mid + Vector3(3.0, 7.0, 0) * MM)
+	MeshKit.box(n, Vector3(5, 1.6, 9) * MM, MeshKit.mat(STEEL, 0.3, 0.9), mid + Vector3(-1.0, 8.2, 2.5) * MM)
+	MeshKit.label(n, "SENSE", mid + Vector3(-1.0, 7.7, -5.0) * MM, 1.4, Color(0.8, 0.8, 0.8), Vector3(-90, 90, 0))
+	MeshKit.box(n, Vector3(8, 0.3, 5) * MM, MeshKit.mat(Color(0.75, 0.5, 0.12), 0.4), mid + Vector3(7.5, 7.9, 0) * MM)
+	var lens := Node3D.new()
+	lens.name = "lens"
+	lens.position = mid + Vector3(12.5, 9.5, 0) * MM
+	lens.rotation.y = -PI / 2
+	n.add_child(lens)
+	MeshKit.box(lens, Vector3(8.5, 8.5, 3.0) * MM, MeshKit.mat(BLACK, 0.5), Vector3(0, 0, 0.5) * MM)
+	MeshKit.cyl(lens, 3.4 * MM, 2.4 * MM, MeshKit.mat(Color(0.08, 0.08, 0.09), 0.3), Vector3(0, 0, -2.0) * MM, Vector3(90, 0, 0))
+	MeshKit.cyl(lens, 1.6 * MM, 0.3 * MM, MeshKit.mat(Color(0.1, 0.12, 0.3), 0.05, 0.4), Vector3(0, 0, -3.3) * MM, Vector3(90, 0, 0))
 
 
 ## What sits on the protoboard: two rows of pins on a small adapter. The Uno itself lies behind it.

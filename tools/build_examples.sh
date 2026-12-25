@@ -8,6 +8,7 @@ names=("$@"); [[ ${#names[@]} == 0 ]] && names=($(ls game/examples))
 mkdir -p build/examples
 one() {
 	local board=esp32:esp32:nologo_esp32c3_super_mini; [[ $1 == bluetooth_module ]] && board=arduino:avr:nano
+	[[ $1 == live_camera ]] && board=esp32:esp32:XIAO_ESP32S3:USBMode=hwcdc,PSRAM=opi
 	arduino-cli compile --jobs 4 -b "$board" --library game/libraries/MakerParts \
 		--build-path "$PWD/build/examples/$1" "game/examples/$1" > "build/examples/$1.log" 2>&1 \
 		&& echo "ok    $1" || { echo "FAIL  $1"; grep -m5 error "build/examples/$1.log"; return 1; }

@@ -3,7 +3,7 @@ extends "res://tests/kit.gd"
 ## onboard (buy one, strap it to the rocket, fly, fetch the film), crash (what breaks and what stays),
 ## hands (tables, boards, walls, turning and tilting), keep (saving, old garages, a full disk),
 ## cut (the cutting tools), upload (over good, bad and no Wi-Fi), income (what earns what, and sponsors),
-## cost (how long drawing takes with a camera running; needs the graphics card, and nothing checks it).
+## board (the board with a camera, whose sketch shows it on a page), cost (how long drawing takes with a camera running; needs the graphics card, and nothing checks it).
 
 var cameras: Cameras
 var bank: Bank
@@ -13,7 +13,7 @@ func steps() -> void:
 	cameras = Cameras.of(main)
 	bank = main.bank
 	var part := OS.get_environment("HH_PART")
-	for p in ["onboard", "crash", "hands", "keep", "cut", "upload", "income", "cost"]:
+	for p in ["onboard", "crash", "hands", "keep", "cut", "upload", "income", "board", "cost"]:
 		if part == p or part == "" and p != "cost":
 			print("  -- ", p)
 			await call(p)
@@ -671,6 +671,85 @@ func income() -> void:
 
 ## Off-screen a frame never takes less than 30 ms, whatever is drawn. So this shows whether recording makes
 ## some frames longer than the rest, and what one picture costs.
+## The example live_camera on the XIAO Sense, seen in the laptop's Browser.
+func board() -> void:
+	var b: ProtoBoard = main.add_board("half")
+	Builds.lay(b, "Live camera")
+	b.put_down(Vector3(-1.45, World.BENCH_TOP + 0.003, -2.35), -PI / 2)  # its camera looks into the garage
+	var chip: int = b.chips()[0].id
+	b.plug(chip, main.laptop)
+	b.sim.set_usb(chip, true)
+	b.logs[chip] = ""
+	var seen: BoardCams = cameras.on_boards
+	await wait(0.5)
+	check(seen.eyes.is_empty(), "without a sketch nothing is drawn")
+	b.sim.flash(chip, ProjectSettings.globalize_path("res://../build/examples/live_camera"), "live_camera", Paths.boot_app0())
+	await need(await until(func(): return b.logs[chip].contains("Open http://"), 40), "the sketch has started: " + b.logs[chip].right(200))
+	check(not b.logs[chip].contains("No camera"), "and found its camera")
+	await need(await until(func(): return seen.eyes.has(chip), 5), "it takes pictures")
+	var eye: BoardEye = seen.eyes[chip]
+	check(Array(eye.wish) == [320, 240, 1, 0, 0], "as its driver has set them up: %s" % eye.wish)
+	var ip: String = b.looks[chip].ip
+	var l: Laptop = main.laptop
+	main.player.global_position = Vector3(-1.1, 0.02, -0.6)
+	main.player.rotation.y = 0.0
+	main.open_laptop(l)
+	l.desk.show_app("Browser")
+	var web: AppBrowser = l.desk.browser
+	web.go("http://%s/" % ip)
+	var pics: PagePictures = web._pictures
+	var first := func(): return pics.all.values()[0] if pics.all else null
+	check(await until(func(): return first.call() and first.call().count > 5, 20), "its page shows them live: \"%s\"" % web._page.get_parsed_text().left(60).c_escape())
+	await need(first.call() != null, "a picture is on the page")
+	var p: PagePictures.Picture = first.call()
+	check(p.stream and Vector2i(p.texture.get_size()) == Vector2i(320, 240), "a stream, %s" % p.texture.get_size())
+	check(web._live.visible and web._live_text.text == "Live", "the Browser says that it is live")
+	var n := p.count
+	await wait(3.0)
+	var rate := (p.count - n) / 3.0
+	check(rate > 2.0, "%.1f pictures a second arrive, %.1f kB each" % [rate, eye.last.size() / 1024.0])
+	var sent := Image.new()
+	check(sent.load_jpg_from_buffer(eye.last) == OK and sent.get_size() == Vector2i(320, 240) and eye.last.size() < 320 * 240 / 5, "small enough for the driver's memory")
+	await wait(0.5)
+	await shot("board_1_page")
+	# Up at the ceiling, with the slider next to the board.
+	var lens := b._bit(chip, "lens")
+	check(absf(-lens.global_basis.z.normalized().y - sin(BoardCams.TILT * PI / 2)) < 0.02, "it looks a little up")
+	b.set_input(chip, 1.0)
+	await wait(0.6)
+	check(-lens.global_basis.z.normalized().y > 0.99, "the slider tilts it straight up")
+	await shot("board_3_up")
+	b.set_input(chip, 0.1)
+	# The picture alone, without a page.
+	web.go("http://%s/camera" % ip)
+	check(await until(func(): return first.call() and first.call().count > 2, 20), "its address alone shows the picture too")
+	# Nobody looks: the line is closed.
+	l.desk.show_app("Camera")
+	await wait(0.5)
+	check(first.call().line == null, "with the page out of sight nothing is sent")
+	l.desk.show_app("Browser")
+	n = first.call().count
+	check(await until(func(): return first.call().count > n + 2, 15), "and it goes on when one looks again")
+	await tap(KEY_ESCAPE)
+	await wait(0.3)
+	main.player.global_position = b.global_position * Vector3(1, 0, 1) + Vector3(0.2, 0.02, 0.75)
+	face(b.global_position)
+	await wait(0.3)
+	await shot("board_4_part")
+	main.save()
+	b.set_input(part_of(b, "lipo"), 0.0)
+	b.unplug(chip)
+	check(await until(func(): return seen.eyes.is_empty(), 5), "without power it sees nothing")
+	var again: Node = await load_again()
+	var same: Array = again.boards.filter(func(o): return o.parts.any(func(d): return d.kind == "xiao_sense"))
+	check(same.size() == 1 and absf(same[0].parts[0].input - 0.1) < 0.001, "the board and its tilt are saved")
+	await gone(again)
+
+
+func part_of(b: ProtoBoard, kind: String) -> int:
+	return b.parts.filter(func(d): return d.kind == kind)[0].id
+
+
 func cost() -> void:
 	var c := cameras.add_cam("cam_action")
 	var small: RID = c.eye._view.get_viewport_rid()

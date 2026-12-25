@@ -4,6 +4,7 @@
 use crate::avr::{AvrChip, parse_hex};
 use crate::circuit::*;
 use crate::devices::*;
+use crate::camera::Wish;
 use crate::esp::{APP, EspChip, EspConfig, Model, upload_parts};
 use crate::mcu::*;
 use crate::ota;
@@ -155,7 +156,7 @@ fn esp_model(kind: &str) -> Option<(Model, bool, usize)> {
         "esp32c3" | "xiao_c3" => (Model::Esp32C3, true, 4),
         "esp32" => (Model::Esp32, false, 4),
         "esp32s3" => (Model::Esp32S3, false, 4),
-        "xiao_s3" => (Model::Esp32S3, true, 8),
+        "xiao_s3" | "xiao_sense" => (Model::Esp32S3, true, 8),
         "wroom32" => (Model::Esp32, false, 4),
         "c3wroom" => (Model::Esp32C3, true, 4),
         "esp32c6" => (Model::Esp32C6, true, 4),
@@ -235,6 +236,8 @@ fn chip_board(kind: &str) -> Option<ChipBoard> {
         "esp32c6" => ChipBoard { dropout: 0.4, led_gpio: NO_LED, rgb_gpio: Some(8), ..esp },
         "xiao_c3" => ChipBoard { led_gpio: NO_LED, ..esp },
         "xiao_s3" => ChipBoard { load_ohms: 40.0, led_gpio: 21, ..esp },
+        // The camera takes nearly as much as the chip.
+        "xiao_sense" => ChipBoard { load_ohms: 25.0, led_gpio: 21, ..esp },
         "nano" | "uno" => ChipBoard {
             dropout: 1.1,
             regulator_from: "VIN",
@@ -424,7 +427,7 @@ pub fn gpio(kind: &str, label: &str) -> Option<u8> {
         ("atmega", "TX1") => 1,
         ("esp32c6", "TX") => 16,
         ("esp32c6", "RX") => 17,
-        ("xiao_c3" | "xiao_s3", _) => {
+        ("xiao_c3" | "xiao_s3" | "xiao_sense", _) => {
             let n: usize = label.strip_prefix('D')?.parse().ok()?;
             let map: [u8; 11] = if kind == "xiao_c3" {
                 [2, 3, 4, 5, 6, 7, 21, 20, 8, 9, 10]
@@ -575,6 +578,8 @@ pub struct Look {
     pub web: Option<(u16, String)>,
     /// Its sketch takes a new one over the air.
     pub updates: bool,
+    /// What its sketch wants the camera to see.
+    pub camera: Option<Wish>,
     /// What keeps a bare chip from running, or an adapter from reaching one. Empty when all is well.
     pub trouble: &'static str,
     /// The chip that an adapter or a USB socket leads to.
@@ -969,6 +974,7 @@ impl Board {
                         password: self.cfg.password.clone(),
                         own_usb,
                         flash_mb,
+                        camera: kind == "xiao_sense",
                     },
                 )
                 .map(|c| Box::new(c) as Box<dyn Mcu>),
@@ -2495,6 +2501,13 @@ impl Board {
         }
     }
 
+    /// A new picture in front of a board's camera: a JPEG file, or three bytes for every point.
+    pub fn show_camera(&mut self, id: u32, wish: Wish, data: Vec<u8>) {
+        if let Some(c) = self.part(id).and_then(|p| p.mem.chip.as_mut()).and_then(|c| c.camera()) {
+            c.show(wish, data);
+        }
+    }
+
     /// Everything that serial output can come out of: adapters first, then the chips.
     pub fn ports(&self) -> Vec<u32> {
         let ids = |own: bool| self.parts.iter().filter(move |p| if own { p.mem.chip.is_some() } else { p.mem.link.is_some() }).map(|p| p.def.id);
@@ -2606,6 +2619,7 @@ impl Board {
                             l.volts = across(cb.supply_pin, "GND");
                             l.web = p.mem.chip.as_ref().and_then(|c| c.web());
                             l.updates = p.mem.chip.as_ref().is_some_and(|c| c.updatable());
+                            l.camera = p.mem.chip.as_ref().and_then(|c| c.wish());
                         }
                     }
                 }

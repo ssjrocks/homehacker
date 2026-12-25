@@ -37,6 +37,7 @@ impl Chip {
             password: "solderfumes".into(),
             own_usb: matches!(model, Model::Esp32C3 | Model::Esp32C6),
             flash_mb: 4,
+            camera: false,
         };
         let mut mcu = EspChip::new(model, cfg.clone()).unwrap();
         mcu.set_power(true);

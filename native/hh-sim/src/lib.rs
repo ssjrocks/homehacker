@@ -5,6 +5,7 @@ pub mod air;
 pub mod avr;
 pub mod board;
 pub mod bt;
+pub mod camera;
 pub mod circuit;
 pub mod copper;
 pub mod devices;
