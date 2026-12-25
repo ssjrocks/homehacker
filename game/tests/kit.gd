@@ -18,6 +18,10 @@ func _go() -> void:
 		root.scaling_3d_scale = 0.6
 		main.world.env.ssao_enabled = false
 		main.world.env.glow_enabled = false
+	if not newcomer():
+		for a in main.addons:
+			if a is FirstSteps:
+				a.leave()
 	await steps()
 	print("DONE, %d failures" % failures)
 	main.quit()
@@ -26,6 +30,31 @@ func _go() -> void:
 
 func steps() -> void:
 	pass
+
+
+## True for a test that wants the first steps, with the question a new garage starts with.
+func newcomer() -> bool:
+	return false
+
+
+## The garage as it was saved, a second time, next to the one there is. Afterwards: gone(it).
+func garage() -> Node:
+	var m: Node = load("res://scenes/main.tscn").instantiate()
+	root.add_child(m)
+	await frames(5)
+	return m
+
+
+func gone(m: Node) -> void:
+	for b in m.boards:
+		b.sim.close()
+	m.queue_free()
+	await frames(10)
+	for c in main.get_children():  # there is one of each, and the other garage had taken over
+		if c is Sounds:
+			Sounds._it = c
+		elif c is Photo:
+			Photo._it = c
 
 
 func frames(n: int) -> void:

@@ -95,7 +95,9 @@ part `logger`.)
 
 **You can** draw a part, print it and bolt it on.
 
-- Simple solid modelling: sketch, extrude, cut, holes that fit real screws and connectors. STL in and out.
+- [x] Simple solid modelling on the laptop: eight shapes to start from (fin, nose cone, electronics bay, box, bracket and others) that change
+  with a few numbers; boxes, rounds and outlines drawn on any side to add or cut; holes that fit real screws, plugs, a servo, a display.
+  STL in and out.
 - A printer that takes time, filament and power, and can fail for reasons you can fix.
 - Printed parts have true weight, strength and drag: nose cones, fins, brackets, cases, wheels, propellers.
 
@@ -144,6 +146,7 @@ part `logger`.)
 
 - **Jobs** for the neighbours: mow lawns by hand, by RC, or with a mower you programmed to follow GPS; fix gadgets, watch
   a cat with a camera, automate a greenhouse. They pay by result, and remember a flower bed.
+  - [x] Three neighbours with moods and memories, their page in the Browser, and lawns to mow by hand
 - **Crypto mining** with the computers you own: heat, noise, power bills and a price that moves. It is a game economy
   with an invented coin and no link to real money.
 - **Battle bots**: weight classes, an arena, opponents with their own designs, prize money, and damage that you repair on
@@ -154,7 +157,8 @@ part `logger`.)
 
 ## 1.0 The whole garage
 
-- A gentle start for people who have never seen an LED's long leg, with the manual on the laptop.
+- **Done:** a gentle start for people who have never seen an LED's long leg.
+- A manual on the laptop, in short pages with pictures and a search.
 - Workshop upgrades: more benches, a shed, a bigger field.
 - Sharing builds and sketches as files. Windows version. Controller support. Translations.
 

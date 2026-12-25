@@ -3,10 +3,17 @@ render_mode cull_disabled, shadows_disabled;
 #include "res://shaders/noise.gdshaderinc"
 // Grass that is only ever drawn around the camera: each tuft wraps to the nearest copy of itself.
 uniform float reach = 17.0;
+// Places where something else grows or lies: each matrix turns its place into a square from -0.5 to 0.5.
+uniform mat4 plots[12];
+uniform int plot_count = 0;
 varying float up;
 varying float tone;
 
 bool bare(vec2 p) {
+	for (int i = 0; i < plot_count; i++) {
+		vec2 q = (plots[i] * vec4(p.x, 0.0, p.y, 1.0)).xz;
+		if (max(abs(q.x), abs(q.y)) < 0.5) return true;
+	}
 	bool garage = abs(p.x) < 4.0 && p.y > -3.6 && p.y < 3.4;
 	bool drive = abs(p.x) < 1.95 && p.y > 0.0 && p.y < 15.2;
 	bool pad = length(p - vec2(0.0, 22.0)) < 0.75;
