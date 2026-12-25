@@ -7,7 +7,7 @@ game played by script. The order puts what other steps need first. It can change
 |---|---|---|
 | **0.1** | **Bench to rocket** (done) | wire, solder, code, flash, launch, recover, read telemetry |
 | 0.2 | Shop and parts bin | earn and spend money, order parts, own what you use |
-| 0.3 | Networks (first part done) | set up routers and access points, plug in ethernet, talk between boards |
+| **0.3** | **Networks** (done) | set up routers and access points, plug in ethernet, talk between boards |
 | 0.4 | Real PCBs | turn a protoboard into a circuit board and order it |
 | 0.5 | 3D printing | design and print parts that fit your build |
 | 0.6 | Things that drive and fly | buy, build and modify RC cars, planes and drones |
@@ -41,14 +41,14 @@ burnt one is gone.
 - [x] DS18B20, voltage regulators, stepper motors with drivers, colour TFT, shift register, SD card
 - Nano Every, and Raspberry Pi Pico if a good emulator exists. (None found that runs unmodified firmware well enough.)
 - [x] Library manager in Sketchbook, using arduino-cli
-- Unmodified examples of the popular libraries, run for each new part.
+- [x] Unmodified examples of the popular libraries, run for each new part
 - [x] Several protoboards joined by ribbon cables; three sizes; undo
 - [x] Bench power supply, and an oscilloscope that shows the real pin edges
 
 **Done when** an unmodified library example for each new part runs, and a new game can earn its first order.
 **Watch out for** parts with tight timing (WS2812, DHT22): the emulator passes pin edges, and that must hold at speed.
 
-## 0.3 Networks
+## 0.3 Networks (done)
 
 **You can** open an ESP32's web page from the laptop anywhere the signal reaches, and stretch that reach.
 
@@ -56,8 +56,11 @@ burnt one is gone.
 - [x] Routers, access points, repeaters and switches to buy and place, each with its own settings; ethernet cables you plug in
 - [x] ESP32 as its own access point; board to board over Wi-Fi and ESP-NOW
 - [x] Live telemetry on a page, and by radio to a ground station
-- MQTT, with a small server in the garage.
-- LoRa and nRF24 modules for telemetry from beyond Wi-Fi; Bluetooth serial.
+- [x] MQTT, with a small server in the garage and a page that shows every topic
+- [x] LoRa and nRF24 modules for telemetry from beyond Wi-Fi; Bluetooth: the ESP32s' own, HC-05 modules, and a program on
+  the laptop
+- [x] Uploads over Wi-Fi, to a board in a rocket for instance
+- [x] From 0.6: a rocket workbench with bottles, liquids and up to three stages; a rocket club that leads to hobby motors
 
 **Done when** a rocket sends live telemetry to a page on the laptop until it flies out of range, and moving an access point
 into the field changes where that is. (Both are checked by `game/tests/telemetry.gd`.)
@@ -92,7 +95,6 @@ into the field changes where that is. (Both are checked by `game/tests/telemetry
 - Motors, speed controllers, propellers, wheels, control surfaces and flight batteries, driven by real PWM signals.
 - RC transmitter and receiver that a sketch reads as it would a real one.
 - Aerodynamics for wings and propellers, tyres on grass and gravel.
-- Rockets with several bottles and stages.
 
 **Done when** a drone built from parts hovers on a flight controller sketch written in the game.
 **Watch out for** control loops: sensors must reach the chip within a millisecond of physics. The simulator already steps at 1 ms.
@@ -141,6 +143,6 @@ into the field changes where that is. (Both are checked by `game/tests/telemetry
 ## Open questions
 
 - **Classic ESP32's `Serial2`** doesn't reach parts in the emulator (esp-emu 1.6.0). Worth reporting to its developers.
-- **Speed**: each ESP32 is a process of its own. How many run at full speed on a modest computer has to be measured
-  before 0.3 encourages a dozen.
+- **Speed**: each ESP32 is a process of its own. Twelve, half of them on Wi-Fi, run at full speed on a computer with 24
+  threads. On a modest one it still has to be measured.
 - **Phones as computers** in the game: what can you usefully do on them?

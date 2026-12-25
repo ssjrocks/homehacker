@@ -72,8 +72,23 @@ changing the firmware:
 - **Cables** join access points and switches into one network. An access point takes over the name of the router it is
   plugged into, so a chip changes between them by itself.
 
+- **Uploads over Wi-Fi** (`ota.rs`) talk to the ArduinoOTA code in the sketch. The chip writes its own flash and restarts, and
+  the game then looks up in the flash which program runs now.
+- **The home server** (`mqtt.rs`) is an MQTT broker inside the library. A chip's connection to it is accepted like any other.
+
 What differs from reality: a chip sees its router as the sender of what other chips send; only the usual ports are open
 (TCP 23, 80, 81, 5000, 8080; UDP 4210, 5005, 8888); UDP broadcast isn't carried; all networks share one channel.
+
+### Bluetooth and radio modules (`bt/`, `devices/radio.rs`, `devices/hc05.rs`)
+
+- **Bluetooth** starts where the emulator stops: it hands over what the firmware's Bluetooth host says to its controller, and
+  `bt/hci.rs` plays that controller for all chips. `bt/host.rs` is a small host for things without firmware: the laptop and
+  the HC-05. Links between any two of them carry the same packets.
+- **nRF24L01+ and SX1276** are models of the chips' registers, in one shared ether: a message arrives when frequency, rate and
+  address fit and the signal is strong enough, with some luck near the limit.
+- `network.gd` hands over what gets lost between any two of them, at 2.4 GHz or 868 MHz.
+- A serial line may pass through a resistor. Two of them bring a Nano's 5 V down for an HC-05, and if too little is left
+  nothing arrives.
 
 ### Sensors (`devices/`)
 
@@ -85,7 +100,8 @@ of them read one shared description of the place they are in: pressure, temperat
 
 Compressed air expands adiabatically and pushes the water, then itself, out of the neck. Drag, fins, wind and the
 changing centre of mass act on a rigid body at 1 kHz. The stability figure in the panel is the distance between the
-centre of pressure and the centre of mass, in bottle diameters. The parachute opens when the servo in the nose turns
+centre of pressure and the centre of mass, in bottle diameters. Liquids differ in weight and in how they leave the neck,
+stages push and drop off one after another, and hobby motors follow a measured thrust curve. The parachute opens when the servo in the nose turns
 past 120 degrees, so releasing it is up to your code.
 
 ### The laptop

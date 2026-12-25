@@ -15,9 +15,11 @@ storage and Wi-Fi connect to a simulated circuit and a simulated world.
 | ![A bottle rocket under its parachute](docs/images/parachute.jpg) | ![Height and acceleration recorded by the logger](docs/images/telemetry.jpg) |
 | ![The web shop on the in-game laptop](docs/images/shop.jpg) | ![A picnic table, a parasol and a bench in the yard](docs/images/yard.jpg) |
 | ![An oscilloscope on a motor's control pin](docs/images/scope.jpg) | ![Eight LEDs on a shift register](docs/images/running_lights.jpg) |
+| ![Building a rocket at the workbench](docs/images/rocket_bench.jpg) | ![The home server's page with curves of what the boards measured](docs/images/server.jpg) |
 | ![The router's settings: name, password, cables and who is connected](docs/images/router.jpg) | ![A mast with an access point next to the launch pad](docs/images/mast.jpg) |
 
-**Status: 0.3.** From the bench to a rocket flight, with money, a shop, videos, mining, and Wi-Fi that has a range. The plan is in
+**Status: 0.3.** From the bench to a rocket flight, with money, a shop, videos, mining, rockets of your own design, and radio
+that has a range. The plan is in
 [docs/BUILD_PLAN.md](docs/BUILD_PLAN.md), and how it all works is in [docs/DESIGN.md](docs/DESIGN.md).
 
 ## Play
@@ -70,8 +72,16 @@ on them, sit at them, and move a table with everything on it.
 
 The garage's Wi-Fi comes from a router on a shelf, and it fades with distance, walls and the ground. A rocket can show its
 height on the laptop while it flies, until it is out of reach. Stand an outdoor access point in the field, run a cable to the
-router, and it gets further; or use a repeater, or let two boards talk directly over ESP-NOW. `WiFi.RSSI()`, scans, wrong
+router, and it gets further; or use a repeater, or let two boards talk directly over ESP-NOW. nRF24 and LoRa modules reach further, Bluetooth connects a board to the laptop, and
+a small home server collects what boards tell it over MQTT. An ESP32 takes its next sketch over Wi-Fi, if the one in it allows
+that. `WiFi.RSSI()`, scans, wrong
 passwords and lost connections behave in a sketch as they do on a real board.
+
+### Rockets
+
+The workbench in the yard builds rockets from bottles of different sizes and strengths, with fins, nose cones and up to three
+stages, and fills them with water, salt water, foam, syrup, oil or something fizzy. The rocket club gives badges for good flights, and
+each badge opens up larger hobby motors, from an A8 to a G80 that goes half a kilometre up.
 
 ### What is on the bench
 
@@ -85,6 +95,7 @@ passwords and lost connections behave in a sketch as they do on a real board.
 - **Power:** a LiPo cell, a 9 V battery, 7805 and 3.3 V regulators, a buck converter, a bench power supply
 - **The rest:** resistors, capacitors, diodes, transistor, MOSFET, 74HC595 shift register, SD card, DS3231 clock, ADS1115,
   INA219
+- **Radio:** nRF24L01+, LoRa at 868 MHz, HC-05 Bluetooth
 - **To measure:** a multimeter, and an oscilloscope with two probes that shows the real pin edges
 - **Boards:** three sizes, joined by ribbon cables
 
@@ -98,8 +109,12 @@ Overload a part and it burns out. Leave it unsoldered and a launch shakes it off
   pins; the serial monitor says so when it happens.
 - A pin that a sketch sets is seen by another pin 2 to 3 ms later. Keypad libraries that read at once miss keys; the
   `MakerParts` library in the game waits long enough.
-- The library drivers for the newest parts (SD card, color display, DS18B20, steppers, shift register) are tested with the
-  Arduino cores' own SPI and SD code and the game's `MakerParts`, not yet with every popular library.
+- The usual libraries for the parts (Adafruit's, OneWire, DallasTemperature, AccelStepper, SD and others) are tested unmodified.
+  For the radio modules only the game's own `MakerNrf.h` and `MakerLora.h` are. OneWire 2.3.8 doesn't compile for the ESP32-C6.
+- One part with a serial port (GPS, HC-05) per ESP32.
+- A board stays with the access point it joined first, as a real one does. Switch it off and on to make it choose again.
+- The home server has no passwords and forgets who followed what when a board drops out; libraries follow anew by themselves.
+- The laptop's Bluetooth can't pair with Low Energy devices that ask for a passkey.
 - Between boards only the usual ports are open (TCP 23, 80, 81, 5000, 8080 and UDP 4210, 5005, 8888), and UDP broadcast
   isn't carried. ESP-NOW is.
 - A board that was programmed with version 0.2 hears the garage's network but no other until you upload its sketch again.

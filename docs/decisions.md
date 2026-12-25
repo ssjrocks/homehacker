@@ -47,5 +47,18 @@ unmodified sketch and leaves the emulator as Espressif ships it.
 **2026-12-25, signal strength is worked out in the game, not in the simulation.** The game knows where the walls are. The
 simulation only gets a list of who hears whom, so its tests need no world.
 
+**2026-12-25, Bluetooth between firmware and controller.** An ESP32's firmware has a complete Bluetooth host and talks to its
+controller in standard packets. The game plays the controller, so every Bluetooth library works as it is. What has no
+firmware (the laptop, an HC-05) gets a small host of the game's own.
+
+**2026-12-25, an update over Wi-Fi goes through the sketch.** The upload speaks to the ArduinoOTA code in the running sketch,
+the chip writes its own flash and restarts. If a sketch doesn't allow updates, there are none, as on a real board.
+
+**2026-12-25, the server in the garage is a box, not a computer.** It speaks MQTT 3.1.1 and has a page. Boards use any MQTT
+library with it. Running programs of one's own on it can come with the computers of 0.8.
+
+**2026-12-25, hobby motors are earned, not bought.** A rocket club hands out badges for flights that came back on a
+parachute, much as real clubs certify their members, and the shop sells each class of motor to those who have the badge.
+
 **2026-12-25, the library stays loaded until the game ends.** Godot unloads it at exit while a network thread can still be
 running in it, which crashed. It is linked with `-z nodelete`.
