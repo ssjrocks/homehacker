@@ -139,8 +139,8 @@ func start_of(part: int) -> int:
 ## The protoboard that all this happens on: one that was empty, so that nothing the player built before gets
 ## in the way. Null when there is none.
 func board() -> ProtoBoard:
-	var open: ProtoBoard = main._editor.board
-	if open and not open is CircuitBoard and open.parts.is_empty():
+	var open: Variant = main._editor.board
+	if is_instance_valid(open) and not open is CircuitBoard and open.parts.is_empty():
 		_mine = open
 	elif not is_instance_valid(_mine) or not _mine in main.boards:
 		_mine = null
