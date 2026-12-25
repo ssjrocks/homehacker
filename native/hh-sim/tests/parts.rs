@@ -102,6 +102,41 @@ fn sensors_without_a_chip() {
     assert!(volts(&b, &mut n, "pir") < 0.1);
 }
 
+/// The more water, the fewer volts. The switch box turns on what gets 2 V, and nothing without power.
+#[test]
+fn soil_sensor_and_switch_box() {
+    let mut n = Nets(Vec::new());
+    let mut b = board("greenhouse");
+    let parts = vec![
+        n.part(1, "lipo", 500.0, &[("+", "v"), ("-", "gnd")]),
+        n.part(2, "soil", 0.0, &[("VCC", "v"), ("GND", "gnd"), ("AO", "ao")]),
+        n.part(3, "switchbox", 0.0, &[("VCC", "v"), ("GND", "gnd"), ("FAN", "fan"), ("HEAT", "heat"), ("PUMP", "pump")]),
+        n.part(4, "button", 0.0, &[("A1", "v"), ("B1", "fan")]),
+        n.part(5, "button", 0.0, &[("A1", "v"), ("B1", "pump")]),
+    ];
+    b.rewire(BoardDef { parts, wires: vec![] });
+    b.set_input(1, 1.0);
+    let env = Env::default();
+    run(&mut b, 100, &env);
+    let dry = volts(&b, &mut n, "ao");
+    assert!((2.4..2.55).contains(&dry), "{dry}");
+    b.set_input(2, 1.0);
+    run(&mut b, 50, &env);
+    let wet = volts(&b, &mut n, "ao");
+    assert!((0.9..1.1).contains(&wet), "{wet}");
+    assert!(look(&b, 3).powered && look(&b, 3).level == 0.0);
+    b.set_input(4, 1.0);
+    run(&mut b, 50, &env);
+    assert_eq!(look(&b, 3).level, 1.0, "the fan alone");
+    b.set_input(5, 1.0);
+    run(&mut b, 50, &env);
+    assert_eq!(look(&b, 3).level, 5.0, "fan and pump");
+    b.set_input(1, 0.0);
+    run(&mut b, 50, &env);
+    let after = (volts(&b, &mut n, "v"), look(&b, 3).powered, look(&b, 3).level);
+    assert!(!after.1 && after.2 == 0.0, "nothing without power: {after:?}");
+}
+
 #[test]
 fn transistors_relay_and_motor() {
     let mut n = Nets(Vec::new());

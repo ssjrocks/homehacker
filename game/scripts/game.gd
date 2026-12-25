@@ -30,8 +30,22 @@ static func open_sky(p: Vector3) -> bool:
 	return not rooms.any(func(r): return r.has_point(p))
 
 
+## Places with an air of their own, such as a greenhouse: nodes with has_point(p), and warm, damp and soil.
+static var climates: Array[Node3D] = []
+
+
+static func climate(p: Vector3) -> Node3D:
+	for c in climates:
+		if c.has_point(p):
+			return c
+	return null
+
+
 ## Warmth of the air at a place.
 static func air(p: Vector3) -> float:
+	var c := climate(p)
+	if c:
+		return c.warm
 	return temperature + (garage_heat if rooms[0].has_point(p) else 0.0)
 
 

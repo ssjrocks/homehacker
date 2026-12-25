@@ -151,6 +151,18 @@ file manager with a card reader would be true to life and a chore each time.
 **2026-12-25, one camera for walls and rockets, one key.** E straps a camera to what the player looks at, if it moves or stands
 upright, and puts it down on anything flat. No straps, mounts or tape to buy.
 
+**2026-12-26, a repair is right when the gadget works.** The game knows which fault it put in, but doesn't check for it. The
+neighbour tries the gadget, and the simulator decides. So a detour with another wire counts, and so does a better circuit.
+
+**2026-12-26, a hint after the first failed try.** Finding the fault with the multimeter is the fun of it, being stuck isn't.
+After one try that didn't work the neighbour has a guess, and the guess is right. It costs nothing.
+
+**2026-12-26, a switch box instead of bare mains wires.** A relay module would do in real life, with 230 V on open screws next to
+a beginner's fingers. The box has the dangerous half inside, and three plain inputs outside.
+
+**2026-12-26, a greenhouse in minutes, not days.** The sun goes round in under two minutes, and the earth dries as fast. One can
+stand there and see the own sketch switch the fan on, and two minutes are enough to judge it.
+
 **2026-12-26, dead things are dead for a reason.** Each appliance is a real circuit with a real fault in it. A list of
 symptoms would have been quicker to make, but then measuring would be a guessing game with extra steps.
 
@@ -185,3 +197,16 @@ more than a grey button, and costs a few cents.
 
 **2026-12-26, no temperatures, no speeds, no drying.** A real slicer has two hundred settings. Four stay: which side is down, how solid,
 supports, rim. Those are the ones that change what one builds.
+
+**2026-12-26, cutting never destroys anything.** A video only remembers which moments of which film it shows, so "Start over"
+always works and a beginner can press every button. "Keep the best part" does it all in one click, and cutting by hand is
+there for those who like it. Nobody has to cut: a video as it was filmed earns nearly as much as before.
+
+**2026-12-26, the game says what a video would earn, and why.** Guessing what an audience likes is realistic and no fun. The list of
+reasons teaches what to film next: something new, something higher, less waiting.
+
+**2026-12-26, the ads still pay at once, when a video is online.** Views that trickle in over days would need a calendar, and
+the player wants to order parts now. What takes time is the upload, and that depends on the Wi-Fi they built.
+
+**2026-12-26, sponsors ask once.** One letter at a time, two deals at most, no deadline, and "No, thank you" is final. Their gifts
+point at the next thing to build: a rocket film brings a barometer, the first smoke brings a new chip.

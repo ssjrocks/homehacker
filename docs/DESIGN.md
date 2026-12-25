@@ -142,6 +142,16 @@ flowers. A lawn (`lawn.gd`) keeps the height of its grass for every ten centimet
 the blades reads. The mower tells where its blades went between two physics steps, and exactly those cells are cut. It has
 nothing to do with who pushes: `Lawn.cut` takes any path, so a mower that drives itself needs only that call.
 
+A gadget to mend (`job_repair.gd`) is an ordinary protoboard with its circuit, in which one thing was changed: a part turned
+round, a wire missing, a wrong value, an empty battery, two parts swapped. Nothing looks for that change afterwards. Its owner
+switches it on and looks at what the simulator says, in light and in the dark, so any repair that works is right.
+
+The greenhouse (`greenhouse.gd`) has warmth, damp air and earth of its own, with a sun that comes and goes in 110 seconds.
+`Game.climates` tells the sensors of every board in there about it. The board on its bench that has a switch box is its keeper:
+what FAN, HEAT and PUMP say is what the machines do. Every five seconds it notes whether the plants were well, and the last two
+minutes of those notes are the result that is paid for. The simulator knows a `soil` sensor (2.5 V dry, 1 V in water) and a
+`switchbox` (three inputs that pull in at 2 V and let go below 1); both are ordinary parts that work anywhere.
+
 ### Shapes (`shape.gd`, `shape_kit.gd`, `solid.gd`, `shape.rs`)
 
 A design is a shape to start from with its numbers, and a list of steps: an outline seen from above, the front or the side, pulled
@@ -169,7 +179,7 @@ A finished part is a kind of goods called `print:` and a hash, with its entry in
 the design's numbers, and the name of an STL file in `prints/` that has its shape. Changing or deleting the design doesn't change
 parts that are printed. Kinds that are nowhere any more are forgotten when a garage is loaded.
 
-### Cameras and films (`film_eye.gd`, `film_cam.gd`, `cameras.gd`, `film.gd`, `channel.gd`)
+### Cameras, films and the channel (`film*.gd`, `cameras.gd`, `channel.gd`, `uploads.gd`, `sponsors.gd`)
 
 The laptop's webcam and the cameras from the shop share one eye (`film_eye.gd`). It draws the world a second time from where
 the lens is, into a picture of 480 by 270, 12 times a second, and only while it records or somebody looks at its screen. Two
@@ -184,6 +194,21 @@ enough, and nothing solid stands in front of it. This works without graphics as 
 A film (`film.gd`) is one file with the pictures one after another, and a log of what was seen when, with height and speed
 every quarter of a second. A minute takes about 9 MB. All films together get 250 MB: after that the pictures of the oldest
 ones that are already online go, then of the oldest that wait. The log and one picture stay, so a film can still be uploaded.
+
+A video is a list of pieces: which film, from when to when (`Channel.pieces`). Cutting changes only that list, so everything can
+be undone, and a video can have pieces of several films. After every cut the logs of its films say again what is in it. "Keep
+the best part" takes the moments that are worth most, with a second before and after.
+
+What a video earns (`Channel.appraise`) is a list of reasons, which the player sees before and after uploading: every
+topic it shows, the height and speed of an on-board camera, a sharp picture, and up to 40 % for having no boring moments. A
+topic the channel has never shown counts half as much again, then less each time, down to a quarter. Height and speed keep their
+full value when they are the channel's best so far.
+
+Uploading (`uploads.gd`) sends 0.15 MB for a second of film at 0.08 to 0.6 MB/s, depending on the computer's Wi-Fi bars. It
+stops while the network has no internet and goes on by itself, also after loading. The ads pay when a video is online.
+
+Sponsors (`sponsors.gd`) are a table: what a company likes, how many videos of it make it write, what it sends, and what the next
+video has to show for a bonus. A new one is one more entry there.
 
 A camera strapped to something isn't its child: it follows by itself after the other has moved, and the save remembers what
 it sat on. For a rocket it is a load (`Load` in `rocket.rs`): its mass moves the centre of mass, also sideways, and the wind
