@@ -649,8 +649,10 @@ impl EspChip {
         LogicLink::show(&self.logic, pin as u8, level);
         let p = &mut self.pins[pin];
         let known = p.mode == PinMode::Output;
-        // A chip reading back its own output sees the pad, so the game's drive has to follow it.
-        if known && p.driven.is_some_and(|d| d != level) {
+        // A chip reading back its own output sees the pad, so the game's drive has to follow it. But a
+        // wire that a device talks back on goes up by itself when the chip lets go of it.
+        let shared = self.pulses.iter().any(|l| l.listen == pin as u8 && l.answer == Some(pin as u8));
+        if known && !shared && p.driven.is_some_and(|d| d != level) {
             p.driven = Some(level);
             self.drive(pin as u8, level);
         }
