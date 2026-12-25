@@ -36,11 +36,11 @@ const SHELVES := {
 		"led": [0.75, 5], "rgbled": [1.2, 3], "seg7": [1.0, 1], "ws2812": [3.0, 1], "oled": [4.5, 1], "lcd1602": [5.0, 1], "tft": [5.5, 1],
 	},
 	"Sound and motion": {
-		"buzzer": [1.0, 1], "servo": [3.5, 1], "motor": [2.0, 1], "relay": [2.0, 1], "stepper": [3.5, 1], "nema17": [12.0, 1], "a4988": [2.5, 1],
+		"buzzer": [1.0, 1], "servo": [3.5, 1], "motor": [2.0, 1], "relay": [2.0, 1], "switchbox": [6.0, 1], "stepper": [3.5, 1], "nema17": [12.0, 1], "a4988": [2.5, 1],
 	},
 	"Sensors": {
 		"ldr": [0.9, 3], "thermistor": [0.9, 3], "tmp36": [1.5, 1], "ds18b20": [2.0, 1], "dht22": [5.0, 1], "sht31": [5.5, 1], "bmp280": [2.5, 1], "bh1750": [2.5, 1],
-		"hcsr04": [2.5, 1], "pir": [2.0, 1], "mq2": [2.5, 1], "mpu6050": [3.0, 1], "compass": [4.0, 1], "gps": [11.0, 1], "mlx90614": [9.0, 1],
+		"hcsr04": [2.5, 1], "pir": [2.0, 1], "mq2": [2.5, 1], "soil": [2.0, 1], "mpu6050": [3.0, 1], "compass": [4.0, 1], "gps": [11.0, 1], "mlx90614": [9.0, 1],
 	},
 	"Radio": {
 		"nrf24": [2.5, 1], "hc05": [4.5, 1], "lora": [8.0, 1],
@@ -287,6 +287,16 @@ static var INFO := {
 		"name": "Relay module", "size": Vector2(6, 1), "mass": 0.015, "cover": [1, 12, 1, 0],
 		"about": "A real switch, moved by a magnet. IN HIGH joins COM to NO, LOW joins it to NC. Needs around 5 V.",
 		"pins": [["VCC", 0, 0], ["GND", 1, 0], ["IN", 2, 0], ["NC", 3, 0], ["COM", 4, 0], ["NO", 5, 0]],
+	},
+	"switchbox": {
+		"name": "Switch box", "size": Vector2(5, 1), "mass": 0.06, "cover": [6, 17, 6, 0],
+		"about": "Switches a fan, a heater and a pump that run on mains current, safely behind plastic. FAN, HEAT or PUMP HIGH turns one on. Stand the board near such machines, and its cords go into their sockets.",
+		"pins": [["VCC", 0, 0], ["GND", 1, 0], ["FAN", 2, 0], ["HEAT", 3, 0], ["PUMP", 4, 0]],
+	},
+	"soil": {
+		"name": "Soil moisture sensor", "size": Vector2(3, 1), "mass": 0.012, "cover": [3, 8, 3, 0],
+		"about": "Feels how wet earth is. AO is a voltage that falls when it gets wetter: 2.5 V when dry, 1 V in water. In a greenhouse it goes into the nearest pot.",
+		"pins": [["GND", 0, 0], ["VCC", 1, 0], ["AO", 2, 0]],
 	},
 	"ldr": {
 		"name": "Light resistor", "leads": ["1", "2"], "min": 1, "mass": 0.0003,

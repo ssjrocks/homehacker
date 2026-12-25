@@ -142,6 +142,16 @@ flowers. A lawn (`lawn.gd`) keeps the height of its grass for every ten centimet
 the blades reads. The mower tells where its blades went between two physics steps, and exactly those cells are cut. It has
 nothing to do with who pushes: `Lawn.cut` takes any path, so a mower that drives itself needs only that call.
 
+A gadget to mend (`job_repair.gd`) is an ordinary protoboard with its circuit, in which one thing was changed: a part turned
+round, a wire missing, a wrong value, an empty battery, two parts swapped. Nothing looks for that change afterwards. Its owner
+switches it on and looks at what the simulator says, in light and in the dark, so any repair that works is right.
+
+The greenhouse (`greenhouse.gd`) has warmth, damp air and earth of its own, with a sun that comes and goes in 110 seconds.
+`Game.climates` tells the sensors of every board in there about it. The board on its bench that has a switch box is its keeper:
+what FAN, HEAT and PUMP say is what the machines do. Every five seconds it notes whether the plants were well, and the last two
+minutes of those notes are the result that is paid for. The simulator knows a `soil` sensor (2.5 V dry, 1 V in water) and a
+`switchbox` (three inputs that pull in at 2 V and let go below 1); both are ordinary parts that work anywhere.
+
 ### Shapes (`shape.gd`, `shape_kit.gd`, `solid.gd`, `shape.rs`)
 
 A design is a shape to start from with its numbers, and a list of steps: an outline seen from above, the front or the side, pulled
