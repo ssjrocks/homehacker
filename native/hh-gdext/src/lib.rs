@@ -3,8 +3,9 @@
 
 use godot::prelude::*;
 use hh_sim::air::{LAPTOPS, air, forward};
+use hh_sim::bt::{self, Host, bluetooth};
 use hh_sim::board::{BOARDS, Board, BoardDef, Config, HOLES, Look, Luggage};
-use hh_sim::devices::Env;
+use hh_sim::devices::{Env, radio};
 use hh_sim::mqtt::{self, brokers};
 use hh_sim::ota::{Sending, Trouble};
 use hh_sim::rocket::{Design, Liquid, Motor, Phase, Quat, Rocket, Stage};
@@ -239,6 +240,94 @@ impl BoardSim {
             Ok(port) => port.unwrap_or(0) as i64,
             Err(_) => -1,
         }
+    }
+
+    /// What gets lost between radio modules, in dB: lists of one, the other, loss, at 2.4 GHz and at
+    /// 868 MHz. Those that aren't in it are out of reach. `dt` is how long ago the last call was.
+    #[func]
+    fn radio_paths(near: PackedFloat64Array, far: PackedFloat64Array, dt: f64) {
+        let read = |l: PackedFloat64Array| l.as_slice().chunks_exact(3).map(|p| ((p[0] as u32, p[1] as u32), p[2])).collect();
+        radio::ether().tell(read(near), read(far));
+        bluetooth().tick(dt);
+    }
+
+    /// What a computer sees over Bluetooth, the strongest first: {addr, name, rssi, le, open}. Its
+    /// Bluetooth is switched on by this.
+    #[func]
+    fn bt_seen(id: i64) -> VarArray {
+        let id = id as u32;
+        let mut b = bluetooth();
+        let [_, x, y, z] = id.to_be_bytes();
+        b.hosts.entry(id).or_insert_with(|| Host::new([0x5C, 0x48, 0x48, x, y, z], "laptop", [0x0C, 1, 2]));
+        let mut out = VarArray::new();
+        for s in b.seen(id) {
+            out.push(&vdict! {
+                "addr" => bt::written(s.addr).as_str(), "name" => s.name.as_str(), "rssi" => s.rssi as i64,
+                "le" => s.le, "open" => s.open,
+            }.to_variant());
+        }
+        out
+    }
+
+    /// How a computer's connection is: {stage: 0 none, 1 calling, 2 asking what there is, 3 ready;
+    /// addr, name, le, serial, failed, entries: [{service, id, handle, can, value, told}]}.
+    #[func]
+    fn bt_state(id: i64) -> VarDictionary {
+        let b = bluetooth();
+        let Some(h) = b.hosts.get(&(id as u32)) else { return vdict! { "stage" => 0, "failed" => "" } };
+        let mut entries = VarArray::new();
+        for e in &h.entries {
+            entries.push(&vdict! {
+                "service" => e.service.as_str(), "id" => e.id.as_str(), "handle" => e.handle as i64, "can" => e.can as i64,
+                "value" => &PackedByteArray::from(e.value.clone()), "told" => e.told,
+            }.to_variant());
+        }
+        vdict! {
+            "stage" => h.stage as i64, "addr" => bt::written(h.peer).as_str(), "name" => h.peer_name.as_str(),
+            "le" => h.is_le(), "serial" => h.has_serial(), "failed" => h.failed.as_str(), "entries" => &entries,
+        }
+    }
+
+    #[func]
+    fn bt_connect(id: i64, addr: GString, pin: GString, le: bool) {
+        let bytes: Vec<u8> = addr.to_string().split(':').filter_map(|p| u8::from_str_radix(p, 16).ok()).collect();
+        let Ok(addr) = bytes.try_into() else { return };
+        let mut b = bluetooth();
+        if let Some(h) = b.hosts.get_mut(&(id as u32)) {
+            h.pin = pin.to_string();
+        }
+        b.connect(id as u32, addr, le);
+    }
+
+    #[func]
+    fn bt_close(id: i64) {
+        bluetooth().with(id as u32, |h| h.close());
+    }
+
+    #[func]
+    fn bt_send(id: i64, data: PackedByteArray) {
+        bluetooth().with(id as u32, |h| h.send(data.as_slice()));
+    }
+
+    /// What came over the serial connection since the last call.
+    #[func]
+    fn bt_take(id: i64) -> PackedByteArray {
+        PackedByteArray::from(bluetooth().with(id as u32, |h| h.take()).unwrap_or_default())
+    }
+
+    #[func]
+    fn bt_read(id: i64, handle: i64) {
+        bluetooth().with(id as u32, |h| h.read(handle as u16));
+    }
+
+    #[func]
+    fn bt_write(id: i64, handle: i64, data: PackedByteArray) {
+        bluetooth().with(id as u32, |h| h.write(handle as u16, data.as_slice()));
+    }
+
+    #[func]
+    fn bt_follow(id: i64, handle: i64, on: bool) {
+        bluetooth().with(id as u32, |h| h.follow(handle as u16, on));
     }
 
     /// Which servers there are, as a JSON list of {id, lan, ip, name, kept}. Those that are no longer

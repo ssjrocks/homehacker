@@ -1312,6 +1312,12 @@ func _process(_delta: float) -> void:
 			t = "No power" if d.kind == "stepper" and not l.powered else why if why else t
 		elif d.kind in ["lm7805", "ld1117", "buck"]:
 			t = "Nothing comes in" if not l.powered else "%.2f V out   %.0f mA\n%.0f °C" % [l.volts, l.amps * 1000.0, Game.air(board.global_position) + l.level]
+		elif d.kind == "hc05" and l.powered:
+			t = ["Off", "Waits for a connection", "Connected", "Takes commands"][clampi(roundi(l.level), 0, 3)]
+			if board.net_at(Parts.pins_of(d).RXD).any(func(n): return n[0].kind in ["nano", "uno"]):
+				t += "\nRXD gets 5 V and takes 3.3. Go through two resistors, as in Nano with Bluetooth."
+		elif d.kind in ["nrf24", "lora"] and l.powered:
+			t = "Heard nothing yet" if l.level > -1.0 else "Last heard at %d dBm" % roundi(l.level)
 		elif d.kind == "switch":
 			t = "C joined to 3" if d.get("input", 0.0) > 0.5 else "C joined to 1"
 		elif not l.powered and Parts.INFO[d.kind].has("pins") and Parts.INFO[d.kind].pins.any(func(p): return p[0] == "VCC"):

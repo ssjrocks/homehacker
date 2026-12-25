@@ -45,6 +45,24 @@ static func build(n: Node3D, d: Dictionary) -> void:
 			MeshKit.box(n, Vector3(15, 2, 15) * MM, MeshKit.mat(STEEL, 0.3, 0.9), mid + Vector3(0, 1.6, -5.5) * MM)
 			MeshKit.box(n, Vector3(11, 0.8, 13) * MM, MeshKit.mat(Color(0.09, 0.09, 0.1), 0.5), mid + Vector3(0, 1.6, -13) * MM)
 			MeshKit.label(n, "SD  16 GB", mid + Vector3(0, 2.05, -16) * MM, 1.7, Color(0.9, 0.9, 0.9))
+		"nrf24":
+			var mid := _breakout(n, "nrf24", Vector2(22, 36), Color(0.05, 0.05, 0.06), "")
+			MeshKit.box(n, Vector3(10.5, 3.4, 4) * MM, MeshKit.mat(STEEL, 0.25, 0.9), mid + Vector3(0, 2.9, 10) * MM)
+			MeshKit.box(n, Vector3(15, 2.2, 14) * MM, MeshKit.mat(STEEL, 0.25, 0.9), mid + Vector3(0, 2.3, -1) * MM)
+			MeshKit.label(n, "nRF24L01+", mid + Vector3(0, 3.5, -1) * MM, 1.7, Color(0.2, 0.2, 0.22))
+			_rod(n, mid + Vector3(0, 1.2, -14) * MM, 52)
+		"lora":
+			var mid := _breakout(n, "lora", Vector2(24, 29), Color(0.04, 0.22, 0.14), "")
+			MeshKit.box(n, Vector3(15, 2.2, 14) * MM, MeshKit.mat(STEEL, 0.25, 0.9), mid + Vector3(0, 2.3, 0) * MM)
+			MeshKit.label(n, "LoRa 868", mid + Vector3(0, 3.5, 0) * MM, 1.7, Color(0.2, 0.2, 0.22))
+			_rod(n, mid + Vector3(8, 1.2, -11) * MM, 44)
+		"hc05":
+			var mid := _breakout(n, "hc05", Vector2(16, 37), Color(0.05, 0.16, 0.42), "")
+			MeshKit.box(n, Vector3(13, 0.9, 26) * MM, MeshKit.mat(Color(0.04, 0.28, 0.2), 0.5), mid + Vector3(0, 1.7, -4.5) * MM)
+			MeshKit.box(n, Vector3(6, 0.9, 6) * MM, MeshKit.mat(BLACK, 0.35), mid + Vector3(-1.5, 2.6, 1) * MM)
+			MeshKit.box(n, Vector3(5, 0.9, 4.5) * MM, MeshKit.mat(BLACK, 0.35), mid + Vector3(1.5, 2.6, -5.5) * MM)
+			_zigzag(n, mid + Vector3(-5, 2.25, -15.5) * MM, 5, Vector2(2.2, 4))
+			Parts._led_smd(n, "led", mid + Vector3(-5, 1.6, 11.5) * MM, Color(1.0, 0.2, 0.1))
 		"buck":
 			var mid := _breakout(n, "buck", Vector2(22, 28), Color(0.05, 0.16, 0.42), "")
 			MeshKit.box(n, Vector3(8, 6, 8) * MM, MeshKit.mat(Color(0.25, 0.25, 0.26), 0.7), mid + Vector3(-4.5, 3.6, -1) * MM)
@@ -130,6 +148,21 @@ static func _breakout(n: Node3D, kind: String, size: Vector2, color: Color, text
 	for p in pins:
 		MeshKit.label(n, p[0], Vector3(p[1] * P, 3.75 * MM, -2.6 * MM), 1.1, Color.WHITE, Vector3(-90, 90, 0))
 	return mid
+
+
+## An antenna that stands up from a golden socket. `long` is in mm.
+static func _rod(n: Node3D, at: Vector3, long: float) -> void:
+	MeshKit.cyl(n, 2.4 * MM, 5 * MM, MeshKit.mat(Color(0.85, 0.7, 0.3), 0.3, 0.9), at + Vector3(0, 2.2, 0) * MM)
+	MeshKit.cyl(n, 2.9 * MM, long * MM, MeshKit.mat(BLACK, 0.6), at + Vector3(0, 4 + long / 2, 0) * MM)
+
+
+## An antenna printed on a board, as a golden line that goes to and fro.
+static func _zigzag(n: Node3D, at: Vector3, count: int, step: Vector2) -> void:
+	var gold := MeshKit.mat(Color(0.85, 0.7, 0.3), 0.35, 0.9)
+	for i in count + 1:
+		MeshKit.box(n, Vector3(0.6, 0.1, step.y) * MM, gold, at + Vector3(i * step.x, 0, step.y / 2) * MM)
+		if i < count:
+			MeshKit.box(n, Vector3(step.x + 0.6, 0.1, 0.6) * MM, gold, at + Vector3((i + 0.5) * step.x, 0, step.y if i % 2 else 0.0) * MM)
 
 
 static func _chip_board(n: Node3D, kind: String, size: Vector2, color: Color, text: String, chip: float) -> void:

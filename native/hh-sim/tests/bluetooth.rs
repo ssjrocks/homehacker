@@ -235,6 +235,37 @@ fn a_module_on_a_nano() {
     module(1500, "nano", "hc05_avr", ("D4", "D5"));
 }
 
+/// The Nano's 5 V go through 1 and 2.2 kilohm, so that 3.4 V arrive. Swapped, it is too little.
+#[test]
+fn a_module_behind_two_resistors() {
+    for (first, series, down) in [(2300, 1000.0, 2200.0), (2320, 2200.0, 1000.0)] {
+        let mut b = Bench::new(first);
+        b.add("nano", "hc05_avr", "hc05_proof", Some(("D4", "D5")), false);
+        let (chip, of, pc) = (b.chip(0), b.chip(0) + 1, first + 9);
+        let mut n = Nets::default();
+        let mut nano = n.chip("nano", &[("VIN", "v"), ("5V", "logic"), ("GND", "gnd"), ("D4", "rx"), ("D5", "out")]);
+        nano.id = chip;
+        let pins = [("VCC", "logic"), ("GND", "gnd"), ("TXD", "rx"), ("RXD", "in"), ("EN", "en"), ("STATE", "state")];
+        b.boards[0].rewire(BoardDef { parts: vec![
+            nano,
+            n.part(of, "hc05", 0.0, &pins),
+            n.part(of + 1, "resistor", series, &[("1", "out"), ("2", "in")]),
+            n.part(of + 2, "resistor", down, &[("1", "in"), ("2", "gnd")]),
+        ], wires: vec![] });
+        laptop(pc);
+        b.hears(0, "ready", 5000);
+        connect(&mut b, pc, of, "HC-05", false);
+        b.step(20);
+        b.say(0, "jumps over the lazy dog\n");
+        if series < down {
+            gets(&mut b, pc, "jumps over the lazy dog\n");
+        } else {
+            b.step(500);
+            assert!(bluetooth().with(pc, |h| h.take()).unwrap().is_empty(), "1.6 V don't count as high");
+        }
+    }
+}
+
 #[test]
 fn a_module_on_a_c3() {
     module(1600, "esp32c3", "hc05_c3", ("4", "5"));

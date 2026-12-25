@@ -674,6 +674,12 @@ func _show_looks(delta: float) -> void:
 					Sounds.play("click", m.global_position, -14.0, 1.4)
 			"buzzer":
 				_buzz(id, m, l.level)
+			"hc05":
+				# Quick blinks while it waits, two short ones when connected, slow ones for commands.
+				var t := Time.get_ticks_msec() / 1000.0
+				var lit := [false, fmod(t, 0.3) < 0.15, fmod(t, 2.0) < 0.1 or absf(fmod(t, 2.0) - 0.3) < 0.05, fmod(t, 2.0) < 1.0]
+				_glow(id, "led", 4.0 if lit[clampi(roundi(l.level), 0, 3)] else 0.0)
+				_glow(id, "power", 2.0 if l.powered else 0.0)
 			_:
 				_glow(id, "power", 2.0 if l.powered else 0.0)
 

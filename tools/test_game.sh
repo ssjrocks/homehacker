@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Plays the game by script, each test in a garage of its own: tools/test_game.sh [bench] [flight] [extras] [hands] [ears] [look] [shop_parts] [more_parts] [shop] [devkits] [yard] [yard_look] [joined] [scope] [libraries] [network] [telemetry] [rocketry] [updates] [server]
-# A test in parts can run them side by side: rocketry:at_bench rocketry:bottles rocketry:stages rocketry:motors
+# Plays the game by script, each test in a garage of its own: tools/test_game.sh [bench] [flight] [extras] [hands] [ears] [look] [shop_parts] [more_parts] [shop] [devkits] [yard] [yard_look] [joined] [scope] [libraries] [network] [telemetry] [rocketry] [updates] [server] [radios]
+# A test in parts can run them side by side: rocketry:at_bench rocketry:bottles rocketry:stages rocketry:motors, radios:parts radios:doorbell radios:lora radios:lamp radios:module radios:values
 # bench, extras, hands, look, shop, devkits, shop_parts and more_parts draw off-screen (no window, needs the GPU); flight and ears run without graphics.
 # Set HH_HEADLESS=1 to run everything without graphics or pictures, while the graphics card is busy.
 # Set HH_SOFTWARE=1 to draw on the processor instead of the graphics card (slow: for pictures).

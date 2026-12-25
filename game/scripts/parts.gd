@@ -39,6 +39,9 @@ const SHELVES := {
 		"ldr": [0.9, 3], "thermistor": [0.9, 3], "tmp36": [1.5, 1], "ds18b20": [2.0, 1], "dht22": [5.0, 1], "sht31": [5.5, 1], "bmp280": [2.5, 1], "bh1750": [2.5, 1],
 		"hcsr04": [2.5, 1], "pir": [2.0, 1], "mq2": [2.5, 1], "mpu6050": [3.0, 1], "compass": [4.0, 1], "gps": [11.0, 1], "mlx90614": [9.0, 1],
 	},
+	"Radio": {
+		"nrf24": [2.5, 1], "hc05": [4.5, 1], "lora": [8.0, 1],
+	},
 	"Clocks, meters, memory": {
 		"sdcard": [3.0, 1], "ds3231": [3.5, 1], "ads1115": [4.0, 1], "ina219": [3.0, 1],
 	},
@@ -311,6 +314,21 @@ static var INFO := {
 		"name": "SD card module", "size": Vector2(6, 1), "mass": 0.005, "cover": [2, 10, 2, 0],
 		"about": "Keeps files, with or without power: a day of measurements is nothing for it. The sketch data_logger writes on it. Click it to copy its files to the computer.",
 		"pins": [["GND", 0, 0], ["VCC", 1, 0], ["MISO", 2, 0], ["MOSI", 3, 0], ["SCK", 4, 0], ["CS", 5, 0]],
+	},
+	"nrf24": {
+		"name": "nRF24L01 radio", "size": Vector2(8, 1), "mass": 0.004, "cover": [1, 13, 1, 0],
+		"about": "Short messages from board to board, some 500 metres in the open, without any network. It works on every board, and says whether a message arrived. The sketches doorbell_button and doorbell_bell use a pair of them, with MakerNrf.h.",
+		"pins": [["VCC", 0, 0], ["GND", 1, 0], ["CE", 2, 0], ["CSN", 3, 0], ["SCK", 4, 0], ["MOSI", 5, 0], ["MISO", 6, 0], ["IRQ", 7, 0]],
+	},
+	"lora": {
+		"name": "LoRa radio, 868 MHz", "size": Vector2(8, 1), "mass": 0.008, "cover": [1, 10, 1, 0],
+		"about": "Reaches kilometres, but slowly: a few short messages a second. Made for rockets that fly out of any Wi-Fi. The sketches rocket_lora and ground_lora use a pair of them, with MakerLora.h.",
+		"pins": [["VCC", 0, 0], ["GND", 1, 0], ["SCK", 2, 0], ["MISO", 3, 0], ["MOSI", 4, 0], ["CS", 5, 0], ["RST", 6, 0], ["DIO0", 7, 0]],
+	},
+	"hc05": {
+		"name": "HC-05 Bluetooth module", "size": Vector2(6, 1), "mass": 0.004, "cover": [1, 14, 1, 0],
+		"about": "A serial cable without the cable, for boards that have no Bluetooth themselves, like a Nano. What a sketch prints to it shows up in the laptop's Bluetooth program. The PIN is 1234. RXD takes 3.3 V: from a 5 V board, go through two resistors. Sketch: bluetooth_module.",
+		"pins": [["STATE", 0, 0], ["RXD", 1, 0], ["TXD", 2, 0], ["GND", 3, 0], ["VCC", 4, 0], ["EN", 5, 0]],
 	},
 	"tft": {
 		"name": "Color display 128x160", "size": Vector2(8, 1), "mass": 0.010, "cover": [3, 0, 3, 20],

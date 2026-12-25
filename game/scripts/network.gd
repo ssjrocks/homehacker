@@ -11,6 +11,9 @@ const HOME := 1  ## the garage's own router, which is on the phone line
 const POWER := 22.0  ## dBm, about what the law allows
 const WASTE := 15.0  ## dB that go into housings, hands and reflections
 const WAVE := 0.125  ## metres, at 2.4 GHz
+const LONG_WAVE := 0.345  ## at 868 MHz, where LoRa is
+## Radio modules on boards and how good their antennas are, in dB.
+const MODULES := {"nrf24": -4.0, "hc05": -3.0, "lora": 1.0}
 ## How good the antennas are, in dB. The SuperMini's is known to be poor.
 const ANTENNAS := {"esp32c3": -10.0, "xiao_c3": 0.0, "xiao_s3": 0.0, "esp32": 0.0, "esp32s3": 1.0, "esp32c6": 1.0}
 const NOSE := -5.0  ## the battery, the wires and the wet bottle around a board in the rocket
@@ -50,11 +53,16 @@ static func _log10(v: float) -> float:
 ## How strong one antenna's signal is at another, in dBm. Both are {at, gain} and, for an upright
 ## rod, {up, rod}: rods send all around but hardly anything along their own line.
 static func reach(from: Dictionary, to: Dictionary) -> float:
+	return minf(POWER - WASTE - loss(from, to), -20.0)
+
+
+## What gets lost between two antennas, in dB. Long waves lose less on the way, and in walls.
+static func loss(from: Dictionary, to: Dictionary, wave := WAVE) -> float:
 	var way: Vector3 = to.at - from.at
 	var d := maxf(way.length(), 0.3)
-	var db: float = POWER - WASTE + from.gain + to.gain - 40.0 - 20.0 * _log10(d)
+	var db: float = from.gain + to.gain - 40.0 - 20.0 * _log10(d * WAVE / wave)
 	# From here on, what the ground reflects arrives the wrong way round and takes half of it away.
-	var free := 4.0 * maxf(from.at.y, 0.3) * maxf(to.at.y, 0.3) / WAVE
+	var free := 4.0 * maxf(from.at.y, 0.3) * maxf(to.at.y, 0.3) / wave
 	if d > free:
 		db -= 20.0 * _log10(d / free)
 	for s in [from, to]:
@@ -63,8 +71,8 @@ static func reach(from: Dictionary, to: Dictionary) -> float:
 			db += maxf(20.0 * _log10(cos(PI / 2 * up) / sqrt(1.0 - up * up)), -13.0) * s.rod
 	for w in walls:
 		if w[0].intersects_segment(from.at, to.at) != null:
-			db -= w[1]
-	return minf(db, -20.0)
+			db -= w[1] if wave == WAVE else w[1] / 2.0
+	return -db
 
 
 ## Bars for a signal, 0 to 4.
@@ -122,9 +130,32 @@ func tick() -> void:
 		var heard := hear({"at": c.global_position + Vector3(0, 0.15, 0), "gain": 0.0}, LAPTOP + i)
 		c.wifi.hear(heard)
 		told[LAPTOP + i] = {"heard": heard, "joined": c.wifi.on if c.wifi.on else null}
+	_tell_modules()
 	var err := BoardSim.radio_tell(JSON.stringify(told))
 	if err != "":
 		push_error("radio: " + err)
+
+
+## Losses between everything that doesn't use Wi-Fi: nRF24 modules among themselves, LoRa modules
+## too, and whatever has Bluetooth.
+func _tell_modules() -> void:
+	var groups := {"nrf24": {}, "lora": {}, "bluetooth": {}}
+	for b in main.boards:
+		var nose := gain_of(b, "") - gain_of(null, "")
+		for d in b.parts:
+			if MODULES.has(d.kind):
+				groups["bluetooth" if d.kind == "hc05" else d.kind][d.id] = {"at": b.global_position + Vector3(0, 0.02, 0), "gain": MODULES[d.kind] + nose}
+	groups.bluetooth.merge(chips)
+	for i in main.computers.size():
+		groups.bluetooth[LAPTOP + i] = {"at": main.computers[i].global_position + Vector3(0, 0.15, 0), "gain": 0.0}
+	var lists := {}
+	for g in groups:
+		lists[g] = PackedFloat64Array()
+		var ids: Array = groups[g].keys()
+		for i in ids.size():
+			for k in range(i + 1, ids.size()):
+				lists[g].append_array([ids[i], ids[k], loss(groups[g][ids[i]], groups[g][ids[k]], LONG_WAVE if g == "lora" else WAVE)])
+	BoardSim.radio_paths(lists.nrf24 + lists.bluetooth, lists.lora, PERIOD)
 
 
 ## Everything that cables join is one local network, which goes by the lowest number in it.

@@ -61,6 +61,14 @@ The garage's Wi-Fi comes from the router on the shelf above the bench. Walls, di
      [b]Without any network:[/b] with [b]rocket_radio[/b] on the rocket and [b]ground_station[/b] on a second board, the two talk directly. Pick Ground station under Ready-made boards
 A board can also make a network of its own, with WiFi.softAP in its sketch. It shows up in the laptop's list, and the board is at http://192.168.4.1/ there.
 
+[font_size=20][b]Radio without Wi-Fi[/b][/font_size]
+The Radio shelf of the Parts Bin has three modules. They need no network, and two of them work the same on a Nano:
+     [b]nRF24[/b] sends short messages some 500 metres, and knows whether they arrived. Lay out both halves of the [b]Radio doorbell[/b], upload [b]doorbell_button[/b] and [b]doorbell_bell[/b], and press the button
+     [b]LoRa[/b] is slow but reaches kilometres. [b]rocket_lora[/b] and [b]ground_lora[/b] keep a rocket in touch where Wi-Fi has long gone silent, even one with a hobby motor.
+     [b]Bluetooth[/b] is in every ESP32 already. Upload [b]bluetooth_lamp[/b] to the Blink board, open [b]Bluetooth[/b] on the laptop, connect to Lamp and type on
+     [b]HC-05[/b] gives a Nano Bluetooth: [b]Nano with Bluetooth[/b] with [b]bluetooth_module[/b], and the PIN 1234. Its RXD pin takes 3.3 V, so the Nano's 5 V go through two resistors
+Bluetooth reaches some 20 metres. The other two hear further when they are high up and nothing is in the way.
+
 [font_size=20][b]A server for all your boards[/b][/font_size]
 With a [b]home server[/b] from the Parts Bin, boards no longer need a page of their own. They send it what they measure, under a name like garage/warmth, and whoever follows that name hears about it. The usual word for this is MQTT.
      Put the server anywhere in the garage. It joins the Wi-Fi, or takes a cable to the router

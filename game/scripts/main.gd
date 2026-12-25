@@ -1025,7 +1025,7 @@ func _load() -> bool:
 ## Files with the flash memory of a chip and what belongs to it, or with what is on an SD card.
 func _chip_files() -> Array:
 	return Array(DirAccess.get_files_at(Paths.chips())).filter(func(f):
-		return f.begins_with("chip-") and f.get_extension() in ["bin", "sym", "fuses", "elf", "runs"] or f.begins_with("card-") and f.ends_with(".img"))
+		return f.begins_with("chip-") and f.get_extension() in ["bin", "sym", "fuses", "elf", "runs"] or f.begins_with("card-") and f.ends_with(".img") or f.begins_with("hc05-") and f.ends_with(".json"))
 
 
 ## The number of the part such a file belongs to.

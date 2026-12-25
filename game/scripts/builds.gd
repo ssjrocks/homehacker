@@ -3,7 +3,7 @@ class_name Builds
 
 const LARGE := ["Running lights"]  ## these need the large protoboard
 const LIST := {
-	"Blink": "An LED on GPIO 4 through a resistor. Sketches: blink, web_switch.",
+	"Blink": "An LED on GPIO 4 through a resistor. Sketches: blink, web_switch, bluetooth_lamp.",
 	"Blink on a battery": "The same, running without the laptop from a LiPo cell: plus on 5V, minus on GND. Sketch: blink.",
 	"Blink on 9 volts": "The same on a 9 V battery: a 7805 regulator makes 5 V of it. Sketch: blink.",
 	"Button and buzzer": "A button that beeps, and a knob for the pitch. Sketch: beeper.",
@@ -21,6 +21,11 @@ const LIST := {
 	"Strong motor": "A NEMA 17 on its driver and a 12 V supply, with a knob for its speed. Sketch: strong_motor.",
 	"Rocket logger": "Barometer, motion sensor and a battery. Records the flight. Sketches: rocket_logger, rocket_live, rocket_radio.",
 	"Rocket logger, parachute and GPS": "The same, plus a servo that lets the parachute out at the top, and a GPS and a buzzer to find it by. Sketches: rocket_logger, rocket_live, rocket_radio.",
+	"Rocket logger with LoRa": "The logger with a parachute servo, and a LoRa radio that reaches for kilometres. Sketches: rocket_lora, rocket_logger.",
+	"Ground station with LoRa": "An LCD, a battery and a LoRa radio, to hear the rocket with. Sketch: ground_lora.",
+	"Radio doorbell, button": "A button with an nRF24 radio and a battery. Sketch: doorbell_button.",
+	"Radio doorbell, bell": "The buzzer that belongs to it, with an nRF24 radio. Sketch: doorbell_bell.",
+	"Nano with Bluetooth": "An Arduino Nano that talks to the laptop through an HC-05 module. Sketch: bluetooth_module.",
 	"Ground station": "An LCD and a battery. Shows the height that a rocket with rocket_radio sends straight down, without any Wi-Fi network. Sketch: ground_station.",
 }
 
@@ -96,7 +101,7 @@ static func plan(which: String) -> Array:
 				{"kind": "lcd1602", "c": 10, "y": 3, "rot": 0},
 				{"kind": "lipo", "c": 0, "y": 3, "c2": 1, "y2": 3, "value": 500.0},
 			]
-			wires = [[1, 4, 10, 4, "black"], [0, 4, 11, 4, "red"], [1, 13, 12, 4, "blue"], [2, 13, 13, 4, "yellow"]]
+			wires = [[1, 4, 10, 4, "black"], [2, 4, 11, 4, "red"], [1, 13, 12, 4, "blue"], [2, 13, 13, 4, "yellow"]]
 		"Weather station":
 			parts = [
 				{"kind": "esp32c3", "c": 0, "y": 6, "rot": 0},
@@ -199,7 +204,46 @@ static func plan(which: String) -> Array:
 				[15, 13, 16, 13, "white"], [1, 13, 17, 13, "yellow"], [2, 13, 18, 13, "blue"],
 				[23, 4, 23, 1, "black"], [24, 4, 6, 4, "green"], [25, 4, 25, 0, "red"],
 			]
-		"Rocket logger", "Rocket logger, parachute and GPS":
+		"Ground station with LoRa":
+			parts = [
+				{"kind": "esp32c3", "c": 0, "y": 6, "rot": 0},
+				{"kind": "lcd1602", "c": 10, "y": 3, "rot": 0},
+				{"kind": "lora", "c": 25, "y": 14, "rot": 2},
+				{"kind": "lipo", "c": 0, "y": 3, "c2": 1, "y2": 3, "value": 500.0},
+			]
+			wires = [
+				[1, 4, 10, 4, "black"], [2, 4, 11, 4, "red"], [1, 13, 12, 4, "blue"], [2, 13, 13, 4, "yellow"],
+				[2, 5, 25, 12, "red"], [1, 5, 24, 12, "black"], [6, 4, 23, 12, "yellow"], [7, 4, 22, 12, "green"],
+				[4, 4, 21, 12, "blue"], [0, 13, 20, 12, "white"], [5, 13, 19, 12, "purple"],
+			]
+		"Radio doorbell, button", "Radio doorbell, bell":
+			parts = [
+				{"kind": "esp32c3", "c": 0, "y": 6, "rot": 0},
+				{"kind": "nrf24", "c": 25, "y": 14, "rot": 2},
+				{"kind": "lipo", "c": 0, "y": 3, "c2": 1, "y2": 3, "value": 500.0},
+			]
+			wires = [
+				[1, 4, 1, 1, "black"], [2, 5, 25, 12, "red"], [1, 5, 24, 12, "black"], [5, 13, 23, 12, "purple"], [0, 13, 22, 12, "white"],
+				[6, 4, 21, 12, "yellow"], [4, 4, 20, 12, "blue"], [7, 4, 19, 12, "green"],
+			]
+			if which.ends_with("button"):
+				parts.append({"kind": "button", "c": 11, "y": 7, "rot": 0})
+				wires.append_array([[3, 4, 11, 4, "orange"], [13, 6, 13, 1, "black"]])
+			else:
+				parts.append({"kind": "buzzer", "c": 14, "y": 5, "rot": 0})
+				wires.append_array([[3, 4, 14, 4, "orange"], [17, 4, 17, 1, "black"]])
+		"Nano with Bluetooth":
+			parts = [
+				{"kind": "nano", "c": 0, "y": 5, "rot": 0},
+				{"kind": "hc05", "c": 17, "y": 3, "rot": 0},
+				{"kind": "resistor", "c": 18, "y": 5, "c2": 25, "y2": 5, "value": 1000.0},
+				{"kind": "resistor", "c": 18, "y": 6, "c2": 23, "y2": 6, "value": 2200.0},
+			]
+			wires = [
+				[3, 4, 21, 4, "red"], [3, 14, 20, 4, "black"], [23, 4, 20, 5, "black"],
+				[6, 14, 19, 4, "green"], [7, 14, 25, 4, "blue"],
+			]
+		"Rocket logger", "Rocket logger, parachute and GPS", "Rocket logger with LoRa":
 			parts = [
 				{"kind": "esp32c3", "c": 0, "y": 6, "rot": 0},
 				{"kind": "bmp280", "c": 10, "y": 10, "rot": 0},
@@ -220,6 +264,15 @@ static func plan(which: String) -> Array:
 					[2, 4, 2, 0, "red"], [1, 5, 1, 1, "black"],
 					[26, 5, 26, 1, "black"], [27, 5, 0, 4, "red"], [28, 5, 3, 4, "orange"],
 					[14, 5, 13, 0, "red"], [17, 5, 18, 1, "black"], [16, 5, 4, 4, "green"],
+				])
+			elif which.ends_with("LoRa"):
+				parts.append({"kind": "servo", "c": 26, "y": 6, "rot": 0})
+				parts.append({"kind": "lora", "c": 17, "y": 3, "rot": 0})
+				wires.append_array([
+					[2, 4, 2, 0, "red"], [1, 5, 1, 1, "black"],
+					[26, 5, 26, 1, "black"], [27, 5, 0, 4, "red"], [28, 5, 3, 4, "orange"],
+					[17, 4, 17, 0, "red"], [18, 4, 18, 1, "black"], [19, 4, 6, 4, "yellow"], [20, 4, 7, 4, "green"],
+					[21, 4, 4, 4, "blue"], [22, 4, 0, 13, "white"], [23, 4, 5, 13, "purple"],
 				])
 	return [parts, wires]
 

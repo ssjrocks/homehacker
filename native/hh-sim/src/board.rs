@@ -1044,6 +1044,12 @@ impl Board {
                 uarts.push((p.def.id, p.nodes["TXD"], Some(p.nodes["RXD"]), b.baud()));
             }
         }
+        // A serial line may go through a resistor, like the two that make 3.3 V out of 5.
+        let through: Vec<(Node, Node, f64)> = self.parts.iter()
+            .filter(|p| p.def.kind == "resistor" && p.def.value <= 22_000.0 && !p.mem.broken)
+            .filter_map(|p| Some((*p.nodes.get("1")?, *p.nodes.get("2")?, p.def.value)))
+            .flat_map(|(a, b, ohms)| [(a, b, ohms), (b, a, ohms)])
+            .collect();
         for p in &mut self.parts {
             let at = |node: Node| p.pins.iter().find(|x| x.node == node).map(|x| x.gpio);
             let links = i2c
@@ -1071,7 +1077,18 @@ impl Board {
             }
             let free = p.pins.iter().filter(|x| x.alone && Some(x.gpio) != led).fold(0, |m, x| m | 1u64 << x.gpio);
             let uart = uarts.iter().find_map(|&(id, tx, rx, baud)| {
-                Some((id, UartLink { to_chip: at(tx)?, from_chip: rx.and_then(at), baud, free }))
+                let from_chip = rx.and_then(|n| {
+                    at(n).or_else(|| {
+                        let there = || through.iter().filter(|r| r.0 == n);
+                        let (pin, ohms) = there().find_map(|r| Some((at(r.1)?, r.2)))?;
+                        // What a resistor to ground leaves of it has to count as high.
+                        let gnd = p.nodes.get("GND");
+                        let down: f64 = there().filter(|r| Some(&r.1) == gnd).map(|r| 1.0 / r.2).sum();
+                        let volts = if matches!(&p.def.kind[..], "nano" | "uno") { 5.0 } else { 3.3 };
+                        (volts / (1.0 + ohms * down) >= 2.0).then_some(pin)
+                    })
+                });
+                Some((id, UartLink { to_chip: at(tx)?, from_chip, baud, free }))
             });
             p.mem.serial = uart.map(|u| u.0);
             let mut pins: Vec<u8> = p.pins.iter().map(|x| x.gpio).collect();

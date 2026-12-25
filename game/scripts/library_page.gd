@@ -11,8 +11,8 @@ const MOST := 40  ## results shown
 const FOR := {
 	"ads1115": "Adafruit ADS1X15", "bh1750": "BH1750", "bmp280": "Adafruit BMP280 Library", "compass": "Adafruit HMC5883 Unified",
 	"dht22": "DHT sensor library", "ds18b20": "DallasTemperature", "ds3231": "RTClib", "encoder": "Encoder", "gps": "TinyGPSPlus",
-	"hc595": "ShiftRegister74HC595", "hcsr04": "NewPing", "ina219": "Adafruit INA219", "keypad": "Keypad", "lcd1602": "LiquidCrystal I2C",
-	"mlx90614": "Adafruit MLX90614 Library", "mpu6050": "Adafruit MPU6050", "nema17": "AccelStepper", "oled": "Adafruit SSD1306",
+	"hc595": "ShiftRegister74HC595", "hcsr04": "NewPing", "ina219": "Adafruit INA219", "keypad": "Keypad", "lcd1602": "LiquidCrystal I2C", "lora": "LoRa",
+	"mlx90614": "Adafruit MLX90614 Library", "mpu6050": "Adafruit MPU6050", "nema17": "AccelStepper", "nrf24": "RF24", "oled": "Adafruit SSD1306",
 	"seg7": "SevSeg", "servo": "ESP32Servo", "sht31": "Adafruit SHT31 Library", "stepper": "AccelStepper",
 	"tft": "Adafruit ST7735 and ST7789 Library", "ws2812": "Adafruit NeoPixel",
 }
