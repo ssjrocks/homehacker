@@ -38,6 +38,16 @@ static func circuits() -> String:
 	return _dir("circuits")
 
 
+## The player's designs for the 3D printer, one file for each.
+static func shapes() -> String:
+	return _dir("shapes")
+
+
+## STL files that go out to other programs or come in from them.
+static func stl() -> String:
+	return _dir("shapes/stl")
+
+
 static func videos() -> String:
 	return _dir("videos")
 

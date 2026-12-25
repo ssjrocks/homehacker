@@ -41,7 +41,7 @@ var size := Vector3.ZERO  ## of the bare board
 var rig: Rig
 var past: Array = []  ## layouts to go back to
 var future: Array = []  ## and forward again
-var parts: Array = []  ## of Dictionary: id, kind, c, y, rot or c2, y2, value, color, soldered, loose
+var parts: Array = []  ## of Dictionary: id, kind, c, y, rot or c2, y2, value, color, soldered, loose; a chip has the name of its sketch
 var wires: Array = []  ## of Dictionary: id, c, y, c2, y2, color, soldered, loose
 var looks := {}
 var sending := {}  ## sketches on their way over the air: chip to how much is there, 0 to 1
@@ -245,6 +245,7 @@ func replace_part(id: int) -> int:
 	next_id += 1
 	d.erase("charge")
 	d.erase("used")
+	d.erase("sketch")
 	rebuild()
 	return d.id
 
@@ -406,6 +407,8 @@ func restore(layout: Dictionary) -> void:
 			d.erase("charge")
 			if now[d.id].has("input"):
 				d.input = now[d.id].input
+			if now[d.id].has("sketch"):
+				d.sketch = now[d.id].sketch
 	parts = fresh
 	wires = layout.wires.duplicate(true)
 	for d in parts + wires:

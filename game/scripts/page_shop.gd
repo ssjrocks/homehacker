@@ -41,8 +41,11 @@ func _ready() -> void:
 	row.add_theme_constant_override("separation", 18)
 	all.add_child(row)
 	_shelves.custom_minimum_size.x = 170
-	_shelves.add_theme_constant_override("separation", 4)
-	row.add_child(_shelves)
+	_shelves.add_theme_constant_override("separation", 1)
+	var shelves := ScrollContainer.new()  # a list taller than the screen would push the page over the taskbar
+	shelves.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	shelves.add_child(_shelves)
+	row.add_child(shelves)
 	for s in Goods.shelves():
 		var b := PageKit.button(_shelves, s, show_shelf.bind(s), Color(0.93, 0.93, 0.91))
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
