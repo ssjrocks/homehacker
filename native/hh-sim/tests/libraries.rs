@@ -74,7 +74,7 @@ fn all(kind: &str, dir: &str, pins: [&str; 13], power: (&str, &str)) {
     b.set_axis(9, 2, 1.0);
     b.set_input(9, 1.0);
     let env = Env { temperature: 23.5, ..Env::default() };
-    let mut run = |b: &mut Board, ms: usize| (0..ms).for_each(|_| b.step(&env));
+    let run = |b: &mut Board, ms: usize| (0..ms).for_each(|_| b.step(&env));
     run(&mut b, 300);
     let boot = std::env::home_dir().unwrap().join(".arduino15/packages/esp32/hardware/esp32/3.3.12/tools/partitions/boot_app0.bin");
     b.flash(1, &root().join("build/proof").join(dir), "libs_proof", &boot).unwrap();

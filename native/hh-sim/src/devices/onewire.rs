@@ -158,13 +158,15 @@ pub struct OneWire {
     pub on_it: Vec<Thermometer>,
     fall: Option<u64>,
     last: u64,
+    /// When the last bit began.
+    slot: u64,
     /// This slot is one in which the sensors talk.
     reading: bool,
 }
 
 impl OneWire {
     pub fn new(on_it: Vec<Thermometer>) -> Self {
-        Self { on_it, fall: None, last: 0, reading: false }
+        Self { on_it, fall: None, last: 0, slot: 0, reading: false }
     }
 }
 
@@ -173,6 +175,7 @@ impl PulseDevice for OneWire {
         self.last = t;
         if !level {
             self.fall = Some(t);
+            self.slot = t;
             let mut bit = true;
             self.reading = false;
             for d in &self.on_it {
@@ -203,6 +206,9 @@ impl PulseDevice for OneWire {
 
     fn hurry(&self, now: u64) -> u64 {
         const SOON: u64 = 5_000;
+        // A reset pulse, of 480 microseconds, must never begin and end within one step: on a busy
+        // computer the answer to it would come too late.
+        const RESET: u64 = 250_000;
         // Every bit wants its answer within some 10 microseconds, and the first of them comes right
         // after a command.
         let soon = |d: &Thermometer| {
@@ -215,11 +221,9 @@ impl PulseDevice for OneWire {
                 _ => SOON,
             }
         };
-        let mut most = self.on_it.iter().map(soon).min().unwrap_or(u64::MAX);
+        let mut most = self.on_it.iter().map(soon).min().unwrap_or(RESET).min(RESET);
         if now > self.last + 5_000_000 {
-            // Nothing is going on. But a reset pulse, of 480 microseconds, must never begin and end
-            // within one step: on a busy computer the answer to it would come too late.
-            return 250_000;
+            return RESET; // nothing is going on
         }
         if let (Some(f), false) = (self.fall, self.reading) {
             // Maybe a reset pulse, which wants an answer right after it.
@@ -227,7 +231,7 @@ impl PulseDevice for OneWire {
             most = most.min(if low < 380_000 { 380_000 - low } else { 15_000 });
         }
         // Bits are 60 microseconds apart.
-        let quiet = self.last + 50_000;
+        let quiet = self.slot + 50_000;
         if self.reading && now.saturating_add(most) < quiet { quiet - now } else { most }
     }
 }
