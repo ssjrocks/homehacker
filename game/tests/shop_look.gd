@@ -50,7 +50,7 @@ func pages() -> void:
 	l.webcam.seconds = 12.0
 	await shot("new_4_camera")
 	l.webcam.stop()
-	main.bank.upload_all()
+	main.bank.waiting().map(main.bank.publish)
 	main.bank.videos.append(main.bank.videos[0].merged({"title": "Water rocket launch", "earned": 0.0, "seconds": 41.0}, true))
 	l.desk.browser.go("http://tinkertube/")
 	l.desk.show_app("Browser")
