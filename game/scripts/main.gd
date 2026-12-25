@@ -2,6 +2,9 @@ extends Node3D
 ## Puts the world together and decides who gets the player's keys and mouse.
 
 const FLY_ALONG := "Press C to fly along."
+## Parts of the game that look after themselves. One line each: preload("res://scripts/....gd"),
+const ADDONS := [
+]
 
 var world: World
 var player: Player
@@ -43,6 +46,7 @@ var _toast_until := 0.0
 var _pump_wait := 0.0
 var _save_wait := 60.0
 var _updates: Updates
+var addons: Array[Addon] = []
 
 
 func _ready() -> void:
@@ -59,6 +63,8 @@ func _ready() -> void:
 	player = Player.new()
 	player.position = Vector3(0.0, 0.02, -0.6)
 	add_child(player)
+	for a in ADDONS:
+		add_addon(a.new())
 	laptop = add_computer("laptop")
 	rocket = add_rocket()
 	_chase.fov = 65.0
@@ -69,6 +75,8 @@ func _ready() -> void:
 	_updates = Updates.new()
 	_updates.main = self
 	add_child(_updates)
+	for a in addons:
+		a.start()
 	if SelfCheck.wanted():
 		_fresh_start()
 		var c := SelfCheck.new()
@@ -83,6 +91,12 @@ func _ready() -> void:
 		r.ssid = Game.WIFI_SSID
 		r.put_down(World.ROUTER_AT, 0.0)
 	_set_mode("walk")
+
+
+func add_addon(a: Addon) -> void:
+	a.main = self
+	addons.append(a)
+	add_child(a)
 
 
 func _fresh_start() -> void:
@@ -974,6 +988,9 @@ func save() -> void:
 			for r in b.rig.ribbons:
 				d.ribbons.append([r.a, r.b])
 		b.sim.save()
+	d.addons = {}
+	for a in addons:
+		d.addons[a.key()] = a.to_save()
 	# Written beside the old one first, so a crash halfway never costs the save.
 	var f := FileAccess.open(Paths.save_file() + ".new", FileAccess.WRITE)
 	if f == null:
@@ -1010,6 +1027,9 @@ func _held_name() -> String:
 		var at := Array(lists[kind], TYPE_NIL, "", null).find(h)  # a typed list balks at other types
 		if at >= 0:
 			return "%s:%d" % [kind, at]
+	for a in addons:
+		if h in a.things():
+			return "%s:%d" % [a.key(), a.things().find(h)]
 	return str(boards.find(h))
 
 
@@ -1093,13 +1113,18 @@ func _load() -> bool:
 		add_child(old)
 		old.global_transform = _in_reach(_to_xf(s.at))
 		spent.append(old)
+	var own := {}
+	for a in addons:
+		if d.get("addons", {}).get(a.key()) != null:
+			a.from_save(d.addons[a.key()])
+		own[a.key()] = a.things()
 	var hand := str(d.get("held", ""))
 	if hand == "rocket":
 		player.pick_up(rocket)
 	elif hand == "laptop":
 		player.pick_up(laptop)
 	elif hand.contains(":"):
-		var all: Array = {"computer": computers, "miner": miners, "parcel": parcels, "furniture": furniture, "stack": stacks}[hand.get_slice(":", 0)]
+		var all: Array = {"computer": computers, "miner": miners, "parcel": parcels, "furniture": furniture, "stack": stacks}.merged(own).get(hand.get_slice(":", 0), [])
 		var at := hand.get_slice(":", 1).to_int()
 		if at < all.size():
 			player.pick_up(all[at])

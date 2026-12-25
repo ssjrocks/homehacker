@@ -10,7 +10,22 @@ cd "$(dirname "$0")/.."
 export PATH="$HOME/.local/bin:$PATH"
 tests=("$@"); [[ ${#tests[@]} == 0 ]] && tests=(bench flight extras hands ears)
 mkdir -p build/shots build/logs
+# Tests watch the clock, so only so many may run on this computer at once, whichever copy of the project
+# they belong to. Each takes a place and gives it back when it ends.
+places="${XDG_RUNTIME_DIR:-/tmp}/homehacker-tests"; mkdir -p "$places"
+take_place() {
+  local i
+  while true; do
+    for i in $(seq "${HH_PLACES:-12}"); do
+      exec {place}> "$places/$i"
+      flock -n "$place" && return
+      exec {place}>&-
+    done
+    sleep 0.5
+  done
+}
 run() {
+  local place; take_place
   local name="${1//:/-}" part=; [[ $1 == *:* ]] && part="${1#*:}"
   set -- "${1%%:*}"
   local home="$PWD/build/homes/$name" log="build/logs/$name.log"
@@ -24,11 +39,11 @@ run() {
     set+=(ARDUINO_DIRECTORIES_DATA="$home/arduino/data" ARDUINO_DIRECTORIES_DOWNLOADS="$home/arduino/downloads" ARDUINO_NETWORK_PROXY=http://127.0.0.1:9)  # arduino-cli ignores HTTP_PROXY
   fi
   if [[ -n ${HH_HEADLESS:-} || $1 == ears || ( $1 == flight && -z ${HH_DRAW:-} ) ]]; then
-    "${set[@]}" nice -n 10 godot --headless --max-fps 60 --path game -s "tests/$1.gd" > "$log" 2>&1
+    "${set[@]}" nice -n 10 godot --headless --max-fps 60 --path game -s "tests/$1.gd" > "$log" 2>&1 {place}>&-
   elif [[ -n ${HH_SOFTWARE:-} ]]; then
-    heavy -m 8G -- tools/offscreen.sh --software -- "${set[@]}" godot --audio-driver Dummy --max-fps 10 --path game -s "tests/$1.gd" > "$log" 2>&1
+    heavy -m 8G -- tools/offscreen.sh --software -- "${set[@]}" godot --audio-driver Dummy --max-fps 10 --path game -s "tests/$1.gd" > "$log" 2>&1 {place}>&-
   else
-    tools/offscreen.sh -- "${set[@]}" godot --audio-driver Dummy --max-fps 30 --path game -s "tests/$1.gd" > "$log" 2>&1
+    tools/offscreen.sh -- "${set[@]}" godot --audio-driver Dummy --max-fps 30 --path game -s "tests/$1.gd" > "$log" 2>&1 {place}>&-
   fi
 }
 for t in "${tests[@]}"; do run "$t" & done

@@ -1,5 +1,5 @@
-/vendor/
-/build/
+/vendor
+/build
 /release/
 /native/target/
 /game/.godot/
@@ -8,3 +8,4 @@
 /game/android/
 __pycache__/
 /tests/sketches/*/build/
+/.claude/worktrees/

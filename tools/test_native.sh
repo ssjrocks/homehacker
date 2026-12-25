@@ -17,8 +17,9 @@ one() {
 }
 export -f one
 pick=$(IFS='|'; echo "${*:-.}")
+exec 9> "${XDG_RUNTIME_DIR:-/tmp}/homehacker-native"; flock 9  # one copy of the project at a time
 start=$SECONDS
-grep -E "/($pick)" "$logs/programs" | xargs -P 4 -I{} bash -c 'one {}'
+grep -E "/($pick)" "$logs/programs" | xargs -P 4 -I{} bash -c 'one {}' 9>&-
 code=$?
 echo "done in $((SECONDS - start)) s"
 exit $code

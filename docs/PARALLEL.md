@@ -1,0 +1,76 @@
+# Several sessions at once
+
+From 2026-12-25 on, the rest of the [plan](BUILD_PLAN.md) is built by several Claude sessions side by side. Each has a git worktree and
+a branch of its own, and lands its work on `main` through pull requests. This page is what they have in common. Start with
+[HANDOVER.md](HANDOVER.md), then this.
+
+## Who builds what
+
+| Session | From the plan | Its own ground |
+|---|---|---|
+| `print` | 0.5 3D printing | the modelling program, the printer, filament, printed parts, printed fins, nose cones and bays on rockets |
+| `drive` | 0.6 without the scooter | frames and joints, motors, speed controllers, propellers, wheels, RC transmitter and receiver, cars, drones, planes |
+| `scooter` | the scooter of 0.6 | riding, charging, the rack for the rocket and its stages |
+| `cameras` | 0.7 cameras and the channel | cameras that strap to things, recording, cutting, uploading, views, sponsors |
+| `scrap` | 0.8 without the robot | small ads, flea market, bins, things that open up, desoldering, testing parts, PCs from parts |
+| `jobs` | 0.9 without mower robots and bots | neighbours and their jobs, reputation, mining with heat, noise and power bills |
+| `welcome` | from 1.0 | the gentle start, the manual on the laptop, sharing builds and sketches as files |
+
+What needs several of these comes after them: a mower that follows GPS, battle bots, contraptions, a robot from scrap, printed wheels
+and propellers on vehicles, controller support, a bigger field, translations, a Windows version. Leave those alone for now, and
+say in your pull request what would make them easier.
+
+## Set up
+
+```bash
+tools/setup_copy.sh
+```
+
+Half a minute, and the copy builds and tests. `vendor`, `build/proof`, `build/kinds` and `build/thirdparty` are links to the main
+folder: only read them. If you need to change one, replace the link with a copy first. The rest of `build/` is yours, and gone
+when the session is archived. What anyone will need again belongs in the repository.
+
+## Staying out of each other's way
+
+- **New things go in new files.** `game/scripts/addon.gd` is made for that: a script that extends `Addon` starts with the garage, saves
+  and loads its own data, and brings programs for the laptop. `main.gd` only gets one line, in `ADDONS`.
+- In the files everybody needs (`main.gd`, `world.gd`, `player.gd`, `parts.gd`, `goods.gd`, `board.rs`, `lib.rs`), add as little as you can, in one block
+  of your own, not at the end of a list where the next one adds too. Don't tidy up what isn't yours.
+- Native code: a module of its own in `hh-sim/src`, and a class of its own in `hh-gdext`.
+- The laptop's taskbar is nearly full. Shops, markets and channels are pages in the Browser, cutting videos belongs in the Camera program.
+  Only `print` adds a program.
+- Old garages must load. What isn't in a save has a sensible value.
+- Things that can be mounted on others describe their holes the same way: `func holes() -> Array` with
+  `{"at": Vector3, "out": Vector3, "wide": float}`, in metres in the thing's own space, `out` pointing out of the hole, `wide` its
+  diameter. `print` and `drive` both do that, so that printed parts fit on frames later.
+- Need something from another session? Land yours without it, with a simple version of your own, and write it down.
+
+## On this computer
+
+Seven sessions share one computer, and its owner may be playing on it.
+
+- Tests wait for a place in a queue that all copies share, so they can take longer than you expect. That is no hang. Run what
+  you need while you work, and `tools/test_all.sh` before you land.
+- Heavy work goes through `heavy -m …`. Units started with `-n` need a name with your session in it, because all sessions share them.
+- **Only stop what you started, by its process id.** `pkill godot` or `pkill esp-emu` would end the tests of all others.
+- Before each run that draws: `tools/gpu_free.sh`, and no windows, ever (`tools/offscreen.sh`). While the owner plays, work without pictures.
+- The owner's garage is only read: `tools/copy_save.sh DIR` makes a copy to try things on.
+- No new downloads (libraries, models, sounds, textures) without the owner's OK. Everything so far is made by code.
+
+## Landing
+
+Land early, in steps that are fun by themselves, as the releases of 0.4 were. `main` can be played at any time.
+
+1. Commit, then `git fetch` and merge `origin/main` into your branch. Build, import, `tools/test_all.sh`.
+2. Look at pictures of what you made, at the size the player sees it. Play it by script the way a player would, with real keys and clicks.
+3. Push the branch and open a pull request. Its text starts with what a player gets, written like the notes of a release. Then:
+   what was checked and how, what wasn't, and **Your call**: the choices of taste you made, for the owner to overrule.
+4. When everything passes and `main` hasn't moved on, merge it (`gh pr merge --merge`). If it has, merge `origin/main` again and repeat the
+   tests of what both touched. The owner allows this; don't delete branches and never force-push.
+5. Tick off your lines in `BUILD_PLAN.md`, add your reasons at the end of `decisions.md` and how it works to `DESIGN.md`, in the same pull request.
+
+**Don't change the version, and don't publish.** Releases are made from the session that started the others, for all of you together.
+It also keeps `HANDOVER.md` current, from your pull requests.
+
+Decide matters of taste yourself, in the spirit of `DESIGN.md` and `decisions.md`, and list them. Ask the owner only when you can't go on
+without an answer. When everything of yours has landed, end with: the pull requests, what isn't checked, what you left out.

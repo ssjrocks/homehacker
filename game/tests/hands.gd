@@ -140,6 +140,7 @@ func steps() -> void:
 	await shot("hands_5_minus")
 	await _click(ed, b, Vector2i(1, 3))
 	check(await until(func(): return b.looks.get(fresh, {}).get("powered", false), 4), "a new one fits in the same holes and runs")
+	await an_addon()
 
 
 func _event(ed: BoardEditor, b: ProtoBoard, h: Vector2i, e: InputEventMouse) -> void:
@@ -160,6 +161,62 @@ func _click(ed: BoardEditor, b: ProtoBoard, h: Vector2i) -> void:
 		e.button_index = MOUSE_BUTTON_LEFT
 		e.pressed = down
 		await _event(ed, b, h, e)
+
+
+## A part of the game with a file of its own: what it saves comes back, also into the player's hands.
+class Pebbles extends Addon:
+	var all := []
+	var heard: Variant
+	func key() -> String:
+		return "pebbles"
+	func add(n: int) -> void:
+		for i in n:
+			var c := Carryable.new()
+			c.title = "pebble %d" % i
+			main.add_child(c)
+			all.append(c)
+	func to_save() -> Variant:
+		return {"count": all.size()}
+	func from_save(d: Variant) -> void:
+		heard = d
+		all.clear()
+		add(int(d.count))
+	func things() -> Array:
+		return all
+
+
+## Loads the garage as if the game had just been started.
+func load_again() -> bool:
+	for x in main.boards:
+		x.sim.close()
+		x.queue_free()
+	main.boards.clear()
+	main.player.held = null
+	return main._load()
+
+
+func an_addon() -> void:
+	var a := Pebbles.new()
+	main.add_addon(a)
+	a.add(3)
+	if main.player.held:
+		main.player.held.put_down(Vector3(1, 0.02, -1), 0.0)
+		main.player.held = null
+	main.player.pick_up(a.all[1])
+	main.save()
+	var saved: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Paths.save_file()))
+	check(saved.addons.pebbles.count == 3.0 and saved.held == "pebbles:1", "an addon's things are saved: %s, held %s" % [saved.addons, saved.held])
+	a.add(1)
+	load_again()
+	check(a.heard != null and a.all.size() == 3 and main.player.held == a.all[1], "and come back, the one in the hand too")
+	saved.erase("addons")
+	saved.held = "pebbles:1"
+	var f := FileAccess.open(Paths.save_file(), FileAccess.WRITE)
+	f.store_string(JSON.stringify(saved))
+	f.close()
+	a.heard = null
+	a.all.clear()
+	check(load_again() and a.heard == null, "a garage from before it loads as well")
 
 
 ## Shift and the right mouse button bring things closer, and the wheel says how much.

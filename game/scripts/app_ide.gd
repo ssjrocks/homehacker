@@ -167,6 +167,7 @@ func _highlighter() -> CodeHighlighter:
 const OLD_EXAMPLES := [
 	"a2a3a098f36664fd21b9c9a9ec30bdf2",  # rocket_logger up to 0.1.3: opened the parachute too early
 	"9f5fdcfae52bb0ad3cd2472a043a7ac4",  # rocket_logger up to 0.1.6: hard to read
+	"572e890acc5f7e610a52ded1e58e2d5d", "ac55a01a051bf2b316b4f2fb19fa3265",  # web_switch and rocket_live up to 0.3.1: no updates over Wi-Fi
 	"efde9447fd5f4bc6b9a90f58930800a7",  # blink up to 0.4.2: not for Arduinos
 ]
 

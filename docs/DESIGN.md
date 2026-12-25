@@ -154,6 +154,11 @@ manager is arduino-cli's, with a folder of the game's own.
 The garage is saved in `~/.local/share/godot/app_userdata/Homehacker`: `save.json`, `sketches/`, `downloads/`, and one
 flash image per chip in `chips/`. Circuit board designs are JSON files in `circuits/`.
 
+## Adding a feature
+
+A script that extends `Addon` (`addon.gd`) and one line in `ADDONS` of `main.gd`. It starts with the garage, keeps its own data in the
+save under its own key, can hand programs to the laptop, and what the player carries of it is back in their hands after loading.
+
 ## Adding a part
 
 1. `parts.gd`: name, size, pins, description, looks.

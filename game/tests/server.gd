@@ -41,7 +41,7 @@ func steps() -> void:
 	await wait(0.5)
 	b.sim.flash(chip, ProjectSettings.globalize_path("res://../build/examples/mqtt_weather"), "mqtt_weather", Paths.boot_app0())
 	await b.flashed
-	await need(await until(func(): return value(page, "garage/warmth").is_valid_float(), 30), "the board's readings are on the page")
+	await need(await until(func(): return value(page, "garage/warmth").is_valid_float() and value(page, "garage/humidity").is_valid_float(), 30), "the board's readings are on the page")
 	check(value(page, "garage/warmth").to_float() > 5.0 and value(page, "garage/humidity").to_float() > 5.0, "%s degrees and %s %%" % [value(page, "garage/warmth"), value(page, "garage/humidity")])
 	check(page._who.text.contains("1 board"), page._who.text)
 	var climate: int = b.parts.filter(func(d): return d.kind == "dht22")[0].id

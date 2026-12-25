@@ -53,6 +53,9 @@ func _ready() -> void:
 	bar.add_child(row)
 	for a in [["Notes", notes], ["Sketchbook", ide], ["Circuits", circuits], ["Browser", browser], ["Data", data], ["Bluetooth", bluetooth], ["Camera", camera], ["Miner", miner]]:
 		_add_app(row, a[0], a[1])
+	for add in main.addons:
+		for a in add.apps():
+			_add_app(row, a[0], a[1])
 	var gap := Control.new()
 	gap.size_flags_horizontal = SIZE_EXPAND_FILL
 	row.add_child(gap)

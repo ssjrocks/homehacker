@@ -6,7 +6,9 @@ stand, what is left, and what is good to know before the first change.
 
 ## Where it stands
 
-Versions 0.1 to 0.4 of the plan are done. The last release is 0.4.5, and `main` holds nothing newer than that but this page.
+**Several sessions are building the rest side by side. Who does what, and the rules for it, are in [PARALLEL.md](PARALLEL.md).**
+
+Versions 0.1 to 0.4 of the plan are done. The last release is 0.4.5, and what is newer on `main` comes from those sessions.
 
 | | |
 |---|---|
@@ -33,9 +35,6 @@ Checked by `radios:altitude` with a real flight: the digits were never more than
 
 ### Small
 
-- Players who started with an early version still have its `web_switch` and `rocket_live`, which can't take uploads over Wi-Fi.
-  Adding their checksums to `OLD_EXAMPLES` in `app_ide.gd` replaces them, unless the player changed them:
-  `572e890acc5f7e610a52ded1e58e2d5d` and `ac55a01a051bf2b316b4f2fb19fa3265`.
 - **A scooter** to fetch rockets that came down far away. The owner asked for it. It is listed under 0.6 but needs nothing from it.
 
 ### The plan
@@ -59,6 +58,8 @@ bots, 1.0 the whole garage. Each has a list and a "done when" in the build plan.
 - `Serial2` of the classic ESP32 doesn't reach parts (esp-emu 1.6.0). Not reported to its developers yet.
 
 ## How to work on it
+
+In a fresh git worktree, run `tools/setup_copy.sh` first.
 
 Godot 4.7, Rust (version in `native/rust-toolchain.toml`), arduino-cli. `tools/fetch_deps.sh` gets the chip emulators.
 
@@ -90,7 +91,7 @@ leaves pictures in `build/shots/`. After changing an example sketch, compile it 
 - When an example changes, add the checksum of the old one to `OLD_EXAMPLES` or `OLD_FILES` in `app_ide.gd`. Otherwise players keep
   the old one for good.
 - Tests play in garages of their own under `build/homes/`. The player's real save is only ever read. Before a release, load a copy
-  of it: `build/scratch/copy_home.sh DIR`.
+  of it: `tools/copy_save.sh DIR`.
 - Never open a window for a test: the owner may be playing. `tools/offscreen.sh` draws where nobody sees it, and
   `tools/gpu_free.sh` says whether the graphics card is free. Ask it right before each run.
 - No error reporting in this game. Updates come from the GitHub releases.
