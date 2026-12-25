@@ -91,6 +91,8 @@ static func build(n: Node3D, d: Dictionary) -> void:
 			var mid := _breakout(n, "touch", Vector2(15, 11), Color(0.75, 0.08, 0.07), "")
 			MeshKit.cyl(n, 4.2 * MM, 0.15 * MM, MeshKit.mat(Color(0.95, 0.95, 0.93), 0.5), mid + Vector3(0, 1.3, -1.2) * MM)
 		"relay": _relay(n)
+		"switchbox": _switchbox(n)
+		"soil": _soil(n)
 		"pir":
 			var mid := _breakout(n, "pir", Vector2(12, 14), Color(0.1, 0.4, 0.18), "")
 			MeshKit.cyl(n, 4.8 * MM, 3 * MM, MeshKit.mat(Color(0.93, 0.93, 0.9), 0.5), mid + Vector3(0, 2.7, -2) * MM)
@@ -458,6 +460,24 @@ static func _relay(n: Node3D) -> void:
 	MeshKit.box(n, Vector3(15.5, 15.5, 19) * MM, MeshKit.mat(Color(0.08, 0.3, 0.75), 0.35), mid + Vector3(0, 9, -4) * MM)
 	MeshKit.label(n, "5V  RELAY\n10A 250V", mid + Vector3(0, 16.85, -4) * MM, 1.8, Color(0.9, 0.92, 0.95))
 	Parts._led_smd(n, "on", mid + Vector3(-6, 1.4, 9) * MM, Color(1.0, 0.15, 0.05))
+
+
+## A white box with three lights, and three cords that leave it at the back.
+static func _switchbox(n: Node3D) -> void:
+	var mid := _breakout(n, "switchbox", Vector2(30, 40), Color(0.1, 0.1, 0.11), "")
+	MeshKit.box(n, Vector3(29, 14, 31) * MM, MeshKit.mat(Color(0.9, 0.9, 0.88), 0.4), mid + Vector3(0, 8, -4) * MM)
+	for i in 3:
+		var x := (i - 1) * 8.5
+		Parts._led_smd(n, ["fan", "heat", "pump"][i], mid + Vector3(x, 15.2, 6) * MM, Color(0.2, 1.0, 0.3))
+		MeshKit.label(n, ["FAN", "HEAT", "PUMP"][i], mid + Vector3(x, 15.15, 9) * MM, 2.0, Color(0.15, 0.15, 0.16))
+		MeshKit.cyl(n, 2.6 * MM, 7 * MM, MeshKit.mat(BLACK, 0.6), mid + Vector3(x, 7, -22) * MM, Vector3(90, 0, 0))
+	MeshKit.label(n, "230 V", mid + Vector3(0, 15.15, -8) * MM, 3.2, Color(0.75, 0.12, 0.08))
+
+
+## A small board with a plug, and its probe on a cable.
+static func _soil(n: Node3D) -> void:
+	var mid := _breakout(n, "soil", Vector2(14, 19), Color(0.08, 0.08, 0.09), "SOIL")
+	MeshKit.box(n, Vector3(8, 6, 6) * MM, MeshKit.mat(Color(0.93, 0.93, 0.9), 0.5), mid + Vector3(0, 3.6, -3) * MM)
 
 
 static func _hcsr04(n: Node3D) -> void:
