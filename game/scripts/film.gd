@@ -197,13 +197,13 @@ func top_speed(from := 0.0, to := INF) -> float:
 	return _top(fast, from, minf(to, seconds))
 
 
-## The second in which it was highest.
-func top_at() -> float:
-	var best := 0
-	for i in high.size():
+## The second between two moments in which it was highest.
+func top_at(from := 0.0, to := INF) -> float:
+	var best := clampi(int(from / LOG_STEP), 0, high.size())
+	for i in range(best, clampi(int(minf(to, seconds) / LOG_STEP) + 1, 0, high.size())):
 		if high[i] > high[best]:
 			best = i
-	return best * LOG_STEP
+	return maxf(best * LOG_STEP, from)
 
 
 ## What there is to see between two moments, each with how many seconds.

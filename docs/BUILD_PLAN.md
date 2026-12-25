@@ -126,10 +126,10 @@ part `logger`.)
 - [x] Cameras from the shop strap to anything and record what they really see, on their own storage and battery; a player for
   the films in the Camera program
 - ESP32-CAM streams to a page.
-- A simple editor on the laptop. Uploads take time over your internet connection.
-- Views and income follow what is in the film: height, speed, crashes, a first success, something nobody has shown yet.
+- [x] A simple editor on the laptop. Uploads take time over your internet connection.
+- [x] Views and income follow what is in the film: height, speed, crashes, a first success, something nobody has shown yet.
   Repeating the same video earns less.
-- Sponsors send parts to channels that fit them.
+- [x] Sponsors send parts to channels that fit them.
 
 **Done when** recovered on-board footage of a launch earns enough for the next build.
 
@@ -151,6 +151,7 @@ part `logger`.)
 - **Jobs** for the neighbours: mow lawns by hand, by RC, or with a mower you programmed to follow GPS; fix gadgets, watch
   a cat with a camera, automate a greenhouse. They pay by result, and remember a flower bed.
   - [x] Three neighbours with moods and memories, their page in the Browser, and lawns to mow by hand
+  - [x] Four gadgets to mend, with thirteen different faults, and a greenhouse to automate with a board and a sketch
 - **Crypto mining** with the computers you own: heat, noise, power bills and a price that moves. It is a game economy
   with an invented coin and no link to real money.
 - **Battle bots**: weight classes, an arena, opponents with their own designs, prize money, and damage that you repair on

@@ -8,6 +8,8 @@ const COPY := 12.0  ## seconds of film that go through the cable in one second
 const CHARGE := 45.0  ## seconds from flat to full
 
 var cams: Array[FilmCam] = []
+var uploads := Uploads.new()
+var sponsors := Sponsors.new()
 
 var _wait := 0.0
 var _cables := {}  ## of the cameras that are plugged in
@@ -26,6 +28,12 @@ func key() -> String:
 
 
 func _ready() -> void:
+	uploads.main = main
+	add_child(uploads)
+	sponsors.main = main
+	uploads.online.connect(func(v):
+		sponsors.online(v)
+		tidy())
 	main.child_entered_tree.connect(func(n: Node):
 		if n is RocketNode:
 			n.landed.connect(func(_at): cams.map(func(c): c.came_down(n)))
@@ -185,10 +193,8 @@ func copying(c: FilmCam) -> float:
 
 ## Keeps the films from filling the player's disk: those that are online already go first.
 func tidy() -> void:
-	var online := []
-	var waiting := []
-	for v in main.bank.videos:
-		(online if v.earned > 0.0 else waiting).append(v.id)
+	var online := Channel.films(main.bank.videos.filter(func(v): return v.earned > 0.0))
+	var waiting := Channel.films(main.bank.videos.filter(func(v): return v.earned <= 0.0)).filter(func(id): return not online.has(id))
 	var lost := Film.make_room(online + waiting.slice(0, -1))
 	if lost and Film.make_room(online) == 0 and waiting.any(func(id): return Film.find(id) and Film.find(id).pictures() == 0):
 		main.toast("The disk for films was full, so the oldest ones can't be played any more. They can still be uploaded.", 8.0)
@@ -212,7 +218,7 @@ func _hosts() -> Dictionary:
 
 func to_save() -> Variant:
 	var names := _hosts()
-	return {"cams": cams.map(func(c):
+	return {"sponsors": sponsors.deals, "cams": cams.map(func(c):
 		var d: Dictionary = c.to_save()
 		if c.eye.recording:  # up to here it is safe
 			c.eye.film.seconds = c.eye.seconds
@@ -224,6 +230,7 @@ func to_save() -> Variant:
 
 
 func from_save(d: Variant) -> void:
+	sponsors.deals = d.get("sponsors", {})
 	for s in d.get("cams", []):
 		if Goods.CAMERAS.has(s.model):
 			var c := add_cam(s.model)
@@ -239,8 +246,8 @@ func _finish(c: FilmCam, s: Dictionary) -> void:
 
 func _sweep() -> void:
 	var wanted := {}
-	for v in main.bank.videos:
-		wanted[v.id] = true
+	for id in Channel.films(main.bank.videos):
+		wanted[id] = true
 	for c in cams:
 		for id in c.films:
 			wanted[id] = true

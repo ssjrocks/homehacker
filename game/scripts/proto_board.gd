@@ -30,7 +30,7 @@ const HANDS := {
 	"ldr": "cover it with your hand", "bh1750": "cover it with your hand",
 	"thermistor": "warm it with a finger", "tmp36": "warm it with a finger", "ds18b20": "warm it with a finger", "dht22": "breathe on it", "sht31": "breathe on it", "bmp280": "warm it with a finger",
 	"hcsr04": "put your hand in front of it", "mlx90614": "put your hand in front of it",
-	"pir": "wave at it", "mq2": "blow smoke at it",
+	"pir": "wave at it", "mq2": "blow smoke at it", "soil": "dip it in water",
 }
 
 static var next_id := 1
@@ -68,6 +68,7 @@ var _vel := Vector3.ZERO
 var _accel := Vector3.ZERO
 var _spin := Vector3.ZERO
 var _charge_tick := 0.0
+var _dipped := 0.0  ## how wet its soil sensors were last told it is
 
 
 func _init(which_ := "half") -> void:
@@ -538,13 +539,16 @@ func env() -> PackedFloat64Array:
 	var sky := Game.open_sky(here)
 	var warm := Game.air(here)
 	var light := Game.light(here)
-	var damp := 48.0 if sky else 41.0
+	var place := Game.climate(here)
+	var damp: float = place.damp if place else 48.0 if sky else 41.0
+	_wet(1.0 if hand == "soil" else place.soil if place else 0.0)
 	var near := Game.walker.is_finite() and here.distance_to(Game.walker + Vector3(0, 1, 0)) < 6.0
 	var moves := near and Game.walk_speed > 0.3
 	var smoke := Game.smoke(here)
 	var ahead := _ahead()
 	match hand:
 		"ldr", "bh1750": light *= 0.015
+		"pocket": light *= 0.00001
 		"thermistor", "tmp36", "bmp280", "ds18b20": warm = 31.0
 		"dht22", "sht31":
 			warm += 6.0
@@ -557,6 +561,15 @@ func env() -> PackedFloat64Array:
 		here.x, -here.z, flat.length(), fposmod(rad_to_deg(atan2(flat.x, -flat.y)), 360.0),
 		Game.clock, float(sky), light, damp, float(moves), smoke, ahead[0], ahead[1], field.x, -field.z, field.y,
 	])
+
+
+## Soil sensors are in water, in the earth of a greenhouse, or in dry air.
+func _wet(how: float) -> void:
+	if absf(how - _dipped) > 0.002:
+		_dipped = how
+		for d in parts:
+			if d.kind == "soil":
+				set_input(d.id, how)
 
 
 ## How far away, and how warm, whatever the board's distance sensor or heat eye looks at is.
@@ -734,6 +747,13 @@ func _show_looks(delta: float) -> void:
 				if _was.get(id, 0.0) != l.level:
 					_was[id] = l.level
 					Sounds.play("click", m.global_position, -14.0, 1.4)
+			"switchbox":
+				_glow(id, "power", 2.0 if l.powered else 0.0)
+				for i in 3:
+					_glow(id, ["fan", "heat", "pump"][i], 3.0 if int(l.level) >> i & 1 else 0.0)
+				if _was.get(id, 0.0) != l.level:
+					_was[id] = l.level
+					Sounds.play("click", m.global_position, -14.0, 1.1)
 			"buzzer":
 				_buzz(id, m, l.level)
 			"hc05":

@@ -8,9 +8,9 @@ out=build/logs/all; rm -rf "$out" "$out.txt"; mkdir -p "$out"
 all="flight rocketry:at_bench rocketry:bottles rocketry:stages rocketry:nozzles rocketry:motors rocketry:roofs telemetry network server
 start:play start:keep libraries shop_parts more_parts devkits radios:altitude radios:parts radios:doorbell radios:lora radios:lamp radios:module radios:values
 pcb:plans pcb:editor pcb:keep pcb:mistakes pcb:logger pcb:packs pcb:drawn pcb:plugs bare:adapter bare:module bare:buttons bare:gerber
-jobs:mishap jobs:mow
+jobs:mishap jobs:mow jobs:gadgets jobs:repair jobs:greenhouse
 shapes:starts shapes:drawing shapes:files
-cameras:onboard cameras:crash cameras:hands cameras:keep
+cameras:onboard cameras:crash cameras:hands cameras:keep cameras:cut cameras:upload cameras:income
 frame:build frame:crash frame:save frame:table vehicles:rc vehicles:robot vehicles:auto
 scrap:models scrap:strip scrap:used scrap:keep
 bench extras hands ears look shop yard yard_look joined scope updates"
