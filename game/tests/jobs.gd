@@ -2,6 +2,9 @@ extends "res://tests/kit.gd"
 ## The neighbours and the work they have. In parts, each a run of its own:
 ##   HH_PART=mishap    half a lawn mown by hand, straight through the roses, and what Greta remembers of it
 ##   HH_PART=mow       the whole lawn, and all is well again
+##   HH_PART=gadgets   every gadget and each of its faults, tried as its owner would
+##   HH_PART=repair    one of them from the first word to the money
+##   HH_PART=greenhouse  a board with a real sketch looks after Priya's chillies for two minutes
 
 var hood: Neighbourhood
 var browser: AppBrowser
@@ -268,3 +271,191 @@ func mow() -> void:
 	await wait(0.6)
 	check(is_equal_approx(before - bank.money, Neighbourhood.FLOWERS) and hood.mood.mo > mood and link("Send flowers") == null, "a bunch of flowers for %s: %.2f, then %.2f" % [Bank.dollars(before - bank.money), mood, hood.mood.mo])
 	await close_page()
+
+
+# ---- gadgets with a fault
+
+## Every gadget as it was made, and with each of its faults: only the good one passes its owner's try.
+func gadgets() -> void:
+	const Repair := preload("res://scripts/jobs/job_repair.gd")
+	var all := []
+	var i := 0
+	for what: String in Repair.GADGETS:
+		var g: Dictionary = Repair.GADGETS[what]
+		for k in range(-1, g.faults.size()):
+			var j := Repair.new()
+			j.hood = hood
+			j.who = "mo"
+			j.on = true
+			j.position = Vector3(-8 + (i % 6) * 1.2, 0, 24 + i / 6 * 1.2)
+			main.world.add_child(j)
+			j.what = what
+			j.fault = maxi(k, 0)
+			j.begin()
+			if k < 0:  # as it was made
+				j.board.parts = []
+				j.board.wires = []
+				for d in g.parts:
+					j.board.add_part(d.duplicate())
+				for w in g.wires:
+					j.board.add_wire(Vector2i(w[0], w[1]), Vector2i(w[2], w[3]), w[4])
+			check(j.board.parts.size() == g.parts.size() and j.board.wires.size() >= g.wires.size() - 1, "%s: everything fits on its board" % g.name) if k < 0 else null
+			all.append([j, k, g])
+			i += 1
+	await wait(2.0)
+	var left := [all.size()]
+	for a in all:
+		_judge_one(a, left)
+	await until(func(): return left[0] == 0, 20)
+	for a in all:
+		var said: String = a[2].name if a[1] < 0 else "%s, %s" % [a[2].name, a[2].faults[a[1]][0]]
+		check(a.size() > 3 and (a[3] == 1.0 if a[1] < 0 else a[3] < 1.0), "%s: %s" % [said, a[3] if a.size() > 3 else "never tried"])
+
+
+func _judge_one(a: Array, left: Array) -> void:
+	a.append(await a[0].call("try_" + a[2]["try"]))
+	left[0] -= 1
+
+
+## One of them from the first word to the money: taken at the door, tried unmended, mended, brought back.
+func repair() -> void:
+	var j := hood.job("repair", "greta")
+	hood.job("mow", "greta").rest = 9999.0  # one thing at a time
+	var t := await talk("greta")
+	check(t.contains("reading lamp") and t.contains("F again"), "Greta has something to mend: " + t)
+	await tap(KEY_F)
+	await need(j.on and j.board != null, "a second F says yes")
+	var b: ProtoBoard = j.board
+	await shot("jobs_7_gadget")
+	stand(b.global_position + Neighbourhood.house("greta").basis.z * 0.9 - Vector3(0, b.global_position.y, 0))
+	await wait(0.2)
+	face(b.global_position)
+	await wait(0.2)
+	await tap(KEY_E)
+	await need(main.player.held == b, "E picks it up from the table: " + b.title)
+	var before: float = main.bank.money
+	t = await talk("greta")
+	check(t.contains("try it"), "she tries it: " + t)
+	await wait(2.2)
+	check(j.on and main.bank.money == before and main._toast.text.contains("My guess") and j.how().contains("hint"), "unmended it doesn't work, and there is a hint: " + main._toast.text)
+	# Into the garage's saved state and back, in the hands.
+	main.save()
+	main._load()
+	await wait(0.5)
+	b = j.board
+	await need(b != null and b in main.boards and b.title == "Greta's reading lamp", "after loading it is still the same gadget")
+	main.player.held = null
+	b.put_down(Vector3(0.1, World.BENCH_TOP + 0.003, -2.35), 0.0)
+	stand(Vector3(0.1, 0, -1.6))
+	face(b.global_position)
+	await wait(0.2)
+	await tap(KEY_F)
+	await wait(0.4)
+	check(main._editor.visible and main._editor.board == b, "on the bench F opens it")
+	await shot("jobs_8_bench")
+	var led: Dictionary = b.parts.filter(func(d): return d.kind == "led")[0].duplicate()
+	b.remove(led.id)
+	b.add_part({"kind": "led", "c": led.c2, "y": led.y2, "c2": led.c, "y2": led.y, "color": led.color})
+	await tap(KEY_ESCAPE)
+	await tap(KEY_ESCAPE) if main.mode != "walk" else null
+	await wait(0.3)
+	main.player.pick_up(b)
+	var price := hood.price(j)
+	var boards: int = main.boards.size()
+	await talk("greta")
+	await until(func(): return not j.on, 5)
+	check(not j.on and is_equal_approx(main.bank.money - before, price), "mended, she pays %s: %s" % [Bank.dollars(main.bank.money - before), main._toast.text])
+	check(main.player.held == null and main.boards.size() == boards - 1 and hood.memories.greta.any(func(m): return m.id == "repair"), "she keeps it, and remembers who mended it")
+	# Whoever keeps parts of it isn't thanked for it.
+	j.rest = 0.0
+	hood.take(j)
+	await wait(0.5)
+	check(j.missing().is_empty(), "next there is a %s, with all its parts" % j.g().name)
+	j.board.remove(j.board.parts.filter(func(d): return d.kind == "led")[0].id)
+	check(j.missing() == ["LED"], "a missing part is noticed: %s" % [j.missing()])
+
+
+# ---- a greenhouse
+
+func greenhouse() -> void:
+	var j := hood.job("greenhouse", "priya")
+	var g: Greenhouse = j.house
+	check(j.offered() and absf(Game.air(g.global_position + Vector3(0, 1, 0)) - g.warm) < 0.01 and g.keeper == null, "Priya's greenhouse has an air of its own: %.0f degrees" % g.warm)
+	var t := await talk("priya")
+	check(t.contains("chillies want"), "she asks: " + t)
+	await tap(KEY_F)
+	check(j.on, "yes")
+	# The ready-made board with the real sketch, on its battery.
+	var b: ProtoBoard = main.add_board()
+	b.put_down(World.BENCH_AT + Vector3(0, World.BENCH_TOP + 0.003, 0), 0.0)
+	Builds.lay(b, "Greenhouse keeper")
+	var chip: int = b.chips()[0].id
+	b.plug(chip, main.laptop)
+	b.sim.set_usb(chip, true)
+	await wait(0.5)
+	b.sim.flash(chip, ProjectSettings.globalize_path("res://../build/examples/greenhouse"), "greenhouse", Paths.boot_app0())
+	await b.flashed
+	var soil: int = b.parts.filter(func(d): return d.kind == "soil")[0].id
+	var box: int = b.parts.filter(func(d): return d.kind == "switchbox")[0].id
+	check(await until(func(): return b.logs.get(chip, "").contains("soil:") and int(b.looks[box].level) & 4 != 0, 15), "in dry air it wants to pump: %s" % b.logs.get(chip, "").right(40).c_escape())
+	b.hand = "soil"
+	check(await until(func(): return int(b.looks[box].level) & 4 == 0, 8), "in water it doesn't: %s" % b.logs.get(chip, "").right(40).c_escape())
+	b.hand = ""
+	main.open_bench(b)
+	await wait(0.6)
+	await shot("jobs_9_keeper")
+	main._editor.close()
+	main._set_mode("walk")
+	b.unplug(chip)
+	check(g.keeper == null, "in the garage it moves nothing in the greenhouse")
+	# Over to the greenhouse, onto the bench at the back.
+	main.player.pick_up(b)
+	stand(g.to_global(Vector3(0, 0, 0.3)))
+	face(g.to_global(Vector3(-0.1, 0.86, -1.2)))
+	await wait(0.4)
+	await shot("jobs_10_greenhouse")
+	await tap(KEY_E)
+	check(await until(func(): return g.keeper == b, 5), "on the bench in the greenhouse it takes over, at %s" % g.to_local(b.global_position))
+	check(j.judge().get("wait", "").contains("two minutes"), "she wants to watch it: %s" % j.judge().get("wait", ""))
+	# Two minutes with sun and clouds, a little faster.
+	var used := {}
+	var hot := [99.0, 0.0]
+	var saw := []
+	Engine.time_scale = 3.0
+	await until(func():
+		used.merge(g.on.duplicate().keys().filter(func(k): return g.on[k]).reduce(func(d, k): d[k] = true; return d, {}))
+		hot[0] = minf(hot[0], g.warm)
+		hot[1] = maxf(hot[1], g.warm)
+		if saw.size() < g.record.size():
+			saw.append("%.0f/%.0f" % [g.warm, g.soil * 100])
+		return g.record.size() == Greenhouse.LONG, 70)
+	Engine.time_scale = 1.0
+	print("  every five seconds, degrees and wetness: ", " ".join(saw))
+	check(used.size() == 3, "it used %s" % [used.keys()])
+	check(g.share() > 0.85, "right for %d %% of the time, between %.0f and %.0f degrees" % [roundi(g.share() * 100), hot[0], hot[1]])
+	await shot("jobs_11_at_work")
+	var before: float = main.bank.money
+	var price := hood.price(j)
+	t = await talk("priya")
+	check(not j.on and main.bank.money - before > price * 0.9, "she pays %s of %s: %s" % [Bank.dollars(main.bank.money - before), Bank.dollars(price), t])
+	# It goes on, and pays a little more later.
+	j.kept = j.KEEP - 0.5
+	before = main.bank.money
+	check(await until(func(): return main.bank.money > before, 20), "the board stays, and brings a share of the harvest")
+	main.save()
+	var wet := g.soil
+	g.soil = 0.0
+	main._load()
+	await wait(1.0)
+	check(absf(g.soil - wet) < 0.05 and await until(func(): return g.keeper != null, 8), "after loading it goes on working")
+	# Without water the plants wither, and she says so.
+	b = g.keeper
+	b.remove(b.parts.filter(func(d): return d.kind == "soil")[0].id)
+	g.health = 0.05
+	j.on = true
+	g.record = []
+	for i in Greenhouse.LONG:
+		g.record.append(0.1)
+	g.health = 0.05
+	var r: Dictionary = j.judge()
+	check(r.share == 0.0 and r.bad[1].contains("wither"), "withered chillies are remembered: " + r.says)
