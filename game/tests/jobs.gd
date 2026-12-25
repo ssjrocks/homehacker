@@ -116,7 +116,6 @@ func push(l: Lawn, from: Vector2, to: Vector2, run := false) -> void:
 ## Mows lane by lane up to `part` of the width, and stops at the flower beds.
 func mow_lawn(l: Lawn, part := 1.0) -> void:
 	var x := -l.size.x / 2 + 0.2
-	var up := true
 	while x < l.size.x * (part - 0.5) + 0.2:
 		var at := minf(x, l.size.x / 2 - 0.2)
 		var lines := [Vector2(-l.size.y / 2 - 0.05, l.size.y / 2 + 0.05)]
@@ -129,12 +128,9 @@ func mow_lawn(l: Lawn, part := 1.0) -> void:
 					cut.append(Vector2(s.x, minf(s.y, b.at.y - deep)))
 					cut.append(Vector2(maxf(s.x, b.at.y + deep), s.y))
 				lines = cut.filter(func(s): return s.y - s.x > 0.15)
+		# Towards the house, for its owner and a table stand close to the other end.
 		for s: Vector2 in lines:
-			if up:
-				await push(l, Vector2(at, s.x), Vector2(at, s.y))
-			else:
-				await push(l, Vector2(at, s.y), Vector2(at, s.x))
-		up = not up
+			await push(l, Vector2(at, s.y), Vector2(at, s.x))
 		x += 0.4
 
 
