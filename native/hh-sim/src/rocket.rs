@@ -148,10 +148,22 @@ impl Default for Stage {
     }
 }
 
+/// Something strapped to the outside, like a camera.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Load {
+    /// kg.
+    pub mass: f64,
+    /// Where its middle is: above the lowest nozzle, and off the axis on both sides.
+    pub at: V3,
+    /// What the air meets of it, m^2.
+    pub area: f64,
+}
+
 #[derive(Clone, Debug)]
 pub struct Design {
     /// From the ground up.
     pub stages: Vec<Stage>,
+    pub loads: Vec<Load>,
     /// Length of the nose cone; 0 for none.
     pub nose: f64,
     /// Electronics and ballast in the nose, kg.
@@ -162,7 +174,7 @@ pub struct Design {
 
 impl Default for Design {
     fn default() -> Self {
-        Self { stages: vec![Stage::default()], nose: 0.16, payload: 0.0, chute: 0.0 }
+        Self { stages: vec![Stage::default()], loads: Vec::new(), nose: 0.16, payload: 0.0, chute: 0.0 }
     }
 }
 
@@ -251,6 +263,11 @@ const IGNITION: f64 = 0.12;
 const TEAR: f64 = 50.0;
 /// The ring that holds the stage above, and lets go of it.
 const COUPLER: f64 = 0.03;
+
+/// What is left of the loads, as seen from `seam`, when everything below it is gone.
+fn above(loads: &[Load], seam: f64) -> Vec<Load> {
+    loads.iter().filter(|l| l.at[1] >= seam).map(|l| Load { at: sub(l.at, [0.0, seam, 0.0]), ..*l }).collect()
+}
 
 /// A lump of a rocket: mass, where its middle is, and how long it is.
 type Lump = (f64, f64, f64);
@@ -357,7 +374,14 @@ impl Rocket {
             out.push((0.035 * wide * self.d.nose / (0.11 * 0.16), y + self.d.nose * 0.4, self.d.nose));
         }
         out.push((self.d.payload + 0.03 * (self.d.chute / 0.6).powi(2), y + self.d.nose * 0.31, 0.08));
+        out.extend(self.d.loads.iter().map(|l| (l.mass, l.at[1], 0.04)));
         out
+    }
+
+    /// How far what is strapped on pulls the centre of mass off the axis.
+    fn lean(&self, mass: f64) -> V3 {
+        let sum = self.d.loads.iter().fold([0.0; 3], |a, l| add(a, mul([l.at[0], 0.0, l.at[2]], l.mass)));
+        mul(sum, 1.0 / mass)
     }
 
     /// Mass, distance of its centre from the nozzle, and pitch inertia.
@@ -440,7 +464,8 @@ impl Rocket {
     pub fn stabilities(d: &Design) -> Vec<f64> {
         (0..d.stages.len())
             .map(|i| {
-                let rest = Design { stages: d.stages[i..].to_vec(), ..d.clone() };
+                let gone = d.stages[..i].iter().map(|s| s.length).sum::<f64>();
+                let rest = Design { stages: d.stages[i..].to_vec(), loads: above(&d.loads, gone), ..d.clone() };
                 let mut r = Self::new(rest, [0.0; 3], Quat([0.0, 0.0, 0.0, 1.0]), [0.0; 3], 1);
                 r.empty();
                 r.stability()
@@ -486,11 +511,12 @@ impl Rocket {
         f.height = r.max_height;
         let weight = r.balance().0 * G;
         let area = std::f64::consts::PI / 4.0 * r.width().powi(2);
+        let boxes = r.d.loads.iter().map(|l| l.area * 1.05).sum::<f64>();
         let falls = |hold: f64| (2.0 * weight / (1.2 * hold)).sqrt();
         f.landing = if d.chute > 0.0 {
             falls(Self::cloth(d.chute))
         } else {
-            falls(area * r.drag(0.0, 0.0)).min((2.0 * G * f.height).sqrt())
+            falls(area * r.drag(0.0, 0.0) + boxes).min((2.0 * G * f.height).sqrt())
         };
         f
     }
@@ -614,7 +640,9 @@ impl Rocket {
     fn separate(&mut self) {
         let up = self.rot.rotate([0.0, 1.0, 0.0]);
         let (below, seam) = (self.nozzle(), self.d.stages[0].length);
-        let old = Design { stages: vec![self.d.stages.remove(0)], nose: 0.0, payload: 0.0, chute: 0.0 };
+        let loads = self.d.loads.iter().filter(|l| l.at[1] < seam).copied().collect();
+        let old = Design { stages: vec![self.d.stages.remove(0)], loads, nose: 0.0, payload: 0.0, chute: 0.0 };
+        self.d.loads = above(&self.d.loads, seam);
         let left = self.tanks.remove(0);
         let mut spent = Self::new(old, below, self.rot, self.wind, self.noise.uniform().to_bits());
         spent.tanks = vec![left];
@@ -700,6 +728,12 @@ impl Rocket {
             // Sideways part of the wind over the body; sin of the angle of attack.
             let side = sub(dir, mul(up, along));
             force = sub(force, mul(dir, q * area * self.drag(len(side), speed)));
+            for l in &self.d.loads {
+                // A small box in the wind, off to one side.
+                let pull = mul(dir, -q * l.area * 1.05);
+                force = add(force, pull);
+                torque = add(torque, cross(self.rot.rotate(sub(l.at, [0.0, cg, 0.0])), pull));
+            }
             let places = self.lifting();
             let spin_world = self.rot.rotate(self.spin);
             let roll = mul(up, dot(spin_world, up));
@@ -724,6 +758,7 @@ impl Rocket {
             }
         }
         torque = add(torque, self.rot.rotate(cross(mul([0.0, 1.0, 0.0], -cg), mul(self.skew, thrust))));
+        torque = add(torque, self.rot.rotate(cross(mul(self.lean(mass), -1.0), [0.0, thrust, 0.0])));
         if self.chute_open {
             self.fill = (self.fill + DT / 0.6).min(if self.chute_torn { 0.12 } else { 1.0 });
             // It pulls on the nose.
@@ -775,6 +810,40 @@ mod tests {
         change(&mut s, &mut d);
         d.stages = vec![s];
         d
+    }
+
+    /// A camera on the side costs height and pulls the rocket over, a heavy one more, and it goes
+    /// down with the stage it is strapped to.
+    #[test]
+    fn strapped_on() {
+        let height = |loads: Vec<Load>| {
+            let d = Design { payload: 0.03, loads, chute: 0.6, ..Default::default() };
+            let mut most = Vec::new();
+            for seed in 1..40 {
+                let mut r = Rocket::new(d.clone(), [0.0, 0.05, 0.0], UP, [1.0, 0.0, 0.0], seed);
+                r.launch();
+                while r.vel[1] > -1.0 && r.time < 20.0 {
+                    r.step();
+                }
+                most.push(r.max_height);
+            }
+            most.iter().sum::<f64>() / most.len() as f64
+        };
+        let thumb = Load { mass: 0.027, at: [0.066, 0.30, 0.0], area: 0.00053 };
+        let phone = Load { mass: 0.158, at: [0.06, 0.20, 0.0], area: 0.0013 };
+        let (bare, small, large) = (height(vec![]), height(vec![thumb]), height(vec![phone]));
+        println!("bare {bare:.1} m, thumb {small:.1} m, phone {large:.1} m");
+        assert!(small < bare && small > bare * 0.6, "{small}");
+        assert!(large < small && large > 8.0, "{large}");
+
+        let two = Design { stages: vec![Stage::default(), Stage::default()], loads: vec![thumb, Load { at: [0.066, 0.5, 0.0], ..thumb }], ..Default::default() };
+        let mut r = Rocket::new(two, [0.0; 3], UP, [0.0; 3], 1);
+        r.launch();
+        while r.dropped.is_empty() {
+            r.step();
+        }
+        assert_eq!((r.d.loads.len(), r.dropped[0].d.loads.len()), (1, 1));
+        assert!((r.d.loads[0].at[1] - 0.16).abs() < 1e-9);
     }
 
     fn fly(d: Design) -> (Rocket, f64) {
@@ -977,7 +1046,7 @@ mod tests {
             ("B", motor(4.3, 0.86, 0.0056, 0.0125, 4.0), 110.0, 260.0),
             ("C", motor(8.8, 1.86, 0.0108, 0.013, 5.0), 220.0, 420.0),
         ] {
-            let d = Design { stages: vec![tube(m)], nose: 0.065, payload: 0.0, chute: 0.3 };
+            let d = Design { stages: vec![tube(m)], loads: vec![], nose: 0.065, payload: 0.0, chute: 0.3 };
             let f = Rocket::forecast(&d);
             println!("{name}: {f:.1?} stability {:.2?}", Rocket::stabilities(&d));
             assert!((lo..hi).contains(&f.height), "{name} to {} m", f.height);
@@ -991,7 +1060,7 @@ mod tests {
             assert!(r.chute_open && !r.chute_torn);
         }
         // One lights the next.
-        let two = Design { stages: vec![tube(motor(4.3, 0.86, 0.0056, 0.0125, 0.0)), tube(motor(4.3, 0.86, 0.0056, 0.0125, 6.0))], nose: 0.065, payload: 0.0, chute: 0.3 };
+        let two = Design { stages: vec![tube(motor(4.3, 0.86, 0.0056, 0.0125, 0.0)), tube(motor(4.3, 0.86, 0.0056, 0.0125, 6.0))], loads: vec![], nose: 0.065, payload: 0.0, chute: 0.3 };
         let f = Rocket::forecast(&two);
         println!("B on B: {f:.1?} stability {:.2?}", Rocket::stabilities(&two));
         assert!(f.height > 220.0);
@@ -999,7 +1068,7 @@ mod tests {
 
     #[test]
     fn too_heavy_stays_on_the_rail() {
-        let d = Design { stages: vec![tube(motor(2.3, 0.73, 0.0033, 0.013, 3.0))], nose: 0.065, payload: 3.0, chute: 0.0 };
+        let d = Design { stages: vec![tube(motor(2.3, 0.73, 0.0033, 0.013, 3.0))], loads: vec![], nose: 0.065, payload: 3.0, chute: 0.0 };
         let mut r = Rocket::new(d, [0.0, 0.05, 0.0], UP, [2.0, 0.0, 0.0], 5);
         r.launch();
         (0..3000).for_each(|_| r.step());

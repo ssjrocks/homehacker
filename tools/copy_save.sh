@@ -5,4 +5,4 @@ set -euo pipefail
 from=~/.local/share/godot/app_userdata/Homehacker; to="${1:?give a folder}/godot/app_userdata/Homehacker"
 [[ ! -e $1 ]] || { echo "$1 is already there"; exit 1; }
 mkdir -p "$to"
-for f in save.json chips sketches libraries circuits; do [[ ! -e $from/$f ]] || cp -r "$from/$f" "$to/"; done
+for f in save.json chips sketches libraries circuits videos; do [[ ! -e $from/$f ]] || cp -r "$from/$f" "$to/"; done
