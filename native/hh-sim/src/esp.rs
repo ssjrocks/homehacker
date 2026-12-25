@@ -5,9 +5,10 @@ use crate::air::{self, Station};
 use crate::bt;
 use crate::gdb::{Gdb, symbols};
 use crate::mcu::*;
+use crate::ota;
 use crate::pb::{self, Fields, Out};
 use crate::sandbox;
-use crate::wifi::{NEEDED, Wifi, assume_home};
+use crate::wifi::{NEEDED, UPDATES, Wifi, assume_home};
 use std::collections::BTreeMap;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
@@ -51,10 +52,14 @@ const AIR_PERIOD_NS: u64 = 20_000_000;
 static NEXT_NET: AtomicU32 = AtomicU32::new(10);
 /// The ports a sketch's servers can be reached at: UDP or not, and the number. The emulator asks
 /// after each of them all the time, so there are few.
-const PORTS: [(bool, u16); 8] =
-    [(false, 80), (false, 81), (false, 8080), (false, 23), (false, 5000), (true, 4210), (true, 8888), (true, 5005)];
+const PORTS: [(bool, u16); 9] = [
+    (false, 80), (false, 81), (false, 8080), (false, 23), (false, 5000), (true, 4210), (true, 8888), (true, 5005),
+    (true, ota::PORT),
+];
 /// The kernel doesn't let the game catch connections, so chips can't open any.
 static NO_SANDBOX: AtomicBool = AtomicBool::new(false);
+/// Where a program goes when it comes through the USB cable.
+pub const APP: u32 = 0x10000;
 /// In place of an address in `FlashPart`: where functions are, for the simulator, as lines of text.
 pub const SYMBOLS: u32 = u32::MAX;
 /// And the program as the compiler made it, when it uses Bluetooth: the emulator has to know where
@@ -121,6 +126,11 @@ pub struct EspChip {
     trace: Trace,
     /// Another emulator took over from this one.
     replaced: bool,
+    /// The sketch restarted its chip just now.
+    restarted: bool,
+    /// When a sketch came through the cable. The restart right after it needs no look at the flash,
+    /// which would hold up its start.
+    uploaded: Option<Instant>,
 }
 
 unsafe extern "C" {
@@ -437,6 +447,8 @@ impl EspChip {
             uart_busy: 0,
             trace: Trace::default(),
             replaced: false,
+            restarted: false,
+            uploaded: None,
             model,
             cfg,
         };
@@ -468,6 +480,97 @@ impl EspChip {
         self.wifi = Wifi::new(self.cfg.id, self.model.xtensa(), &self.cfg.ssid, &self.cfg.password, known.collect());
         if let Some(w) = &mut self.wifi {
             w.begin(g);
+        }
+    }
+
+    /// Takes note of the program that the chip has from now on. True when that took a new emulator.
+    fn begin_with(&mut self, names: &[u8], program: &[u8]) -> std::io::Result<bool> {
+        std::fs::write(self.cfg.flash.with_extension("sym"), names)?;
+        let file = self.cfg.flash.with_extension("elf");
+        if !program.is_empty() || file.exists() {
+            // The emulator only looks for Bluetooth when it starts.
+            if program.is_empty() { std::fs::remove_file(&file)? } else { std::fs::write(&file, program)? };
+            return self.restart().map(|_| true);
+        }
+        if self.gdb.as_mut().is_some_and(|g| g.halt().is_some()) {
+            self.find_radio();
+            if let Some(g) = &mut self.gdb {
+                g.go_on(Vec::new());
+            }
+        }
+        Ok(false)
+    }
+
+    /// After a sketch restarted its chip: there may be another program in it than before.
+    fn find_program(&mut self) {
+        let Some(name) = self.program_in_flash() else { return };
+        let note = self.cfg.flash.with_extension("runs");
+        let before = std::fs::read_to_string(&note).unwrap_or_default();
+        if before == name {
+            return;
+        }
+        let read = |what: &str| std::fs::read(self.cfg.flash.with_extension(format!("{name}.{what}"))).ok();
+        let (names, program) = (read("sym"), read("elf").unwrap_or_default());
+        if names.is_none() && before.is_empty() {
+            let _ = std::fs::write(&note, &name); // written by an older version of the game
+            return;
+        }
+        let _ = std::fs::write(&note, &name);
+        if !program.is_empty() || self.cfg.flash.with_extension("elf").exists() {
+            self.save(); // for the new emulator
+        }
+        let _ = self.begin_with(&names.unwrap_or_default(), &program);
+    }
+
+    /// The name of the program that the bootloader starts: the one of the two whose turn it is.
+    fn program_in_flash(&mut self) -> Option<String> {
+        let table = self.read_flash(0x8000, 0xC00)?;
+        let mut turns = None;
+        let mut apps = [None; 16];
+        for e in table.chunks(32).take_while(|e| e[..2] == [0xAA, 0x50]) {
+            let at = u32::from_le_bytes(e[4..8].try_into().unwrap());
+            match (e[2], e[3]) {
+                (0, n @ 0x10..=0x1F) => apps[n as usize - 0x10] = Some(at),
+                (1, 0) => turns = Some(at),
+                _ => {}
+            }
+        }
+        let many = apps.iter().flatten().count() as u32;
+        let data = self.read_flash(turns?, 0x2000)?;
+        let turn = |at: usize| {
+            let word = |i: usize| u32::from_le_bytes(data[at + i..at + i + 4].try_into().unwrap());
+            // Its number, and what became of it: 3 and 4 are failures.
+            (word(0) != u32::MAX && word(0) > 0 && !matches!(word(24), 3 | 4)).then(|| word(0))
+        };
+        let now = turn(0).max(turn(0x1000)).unwrap_or(1);
+        let at = apps[((now - 1) % many.max(1)) as usize]?;
+        let head = self.read_flash(at, 0xD0)?;
+        name_of(&head)
+    }
+
+    fn read_flash(&mut self, at: u32, len: usize) -> Option<Vec<u8>> {
+        let tmp = self.cfg.flash.with_extension("look");
+        self.command(&format!("read-region {at:#x} {len:#x} {}", tmp.display())).ok()?;
+        let data = std::fs::read(&tmp).ok().filter(|d| d.len() == len);
+        let _ = std::fs::remove_file(&tmp);
+        data
+    }
+
+    /// Only the names of the last few programs are kept: a chip has room for two.
+    fn forget_old(&self, new: &str) {
+        let (Some(dir), Some(stem)) = (self.cfg.flash.parent(), self.cfg.flash.file_stem()) else { return };
+        let runs = std::fs::read_to_string(self.cfg.flash.with_extension("runs")).unwrap_or_default();
+        let start = format!("{}.", stem.to_string_lossy());
+        let mut old: Vec<_> = std::fs::read_dir(dir).into_iter().flatten().flatten().filter_map(|e| {
+            let name = e.file_name().into_string().ok()?;
+            let program = name.strip_prefix(&start)?.strip_suffix(".sym")?.to_string();
+            (program != new && program != runs).then(|| (e.metadata().and_then(|m| m.modified()).ok(), program))
+        }).collect();
+        old.sort();
+        for (_, program) in old.iter().rev().skip(2) {
+            for what in ["sym", "elf"] {
+                let _ = std::fs::remove_file(self.cfg.flash.with_extension(format!("{program}.{what}")));
+            }
         }
     }
 
@@ -648,7 +751,10 @@ impl EspChip {
                 }
                 15 => self.on_edges(v.bytes(), t),
                 7 => self.on_bus(v.bytes(), t),
-                8 => self.on_reset(),
+                9 => {
+                    self.on_reset();
+                    self.restarted = !self.uploaded.take().is_some_and(|t| t.elapsed() < Duration::from_millis(500));
+                }
                 10 => {
                     let data = pb::bytes(v.bytes(), 2);
                     if let Some((_, pin)) = self.uart {
@@ -1130,6 +1236,9 @@ impl Mcu for EspChip {
         if !self.powered || self.dead {
             return;
         }
+        if std::mem::take(&mut self.restarted) {
+            self.find_program();
+        }
         if self.now >= self.next_regs {
             self.read_registers();
             let pads = self.uart_link.and_then(|u| self.uart_pads(u));
@@ -1336,21 +1445,26 @@ impl Mcu for EspChip {
         }
         let _ = std::fs::remove_file(&tmp);
         self.save();
-        let _ = std::fs::write(self.cfg.flash.with_extension("sym"), names);
-        let file = self.cfg.flash.with_extension("elf");
-        if !program.is_empty() || file.exists() {
-            // The emulator only looks for Bluetooth when it starts.
-            let kept = if program.is_empty() { std::fs::remove_file(&file) } else { std::fs::write(&file, program) };
-            return kept.and_then(|_| self.restart()).map_err(|e| e.to_string());
+        self.remember(parts);
+        if let Some(name) = named(parts) {
+            let _ = std::fs::write(self.cfg.flash.with_extension("runs"), name);
         }
-        if self.gdb.as_mut().is_some_and(|g| g.halt().is_some()) {
-            self.find_radio();
-            if let Some(g) = &mut self.gdb {
-                g.go_on(Vec::new());
-            }
+        if !self.begin_with(&names, &program).map_err(|e| e.to_string())? {
+            self.uploaded = Some(Instant::now());
+            self.reset();
         }
-        self.reset();
         Ok(())
+    }
+
+    fn remember(&mut self, parts: &[FlashPart]) {
+        let Some(name) = named(parts) else { return };
+        let extra = |what: u32| parts.iter().find(|p| p.0 == what).map(|p| &p.1[..]).unwrap_or_default();
+        let file = |what: &str| self.cfg.flash.with_extension(format!("{name}.{what}"));
+        let _ = std::fs::write(file("sym"), extra(SYMBOLS));
+        if !extra(PROGRAM).is_empty() {
+            let _ = std::fs::write(file("elf"), extra(PROGRAM));
+        }
+        self.forget_old(&name);
     }
 
     fn serial_take(&mut self) -> Vec<u8> {
@@ -1381,6 +1495,10 @@ impl Mcu for EspChip {
         Some((self.web_port, ip))
     }
 
+    fn updatable(&self) -> bool {
+        self.wifi.as_ref().is_some_and(|w| w.knows(UPDATES))
+    }
+
     fn save(&mut self) {
         if self.dead {
             return;
@@ -1390,6 +1508,16 @@ impl Mcu for EspChip {
             let _ = std::fs::rename(&tmp, &self.cfg.flash);
         }
     }
+}
+
+/// What a program is known by: the hash of what the compiler made, which its image carries.
+fn name_of(image: &[u8]) -> Option<String> {
+    let known = image.first() == Some(&0xE9) && image.get(0x20..0x24) == Some(&0xABCD_5432u32.to_le_bytes());
+    known.then(|| crate::hash::hex(&image[0xB0..0xB8]))
+}
+
+fn named(parts: &[FlashPart]) -> Option<String> {
+    parts.iter().find(|p| p.0 == APP).and_then(|p| name_of(&p.1))
 }
 
 /// Splits what arduino-cli built into the pieces a real upload writes, so that files the sketch
@@ -1407,7 +1535,7 @@ pub fn upload_parts(model: Model, dir: &std::path::Path, sketch: &str, boot_app0
         (boot_at, part(".bootloader")?),
         (0x8000, part(".partitions")?),
         (0xE000, read(boot_app0.to_path_buf())?),
-        (0x10000, if bluetooth { bt::roomier(image, &elf) } else { image }),
+        (APP, if bluetooth { bt::roomier(image, &elf) } else { image }),
         (SYMBOLS, known.into_bytes()),
         (PROGRAM, if bluetooth { bt::stripped(&elf).unwrap_or(elf) } else { Vec::new() }),
     ])

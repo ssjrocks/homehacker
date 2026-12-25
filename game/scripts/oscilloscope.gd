@@ -153,6 +153,7 @@ func _process(delta: float) -> void:
 func _settle() -> void:
 	var s := stats(source())
 	if s.is_empty():
+		_fit = 0.1  # nothing to see yet, perhaps because the board is just starting: look again
 		return
 	# Three waves across the screen. What takes longer than a tenth of a second rolls by.
 	var square: float = 0.3 / s[3] if s[3] > 0.0 and s[1] - s[0] > 0.2 else 0.2

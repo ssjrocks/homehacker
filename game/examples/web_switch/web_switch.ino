@@ -3,6 +3,7 @@
 //
 // Upload it, wait a few seconds, and open the Browser: your board is under Devices.
 
+#include <MakerUpdates.h>
 #include <WebServer.h>
 #include <WiFi.h>
 
@@ -24,6 +25,7 @@ void setup() {
   while (WiFi.status() != WL_CONNECTED) delay(100);
   Serial.print("Open http://");
   Serial.println(WiFi.localIP());
+  allowUpdates();       // from now on Sketchbook can upload over Wi-Fi, without the cable
 
   // Which page calls which function:
   server.on("/",    showPage);

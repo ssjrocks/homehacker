@@ -4,8 +4,9 @@
 use crate::avr::{AvrChip, parse_hex};
 use crate::circuit::*;
 use crate::devices::*;
-use crate::esp::{EspChip, EspConfig, Model, upload_parts};
+use crate::esp::{APP, EspChip, EspConfig, Model, upload_parts};
 use crate::mcu::*;
+use crate::ota;
 use crate::scope::{Picture, Scope, Settings};
 use serde::Deserialize;
 use std::collections::{BTreeMap, HashMap};
@@ -436,6 +437,8 @@ pub struct Look {
     /// A display's picture, or the brightness of each LED of a part that has several.
     pub frame: Option<Vec<u8>>,
     pub web: Option<(u16, String)>,
+    /// Its sketch takes a new one over the air.
+    pub updates: bool,
 }
 
 pub struct Board {
@@ -2025,6 +2028,22 @@ impl Board {
         p.mem.chip.as_mut().unwrap().flash(&parts)
     }
 
+    /// Sends a compiled sketch to a chip from a laptop, through the network both are on. The sketch
+    /// that runs there has to look out for updates.
+    pub fn update(&mut self, id: u32, dir: &Path, sketch: &str, boot_app0: &Path, from: u32, password: &str)
+    -> Result<Arc<Mutex<ota::Sending>>, String> {
+        let p = self.part(id).ok_or("no such board")?;
+        let (model, ..) = esp_model(&p.def.kind).ok_or("this board has no Wi-Fi")?;
+        let chip = p.mem.chip.as_mut().ok_or("the board doesn't work")?;
+        let (_, ip) = chip.web().ok_or("the board isn't on a network")?;
+        let ip: Vec<u8> = ip.split('.').filter_map(|n| n.parse().ok()).collect();
+        let ip = ip.try_into().map_err(|_| "the board isn't on a network")?;
+        let parts = upload_parts(model, dir, sketch, boot_app0)?;
+        chip.remember(&parts);
+        let image = parts.into_iter().find(|p| p.0 == APP).unwrap().1;
+        Ok(ota::send(from, id, ip, image, password.into()))
+    }
+
     /// Serial output since the last call. Without a USB cable there is nobody to read it.
     pub fn serial_take(&mut self, id: u32) -> Vec<u8> {
         let Some(p) = self.part(id) else { return Vec::new() };
@@ -2135,6 +2154,7 @@ impl Board {
                             l.level = glow(p.led_amps, 0.002);
                             l.volts = across(cb.supply_pin, "GND");
                             l.web = p.mem.chip.as_ref().and_then(|c| c.web());
+                            l.updates = p.mem.chip.as_ref().is_some_and(|c| c.updatable());
                         }
                     }
                 }

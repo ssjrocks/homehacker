@@ -16,6 +16,7 @@
 
 #pragma once
 #include <LittleFS.h>
+#include <MakerUpdates.h>
 #include <WebServer.h>
 #include <WiFi.h>
 #include <Wire.h>
@@ -317,6 +318,7 @@ void startEverything() {
     delay(10);
   }
   WiFi.begin(WIFI_NAME, WIFI_PASSWORD);
+  allowUpdates();  // from now on new sketches can come over Wi-Fi
   server.on("/", page);
   server.on("/flight.csv", sendRecording);
   xTaskCreate(webLoop, "web", 8192, NULL, 1, NULL);

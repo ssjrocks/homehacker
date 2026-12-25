@@ -57,8 +57,16 @@ The garage's Wi-Fi comes from the router on the shelf above the bench. Walls, di
      [b]Live from the rocket:[/b] upload [b]rocket_live[/b] to the flight logger and watch its page on the laptop during the launch. Near the top the signal breaks off
      [b]Reach further:[/b] order an [b]outdoor access point[/b] and a [b]60 m cable[/b] in the Parts Bin. Stand the mast in the field, press F at the router and plug the cable in. Keep it 20 m or more away from the pad: an antenna sends all around, but hardly straight up
      [b]No cable?[/b] A [b]repeater[/b] sends on what it hears. Put it where it still hears the router well
+     [b]Which one does it use?[/b] A board stays with the access point it joined first, even when a stronger one is near. After a sketch upload in the garage, switch the board off and on again at the launch pad, so that it picks the mast
      [b]Without any network:[/b] with [b]rocket_radio[/b] on the rocket and [b]ground_station[/b] on a second board, the two talk directly. Pick Ground station under Ready-made boards
 A board can also make a network of its own, with WiFi.softAP in its sketch. It shows up in the laptop's list, and the board is at http://192.168.4.1/ there.
+
+[font_size=20][b]Uploading without the cable[/b][/font_size]
+An ESP32 can get its next sketch over Wi-Fi, even inside the rocket out on the pad. The sketch that is in it has to allow that:
+     Put [b]#include <MakerUpdates.h>[/b] at the top, and [b]allowUpdates();[/b] in setup(), after WiFi.begin(...). The examples web_switch, rocket_live and rocket_logger have it already
+     Upload it once through the USB cable, then unplug the board and give it a battery
+     Soon the list next to Upload has the board a second time, "over Wi-Fi". Pick that and press Upload
+Keep that line in every sketch you send, or the next one needs the cable again. When something goes wrong on the way, the board keeps its old sketch. allowUpdates("secret") makes Sketchbook ask for that password. A Nano or Uno has no Wi-Fi and always needs the cable.
 
 [font_size=20][b]More to build[/b][/font_size]
 Each of these is a ready-made board with a sketch of its own:

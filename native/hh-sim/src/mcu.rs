@@ -254,6 +254,8 @@ pub trait Mcu: Send {
     /// The same for the devices on its SPI bus and the chips that count edges.
     fn wire_spi(&mut self, links: Vec<SpiLink>, logic: Vec<LogicLink>);
     fn flash(&mut self, parts: &[FlashPart]) -> Result<(), String>;
+    /// Notes a program that the chip is about to get in another way than through `flash`.
+    fn remember(&mut self, _parts: &[FlashPart]) {}
     /// Bytes the chip sent to its USB serial port since the last call.
     fn serial_take(&mut self) -> Vec<u8>;
     fn serial_send(&mut self, data: &[u8]);
@@ -264,6 +266,10 @@ pub trait Mcu: Send {
     /// Port on 127.0.0.1 that leads to the chip's web server, and its address in the game's network.
     fn web(&self) -> Option<(u16, String)> {
         None
+    }
+    /// True when the sketch in it looks out for a new one over the air.
+    fn updatable(&self) -> bool {
+        false
     }
     /// Writes what must survive power-off to disk.
     fn save(&mut self) {}

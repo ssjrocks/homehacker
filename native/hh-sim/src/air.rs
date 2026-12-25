@@ -72,6 +72,8 @@ pub struct Air {
     pub servers: Vec<(u32, [u8; 4], u16, u16)>,
     /// Names that the router knows.
     pub names: BTreeMap<String, [u8; 4]>,
+    /// Laptops that wait for a chip to fetch its new program: chip, laptop, and the port here.
+    pub offers: Vec<(u32, u32, u16)>,
     expected: BTreeMap<u16, (u32, u32, u16)>,
     flows: BTreeMap<(u32, [u8; 4], u16, u16), Flow>,
 }
@@ -175,6 +177,11 @@ impl Air {
     }
 
     fn route(&self, from: u32, ip: [u8; 4], port: u16, udp: bool) -> Way {
+        if ip == [127, 0, 0, 1] {
+            // To a chip a laptop is at the address of the way out, which the emulator takes for ours.
+            let offer = self.offers.iter().find(|o| !udp && o.0 == from && o.2 == port);
+            return offer.map_or(Way::Silent, |o| Way::To(o.1, port));
+        }
         let on = self.stations.get(&from).and_then(|s| s.joined.as_ref()).map(|j| j.lan);
         let Some(on) = on else { return Way::Silent };
         let mut servers = self.servers.iter().filter(|s| s.0 == on && s.1 == ip).peekable();

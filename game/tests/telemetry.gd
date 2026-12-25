@@ -102,8 +102,11 @@ func steps() -> void:
 	fetch(Vector3(0.5, World.BENCH_TOP, -2.3))
 
 	# The rocket logger's page as well, although the sketch is busy recording.
+	# A board keeps the access point it joined first, here the router next to the bench. So that one is
+	# off until the board is on the mast's signal and answers.
 	await upload(b, chip, "rocket_logger")
-	await until(func(): return chip_on() == mast.uid, 20)
+	net.find_gear(Network.HOME).on = false
+	await need(await until(func(): return chip_on() == mast.uid, 30), "the logger is on the mast's signal")
 	for i in 10:
 		if browser.devices():
 			browser.go("http://%s/" % browser.devices().keys()[0])
@@ -111,11 +114,15 @@ func steps() -> void:
 				break
 		await wait(0.5)
 	await need(browser._page.text.contains("Height now"), "the logger's page is up: " + browser._page.get_parsed_text().c_escape())
+	net.find_gear(Network.HOME).on = true
+	await wait(2.0)
+	await need(chip_on() == mast.uid, "and it stays there when the router is back")
 	var heights := {}
 	trip = await fly("with the logger", func():
 		if browser._page.text.contains("flying"):
 			heights[browser._page.get_parsed_text().get_slice("Height now: ", 1).to_float()] = true
 		return age.call())
+	check(chip_on() == mast.uid, "and was on it all the way")
 	check(trip.all(func(o): return o[1] < 2.2) and heights.size() > 2, "its page is live in flight: heights %s" % [heights.keys()])
 	check(await until(func(): return browser._page.text.contains("flight saved"), 40), "and tells of the flight afterwards: " + browser._page.get_parsed_text().c_escape())
 	var file := HTTPRequest.new()

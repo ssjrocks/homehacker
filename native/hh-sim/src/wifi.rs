@@ -15,11 +15,15 @@ use crate::gdb::{Cpu, Gdb, Kept};
 use std::collections::BTreeMap;
 
 /// The functions this needs the addresses of.
-pub const NEEDED: [&str; 16] = [
+pub const NEEDED: [&str; 17] = [
     "esp_wifi_set_config", "esp_wifi_get_config", "esp_wifi_connect", "esp_wifi_disconnect", "esp_wifi_sta_get_ap_info",
     "esp_wifi_scan_get_ap_num", "esp_wifi_scan_get_ap_records", "esp_event_post", "esp_now_send", "esp_now_register_recv_cb",
     "esp_now_register_send_cb", "malloc", "delay", "_Z4loopv", "WIFI_EVENT", "esp_wifi_stop",
+    UPDATES,
 ];
+
+/// A sketch that has this can be replaced over the air.
+pub const UPDATES: &str = "_ZN15ArduinoOTAClass6handleEv";
 
 /// How long an access point has to be silent before the chip gives up on it.
 const SILENCE_NS: u64 = 3_000_000_000;
@@ -167,6 +171,10 @@ impl Wifi {
         g.ask(&off);
         self.entries.clear();
         self.idling = false;
+    }
+
+    pub fn knows(&self, function: &str) -> bool {
+        self.known.contains_key(function)
     }
 
     /// The chip starts anew. The stops stay, and so does the network it was told last: a real one

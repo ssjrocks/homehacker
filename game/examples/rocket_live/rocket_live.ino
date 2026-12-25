@@ -7,6 +7,7 @@
 // Does the signal break off on the way up? Put an outdoor access point in the field.
 
 #include <MakerParts.h>
+#include <MakerUpdates.h>
 #include <WebServer.h>
 #include <WiFi.h>
 
@@ -34,6 +35,7 @@ void setup() {
   moveServo(HATCH_CLOSED);
 
   WiFi.begin(WIFI_NAME, WIFI_PASSWORD);   // it joins by itself, and again after it was out of reach
+  allowUpdates();                         // from now on Sketchbook can upload over Wi-Fi
   server.on("/", showPage);
   server.begin();
 }

@@ -5,6 +5,7 @@ use godot::prelude::*;
 use hh_sim::air::{LAPTOPS, air, forward};
 use hh_sim::board::{BOARDS, Board, BoardDef, Config, HOLES, Look, Luggage};
 use hh_sim::devices::Env;
+use hh_sim::ota::{Sending, Trouble};
 use hh_sim::rocket::{Design, Liquid, Motor, Phase, Quat, Rocket, Stage};
 use hh_sim::scope::{Picture, Settings};
 use std::path::PathBuf;
@@ -62,6 +63,7 @@ enum Cmd {
     Reset(u32),
     Send(u32, Vec<u8>),
     Flash { id: u32, dir: PathBuf, sketch: String, boot_app0: PathBuf },
+    Update { id: u32, dir: PathBuf, sketch: String, boot_app0: PathBuf, from: u32, password: String },
     Probe(Option<(u16, u16)>),
     Scope(Option<Settings>),
     Save(Sender<()>),
@@ -75,6 +77,8 @@ struct Shared {
     events: Vec<(u32, &'static str)>,
     /// Finished uploads: chip, and what went wrong (empty when it worked).
     flashed: Vec<(u32, String)>,
+    /// Sketches on their way over the air: chip, and how much of it is there, from 0 to 1.
+    sending: Vec<(u32, f64)>,
     volts: Option<f64>,
     picture: Option<Picture>,
 }
@@ -82,6 +86,7 @@ struct Shared {
 fn work(cfg: Config, rx: Receiver<Cmd>, shared: Arc<Mutex<Shared>>, backlog: Arc<AtomicI64>) {
     let mut board = Board::new(cfg);
     let mut probe = None;
+    let mut sending: Vec<(u32, Arc<Mutex<Sending>>)> = Vec::new();
     while let Ok(cmd) = rx.recv() {
         match cmd {
             Cmd::Rewire(def) => board.rewire(*def),
@@ -111,6 +116,12 @@ fn work(cfg: Config, rx: Receiver<Cmd>, shared: Arc<Mutex<Shared>>, backlog: Arc
                 let r = board.flash(id, &dir, &sketch, &boot_app0);
                 shared.lock().unwrap().flashed.push((id, r.err().unwrap_or_default()));
             }
+            Cmd::Update { id, dir, sketch, boot_app0, from, password } => {
+                match board.update(id, &dir, &sketch, &boot_app0, from, &password) {
+                    Ok(s) => sending.push((id, s)),
+                    Err(e) => shared.lock().unwrap().flashed.push((id, e)),
+                }
+            }
             Cmd::Probe(p) => probe = p,
             Cmd::Scope(s) => board.set_scope(s),
             Cmd::Save(done) => {
@@ -130,6 +141,20 @@ fn work(cfg: Config, rx: Receiver<Cmd>, shared: Arc<Mutex<Shared>>, backlog: Arc
         let events = board.take_events();
         let picture = board.picture().cloned();
         let mut s = shared.lock().unwrap();
+        s.sending.clear();
+        sending.retain(|(id, state)| {
+            let state = state.lock().unwrap();
+            s.sending.push((*id, state.done));
+            let Some(end) = &state.end else { return true };
+            s.sending.pop();
+            s.flashed.push((*id, match end {
+                Ok(()) => String::new(),
+                Err(Trouble::Silent) => "silent".into(),
+                Err(Trouble::Password) => "password".into(),
+                Err(Trouble::Broken(why)) => why.clone(),
+            }));
+            false
+        });
         s.picture = picture;
         s.looks = looks;
         s.volts = volts;
@@ -344,6 +369,21 @@ impl BoardSim {
         });
     }
 
+    /// The same over the network, from the laptop with this number. While it is on its way `poll` has
+    /// it under "sending". "silent" and "password" say that nobody answered, or that the sketch
+    /// there asks for another password.
+    #[func]
+    fn update(&self, id: i64, dir: GString, sketch: GString, boot_app0: GString, from: i64, password: GString) {
+        self.cmd(Cmd::Update {
+            id: id as u32,
+            dir: dir.to_string().into(),
+            sketch: sketch.to_string(),
+            boot_app0: boot_app0.to_string().into(),
+            from: from as u32,
+            password: password.to_string(),
+        });
+    }
+
     /// Puts the multimeter's probes in two holes; -1 takes them away.
     #[func]
     fn probe(&self, red: i64, black: i64) {
@@ -383,13 +423,14 @@ impl BoardSim {
     /// minimum, maximum, average, frequency and duty.
     #[func]
     fn poll(&self) -> VarDictionary {
-        let (looks, serial, events, flashed, volts, picture) = {
+        let (looks, serial, events, flashed, sending, volts, picture) = {
             let mut s = self.shared.lock().unwrap();
             (
                 s.looks.clone(),
                 std::mem::take(&mut s.serial),
                 std::mem::take(&mut s.events),
                 std::mem::take(&mut s.flashed),
+                s.sending.clone(),
                 s.volts,
                 s.picture.clone(),
             )
@@ -408,6 +449,7 @@ impl BoardSim {
             if let Some((port, ip)) = l.web {
                 d.set("port", port as i64);
                 d.set("ip", &GString::from(&ip));
+                d.set("updates", l.updates);
             }
             parts.set(id as i64, &d);
         }
@@ -423,7 +465,12 @@ impl BoardSim {
         for (id, err) in flashed {
             fl.push(&varray![id as i64, &GString::from(&err)].to_variant());
         }
+        let mut on_way = VarDictionary::new();
+        for (id, done) in sending {
+            on_way.set(id as i64, done);
+        }
         let mut out = VarDictionary::new();
+        out.set("sending", &on_way);
         out.set("parts", &parts);
         out.set("serial", &ser);
         out.set("events", &ev);

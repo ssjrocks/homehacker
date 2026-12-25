@@ -43,6 +43,7 @@ var future: Array = []  ## and forward again
 var parts: Array = []  ## of Dictionary: id, kind, c, y, rot or c2, y2, value, color, soldered, loose
 var wires: Array = []  ## of Dictionary: id, c, y, c2, y2, color, soldered, loose
 var looks := {}
+var sending := {}  ## sketches on their way over the air: chip to how much is there, 0 to 1
 var meter := NAN
 var logs := {}  ## chip id to everything it said over USB
 var cables := {}  ## chip id to {laptop, mesh}
@@ -541,6 +542,7 @@ func _process(delta: float) -> void:
 ## Takes in what the simulation has to say. It speaks of all the boards of the rig.
 func hear(s: Dictionary) -> void:
 	looks = s.parts
+	sending = s.sending
 	meter = s.get("meter", NAN)
 	for e in s.serial:
 		if find(e[0]):

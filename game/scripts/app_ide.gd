@@ -5,7 +5,7 @@ extends VBoxContainer
 
 const EXAMPLES := ["blink", "beeper", "web_switch", "night_light", "parking_sensor", "burglar_alarm", "weather_station", "strip_rainbow", "fan_speed", "code_lock", "color_thermometer", "data_logger", "running_lights", "second_hand", "strong_motor", "rocket_logger", "rocket_live", "rocket_radio", "ground_station"]
 const EXTRA_FILES := {"rocket_logger": ["rocket_tools.h"]}  # besides the sketch itself
-const LIBRARY := ["library.properties", "src/MakerParts.h", "src/MakerParts.cpp", "src/MakerRadio.h"]
+const LIBRARY := ["library.properties", "src/MakerParts.h", "src/MakerParts.cpp", "src/MakerRadio.h", "src/MakerUpdates.h"]
 const KINDS := ["esp32c3", "xiao_c3", "esp32", "esp32c6", "esp32s3", "xiao_s3", "nano", "uno"]
 
 var desk: Desk
@@ -15,7 +15,7 @@ var sketch := ""
 var _files := ItemList.new()
 var _code := CodeEdit.new()
 var _ports := OptionButton.new()
-var _targets: Array = []  ## of {kind, board, id}; board null when nothing is plugged in
+var _targets: Array = []  ## of {kind, board, id, air}; board null when nothing is plugged in, air when it is on the network
 var _tabs := TabContainer.new()
 var _out := RichTextLabel.new()
 var _monitor := TextEdit.new()
@@ -24,6 +24,9 @@ var _plot := Plot.new()
 var _verify: Button
 var _upload: Button
 var _status: Label
+var _password := LineEdit.new()  ## of the sketch in the board, when it wants one
+var _look := 0.0
+var _going := {}  ## the target of an upload that is on its way
 var _libraries := LibraryPage.new()
 var _saved := ""
 var _thread: Thread
@@ -38,11 +41,17 @@ func _ready() -> void:
 	var top := HBoxContainer.new()
 	add_child(top)
 	_verify = Ui.button(top, "Verify", func(): compile(false), "Compile the sketch")
-	_upload = Ui.button(top, "Upload", func(): compile(true), "Compile, then write it into the board on the cable")
+	_upload = Ui.button(top, "Upload", func(): compile(true), "Compile, then write it into the board, through the cable or over Wi-Fi")
 	_ports.focus_mode = FOCUS_NONE
 	_ports.custom_minimum_size.x = 380
 	_ports.item_selected.connect(func(_i): _watch())
 	top.add_child(_ports)
+	_password.placeholder_text = "Password of the board"
+	_password.secret = true
+	_password.custom_minimum_size.x = 190
+	_password.visible = false
+	_password.text_submitted.connect(func(_t): compile(true))
+	top.add_child(_password)
 	_status = Ui.label(top, "", 14, Ui.DIM)
 	_status.size_flags_horizontal = SIZE_EXPAND_FILL
 	Ui.button(top, "Libraries", show_libraries.bind(true), "Find and install more functions for your parts")
@@ -156,6 +165,7 @@ const OLD_EXAMPLES := [
 ## show them, so nobody has changed them.
 const OLD_FILES := {"rocket_logger/rocket_tools.h": [
 	"2bd52b4c008575f67bbd0007e91d2173", "8e579a5afe8bb29cfb8699efe0942527",  # up to 0.3.0: its page stopped during a flight
+	"a2c51c1a5d8c7d2dc7fb6a7941bedeb4",  # 0.3.1: no updates over Wi-Fi
 ]}
 
 
@@ -291,19 +301,38 @@ func refresh_ports() -> void:
 					continue  # that cable goes to another computer
 				var kind: String = b.find(id).kind
 				var info: Dictionary = Parts.INFO[kind]
-				_targets.append({"kind": kind, "board": b, "id": id})
+				_targets.append({"kind": kind, "board": b, "id": id, "air": ""})
 				_ports.add_item("%s on %s%d" % [info.name, info.port, n[info.port]])
 				n[info.port] += 1
-	var plugged := _targets.size()
+		for t in on_the_net():
+			_targets.append(t)
+			_ports.add_item("%s at %s, over Wi-Fi" % [Parts.INFO[t.kind].name, t.air])
+	var there := _targets.size()
 	for k in KINDS:
-		_targets.append({"kind": k, "board": null, "id": -1})
+		_targets.append({"kind": k, "board": null, "id": -1, "air": ""})
 		_ports.add_item("%s, not connected" % Parts.INFO[k].name)
-	var keep := 0
+	var keep := -1
 	for i in _targets.size():
-		if before and _targets[i].kind == before.kind and _targets[i].id == before.id and (plugged == 0 or i < plugged):
-			keep = i
-	_ports.select(keep)
+		var t: Dictionary = _targets[i]
+		if before and t.kind == before.kind and t.id == before.id and (there == 0 or i < there):
+			if keep < 0 or t.air == before.air:  # the same way in, or else the other one
+				keep = i
+	_ports.select(maxi(keep, 0))
 	_watch()
+
+
+## Boards that take a new sketch over the network this laptop is on.
+func on_the_net() -> Array:
+	var out := []
+	var on: Dictionary = desk.laptop.wifi.on if desk.laptop else {}
+	if on.is_empty():
+		return out
+	var near: Dictionary = desk.main.network.devices(on.lan)
+	for ip in near:
+		var c: Dictionary = desk.main.network.chips[near[ip].id]
+		if c.board.looks.get(near[ip].id, {}).get("updates", false):
+			out.append({"kind": c.part.kind, "board": c.board, "id": near[ip].id, "air": ip})
+	return out
 
 
 func target() -> Dictionary:
@@ -320,6 +349,7 @@ func choose(id: int) -> void:
 func _watch() -> void:
 	var t := target()
 	_watching = t if t and t.board else {}
+	_password.visible = false
 	_shown = -1
 
 
@@ -339,7 +369,7 @@ func compile(then_upload: bool) -> void:
 	_tabs.current_tab = 0
 	var t := target()
 	if then_upload and t.board == null:
-		_say("No board is connected. Plug one in with a USB cable: open the protoboard and use the USB cable tool.", Ui.BAD)
+		_say("No board is connected. Plug one in with a USB cable: open the protoboard and use the USB cable tool. Later uploads can go over Wi-Fi, when the sketch in the board has allowUpdates() in it.", Ui.BAD)
 		return
 	var cli := Paths.arduino_cli()
 	if cli == "":
@@ -373,18 +403,40 @@ func _compiled(code: int, text: String, t: Dictionary, name_: String, dir: Strin
 		_finish("Compiled in %.1f s." % ((Time.get_ticks_msec() - _begun) / 1000.0), Ui.GOOD)
 		return
 	var b: ProtoBoard = t.board
-	if not is_instance_valid(b) or not b.cables.has(t.id):
+	if not is_instance_valid(b) or t.air == "" and not b.cables.has(t.id):
 		_finish("The board was unplugged before the upload.", Ui.BAD)
 		return
-	_say("Uploading...", Ui.DIM)
-	b.sim.flash(t.id, dir, name_, Paths.boot_app0())
-	var done: Array = await b.flashed
+	if t.air:
+		_say("Uploading to %s over Wi-Fi..." % t.air, Ui.DIM)
+		b.sim.update(t.id, dir, name_, Paths.boot_app0(), Network.LAPTOP + desk.main.computers.find(desk.laptop), _password.text)
+	else:
+		_say("Uploading...", Ui.DIM)
+		b.sim.flash(t.id, dir, name_, Paths.boot_app0())
+	_going = t
+	var done := ["", ""]
+	while str(done[0]) != str(t.id):  # another chip on the same board may be done first
+		done = await b.flashed
+	_going = {}
 	if done[1] == "":
+		_password.visible = false
 		_finish("Uploaded in %.1f s. The board has restarted." % ((Time.get_ticks_msec() - _begun) / 1000.0), Ui.GOOD)
+		if t.air and not _has_updates(dir, name_):
+			_say("This sketch has no allowUpdates() in it, so the next upload to this board needs the USB cable.", Ui.ACCENT)
 		b.logs[t.id] = ""
 		_shown = -1
+	elif t.air and done[1] == "silent":
+		_finish("The board didn't answer. Is it still switched on and in reach of the Wi-Fi?", Ui.BAD)
+	elif t.air and done[1] == "password":
+		_finish("The sketch in the board asks for its password. Type it in next to Upload, and press Upload again.", Ui.BAD)
+		_password.visible = true
+		_password.grab_focus()
 	else:
-		_finish("Upload failed: " + done[1], Ui.BAD)
+		_finish("Upload failed: " + done[1] + (". The board still has its old sketch." if t.air else ""), Ui.BAD)
+
+
+## Whether the compiled sketch will take updates over the air itself.
+func _has_updates(dir: String, name_: String) -> bool:
+	return FileAccess.get_file_as_string(dir.path_join(name_ + ".ino.map")).contains("ArduinoOTAClass6handle")
 
 
 ## When a sketch wants a library that isn't there, a click looks for it.
@@ -457,6 +509,14 @@ func _process(delta: float) -> void:
 	_tick += delta
 	if busy:
 		_status.text = "Working on %s, %.0f s" % [sketch, (Time.get_ticks_msec() - _begun) / 1000.0]
+		if _going and _going.air and is_instance_valid(_going.board):
+			_status.text = "Sending over Wi-Fi: %d %%" % roundi(_going.board.sending.get(_going.id, 0.0) * 100)
+	_look += delta
+	if _look > 1.0 and is_visible_in_tree() and not busy and not _ports.get_popup().visible:
+		_look = 0.0
+		var now := on_the_net().map(func(t): return [t.id, t.air])
+		if now != _targets.filter(func(t): return t.air != "").map(func(t): return [t.id, t.air]):
+			refresh_ports()
 	if _tick < 0.1 or not is_visible_in_tree() or _tabs.current_tab == 0:
 		return
 	_tick = 0.0
@@ -466,6 +526,8 @@ func _process(delta: float) -> void:
 	_shown = text.length()
 	if _tabs.current_tab == 1:
 		_monitor.text = text.right(60000) if _watching else "No board is connected."
+		if _watching and _watching.air and not _watching.board.cables.has(_watching.id):
+			_monitor.text = "What a board prints only comes through the USB cable. Over Wi-Fi you can upload."
 		_monitor.scroll_vertical = _monitor.get_line_count()
 	else:
 		_replot(text.right(40000))
