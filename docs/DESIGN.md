@@ -134,11 +134,42 @@ a narrower nozzle lets the same push out over a longer time,
 stages push and drop off one after another, and hobby motors follow a measured thrust curve. The parachute opens when the servo in the nose turns
 past 120 degrees, so releasing it is up to your code.
 
+### Cameras and films (`film_eye.gd`, `film_cam.gd`, `cameras.gd`, `film.gd`, `channel.gd`)
+
+The laptop's webcam and the cameras from the shop share one eye (`film_eye.gd`). It draws the world a second time from where
+the lens is, into a picture of 480 by 270, 12 times a second, and only while it records or somebody looks at its screen. Two
+cameras never draw in the same frame of the game. One picture takes 2 to 3 ms on an RTX 5080, about half of what the screen
+takes, and 1 to 2 ms on the processor (`tools/test_game.sh cameras:cost`). The finished picture comes back from the graphics
+card without waiting for it, and is packed as a JPEG on another thread.
+
+Five times a second the eye also notes what there is to see: a rocket in the picture and flying, a lit LED, the player, a
+motor turning, and for a camera that rides on something its height and speed. Something counts when it is in the picture, near
+enough, and nothing solid stands in front of it. This works without graphics as well, which is how the tests run.
+
+A film (`film.gd`) is one file with the pictures one after another, and a log of what was seen when, with height and speed
+every quarter of a second. A minute takes about 9 MB. All films together get 250 MB: after that the pictures of the oldest
+ones that are already online go, then of the oldest that wait. The log and one picture stay, so a film can still be uploaded.
+
+A camera strapped to something isn't its child: it follows by itself after the other has moved, and the save remembers what
+it sat on. For a rocket it is a load (`Load` in `rocket.rs`): its mass moves the centre of mass, also sideways, and the wind
+pushes on it, so a phone on one side makes a bottle rocket lean and takes half its height. Each camera has a hardest blow it
+survives. A rocket's landing speed becomes a push in g over 6 cm of give, which breaks a phone at 13 m/s and an action camera
+at 47 m/s.
+
 ### The laptop
 
 A real screen in the world: a viewport drawn on the lid, with the mouse mapped through the glass. **E** picks it up and
 puts it down anywhere, **F** opens it. Sketches are normal files in a normal folder, so any editor works. The library
 manager is arduino-cli's, with a folder of the game's own.
+
+### First steps (`first_steps.gd`, `lessons.gd`, `wiring.gd`)
+
+`lessons.gd` has the steps as a list: what the card says, a function that tells whether it is done, one that says what is wrong, and
+one that names what to point at. None of them asks for a certain click. They look at the garage: whether a current could go round
+from pin 4 through a resistor and an LED (`wiring.gd`), whether the LED was seen to change, which sketch is in the chip. So a step
+that is done already is skipped, and every way there counts. `first_steps.gd` shows the card, asks these functions eight times a
+second, and waits 1.4 s before it calls something wrong, because half a wire is no mistake. A new garage asks first (`fresh()` of an
+addon). One that was saved before is never asked, but its notes can start the steps, on a protoboard that is still empty.
 
 ## Files
 

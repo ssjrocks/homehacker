@@ -38,6 +38,26 @@ func things() -> Array:
 	return []
 
 
+## Something of its own that came in a parcel, new and still without a place, or null for all other goods.
+func unpack(_goods: String) -> Carryable:
+	return null
+
+
+## E and F with `held` in the player's hands (or null) while they look at `at` (or null). True when that is
+## taken care of. Without it, E picks up and puts down, and F uses what is looked at.
+func grab(_held: Carryable, _at: Node3D) -> bool:
+	return false
+
+
+func interact(_held: Carryable, _at: Node3D) -> bool:
+	return false
+
+
+## What the line at the bottom of the screen says then: `text`, or something better.
+func prompt(_held: Carryable, _at: Node3D, text: String) -> String:
+	return text
+
+
 ## Programs for a computer that is being set up: [[name on the taskbar, its Control], ...]. Each
 ## gets a `desk` if it has such a variable.
 func apps() -> Array:

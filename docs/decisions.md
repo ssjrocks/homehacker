@@ -116,3 +116,25 @@ next to the main program and before it, and the sketch only says what they shoul
 
 **2026-12-25, zoom while you hold it.** Shift and the right mouse button, up to 24 times: enough to see a bottle rocket at
 250 m. The mouse slows down as much as the picture grows.
+
+**2026-12-25, films are really recorded.** A video could be a picture and a number. But fetching a camera from the field and
+seeing what it saw on the way up is the reward, so every film is there to watch. Small pictures, 12 a second, are enough for
+that and keep the game smooth.
+
+**2026-12-25, a card survives what breaks its camera.** Losing the film of the crash that broke the phone would punish the best
+footage there is. The lens breaks, a new one costs 40 % of the price, and the film is safe.
+
+**2026-12-25, films copy themselves.** A camera within a cable's reach of a computer is plugged in, charges and copies. A
+file manager with a card reader would be true to life and a chore each time.
+
+**2026-12-25, one camera for walls and rockets, one key.** E straps a camera to what the player looks at, if it moves or stands
+upright, and puts it down on anything flat. No straps, mounts or tape to buy.
+
+**2026-12-26, the first steps check the garage, not the clicks.** A tour that waits for one certain click breaks as soon as somebody
+does the right thing in another order. Looking at the circuit, the chip and the rocket allows any way, and can say what is wrong.
+
+**2026-12-26, the first rocket gets 100 g of clay.** With 0.6 l of water and the fins it has, the bottle needs that much for a
+stability of 1. Larger fins do it too, but weight in front is easier to understand. It flies 47 m high.
+
+**2026-12-26, a card in the corner instead of a voice or a locked screen.** Everything stays usable while it is there. At the
+laptop the view steps back a little, so that the card covers nothing of the screen.

@@ -83,14 +83,32 @@ func _refresh() -> void:
 		var v: Dictionary = videos[i]
 		var c := PageKit.card(_grid, Vector2(8, 8))
 		c.get_parent().size_flags_horizontal = SIZE_EXPAND_FILL
-		show_video(c, v)
+		show_video(c, v, play)
 
 
-static func show_video(c: Node, v: Dictionary) -> void:
+## Videos are played by the Camera program.
+func play(v: Dictionary) -> void:
+	desk.show_app("Camera")
+	desk.camera.watch(v)
+
+
+## A card with a video's picture, name and numbers. A click on the picture calls `play` with the video.
+static func show_video(c: Node, v: Dictionary, play: Callable) -> void:
 	var back := PanelContainer.new()
 	back.add_theme_stylebox_override("panel", Ui.box(Color(0.1, 0.11, 0.12), 4, Color.TRANSPARENT, Vector2.ZERO))
 	c.add_child(back)
-	PageKit.picture(back, Webcam.picture(v), Vector2(0, 150))
+	PageKit.picture(back, Channel.picture(v), Vector2(0, 150))
+	var b := Ui.button(back, "", play.bind(v), "Play it")
+	for style in ["normal", "hover", "pressed"]:
+		b.add_theme_stylebox_override(style, StyleBoxEmpty.new())
+	b.mouse_default_cursor_shape = CURSOR_POINTING_HAND
+	if not FilmView.playable(v):
+		b.tooltip_text = "Only this picture is left of it"
+	else:
+		b.draw.connect(func():
+			var m := b.size / 2
+			b.draw_circle(m, 21, Color(0, 0, 0, 0.75 if b.is_hovered() else 0.45))
+			b.draw_colored_polygon(PackedVector2Array([m + Vector2(-6, -10), m + Vector2(-6, 10), m + Vector2(11, 0)]), Color.WHITE))
 	var t := PageKit.label(c, v.title, 15)
 	t.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	var secs := roundi(v.seconds)
