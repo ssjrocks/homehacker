@@ -68,6 +68,13 @@ An Arduino or an ESP32 board is a chip with the few parts it can't do without. P
 On a circuit board there are also the [b]ESP32 modules[/b] and a flat ATmega. Add one in the [b]Circuits[/b] program, click it, and [b]Add what it needs[/b] puts all of this around it. Leave a module's antenna sticking out over the edge: copper under it swallows the radio waves.
 [b]For real:[/b] on the Order page, [b]Save the files for a real factory[/b] writes your design as Gerber files, which circuit board makers take as they are. The game has checked what is joined, not whether every part you buy fits its pads. Print the board on paper at full size and lay your parts on it before you spend real money.
 
+[font_size=20][b]9.  Parts in your own shape[/b][/font_size]
+Open [b]Shapes[/b] and pick something near to what you need: a fin, a nose cone, a box for a board, a bracket. Its numbers are on the right. Pull a slider and watch.
+     [b]Draw on it:[/b] pick Box, Round or Outline above the picture, choose [b]Add[/b] or [b]Cut[/b], and draw. New pieces stand on the surface you drew on, cuts go all the way through. Front and Side let you draw on the other faces
+     [b]Holes that fit:[/b] [b]Hole for[/b] knows how wide a hole has to be for an M3 screw, a USB plug, a servo or a display, with the bit of room a printed hole needs
+     [b]Change your mind:[/b] click a step to pick it, drag it, pull its corners, or type its numbers. Ctrl+Z takes back
+     [b]STL files:[/b] what other people have drawn goes into the folder "stl", and appears on the page for new designs. [b]Save as STL file[/b] writes yours, for a real printer too
+
 [font_size=20][b]Money[/b][/font_size]
 You start with $100 and a few parts in the drawers. The [b]Parts Bin[/b] in the Browser sells everything else. An order arrives at the front door of the house, next to the garage, in under a minute. Press F at the parcel: the parts go to your drawers, a computer or a miner stands where the box stood.
 [b]Videos:[/b] open Camera, press Record, and show the webcam what you made. It goes on recording when you walk away. A running board earns more than an empty garage, and a rocket launch the most. In the Browser, [b]TinkerTube[/b] has one button that uploads everything new, and the ads pay at once.

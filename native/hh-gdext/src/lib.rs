@@ -1,6 +1,8 @@
 //! Godot's view of the simulation: `BoardSim` runs one protoboard on its own thread, `RocketSim`
 //! flies one bottle rocket, `Copper` checks and routes circuit boards.
 
+mod shapes;
+
 use godot::prelude::*;
 use hh_sim::air::{LAPTOPS, air, forward};
 use hh_sim::bt::{self, Host, bluetooth};

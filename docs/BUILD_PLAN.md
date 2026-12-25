@@ -95,7 +95,9 @@ part `logger`.)
 
 **You can** draw a part, print it and bolt it on.
 
-- Simple solid modelling: sketch, extrude, cut, holes that fit real screws and connectors. STL in and out.
+- [x] Simple solid modelling on the laptop: eight shapes to start from (fin, nose cone, electronics bay, box, bracket and others) that change
+  with a few numbers; boxes, rounds and outlines drawn on any side to add or cut; holes that fit real screws, plugs, a servo, a display.
+  STL in and out.
 - A printer that takes time, filament and power, and can fail for reasons you can fix.
 - Printed parts have true weight, strength and drag: nose cones, fins, brackets, cases, wheels, propellers.
 
