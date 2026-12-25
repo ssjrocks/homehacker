@@ -18,7 +18,6 @@ func _ready() -> void:
 	_head.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_head.toggle_mode = true
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_scroll.custom_minimum_size.y = 230
 	_scroll.visible = false
 	add_child(_scroll)
 	_rows.size_flags_horizontal = SIZE_EXPAND_FILL
@@ -59,6 +58,7 @@ func _fill() -> void:
 	var all := UsedBox.here.items.filter(_fits)
 	visible = not all.is_empty()
 	_head.text = "Used parts   %d" % all.size()
+	_scroll.custom_minimum_size.y = minf(all.size() * 36.0, 230.0)
 	for i in all:
 		var b := Ui.button(_rows, UsedBox.title(i), func(): picked.emit(i), UsedBox.story(i))
 		b.name = "used%d" % i.uid

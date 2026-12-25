@@ -82,10 +82,10 @@ func _list() -> void:
 		c.get_parent().size_flags_horizontal = SIZE_EXPAND_FILL
 		PageKit.picture(c, Photo.of("gadget:" + a.thing.model), Vector2(0, 130))
 		PageKit.label(c, Gadgets.title(a.thing), 16)
-		var t := Ui.wrapped(c, a.text, 180, 12, PageKit.SOFT)
+		var t := Ui.wrapped(c, a.text, 180, 14, PageKit.SOFT.darkened(0.25))
 		t.max_lines_visible = 3
 		t.text_overrun_behavior = TextServer.OVERRUN_TRIM_WORD_ELLIPSIS
-		t.custom_minimum_size.y = 54
+		t.custom_minimum_size.y = 62
 		var low := HBoxContainer.new()
 		c.add_child(low)
 		var cost := PageKit.label(low, Bank.dollars(a.price), 17)
@@ -106,7 +106,7 @@ func _ad(a: Dictionary) -> void:
 	PageKit.picture(left, Photo.of("gadget:" + a.thing.model), Vector2(430, 270))
 	PageKit.label(left, Gadgets.title(a.thing), 24)
 	Ui.wrapped(left, a.text, 430, 16, PageKit.INK)
-	Ui.wrapped(left, Gadgets.MODELS[a.thing.model].about, 430, 13, PageKit.SOFT)
+	Ui.wrapped(left, Gadgets.MODELS[a.thing.model].about, 430, 14, PageKit.SOFT)
 	var right := VBoxContainer.new()
 	right.size_flags_horizontal = SIZE_EXPAND_FILL
 	right.add_theme_constant_override("separation", 10)
@@ -116,9 +116,9 @@ func _ad(a: Dictionary) -> void:
 	PageKit.label(c, "Here since %d.  %s.  %s" % [who.since, Ui.count(who.sales, "sale"), "%.1f of 5 stars." % who.stars if who.sales else "Nobody has rated them yet."], 14)
 	Ui.wrapped(c, "\"%s\"" % who.about, 420, 14, PageKit.SOFT)
 	for s in a.said:
-		var one := Ui.wrapped(right, "You:  " + s[0], 440, 14, PageKit.SOFT)
+		var one := Ui.wrapped(right, "You:  " + s[0], 440, 15, PageKit.SOFT)
 		one.size_flags_horizontal = SIZE_EXPAND_FILL
-		Ui.wrapped(right, "%s:  %s" % [who.name, s[1]], 440, 15, PageKit.INK)
+		Ui.wrapped(right, "%s:  %s" % [who.name, s[1]], 440, 16, PageKit.INK)
 		if s[2] == "picture" and s[1].begins_with("Sure"):
 			PageKit.picture(right, Photo.of("gadget:" + a.thing.model), Vector2(150, 100)).size_flags_horizontal = SIZE_SHRINK_BEGIN
 	var free := Ads.QUESTIONS.keys().filter(func(q): return not a.said.any(func(s): return s[2] == q))

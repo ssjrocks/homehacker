@@ -149,7 +149,7 @@ func _text(a: Dictionary) -> String:
 				return "Checked and cleaned, runs as it should. %s old." % years
 			return "Defective, %s old. I ran out of patience with it. Ask me what I found." % years
 		"unsure":
-			return _pick(["Found this %s in the cellar. I can't say whether it still works.", "%s, untested. I have no idea about these things."]) % (what if a.id % 2 else Gadgets.sentence(what))
+			return _pick(["Found this %s in the cellar. I can't say whether it still works." % what, "%s, untested. I have no idea about these things." % Gadgets.sentence(what)])
 		"silent":
 			return _pick(["%s, used. Pick a fair price and it's yours.", "%s, was fine the last time I used it."]) % Gadgets.sentence(what)
 	return _pick(["TOP %s!!! Works 100%%, like new!!!", "Perfect %s, hardly used, FIRST COME FIRST SERVED"]) % what.to_upper() if SELLERS[a.seller].sales else "Brand new %s, unwanted gift. Must go today, that is why it is so cheap." % what
@@ -211,7 +211,7 @@ func _measured(now: Dictionary) -> String:
 	for n in LINES:
 		if now.volts.has(n):
 			if now.volts[n] < 2.5:
-				return "No. I measured it: %s, but no %s." % ["%s is there" % there[-1] if there else "I get nothing out of it", LINES[n].trim_prefix("the ")] if there else "No. There is nothing at %s already, so I'd start there." % LINES[n]
+				return "No. I measured it: %s, but no %s." % ["%s is there" % there[-1] if there else "I get nothing out of it", LINES[n].trim_prefix("the ")] if there else "No. I get nothing out of %s, so I'd start there." % LINES[n]
 			there.append(Gadgets.sentence(LINES[n]) if LINES[n].begins_with("the") or LINES[n].begins_with("what") else LINES[n])
 	return "Partly. All its voltages are there. %s" % " ".join(now.says)
 

@@ -113,6 +113,8 @@ static func title(item: Dictionary) -> String:
 	if not Parts.INFO.has(item.kind):
 		return Gadgets.PIECES[item.kind].name
 	var name_: String = Parts.INFO[item.kind].name.get_slice(",", 0)
+	if item.kind == "motor":
+		return "DC motor"
 	if item.kind == "lipo":
 		return "LiPo cell %d mAh" % item.get("value", 500)
 	if Parts.INFO[item.kind].has("values"):
