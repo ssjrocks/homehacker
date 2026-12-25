@@ -4,6 +4,8 @@ extends Node3D
 const FLY_ALONG := "Press C to fly along."
 ## Parts of the game that look after themselves. One line each: preload("res://scripts/....gd"),
 const ADDONS := [
+	preload("res://scripts/scrap.gd"),
+	preload("res://scripts/first_steps.gd"),
 	preload("res://scripts/jobs/neighbourhood.gd"),
 	preload("res://scripts/printing.gd"),
 	preload("res://scripts/cameras.gd"),
@@ -110,7 +112,8 @@ func _fresh_start() -> void:
 	rocket.put_down(Vector3(1.05, 0.02, -1.55), 0.0)
 	var b := add_board()
 	b.put_down(World.BENCH_AT + Vector3(0.02, World.BENCH_TOP + 0.003, 0.12), 0.0)
-	toast("Welcome to the garage. Press F at the laptop: your notes are open on it.", 9.0)
+	for a in addons:
+		a.fresh()
 
 
 func add_board(size := "half") -> ProtoBoard:
@@ -267,7 +270,7 @@ func _free_spot(size: Vector3) -> Vector3:
 	for row in 5:
 		for x in [0.0, 0.85, -0.85]:
 			var at := World.DOOR_AT + Vector3(x, 0.02, 0.5 + row * 0.6)
-			if parcels.all(func(p): return p.global_position == Vector3.ZERO or Vector2(p.global_position.x - at.x, p.global_position.z - at.z).length() > (p.size.x + size.x) / 2):
+			if get_tree().get_nodes_in_group("parcels").all(func(p): return p.global_position == Vector3.ZERO or Vector2(p.global_position.x - at.x, p.global_position.z - at.z).length() > (p.size.x + size.x) / 2):
 				return at
 	return World.DOOR_AT + Vector3(0, 0.8, 0.5)
 
@@ -719,7 +722,7 @@ func interact() -> void:
 	if addons.any(func(a): return a.interact(player.held, t)):
 		return
 	if player.held is Parcel:
-		open_parcel(player.held)
+		player.held.use(self)
 		return
 	if t and t.has_method("use"):
 		if player.held and t is Carryable and not (t is PcbStack and player.held is CircuitBoard) and not (t is RocketNode and player.held is ProtoBoard) and not (t is RocketBench and player.held is RocketNode):

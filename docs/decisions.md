@@ -162,3 +162,28 @@ a beginner's fingers. The box has the dangerous half inside, and three plain inp
 
 **2026-12-26, a greenhouse in minutes, not days.** The sun goes round in under two minutes, and the earth dries as fast. One can
 stand there and see the own sketch switch the fan on, and two minutes are enough to judge it.
+
+**2026-12-26, dead things are dead for a reason.** Each appliance is a real circuit with a real fault in it. A list of
+symptoms would have been quicker to make, but then measuring would be a guessing game with extra steps.
+
+**2026-12-26, used parts stay out of the drawers.** The drawers count parts because one new resistor is like the next. No two
+used ones are alike, so they are kept one by one in a crate of their own, and nothing in the drawers changes for anybody who
+never buys anything old.
+
+**2026-12-26, the game doesn't say which part is bad.** It shows what the multimeter reads and what a good part would give.
+Deciding is up to the player, who can write "good" or "bad" on it, right or wrong.
+
+**2026-12-26, large parts in small devices.** Real phones and laptops are full of parts that no hand can take off. These have
+the parts of the workbench on their boards, so that what comes out is of use, and one big chip that stays.
+
+**2026-12-26, a first radio for nothing.** Every garage has an old radio on the television, with the plug of its loudspeaker
+out. One sees the fault without measuring, and learns to open things without spending money.
+
+**2026-12-26, the first steps check the garage, not the clicks.** A tour that waits for one certain click breaks as soon as somebody
+does the right thing in another order. Looking at the circuit, the chip and the rocket allows any way, and can say what is wrong.
+
+**2026-12-26, the first rocket gets 100 g of clay.** With 0.6 l of water and the fins it has, the bottle needs that much for a
+stability of 1. Larger fins do it too, but weight in front is easier to understand. It flies 47 m high.
+
+**2026-12-26, a card in the corner instead of a voice or a locked screen.** Everything stays usable while it is there. At the
+laptop the view steps back a little, so that the card covers nothing of the screen.
