@@ -75,6 +75,8 @@ static func model(goods: String) -> Node3D:
 			MeshKit.box(n, Vector3(0.012, 0.009, 0.022), MeshKit.mat(Color(0.85, 0.9, 0.95, 0.6), 0.1), Vector3(0.09 + s * 0.012, 0.005, 0.03 + s * 0.02), Vector3(0, s * 25, 0))
 	elif goods == "hotair":
 		SmallModels.station(n)
+	elif Prints.info(goods):
+		Prints.look(n, goods)
 	elif Rocketry.info(goods):
 		RocketLook.goods(n, goods)
 	elif goods == "uno":

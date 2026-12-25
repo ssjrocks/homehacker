@@ -169,7 +169,7 @@ static func is_pcb(goods: String) -> bool:
 static func _own(goods: String) -> Dictionary:
 	if Pcb.frozen.has(goods):
 		return {"name": "%s, bare board" % Pcb.frozen[goods].name, "price": 0.0, "about": "A circuit board of your own."}
-	return MACHINES.get(goods, FURNITURE.get(goods, CABLES.get(goods, TOOLS.get(goods, CAMERAS.get(goods, Prints.info(goods) if Prints.info(goods) else Rocketry.info(goods))))))
+	return MACHINES.get(goods, FURNITURE.get(goods, CABLES.get(goods, TOOLS.get(goods, CAMERAS.get(goods, Prints.info(goods).merged(Rocketry.info(goods)))))))
 
 
 static func title(goods: String) -> String:

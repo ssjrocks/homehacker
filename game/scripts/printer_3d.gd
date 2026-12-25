@@ -30,6 +30,7 @@ var main: Node
 var spool := {}  ## goods and grams
 var knobs := [0.0, 0.0, 0.0, 0.0]  ## how far the nozzle is from the right height at each corner, in mm
 var job := {}
+var corner := -1  ## where the player is levelling the bed
 
 var _plan := {}
 var _times := PackedFloat32Array()  ## the share of the time after which each layer is finished
@@ -205,6 +206,8 @@ func load_spool(goods: String) -> void:
 		if job.bands[-1][1] != color():
 			job.bands.append([up if up > 0.3 else 0.0, color()])
 			Prints.paint(_stuff, job.bands)
+	if job:
+		job.paused = false
 	_wind()
 	Sounds.play("click", global_position)
 
@@ -288,7 +291,7 @@ func _take_up() -> void:
 	_plan = Slicer.plan(Solid.moved(laid, -mid), {"infill": job.infill, "supports": job.supports, "brim": job.brim})
 	_times = PackedFloat32Array()
 	var all := time_of(_plan, job.spots.size())
-	var moving := time_of(_plan, job.spots.size()) - _plan.melting * job.spots.size()
+	var moving: float = time_of(_plan, job.spots.size()) - _plan.melting * job.spots.size()
 	for i in _plan.tops.size():
 		_times.append((_plan.used[i] * _plan.melting * job.spots.size() + _plan.tops[i] / _plan.tops[-1] * moving) / all)
 	_clear()
@@ -301,7 +304,7 @@ func _take_up() -> void:
 		_bed.add_child(b)
 		_shown.append(b)
 	_props = MeshInstance3D.new()
-	_props.mesh = _support()
+	_props.mesh = support_mesh(_plan, job.spots, job.brim)
 	_props.material_override = Prints.plastic(job.bands, Vector3(0, 0, -1), 0.0, 1.0, 0.0)
 	_props.basis = Prints.to_world()
 	_bed.add_child(_props)
@@ -309,18 +312,18 @@ func _take_up() -> void:
 
 
 ## Thin walls for the supports, and a flat ring for the rim.
-func _support() -> ArrayMesh:
+static func support_mesh(plan: Dictionary, spots: Array, brim: float) -> ArrayMesh:
 	var all := PackedVector3Array()
-	for s in job.spots:
+	for s in spots:
 		var at := Vector2(s[0], s[1])
-		for p: Vector4 in _plan.pillars:
+		for p: Vector4 in plan.pillars:
 			var flat := (roundi(p.x / 4.0) + roundi(p.y / 4.0)) % 2 == 0
 			all.append_array(Solid.prism(Solid.rect(4.0 if flat else 0.6, 0.6 if flat else 4.0, 0.0, at + Vector2(p.x, p.y)), p.z, p.w))
-		if job.brim > 0.0:
+		if brim > 0.0:
 			var foot := PackedVector2Array()
-			for i in range(_plan.start[0], _plan.start[1] if _plan.start.size() > 1 else _plan.path.size()):
-				foot.append(_plan.path[i])
-			for line in Geometry2D.offset_polygon(Geometry2D.convex_hull(foot), job.brim, Geometry2D.JOIN_ROUND):
+			for i in range(plan.start[0], plan.start[1] if plan.start.size() > 1 else plan.path.size()):
+				foot.append(plan.path[i])
+			for line in Geometry2D.offset_polygon(Geometry2D.convex_hull(foot), brim, Geometry2D.JOIN_ROUND):
 				line = Solid.tidy(line)
 				all.append_array(Solid.prism(Transform2D(0.0, at) * line, 0.0, 0.2))
 	return Solid.mesh(all, Triangles.shade(all, 20.0)) if all else ArrayMesh.new()
@@ -343,7 +346,7 @@ func clear_bed() -> void:
 
 
 func _process(delta: float) -> void:
-	var works: bool = not job.is_empty() and not job.paused and not held
+	var works: bool = not job.is_empty() and not job.paused and job.done < 1.0 and not held
 	if works:
 		_work(delta)
 	if works != _hum.playing:
@@ -356,7 +359,9 @@ func _display() -> String:
 	if job.is_empty():
 		return "ready" if spool else "no filament"
 	if job.paused:
-		return "no filament" if spool.is_empty() else "paused"
+		return "no filament"
+	if job.done >= 1.0:
+		return "clear bed"
 	return "%d %%\n%s left" % [int(job.done * 100), clock(seconds() * (1.0 - job.done))]
 
 
@@ -381,12 +386,15 @@ func _work(delta: float) -> void:
 	job.used += need
 	_turned += need * 0.9
 	if not job.has("fail"):
-		var why := trouble(up)
+		var why := fault(up)
 		if why:
 			job.fail = {"why": why, "at": up}
 			_spoil()
-	if job.done >= 1.0 and not job.has("fail"):
-		_finish()
+	if job.done >= 1.0:
+		if job.has("fail"):
+			said.emit("The printer has stopped, but that is no %s. It says what went wrong." % job.name)
+		else:
+			_finish()
 
 
 ## The share of all plastic that is used up at a share of the time.
@@ -398,7 +406,7 @@ func _share(t: float) -> float:
 
 
 ## What goes wrong at this height, or "".
-func trouble(up: float) -> String:
+func fault(up: float) -> String:
 	var worst := 0.0
 	for s in job.spots:
 		for c in CORNERS + [Vector2.ZERO]:
@@ -445,6 +453,7 @@ func _finish() -> void:
 		"stuff": job.stuff, "bands": job.bands, "grams": snappedf(_plan.part / 1000.0 * Prints.STUFF[job.stuff].dense, 0.1)}
 	var goods := Prints.add(r)
 	var spots: Array = job.spots
+	said.emit("Printed: %s. %s on the printer's bed." % [job.name, "It is" if spots.size() == 1 else "All %d are" % spots.size()])
 	_clear()
 	job = {}
 	_pose(1.0)
@@ -456,6 +465,8 @@ func _finish() -> void:
 ## Moves bed, beam and head to where the nozzle is, and shows as much of the part as there is.
 func _pose(k: float) -> void:
 	var goal := Vector3(-105, 100, 40)  # out of the way: x, y and height in mm
+	if corner >= 0:
+		goal = Vector3(CORNERS[corner].x * 90, CORNERS[corner].y * 90, 0.3)
 	if job and not _times.is_empty():
 		var up := height()
 		var i := mini(_times.bsearch(job.done), _times.size() - 1)
@@ -475,7 +486,7 @@ func _pose(k: float) -> void:
 		_stuff.set_shader_parameter("cut", shown)
 		_props.material_override.set_shader_parameter("cut", shown)
 		if _mess and _mess.mesh.get_surface_count() > 0:
-			var many := (job.done - _mess.get_meta("from")) / maxf(1.0 - _mess.get_meta("from"), 0.05) * 40.0 + 1.0
+			var many: float = (job.done - _mess.get_meta("from")) / maxf(1.0 - _mess.get_meta("from"), 0.05) * 40.0 + 1.0
 			for j in _mess.mesh.get_surface_count():
 				_mess.set_surface_override_material(j, _hidden() if j > many else _strand())
 	_bed.position.z = lerpf(_bed.position.z, NOZZLE_Z + goal.y / 1000.0, k)

@@ -52,6 +52,7 @@ static func info(goods: String) -> Dictionary:
 ## role, start and values (of the Shape it was), holes in mm, down (which side lay on the bed), infill, grams,
 ## stuff, and bands: the colours from the bed upwards as [from which height in mm, html colour].
 static func add(r: Dictionary) -> String:
+	r = JSON.parse_string(JSON.stringify(r))
 	var goods := "print:" + JSON.stringify(r, "", true).md5_text().left(12)
 	made[goods] = r
 	return goods
@@ -148,3 +149,13 @@ static func spool(n: Node3D, goods: String, grams: float, at := Vector3.ZERO) ->
 	for x in [-1, 1]:
 		MeshKit.cyl(s, 0.012, 0.0045, MeshKit.mat(Color(0.75, 0.75, 0.72), 0.5), Vector3(x * 0.029, 0.05, 0), Vector3(0, 0, 90))
 	return s
+
+
+## Goods of this file, lying on y = 0.
+static func look(n: Node3D, goods: String) -> void:
+	if FILAMENT.has(goods):
+		spool(n, goods, SPOOL, Vector3(0, 0.085, 0)).rotation_degrees = Vector3(0, 65, 0)
+	elif made.has(goods):
+		var p := PrintedPart.new(goods)
+		p.dress(n)
+		p.free()
