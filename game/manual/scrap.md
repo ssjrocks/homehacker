@@ -2,7 +2,7 @@
 title: Old things full of parts
 chapter: The garage
 order: 35
-find: scrap attic used second hand broken laptop toy printer radio television repair desolder crate multimeter seller
+find: mend fix sell volts scrap attic used second hand broken laptop toy printer radio television repair desolder crate multimeter seller
 ---
 Dead laptops, toys, printers and radios are full of parts that still work. The page **Attic** in the laptop's [Browser](app:Browser) has small ads for them.
 
@@ -13,3 +13,10 @@ Dead laptops, toys, printers and radios are full of parts that still work. The p
 What you get goes into the **crate of used parts** next to the old television, where a multimeter shows how each one is doing. At the workbench, used parts are at the top of the list.
 
 A first radio waits on the television: something in it has come unplugged.
+
+## Mending
+
+- Switch the thing on while it is open and follow the volts with the **multimeter**, from the battery on, until they stop
+- Take the bad part off and click its empty place: a new one from your drawers goes in, or the used one you have picked on the left
+
+A mended laptop can be your second computer. Everything else can go into the small ads, under **Sell**: buyers try it before they pay.
