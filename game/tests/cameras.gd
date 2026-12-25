@@ -2,6 +2,7 @@ extends "res://tests/kit.gd"
 ## Straps cameras to things and films with them. HH_PART picks one part:
 ## onboard (buy one, strap it to the rocket, fly, fetch the film), crash (what breaks and what stays),
 ## hands (tables, boards, walls, turning and tilting), keep (saving, old garages, a full disk),
+## cut (the cutting tools), upload (over good, bad and no Wi-Fi), income (what earns what, and sponsors),
 ## cost (how long drawing takes with a camera running; needs the graphics card, and nothing checks it).
 
 var cameras: Cameras
@@ -12,7 +13,7 @@ func steps() -> void:
 	cameras = Cameras.of(main)
 	bank = main.bank
 	var part := OS.get_environment("HH_PART")
-	for p in ["onboard", "crash", "hands", "keep", "cost"]:
+	for p in ["onboard", "crash", "hands", "keep", "cut", "upload", "income", "cost"]:
 		if part == p or part == "" and p != "cost":
 			print("  -- ", p)
 			await call(p)
@@ -155,7 +156,7 @@ func onboard() -> void:
 	face(Vector3(main.laptop.global_position.x + 0.45, World.BENCH_TOP, main.laptop.global_position.z + 0.1))
 	await wait(0.4)
 	await tap(KEY_E)
-	check(await until(func(): return c.plugged == main.laptop, 2), "put down beside the laptop, its cable goes in")
+	check(await until(func(): return c.plugged == main.laptop, 2), "put down beside the laptop, its cable goes in (%.2f m, in hand: %s, rocket at %s)" % [main.laptop.usb_point().distance_to(c.global_position), main.player.held, r.global_position.snappedf(0.01)])
 	await shot("cam_5_cable")
 	check(await until(func(): return bank.videos.size() == 1, 20), "and the film comes across")
 	await need(bank.videos.size() == 1, "one video: " + main._toast.text)
@@ -180,10 +181,23 @@ func onboard() -> void:
 	l.desk.browser.go("http://tinkertube/")
 	l.desk.show_app("Browser")
 	await frames(4)
+	var tube: PageTube = l.desk.browser._sites["tinkertube"]
 	var before := bank.money
-	await desk_click(l.desk.browser._sites["tinkertube"]._upload, l)
+	await desk_click(tube._upload, l)
+	await until(func(): return v.earned > 0.0, 40)
 	var got := bank.money - before
-	check(got > 15.0, "it earns %s" % Bank.dollars(got))
+	var parts: Dictionary = bank.missing(Builds.plan("Rocket logger, parachute and GPS")[0])
+	bank.want(parts)
+	check(got > bank.basket_total(), "it earns %s, and the next build, a logger with parachute and GPS, needs parts for %s: %s" % [Bank.dollars(got), Bank.dollars(bank.basket_total()), parts])
+	check(got < 60.0, "but not a fortune: %s" % [v.why])
+	bank.basket.clear()
+	await wait(0.3)
+	await shot("cam_8_online")
+	await desk_click(tube._grid.find_children("*", "Button", true, false)[0], l)
+	check(tube._page.visible and tube._view.playing, "it has a page of its own")
+	tube._view.seek(film.top_at())
+	await wait(0.4)
+	await shot("cam_9_page")
 	await tap(KEY_ESCAPE)
 
 
@@ -462,8 +476,195 @@ func keep() -> void:
 	await frames(4)
 	check(l.desk.camera._view._none.text != "", "they can't be played: " + l.desk.camera._view._none.text.strip_edges())
 	var worth: float = again.bank.worth(again.bank.videos[1])
-	check(worth > 3.0 and worth < 5.0, "but the one that waits can still be uploaded, for %s" % Bank.dollars(worth))
+	check(worth > 4.0 and worth < 7.0, "but the one that waits can still be uploaded, for %s" % Bank.dollars(worth))
 	again.close_laptop()
+	await gone(again)
+
+
+## A rocket flight with a long wait before and after it.
+func flight_film(high := 40.0) -> Dictionary:
+	return Channel.add_video(bank, make_film(60.0, 200, {"onboard": [[25.0, 36.0]], "parachute": [[29.0, 36.0]], "me": [[1.0, 6.0]]}, high), 1.6)
+
+
+func cut() -> void:
+	var l: Laptop = main.laptop
+	var v := flight_film()
+	var other := Channel.add_video(bank, make_film(10.0, 200, {"lights": [[2.0, 9.0]]}), 1.6)
+	check(v.title == "On board a rocket" and v.high > 39.0, "\"%s\", %.0f m up" % [v.title, v.high])
+	main.open_laptop(l)
+	l.desk.show_app("Camera")
+	await wait(0.4)
+	var app: AppCamera = l.desk.camera
+	await desk_click(app._list.find_children("*", "Button", true, false)[1], l)
+	check(app._view.video == v and app._tools.is_visible_in_tree(), "a video that isn't online yet comes with tools")
+	var whole: float = bank.worth(v)
+	check(app._worth.text.contains(Bank.dollars(whole)), app._worth.text)
+	await shot("cut_1_whole")
+	# By hand: cut before the flight, and take the first piece out.
+	var strip: FilmStrip = app._view.strip
+	var on := (strip.get_global_rect().position + Vector2(strip.place(20.0), 20.0)) / Vector2(Laptop.DESK)
+	await click_at(l.cam.unproject_position(l._glass.to_global(Vector3((on.x - 0.5) * l._screen.x, (0.5 - on.y) * l._screen.y, 0))))
+	check(absf(app._view.at - 20.0) < 1.0, "a click on the strip goes there: %.1f s" % app._view.at)
+	await desk_click(button(app, "Cut here"), l)
+	check(Channel.pieces(v).size() == 2, "Cut here makes two pieces")
+	app._view.seek(5.0)
+	await frames(2)
+	await shot("cut_2_pieces")
+	await desk_click(button(app, "Remove this piece"), l)
+	check(Channel.pieces(v).size() == 1 and absf(v.seconds - 40.0) < 1.5, "Remove takes the first one out: %.1f s are left" % v.seconds)
+	check(not v.seen.has("me") and v.seen.has("onboard"), "and what was only in there is gone: %s" % [v.seen.keys()])
+	check(app._drop.disabled, "the last piece stays")
+	# The easy way.
+	await desk_click(button(app, "Start over"), l)
+	check(not v.has("pieces") and absf(v.seconds - 60.0) < 0.2 and v.seen.has("me"), "Start over brings everything back")
+	await desk_click(button(app, "Keep the best part"), l)
+	check(v.seconds > 10.0 and v.seconds < 15.0 and v.seen.has("onboard"), "Keep the best part leaves %.1f s of flight" % v.seconds)
+	check(bank.worth(v) > whole * 1.1, "which earns more: %s instead of %s" % [Bank.dollars(bank.worth(v)), Bank.dollars(whole)])
+	# Another one at the end.
+	check(app._others().size() == 1, "one more video could go on its end")
+	app._offer()
+	app._more.get_popup().id_pressed.emit(0)
+	await frames(3)
+	check(bank.videos.size() == 1 and v.seen.has("lights") and Channel.pieces(v).size() == 2, "added: %.1f s, %s" % [v.seconds, v.seen.keys()])
+	app._view.seek(v.seconds - 10.5)
+	if not app._view.playing:
+		await desk_click(app._view._go, l)
+	await wait(1.5)
+	check(app._view.spot(app._view.at)[0] == other.id, "it plays on from one film into the other")
+	await shot("cut_3_joined")
+	# A title of one's own.
+	await desk_click(app._name, l)
+	app._name.select_all()
+	await type_text("Up and away")
+	await tap(KEY_ENTER)
+	check(v.title == "Up and away", "it is called \"%s\"" % v.title)
+	main.save()
+	var again: Node = await load_again()
+	var w: Dictionary = again.bank.videos[0]
+	check(w.title == "Up and away" and Channel.pieces(w).size() == 2 and is_equal_approx(Channel.length(w), Channel.length(v)), "all of it is saved")
+	check(FileAccess.file_exists(Film.log_file(other.id)), "with the film that was added")
+	Channel.start_over(again.bank, w)
+	check(again.bank.videos.size() == 2 and w.title == "Up and away" and absf(w.seconds - 60.0) < 0.2, "starting over gives both videos back")
+	await gone(again)
+	await desk_click(button(app, "Back to the webcam"), l)
+	check(app._live.visible, "and back to the webcam")
+
+
+func upload() -> void:
+	var l: Laptop = main.laptop
+	var a := flight_film()
+	Channel.keep_best(bank, a)
+	var b := Channel.add_video(bank, make_film(20.0), 1.0)
+	main.open_laptop(l)
+	l.desk.browser.go("http://tinkertube/")
+	l.desk.show_app("Browser")
+	await wait(0.5)
+	var tube: PageTube = l.desk.browser._sites["tinkertube"]
+	var up: Uploads = cameras.uploads
+	var before := bank.money
+	await desk_click(tube._upload, l)
+	await wait(1.0)
+	check(up.now() == a and a.sent > 0.05 and up.rate == 0.6 and bank.money == before, "on its way: " + tube._said.text)
+	check(not Channel.editable(a) and Channel.editable(b) == false, "what is on its way can't be cut any more")
+	await shot("upload_1")
+	# The router goes off, and on again.
+	var router: NetGear = main.network.find_gear(Network.HOME)
+	router.on = false
+	await wait(2.0)
+	var stands: float = a.sent
+	await wait(0.7)
+	check(is_equal_approx(a.sent, stands) and stands < 1.0, "without internet it waits at %d %%" % roundi(stands * 100.0))
+	main.save()
+	router.on = true
+	await until(func(): return a.earned > 0.0, 20)
+	check(a.earned > 0.0 and bank.money > before, "then it goes on by itself: " + tube._said.text)
+	await tap(KEY_ESCAPE)
+	await until(func(): return b.earned > 0.0, 20)
+	check(b.earned > 0.0 and up.now().is_empty(), "the second one follows while the player walks about: " + main._toast.text)
+	# Saved halfway.
+	var again: Node = await load_again()
+	var w: Dictionary = again.bank.videos[0]
+	check(w.has("sent") and w.earned == 0.0 and w.sent >= stands - 0.01, "a garage saved in between is still at it")
+	again.network.find_gear(Network.HOME).on = true
+	await until(func(): return w.earned > 0.0, 25)
+	check(w.earned > 0.0, "and gets there")
+	await gone(again)
+	# Weak Wi-Fi: out in the field.
+	var c := Channel.add_video(bank, make_film(30.0), 1.0)
+	l.put_down(Vector3(14, 0.02, 60), 0.0)
+	await wait(2.0)
+	up.send(l)
+	await wait(1.0)
+	check(up.rate > 0.0 and up.rate < 0.6, "far from the router it is slower: %.2f MB/s at %d dBm" % [up.rate, l.wifi.on.get("rssi", -999)])
+	check(up.now() == c, "but it moves")
+
+
+func income() -> void:
+	var first := flight_film()
+	var says := func(v): return ", ".join(Channel.appraise(bank, v).map(func(l): return "%s %s" % [l[0], Bank.dollars(l[1])]))
+	print("  first flight: ", says.call(first))
+	var one := bank.worth(first)
+	check(one > 22.0 and one < 45.0, "a first flight brings %s" % Bank.dollars(one))
+	bank.publish(first)
+	var same := flight_film()
+	print("  the same again: ", says.call(same))
+	check(bank.worth(same) < one * 0.75, "the same again %s" % Bank.dollars(bank.worth(same)))
+	var higher := flight_film(80.0)
+	check(bank.worth(higher) > bank.worth(same) + 3.0 and says.call(higher).contains("highest so far"), "twice as high %s" % Bank.dollars(bank.worth(higher)))
+	for i in 9:
+		var v := flight_film()
+		bank.publish(v)
+	var tired := flight_film()
+	check(bank.worth(tired) < one * 0.4 and bank.worth(tired) > 3.0, "after ten of them %s" % Bank.dollars(bank.worth(tired)))
+	Channel.keep_best(bank, tired)
+	var new := Channel.add_video(bank, make_film(20.0, 200, {"crash": [[10.0, 10.0]], "onboard": [[2.0, 10.0]]}, 30.0), 1.6)
+	check(bank.worth(new) > bank.worth(tired) + 4.0, "something nobody has seen yet helps: a crash, %s" % Bank.dollars(bank.worth(new)))
+	var dull := Channel.add_video(bank, make_film(290.0, 200, {}), 1.0)
+	check(bank.worth(dull) < 1.5, "five minutes of nothing: %s" % Bank.dollars(bank.worth(dull)))
+	var simple := Channel.add_video(bank, make_film(60.0, 200, {"launch": [[20.0, 24.0]], "parachute": [[23.0, 24.0]], "me": [[1.0, 5.0]]}), 1.0)
+	check(bank.worth(simple) > 4.0, "a launch filmed with the old laptop, just as before: %s" % Bank.dollars(bank.worth(simple)))
+	for w in Channel.POINTS:
+		check(Channel.WORDS.has(w) and Channel.LIKES.has(w) and Channel.TITLES.has(w), "%s has a title, a colour and something to say" % w)
+	check(Channel.comments(first) == Channel.comments(first) and Channel.comments(first).size() >= 3, "people write: %s" % [Channel.comments(first)])
+
+	# Sponsors.
+	for who in Sponsors.LIST:
+		var s: Dictionary = Sponsors.LIST[who]
+		check(s.gift.keys().all(func(g): return Goods.known(g) and Goods.price(g) > 0.0) and Channel.POINTS.has(s.likes) and Channel.POINTS.has(s.wants), "%s would send %s" % [who, Sponsors.gift(who)])
+	bank.videos = []
+	var deals: Sponsors = cameras.sponsors
+	check(deals.asking() == "", "nobody writes to an empty channel")
+	var l: Laptop = main.laptop
+	main.open_laptop(l)
+	l.desk.browser.go("http://tinkertube/")
+	l.desk.show_app("Browser")
+	await wait(0.4)
+	var tube: PageTube = l.desk.browser._sites["tinkertube"]
+	var f := flight_film()
+	cameras.uploads.send(l)
+	await until(func(): return f.earned > 0.0, 30)
+	await wait(0.3)
+	check(deals.asking() == "Altimo Sensors", "after a flight somebody writes: " + main._toast.text)
+	await shot("sponsor_1_letter")
+	var had := bank.count("bmp280")
+	await desk_click(button(tube, "Yes, please"), l)
+	check(deals.waiting() == ["Altimo Sensors"] and bank.orders.size() == 1, "yes, please: " + tube._said.text)
+	await shot("sponsor_2_yes")
+	bank.orders[0].left = 0.1
+	await until(func(): return main.parcels.size() == 1, 3)
+	main.open_parcel(main.parcels[0])
+	check(bank.count("bmp280") == had + 1, "a parcel with the parts stands at the door")
+	var g := flight_film()
+	cameras.uploads.send(l)
+	await until(func(): return g.earned > 0.0, 30)
+	await wait(0.2)
+	check(g.why[-1][0] == "from Altimo Sensors" and deals.deals["Altimo Sensors"] == "done", "the next flight pays more: %s" % [g.why[-1]])
+	check(deals.asking() == "Featherfall Parachutes", "and somebody else writes: " + deals.asking())
+	await desk_click(button(tube, "No, thank you"), l)
+	check(deals.asking() == "" and bank.orders.is_empty(), "one can say no")
+	main.save()
+	var again: Node = await load_again()
+	check(Cameras.of(again).sponsors.deals == deals.deals, "what was agreed is saved: %s" % deals.deals)
 	await gone(again)
 
 
@@ -498,14 +699,17 @@ func cost() -> void:
 
 
 ## A film made of nothing, with pictures of `bytes` bytes.
-func make_film(seconds: float, bytes: int) -> Film:
+func make_film(seconds: float, bytes := 200, spans := {"lights": [[1.0, 1.0]]}, high := 0.0) -> Film:
 	var f := Film.make()
 	var junk := Image.create_empty(16, 9, false, Image.FORMAT_RGB8).save_jpg_to_buffer()
 	junk.resize(maxi(bytes, junk.size()))
 	for i in int(seconds * 4.0):
 		f.times.append(i / 4.0)
 		f._store(junk)
-	f.note("lights", 1.0)
+	f.spans = spans.duplicate(true)
+	if high > 0.0:  # up and down in the middle of it
+		for i in int(seconds * 4.0):
+			f.note_move(i / 4.0, high * maxf(1.0 - pow((i / 4.0 - seconds / 2.0) / 5.0, 2.0), 0.0), 9.0)
 	f.finish(seconds)
 	return f
 
