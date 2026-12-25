@@ -165,6 +165,22 @@ most when it is held. A speed controller reads the length of the pulses at SIG l
 "stop". Packs, strong motors and controllers have plugs of their own that never touch the board (`DriveParts.plugs`). Their bodies lie beside the board, or
 where they are mounted when the board rides on a frame (`ProtoBoard.bodies`).
 
+### Neighbours and their jobs (`jobs/`)
+
+`neighbourhood.gd` is an addon: three people, each with a mood from 0 to 1 and a short memory of what the player did to them.
+A bad memory lowers what they pay and changes what they say, until it is made good: by doing the same job well, or with
+flowers. A lawn (`lawn.gd`) keeps the height of its grass for every ten centimetres in a small picture, which the shader of
+the blades reads. The mower tells where its blades went between two physics steps, and exactly those cells are cut. It has
+nothing to do with who pushes: `Lawn.cut` takes any path, so a mower that drives itself needs only that call.
+
+### Shapes (`shape.gd`, `shape_kit.gd`, `solid.gd`, `shape.rs`)
+
+A design is a shape to start from with its numbers, and a list of steps: an outline seen from above, the front or the side, pulled
+through a depth and added or cut. The solid is worked out from that list each time something changes, by the solid modelling that
+comes with Godot (CSG), in a few milliseconds. From there on a shape is only its triangles, in millimetres with z up, as in an STL
+file; `shape.rs` measures them: volume, centre of mass, whether the skin is closed, slices through it. Everything that needs to know
+a shape asks for one of those and not for how it was drawn, so an STL file from elsewhere is as good as a design of the game's.
+
 ### Cameras and films (`film_eye.gd`, `film_cam.gd`, `cameras.gd`, `film.gd`, `channel.gd`)
 
 The laptop's webcam and the cameras from the shop share one eye (`film_eye.gd`). It draws the world a second time from where
@@ -187,17 +203,49 @@ pushes on it, so a phone on one side makes a bottle rocket lean and takes half i
 survives. A rocket's landing speed becomes a push in g over 6 cm of give, which breaks a phone at 13 m/s and an action camera
 at 47 m/s.
 
+### Second-hand things (`scrap.gd`, `gadget*.gd`, `ads.gd`, `used_*.gd`, `wear.gd`, `worn.rs`)
+
+An old appliance is a circuit like one on a protoboard. `gadgets.gd` has a table for each model: which parts are in it, where
+they sit, what holds them, and to which nets their pins go. `Trial` (`worn.rs`) solves that circuit once, for a second of
+simulated time, when somebody switches the thing on or asks its seller a question. A radio is silent because its capacitor is
+shorted, not because a flag says so, and the same capacitor shorts a board of the player's.
+
+A used part is the same kind of part to the simulator as a new one. It may bring a fault along: `dead` (open inside), `short`,
+`weak` with an amount, or `stuck`. `board.rs` honours these in the part's own equations, so a weak motor draws less and turns
+slower, and a weak cell sags under load. `wear.gd` decides what years do to a part, and which readings a multimeter gives of
+it; those readings are solved as well. The game never says that a part is faulty. It shows the reading next to what a good
+part gives, and the player marks it.
+
+The drawers count new parts by kind. Used ones never go in there: each is one item in the crate (`used_box.gd`), with where it
+comes from, its age and the player's verdict. The workbench lists them above the drawers. On a board such a part has a `used`
+with the same facts, and taking it off, clearing the board and undo bring it back into the crate.
+
+An ad (`ads.gd`) holds the finished thing, with all its faults, before anybody buys it. Eight sellers each have a character:
+some have tried it, one measures, some don't know, some lie. Their answers come from switching that very thing on.
+
+A new model is an entry in `MODELS`, with its case in `gadget_look.gd`. `tools/test_game.sh scrap:models` checks that it
+works when whole, that each fault in `culprits` stops it, and that nothing in it overlaps.
+
 ### The laptop
 
 A real screen in the world: a viewport drawn on the lid, with the mouse mapped through the glass. **E** picks it up and
 puts it down anywhere, **F** opens it. Sketches are normal files in a normal folder, so any editor works. The library
 manager is arduino-cli's, with a folder of the game's own.
 
+### First steps (`first_steps.gd`, `lessons.gd`, `wiring.gd`)
+
+`lessons.gd` has the steps as a list: what the card says, a function that tells whether it is done, one that says what is wrong, and
+one that names what to point at. None of them asks for a certain click. They look at the garage: whether a current could go round
+from pin 4 through a resistor and an LED (`wiring.gd`), whether the LED was seen to change, which sketch is in the chip. So a step
+that is done already is skipped, and every way there counts. `first_steps.gd` shows the card, asks these functions eight times a
+second, and waits 1.4 s before it calls something wrong, because half a wire is no mistake. A new garage asks first (`fresh()` of an
+addon). One that was saved before is never asked, but its notes can start the steps, on a protoboard that is still empty.
+
 ## Files
 
 | | |
 |---|---|
-| `game/scripts/` | the game: `main.gd` ties it together, `proto_board.gd` and `board_editor.gd` are the bench, `pcb*.gd`, `layout_view.gd` and `circuit_board.gd` the player's own circuit boards, `app_*.gd` the laptop's programs |
+| `game/scripts/` | the game: `main.gd` ties it together, `proto_board.gd` and `board_editor.gd` are the bench, `pcb*.gd`, `layout_view.gd` and `circuit_board.gd` the player's own circuit boards, `shape*.gd` and `solid.gd` the player's own parts, `app_*.gd` the laptop's programs |
 | `game/scripts/parts.gd` | the part catalogue: pins, sizes, limits, looks |
 | `native/hh-sim/` | the simulation; `native/hh-gdext/` binds it to Godot |
 | `game/tests/`, `tools/test_game.sh` | the game, played by script |
@@ -205,12 +253,18 @@ manager is arduino-cli's, with a folder of the game's own.
 | `third_party/` | the emulator's protocol file and one register header |
 
 The garage is saved in `~/.local/share/godot/app_userdata/Homehacker`: `save.json`, `sketches/`, `downloads/`, and one
-flash image per chip in `chips/`. Circuit board designs are JSON files in `circuits/`.
+flash image per chip in `chips/`. Circuit board designs are JSON files in `circuits/`, shapes in `shapes/`, with STL files in `shapes/stl/`.
 
 ## Adding a feature
 
 A script that extends `Addon` (`addon.gd`) and one line in `ADDONS` of `main.gd`. It starts with the garage, keeps its own data in the
 save under its own key, can hand programs to the laptop and pages to the Browser (`sites`), and what the player carries of it is back in their hands after loading.
+
+## Adding a job
+
+A script in `jobs/` that extends `Job` (`job.gd` describes every method) and one line in `KINDS` of `neighbourhood.gd`. It says who has such
+work, what they say, when they need it, what to put into the world, and how good the result is. Offers, the page in the
+Browser, talking at the door, pay, moods, memories and saving are done for it. `job_mow.gd` is a complete example.
 
 ## Adding a part
 

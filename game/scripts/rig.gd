@@ -127,6 +127,8 @@ func rewire() -> void:
 				for n in plugs:
 					pins[n] = boards.find(b) * BoardSim.HOLES + plugs[n]
 			def.parts.append({"id": d.id, "kind": d.kind, "value": float(d.get("value", 0.0)), "color": d.get("color", ""), "pins": pins, "place": boards.find(b)})
+			if d.has("used") and d.used.fault:
+				def.parts[-1].worn = {"fault": d.used.fault, "amount": d.used.amount}
 		for w in b.wires:
 			if not w.loose:
 				def.wires.append({"a": hole(b, Vector2i(w.c, w.y)), "b": hole(b, Vector2i(w.c2, w.y2))})

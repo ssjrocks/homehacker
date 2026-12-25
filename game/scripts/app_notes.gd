@@ -68,10 +68,18 @@ An Arduino or an ESP32 board is a chip with the few parts it can't do without. P
 On a circuit board there are also the [b]ESP32 modules[/b] and a flat ATmega. Add one in the [b]Circuits[/b] program, click it, and [b]Add what it needs[/b] puts all of this around it. Leave a module's antenna sticking out over the edge: copper under it swallows the radio waves.
 [b]For real:[/b] on the Order page, [b]Save the files for a real factory[/b] writes your design as Gerber files, which circuit board makers take as they are. The game has checked what is joined, not whether every part you buy fits its pads. Print the board on paper at full size and lay your parts on it before you spend real money.
 
+[font_size=20][b]9.  Parts in your own shape[/b][/font_size]
+Open [b]Shapes[/b] and pick something near to what you need: a fin, a nose cone, a box for a board, a bracket. Its numbers are on the right. Pull a slider and watch.
+     [b]Draw on it:[/b] pick Box, Round or Outline above the picture, choose [b]Add[/b] or [b]Cut[/b], and draw. New pieces stand on the surface you drew on, cuts go all the way through. Front and Side let you draw on the other faces
+     [b]Holes that fit:[/b] [b]Hole for[/b] knows how wide a hole has to be for an M3 screw, a USB plug, a servo or a display, with the bit of room a printed hole needs
+     [b]Change your mind:[/b] click a step to pick it, drag it, pull its corners, or type its numbers. Ctrl+Z takes back
+     [b]STL files:[/b] what other people have drawn goes into the folder "stl", and appears on the page for new designs. [b]Save as STL file[/b] writes yours, for a real printer too
+
 [font_size=20][b]Money[/b][/font_size]
 You start with $100 and a few parts in the drawers. The [b]Parts Bin[/b] in the Browser sells everything else. An order arrives at the front door of the house, next to the garage, in under a minute. Press F at the parcel: the parts go to your drawers, a computer or a miner stands where the box stood.
 [b]Videos:[/b] open Camera, press Record, and show the webcam what you made. It goes on recording when you walk away. A running board earns more than an empty garage, and a rocket launch the most. In the Browser, [b]TinkerTube[/b] has one button that uploads everything new, and the ads pay at once.
 [b]Cameras[/b] from the Parts Bin go anywhere: hold one, look at a rocket, a board, a table or a wall, and press E to strap it on. F records, R turns it, the mouse wheel tilts it. Put it down next to a computer and its films come across by themselves. Film from a flying rocket earns the most of all, and more the higher it goes. A hard landing can break a camera, but its card survives.
+[b]Old things:[/b] in the Browser, [b]Attic[/b] has small ads for dead laptops, toys, printers and radios. Ask the seller before you buy: some are honest, some have no idea, and some lie. Press F at what arrives, take the screws out and lift the lid. Pull plugs by hand, and take soldered parts off with the iron. What you get goes into the [b]crate of used parts[/b] next to the old television, where a multimeter shows how each one is doing. At the workbench, used parts are at the top of the list. A first radio waits on the television: something in it has come unplugged.
 [b]Mining:[/b] the Miner program turns electricity into garagecoins. The price moves, so pick your moment to sell. Miners from the shop earn more than this old laptop, and heat up the garage.
 [b]Furniture:[/b] tables, benches, chairs, shelves, a parasol and a work light go anywhere, indoors or in the yard. F at the parcel puts the piece in your hands, R or the mouse wheel turns it, E puts it down. What stands on a table comes along when you move it. F at a seat sits you down.
 Want to build without buying? Switch on [b]Free parts[/b] in the Esc menu.
@@ -140,6 +148,12 @@ var desk: Desk
 
 
 func _ready() -> void:
+	for a in desk.main.addons:
+		if a is FirstSteps:
+			var row := HBoxContainer.new()
+			add_child(row)
+			Ui.button(row, "Show me the first steps", a.begin)
+			Ui.label(row, "From an LED to your first launch, one small thing at a time.", 14, Ui.DIM)
 	var t := RichTextLabel.new()
 	t.bbcode_enabled = true
 	t.text = TEXT

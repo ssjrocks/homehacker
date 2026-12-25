@@ -11,6 +11,7 @@ var _sign := Label3D.new()
 
 func _init(what := {}) -> void:
 	super()
+	add_to_group("parcels")
 	goods = what
 	title = "parcel"
 	size = Vector3(0.26, 0.14, 0.20)

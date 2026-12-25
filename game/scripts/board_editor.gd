@@ -61,6 +61,8 @@ var _ghost: Node3D
 var _tool_buttons := {}
 var _part_buttons := {}
 var _part_heads := {}
+var _used := {}  ## the used part that is being placed, from the crate
+var _used_picks: Array[UsedPick] = []
 var _owned := CheckButton.new()
 var _stale := false
 var _need := {}  ## parts missing for the ready-made board that was asked for last
@@ -120,7 +122,7 @@ func _take_off(id: int) -> void:
 	board.remember(board.to_save())
 	var d := board.find(id)
 	if d.has("kind") and not board.looks.get(id, {}).get("broken", false):
-		main.bank.give(Parts.drawer(d))
+		UsedBox.put_back(main.bank, board, d)
 	board.remove(id)
 
 
@@ -208,6 +210,7 @@ func _build_ui() -> void:
 	list_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	list_scroll.custom_minimum_size.x = 214
 	places.add_child(list_scroll)
+	places.add_child(_used_pick())
 	_place_list.size_flags_horizontal = SIZE_EXPAND_FILL
 	_place_list.add_theme_constant_override("separation", 4)
 	list_scroll.add_child(_place_list)
@@ -219,6 +222,7 @@ func _build_ui() -> void:
 	_owned.focus_mode = FOCUS_NONE
 	_owned.toggled.connect(func(_on): _count())
 	left.add_child(_owned)
+	left.add_child(_used_pick())
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -291,6 +295,18 @@ func _build_ui() -> void:
 	add_child(_tip)
 
 
+func _used_pick() -> UsedPick:
+	var u := UsedPick.new()
+	u.picked.connect(func(item):
+		_pick_part(item.kind)
+		_used = item
+		_value = item.get("value", _value)
+		_part_color = item.get("color", _part_color)
+		_after_pick())
+	_used_picks.append(u)
+	return u
+
+
 func _swatch(parent: Node, color: Color, name_: String, action: Callable) -> void:
 	var b := Button.new()
 	b.custom_minimum_size = Vector2(30, 22)
@@ -329,6 +345,7 @@ func _lay(pick: OptionButton, i: int) -> void:
 func _pick_tool(t: String) -> void:
 	tool = t
 	kind = ""
+	_used = {}
 	_first = Vector2i(-1, -1)
 	if t != "meter":
 		_clear_probes()
@@ -338,6 +355,7 @@ func _pick_tool(t: String) -> void:
 func _pick_part(k: String) -> void:
 	tool = "place"
 	kind = k
+	_used = {}
 	_rot = 0
 	_first = Vector2i(-1, -1)
 	_value = Parts.INFO[k].get("value", 0.0)
@@ -348,7 +366,9 @@ func _after_pick() -> void:
 	for t in _tool_buttons:
 		_tool_buttons[t].set_pressed_no_signal(t == tool)
 	for k in _part_buttons:
-		_part_buttons[k].set_pressed_no_signal(k == kind)
+		_part_buttons[k].set_pressed_no_signal(k == kind and _used.is_empty())
+	for u in _used_picks:
+		u.show_picked(_used.get("uid", -1))
 	_wire_row.visible = tool == "wire"
 	_meter_box.visible = tool == "meter"
 	if tool == "place" and pcb():
@@ -626,12 +646,15 @@ func undo(back := true) -> void:
 		return
 	var then: Dictionary = from.back()
 	var need := {}
+	if not UsedBox.here.can_go_back(board, then):
+		main.toast("That needs a used part which isn't in the crate any more.")
+		return
 	for d in then.parts:
-		if board.find(d.id).is_empty():
+		if board.find(d.id).is_empty() and not d.has("used"):
 			need[Parts.drawer(d)] = need.get(Parts.drawer(d), 0) + 1
 	var spare := {}
 	for d in board.parts:
-		if not then.parts.any(func(o): return o.id == d.id) and not board.looks.get(d.id, {}).get("broken", false):
+		if not d.has("used") and not then.parts.any(func(o): return o.id == d.id) and not board.looks.get(d.id, {}).get("broken", false):
 			spare[Parts.drawer(d)] = spare.get(Parts.drawer(d), 0) + 1
 	for k in need:
 		if not main.bank.free_parts and main.bank.count(k) + spare.get(k, 0) < need[k]:
@@ -644,6 +667,7 @@ func undo(back := true) -> void:
 	for k in need:
 		for i in need[k]:
 			main.bank.take(k)
+	UsedBox.here.go_back(board, then)
 	board.restore(then)
 	_first = Vector2i(-1, -1)
 	Sounds.play("tap", board.global_position, -14.0, 1.1)
@@ -903,7 +927,9 @@ func _place(h: Vector2i) -> void:
 		d.merge({"c": _first.x, "y": _first.y, "c2": h.x, "y2": h.y}, true)
 	elif not info.has("leads"):
 		d.rot = 0 if pcb() else _rot
-	if not main.bank.has(kind):
+	if _used:
+		d.merge(UsedBox.to_part(_used), true)
+	elif not main.bank.has(kind):
 		main.toast("You have no %s left. Buy one at the Parts Bin, in a computer's Browser." % info.name)
 		return
 	var was := board.to_save()
@@ -911,12 +937,15 @@ func _place(h: Vector2i) -> void:
 	_first = Vector2i(-1, -1)
 	if id > 0:
 		board.remember(was)
-		main.bank.take(kind)
+		if _used:
+			UsedBox.here.take(_used.uid)
+		else:
+			main.bank.take(kind)
 	if id < 0:
 		main.toast("There is something on these pins already." if pcb() else "It doesn't fit there: a pin would miss the board or land in a full hole.")
 	else:
 		Sounds.play("tap", board.global_position, -10.0, 1.2)
-		if info.get("chip", false) or not info.has("leads") or kind == "psu" or pcb():
+		if info.get("chip", false) or not info.has("leads") or kind == "psu" or pcb() or _used:
 			_pick_tool("select")
 			_select(id)
 	_draw_aids()
@@ -958,7 +987,8 @@ func fit(i: int) -> void:
 	if other >= 0:
 		main.toast("%s doesn't fit: %s is in the way." % [d.ref, b.pcb.parts[other].ref])
 		return
-	if not main.bank.has(Parts.drawer(d)):
+	var used := UsedBox.here.like(d) if not main.bank.has(Parts.drawer(d)) else {}
+	if not main.bank.has(Parts.drawer(d)) and used.is_empty():
 		_need = main.bank.missing([d])
 		_select(-1)
 		main.toast("You have no %s left." % Parts.of(d).name)
@@ -967,9 +997,13 @@ func fit(i: int) -> void:
 		main.toast("%s has its pads underneath. Put solder paste on them before it goes on." % d.ref)
 		return
 	board.remember(board.to_save())
-	main.bank.take(Parts.drawer(d))
 	_empty = -1
-	_select(b.fit_part(i))
+	if used:
+		_select(b.fit_part(i, UsedBox.to_part(UsedBox.here.take(used.uid))))
+		main.toast("The drawer is empty, so you take one from the crate of used parts, %s." % UsedBox.story(used))
+	else:
+		main.bank.take(Parts.drawer(d))
+		_select(b.fit_part(i))
 	Sounds.play("tap", board.global_position, -10.0, 1.2)
 
 
@@ -1010,12 +1044,13 @@ func _show_places() -> void:
 		var b := Ui.button(_place_list, pcb().pcb.title_of(i), fit.bind(i), "Click to put it in its place")
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		b.modulate.a = 1.0 if main.bank.has(Parts.drawer(d)) else 0.55
+		b.modulate.a = 1.0 if main.bank.has(Parts.drawer(d)) or UsedBox.here.like(d) else 0.55
 		b.mouse_entered.connect(func(): _point_at(i))
 		b.mouse_exited.connect(func(): _point_at(-1))
 	if pcb().missing().is_empty():
 		Ui.wrapped(_place_list, "Every part is in its place.", 200)
 	var plugs := pcb().pluggable()
+	_used_picks[0].only(plugs)
 	if plugs:
 		Ui.label(_place_list, "To plug in", 15, Ui.DIM)
 	for k in plugs:
@@ -1293,6 +1328,9 @@ func _show_inspector() -> void:
 		var info: Dictionary = Parts.INFO[kind]
 		Ui.label(_inspect, info.name, 18)
 		Ui.wrapped(_inspect, info.about, 270)
+		if _used:
+			UsedPick.about(_inspect, _used)
+			return
 		if not main.bank.has(kind):
 			_offer({kind: 1})
 		_options({"value": _value, "color": _part_color}, info, func(k, v):
@@ -1334,10 +1372,13 @@ func _show_inspector() -> void:
 	Ui.wrapped(_inspect, info.about, 270)
 	_live = Ui.label(_inspect, "", 15, Ui.ACCENT)
 	Ui.label(_inspect, _joint(d), 14, Ui.DIM)
-	_options(d, info, func(k, v):
-		board.remember(board.to_save())
-		d[k] = v
-		board.rebuild())
+	if d.has("used"):
+		UsedPick.about(_inspect, UsedBox.from_part(d))
+	else:
+		_options(d, info, func(k, v):
+			board.remember(board.to_save())
+			d[k] = v
+			board.rebuild())
 	match d.kind:
 		"pot":
 			Ui.slider(_inspect, 0, 1, 0.01, d.get("input", 0.5), func(v): board.set_input(d.id, v))
@@ -1654,7 +1695,7 @@ func _clear_board() -> void:
 		board.unplug(id)
 	for d in board.parts:
 		if not board.looks.get(d.id, {}).get("broken", false):
-			main.bank.give(Parts.drawer(d))
+			UsedBox.put_back(main.bank, board, d)
 	board.parts = []
 	board.wires = []
 	board.rebuild()

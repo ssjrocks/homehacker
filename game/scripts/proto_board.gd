@@ -41,7 +41,7 @@ var size := Vector3.ZERO  ## of the bare board
 var rig: Rig
 var past: Array = []  ## layouts to go back to
 var future: Array = []  ## and forward again
-var parts: Array = []  ## of Dictionary: id, kind, c, y, rot or c2, y2, value, color, soldered, loose
+var parts: Array = []  ## of Dictionary: id, kind, c, y, rot or c2, y2, value, color, soldered, loose; a chip has the name of its sketch
 var wires: Array = []  ## of Dictionary: id, c, y, c2, y2, color, soldered, loose
 var looks := {}
 var sending := {}  ## sketches on their way over the air: chip to how much is there, 0 to 1
@@ -245,6 +245,8 @@ func replace_part(id: int) -> int:
 	d.id = next_id
 	next_id += 1
 	d.erase("charge")
+	d.erase("used")
+	d.erase("sketch")
 	rebuild()
 	return d.id
 
@@ -406,6 +408,8 @@ func restore(layout: Dictionary) -> void:
 			d.erase("charge")
 			if now[d.id].has("input"):
 				d.input = now[d.id].input
+			if now[d.id].has("sketch"):
+				d.sketch = now[d.id].sketch
 	parts = fresh
 	wires = layout.wires.duplicate(true)
 	for d in parts + wires:
@@ -972,6 +976,8 @@ func _draw_battery(m: Node3D, d: Dictionary) -> void:
 			_draw_cable(m, d, foot + Vector3(-0.017, 0.004, -body.z / 2), ["orange", "yellow", "green", "blue", "red", "black"])
 		return
 	battery_body(m, d.kind, at)
+	if d.has("used"):
+		GadgetLook.cell_text(m, d)
 	if d.kind == "psu":
 		_draw_leads(m, d, at + Vector3(-0.024, 0.012 - body.y / 2, body.z / 2 + 0.006), 0.008)
 	else:

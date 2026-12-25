@@ -2,6 +2,7 @@
 //! flies one bottle rocket, `Copper` checks and routes circuit boards.
 
 mod craft;
+mod shapes;
 
 use godot::prelude::*;
 use hh_sim::air::{LAPTOPS, air, forward};
@@ -13,11 +14,15 @@ use hh_sim::mqtt::{self, brokers};
 use hh_sim::ota::{Sending, Trouble};
 use hh_sim::rocket::{Design, Liquid, Load, Motor, Phase, Quat, Rocket, Stage};
 use hh_sim::scope::{Picture, Settings};
+use hh_sim::worn::Worn;
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
+
+mod trial;
 
 struct Extension;
 
@@ -55,7 +60,7 @@ fn env_from(v: &[f64]) -> Env {
 }
 
 enum Cmd {
-    Rewire(Box<BoardDef>),
+    Rewire(Box<BoardDef>, HashMap<u32, Worn>),
     /// Steps with the same surroundings, one set for each joined board.
     Advance(usize, Vec<f64>),
     /// Steps of a single board with a new set of surroundings each.
@@ -98,7 +103,10 @@ fn work(cfg: Config, rx: Receiver<Cmd>, shared: Arc<Mutex<Shared>>, backlog: Arc
     let mut carrier: Option<craft::Shared> = None;
     while let Ok(cmd) = rx.recv() {
         match cmd {
-            Cmd::Rewire(def) => board.rewire(*def),
+            Cmd::Rewire(def, worn) => {
+                board.set_worn(worn);
+                board.rewire(*def);
+            }
             Cmd::Advance(n, env) => {
                 let envs: Vec<Env> = env.chunks_exact(ENV).map(env_from).collect();
                 for _ in 0..n {
@@ -427,9 +435,10 @@ impl BoardSim {
     /// Sets the layout from JSON; returns what is wrong with it, if anything.
     #[func]
     fn rewire(&mut self, json: GString) -> GString {
-        match serde_json::from_str(&json.to_string()) {
+        let json = json.to_string();
+        match serde_json::from_str(&json) {
             Ok(def) => {
-                self.cmd(Cmd::Rewire(Box::new(def)));
+                self.cmd(Cmd::Rewire(Box::new(def), hh_sim::worn::of(&json)));
                 GString::new()
             }
             Err(e) => (&e.to_string()).into(),

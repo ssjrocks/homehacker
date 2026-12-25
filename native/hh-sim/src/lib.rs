@@ -21,4 +21,6 @@ pub mod rocket;
 pub mod sandbox;
 pub mod scope;
 pub mod strain;
+pub mod shape;
 pub mod wifi;
+pub mod worn;

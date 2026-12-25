@@ -60,7 +60,9 @@ missing if it can't.
 | 1 to 9, R, Del | on a board: tools, rotate, remove |
 | Ctrl+Z, Ctrl+Y | on the protoboard: undo and redo |
 
-The Notes app on the laptop walks through the first LED, the first flight and earning money.
+A new garage offers you its first steps: a small card leads you from an LED to your first launch, checks what you did, and says
+in plain words what is wrong. You can skip steps or leave at any time. The Notes app on the laptop starts them again, and has the
+rest: the flight logger, circuit boards, radio, earning money.
 
 ### Money
 
@@ -81,6 +83,12 @@ pulses your sketch or a receiver sends. Crash it hard enough and pieces break of
 
 The shop also has furniture for the yard and the garage: tables, benches, chairs, shelves, a parasol and a work light. Work
 on them, sit at them, and move a table with everything on it.
+
+### Neighbours
+
+Three people live around the garage, and their page in the laptop's Browser says what they would pay somebody for. Greta and Mo
+have lawns: take the push mower next to the door and walk, and the grass is cut exactly where you went. They pay by how well
+it is done. Mow down the roses, and Greta remembers it, until you do better or send flowers.
 
 ### Networks
 
