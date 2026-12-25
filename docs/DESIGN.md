@@ -236,6 +236,13 @@ with the same facts, and taking it off, clearing the board and undo bring it bac
 An ad (`ads.gd`) holds the finished thing, with all its faults, before anybody buys it. Eight sellers each have a character:
 some have tried it, one measures, some don't know, some lie. Their answers come from switching that very thing on.
 
+Repairing (`repair.gd`) uses the same circuit. The multimeter reads the nets from it, volts with the power on and ohms with it
+off. An empty place takes a used part from the crate, or a new one from the drawers; capacitors, resistors and cells of another
+size fit within limits, and the circuit then has that value. While a device is on, each change solves it again, so it comes
+to life at the moment the last fault is gone. A mended laptop with its lid on can become one of the player's computers. Anything
+else runs where it stands or goes into the ads: a buyer tries it first, and how long that takes depends on the price against
+what it is worth (`Ads.wait_for`).
+
 A new model is an entry in `MODELS`, with its case in `gadget_look.gd`. `tools/test_game.sh scrap:models` checks that it
 works when whole, that each fault in `culprits` stops it, and that nothing in it overlaps.
 

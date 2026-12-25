@@ -11,6 +11,9 @@ const MACHINES := {
 		"name": "Cirrus 14 laptop", "price": 240.0, "form": "laptop", "wide": 0.375, "shell": Color(0.62, 0.64, 0.67), "hash": 7.0, "watts": 80, "lens": 1.5, "mass": 1.4,
 		"about": "A second laptop: leave one at the launch pad. Its sharper webcam makes better videos, which earn half as much again.",
 	},
+	"laptop_slate": {
+		"name": "Norvik Slate 14, mended by you", "form": "laptop", "wide": 0.355, "shell": Color(0.17, 0.19, 0.22), "hash": 4.0, "watts": 60, "lens": 1.2, "mass": 2.1,
+	},
 	"desktop": {
 		"name": "Brick desktop PC", "price": 320.0, "form": "desktop", "wide": 0.56, "shell": Color(0.09, 0.095, 0.105), "hash": 26.0, "watts": 330, "lens": 1.5, "mass": 9.0,
 		"about": "A big screen for the bench, and a graphics card that can mine coins while you solder.",

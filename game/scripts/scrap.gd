@@ -5,6 +5,7 @@ extends Addon
 
 static var it: Scrap
 
+const USES := {"laptop": "laptop_slate"}  ## what becomes a computer of the player's, and which
 const CRATE_AT := Vector3(3.0, 0.0, 0.72)
 const RADIO_AT := Vector3(2.9, 0.5, 1.5)  ## on the old television
 
@@ -54,6 +55,9 @@ func things() -> Array:
 
 func _process(delta: float) -> void:
 	ads.pass_time(delta)
+	for g in gadgets.duplicate():
+		if g.state.has("sale") and not g.held and not g.opened and ads.somebody_wants(g.state, delta):
+			sold(g)
 	for o in ads.arrivals(delta):
 		deliver(o.thing)
 
@@ -107,6 +111,26 @@ func open_box(b: GadgetBox) -> void:
 	main.toast("%s, %s old. Look at it with F, or carry it to a place with more light first." % [g.title, Ui.count(g.state.age, "year")], 7.0)
 
 
+## A mended laptop takes its place among the player's computers.
+func make_computer(g: Gadget) -> void:
+	var c: Laptop = main.add_computer(USES[g.state.model])
+	c.put_down(g.global_position, g.global_rotation.y)
+	remove(g)
+	main.refresh_ports()
+	Sounds.play("coin", c.global_position)
+	main.toast("Yours, and it runs. F sits you down at it, and it has the same programs as your old one.", 7.0)
+
+
+## Somebody has bought something of the player's and comes to fetch it.
+func sold(g: Gadget) -> void:
+	var price: float = g.state.sale
+	remove(g)
+	ads.changed.emit()
+	main.bank.earn(price, Ads.NAME)
+	Sounds.tell("bell", -10.0)
+	main.toast("Ding dong! Somebody came for your %s and paid %s." % [g.title, Bank.dollars(price)], 8.0)
+
+
 func open_gadget(g: Gadget) -> void:
 	main._set_mode("scrap")
 	panel.open(g)
@@ -121,7 +145,7 @@ func open_crate() -> void:
 
 func to_save() -> Variant:
 	return {"ads": ads.to_save(), "box": box.to_save(), "crate": main._xf(crate),
-		"gadgets": gadgets.map(func(g): return {"thing": g.state, "at": main._xf(g)}),
+		"gadgets": gadgets.map(func(g): return {"thing": g.state, "at": main._xf(g), "on": g.on}),
 		"boxes": boxes.map(func(b): return {"thing": b.thing, "at": main._xf(b), "fresh": b.fresh})}
 
 
@@ -135,7 +159,9 @@ func from_save(d: Variant) -> void:
 		crate.global_transform = main._to_xf(d.crate)
 	for s in d.get("gadgets", []):
 		if Gadgets.MODELS.has(s.thing.model):
-			add_gadget(Gadgets.read(s.thing)).global_transform = main._to_xf(s.at)
+			var g := add_gadget(Gadgets.read(s.thing))
+			g.global_transform = main._to_xf(s.at)
+			g.switch(s.get("on", false))
 	for s in d.get("boxes", []):
 		if Gadgets.MODELS.has(s.thing.model):
 			add_box(Gadgets.read(s.thing), s.fresh).global_transform = main._to_xf(s.at)
