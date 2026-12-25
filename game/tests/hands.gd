@@ -183,6 +183,12 @@ class Pebbles extends Addon:
 		add(int(d.count))
 	func things() -> Array:
 		return all
+	func sites() -> Dictionary:
+		return {"pebbles": ["Pebbles", "all kinds of small stones", PebblePage]}
+
+
+class PebblePage extends PanelContainer:
+	var desk: Desk
 
 
 ## Loads the garage as if the game had just been started.
@@ -217,6 +223,18 @@ func an_addon() -> void:
 	a.heard = null
 	a.all.clear()
 	check(load_again() and a.heard == null, "a garage from before it loads as well")
+	var l: Laptop = main.add_computer("laptop_silver")
+	l.put_down(Vector3(1.0, 0.02, 0.5), 0.0)
+	var web := l.desk.browser
+	await until(func(): return web.lan() != 0, 5)
+	web.go(AppBrowser.HOME)
+	check(web._page.text.contains("http://pebbles/") and web.find_children("*", "Button", true, false).any(func(b): return b.text == "Pebbles"), "its site has a button, and is on the router's page")
+	web.go("pebbles")
+	check(web._sites.has("pebbles") and web._sites.pebbles.desk == l.desk and web._sites.pebbles.visible and not web._page.visible, "and opens in the Browser")
+	web.go("http://partsbin/")
+	check(not web._sites.pebbles.visible and web._sites.partsbin.visible, "and goes when another one is opened")
+	main.computers.erase(l)
+	l.queue_free()
 
 
 ## Shift and the right mouse button bring things closer, and the wheel says how much.
