@@ -4,6 +4,7 @@ extends Node3D
 const FLY_ALONG := "Press C to fly along."
 ## Parts of the game that look after themselves. One line each: preload("res://scripts/....gd"),
 const ADDONS := [
+	preload("res://scripts/first_steps.gd"),
 ]
 
 var world: World
@@ -107,7 +108,8 @@ func _fresh_start() -> void:
 	rocket.put_down(Vector3(1.05, 0.02, -1.55), 0.0)
 	var b := add_board()
 	b.put_down(World.BENCH_AT + Vector3(0.02, World.BENCH_TOP + 0.003, 0.12), 0.0)
-	toast("Welcome to the garage. Press F at the laptop: your notes are open on it.", 9.0)
+	for a in addons:
+		a.fresh()
 
 
 func add_board(size := "half") -> ProtoBoard:

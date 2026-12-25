@@ -18,6 +18,10 @@ func _go() -> void:
 		root.scaling_3d_scale = 0.6
 		main.world.env.ssao_enabled = false
 		main.world.env.glow_enabled = false
+	if not newcomer():
+		for a in main.addons:
+			if a is FirstSteps:
+				a.leave()
 	await steps()
 	print("DONE, %d failures" % failures)
 	main.quit()
@@ -26,6 +30,11 @@ func _go() -> void:
 
 func steps() -> void:
 	pass
+
+
+## True for a test that wants the first steps, with the question a new garage starts with.
+func newcomer() -> bool:
+	return false
 
 
 func frames(n: int) -> void:
