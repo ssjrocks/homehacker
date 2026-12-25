@@ -20,3 +20,4 @@ pub mod rocket;
 pub mod sandbox;
 pub mod scope;
 pub mod wifi;
+pub mod worn;
