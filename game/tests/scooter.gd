@@ -217,8 +217,9 @@ func trip() -> void:
 func load_with_keys(c: Carryable, k: Key) -> void:
 	await walk_to(c.global_position, 1.3)
 	var long: float = c.full_length() if c is RocketNode else Rocketry.BODIES[c.stage.body].length
-	face(c.to_global(Vector3(0, long * 0.5, 0)))
-	await frames(4)
+	await until(func():  # one still sways a little after walking, and a tube is thin
+		face(c.to_global(Vector3(0, long * 0.5, 0)))
+		return main.player.target == c, 3.0)
 	await need(main.player.target == c, "at the %s: %s" % [c.title, main._prompt.text])
 	await tap(KEY_E)
 	await need(main.player.held == c, "in hand")
