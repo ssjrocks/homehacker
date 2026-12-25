@@ -254,8 +254,8 @@ static func body(n: Node3D, kind: String) -> void:
 			var grey := MeshKit.mat(Color(0.13, 0.14, 0.16), 0.55)
 			MeshKit.box(n, Vector3(30, 33, 40) * MM, grey, Vector3(0, 0, -8) * MM)
 			MeshKit.box(n, Vector3(70, 6, 26) * MM, grey, Vector3(0, 14.5, 0) * MM)
-			MeshKit.cyl(n, 7 * MM, 84 * MM, grey, Vector3(0, 0, -10) * MM, Vector3(0, 0, 90))
-			MeshKit.cyl(n, 2.5 * MM, 142 * MM, steel, Vector3(0, 0, -10) * MM, Vector3(0, 0, 90))
+			MeshKit.cyl(n, 7 * MM, 98 * MM, grey, Vector3(0, 0, -10) * MM, Vector3(0, 0, 90))
+			MeshKit.cyl(n, 2.5 * MM, 156 * MM, steel, Vector3(0, 0, -10) * MM, Vector3(0, 0, 90))
 			MeshKit.cyl(n, 14 * MM, 32 * MM, steel, Vector3(0, 0, 18) * MM, Vector3(90, 0, 0))
 			for x in [-6, 6]:
 				MeshKit.box(n, Vector3(3, 1, 4) * MM, MeshKit.mat(Color(0.85, 0.6, 0.25), 0.3, 0.9), Vector3(x, 6, 34) * MM)

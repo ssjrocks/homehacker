@@ -26,7 +26,7 @@ static var KINDS := {
 		"about": "Plywood, 3 mm thick, with holes every 10 mm. A good size for a small robot.",
 	},
 	"plate_200": {
-		"name": "Plate, 200 x 100 mm", "price": 3.5, "pack": 1, "mass": 0.036, "size": Vector3(100, 3, 200) * MM, "holes": _plate(9, 19),
+		"name": "Plate, 200 x 60 mm", "price": 3.0, "pack": 1, "mass": 0.022, "size": Vector3(60, 3, 200) * MM, "holes": _plate(5, 19),
 		"about": "Plywood, 3 mm thick, with holes every 10 mm. The floor of a car.",
 	},
 	"tube_100": {
@@ -64,20 +64,20 @@ static var KINDS := {
 		"about": "What is on its second half can be tilted. A rod from a servo moves it; without one it stays the way you set it.",
 	},
 	"steer": {
-		"name": "Steering knuckle", "price": 3.0, "pack": 2, "mass": 0.012, "size": Vector3(16, 20, 26) * MM,
-		"holes": _pair(Vector3(0, 10, 0), Vector3.UP, 3, Vector3.BACK),
-		"moving": [{"at": Vector3(13, -4, 0) * MM, "out": Vector3.RIGHT, "wide": AXLE, "deep": 0.0, "shaft": true}],
+		"name": "Steering knuckle", "price": 3.0, "pack": 2, "mass": 0.012, "size": Vector3(20, 20, 14) * MM,
+		"holes": _pair(Vector3(0, 10, 0), Vector3.UP, 3),
+		"moving": [{"at": Vector3(13, 2.5, 0) * MM, "out": Vector3.RIGHT, "wide": AXLE, "deep": 0.0, "shaft": true}],
 		"turns": {"pivot": Vector3.ZERO, "axis": Vector3.UP},
 		"about": "Holds a front wheel that a servo can turn left and right.",
 	},
 	"axle": {
-		"name": "Axle with bearing", "price": 2.0, "pack": 2, "mass": 0.010, "size": Vector3(16, 20, 26) * MM,
-		"holes": _pair(Vector3(0, 10, 0), Vector3.UP, 3, Vector3.BACK) + [{"at": Vector3(13, -4, 0) * MM, "out": Vector3.RIGHT, "wide": AXLE, "deep": 0.0, "shaft": true}],
+		"name": "Axle with bearing", "price": 2.0, "pack": 2, "mass": 0.010, "size": Vector3(20, 20, 14) * MM,
+		"holes": _pair(Vector3(0, 10, 0), Vector3.UP, 3) + [{"at": Vector3(13, 2.5, 0) * MM, "out": Vector3.RIGHT, "wide": AXLE, "deep": 0.0, "shaft": true}],
 		"about": "For a wheel that just rolls along.",
 	},
 	"caster": {
-		"name": "Ball caster", "price": 1.5, "pack": 1, "mass": 0.009, "size": Vector3(16, 18, 26) * MM,
-		"holes": _pair(Vector3(0, 9, 0), Vector3.UP, 3, Vector3.BACK), "slides": Vector3(0, -7, 0) * MM,
+		"name": "Ball caster", "price": 1.5, "pack": 1, "mass": 0.009, "size": Vector3(16, 26, 26) * MM,
+		"holes": _pair(Vector3(0, 13, 0), Vector3.UP, 3, Vector3.BACK), "slides": Vector3(0, -7.5, 0) * MM,
 		"about": "A steel ball that rolls every way. The third leg of a robot with two wheels.",
 	},
 	"wheel_65": {
@@ -101,8 +101,8 @@ static var KINDS := {
 	"motor380": {
 		"part": true, "size": Vector3(70, 35, 60) * MM,
 		"holes": _pair(Vector3(-20, 17.5, 0), Vector3.UP, 3, Vector3.BACK) + _pair(Vector3(20, 17.5, 0), Vector3.UP, 3, Vector3.BACK) + [
-			{"at": Vector3(45, 0, -10) * MM, "out": Vector3.RIGHT, "wide": AXLE, "deep": 0.0, "shaft": true},
-			{"at": Vector3(-45, 0, -10) * MM, "out": Vector3.LEFT, "wide": AXLE, "deep": 0.0, "shaft": true}],
+			{"at": Vector3(52, 0, -10) * MM, "out": Vector3.RIGHT, "wide": AXLE, "deep": 0.0, "shaft": true},
+			{"at": Vector3(-52, 0, -10) * MM, "out": Vector3.LEFT, "wide": AXLE, "deep": 0.0, "shaft": true}],
 	},
 	"servo": {
 		"part": true, "size": Vector3(23, 26, 12) * MM, "middle": Vector3(0, 13, 0) * MM,
