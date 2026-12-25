@@ -72,8 +72,12 @@ static func join_up(b: ProtoBoard) -> void:
 
 ## What could be plugged into a controller: any pack, or a motor that no other one drives.
 static func candidates(b: ProtoBoard, d: Dictionary, way: String) -> Array:
-	return b.parts.filter(func(o): return PLUGS.has(o.kind) and (o.kind in PACKS) == (way == "bat")
-		and (way == "bat" or not b.parts.any(func(e): return e.id != d.id and e.get("mot", 0) == o.id)))
+	var out := []
+	for o in b.parts:
+		if PLUGS.has(o.kind) and (o.kind in PACKS) == (way == "bat"):
+			if way == "bat" or not b.parts.any(func(c): return c.id != d.id and c.get("mot", 0) == o.id):
+				out.append(o)
+	return out
 
 
 ## The numbers, for the simulation, of the pins that are not in holes of the board.
