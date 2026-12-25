@@ -11,6 +11,7 @@ var desk: Desk
 var _bar := LineEdit.new()
 var _page := RichTextLabel.new()
 var _sites := {}  ## host to the page that is built in
+var _more := {}  ## the sites that addons bring, see Addon.sites
 var _http := HTTPRequest.new()
 var _at := ""
 var _back: Array[String] = []
@@ -32,6 +33,10 @@ func _ready() -> void:
 	Ui.button(top, "Parts Bin", func(): go("http://partsbin/"), "The web shop")
 	Ui.button(top, "TinkerTube", func(): go("http://tinkertube/"), "Your video channel")
 	Ui.button(top, "Rocket Club", func(): go("http://rocketclub/"), "Your flights, and badges that open up motors")
+	for a in desk.main.addons:
+		_more.merge(a.sites())
+	for host in _more:
+		Ui.button(top, _more[host][0], go.bind("http://%s/" % host), _more[host][1])
 	_bar.size_flags_horizontal = SIZE_EXPAND_FILL
 	_bar.text_submitted.connect(func(t): go(t))
 	top.add_child(_bar)
@@ -71,6 +76,11 @@ func network() -> Network:
 	return desk.main.network
 
 
+## True for the address of a site that is part of the game.
+func built_in(host: String) -> bool:
+	return SITES.has(host) or _more.has(host)
+
+
 ## The network this computer is on, 0 for none.
 func lan() -> int:
 	return desk.laptop.wifi.on.get("lan", 0)
@@ -107,10 +117,10 @@ func go(url: String, remember := true) -> void:
 	var host := url.get_slice("/", 2).get_slice(":", 0)
 	var here: Dictionary = desk.laptop.wifi.on
 	var server := _server(host)
-	_show_site("server" if server else host if here and SITES.has(host) and network().online(lan()) else "")
+	_show_site("server" if server else host if here and built_in(host) and network().online(lan()) else "")
 	if here.is_empty():
 		_fail("Not connected", "This computer is on no network. Click the bars at the bottom right to pick one.")
-	elif SITES.has(host):
+	elif built_in(host):
 		if not network().online(lan()):
 			_fail("No internet", "The network \"%s\" isn't joined to the router in the garage, which has the phone line." % here.ssid)
 	elif server:
@@ -165,16 +175,16 @@ func _server(host: String) -> NetGear:
 
 func _show_site(host: String) -> void:
 	_settings.visible = false
-	var built_in := SITES.has(host) or host == "server"
-	if built_in and not _sites.has(host):
-		var p: PanelContainer = {"partsbin": PageShop, "tinkertube": PageTube, "rocketclub": PageClub, "server": PageServer}[host].new()
+	var own := built_in(host) or host == "server"
+	if own and not _sites.has(host):
+		var p: PanelContainer = _more[host][2].new() if _more.has(host) else {"partsbin": PageShop, "tinkertube": PageTube, "rocketclub": PageClub, "server": PageServer}[host].new()
 		p.desk = desk
 		p.size_flags_vertical = SIZE_EXPAND_FILL
 		_sites[host] = p
 		add_child(p)
 	for h in _sites:
 		_sites[h].visible = h == host
-	_page.visible = not built_in
+	_page.visible = not own
 
 
 ## The box whose page this is: the access point the laptop is on, or null on a board's own network.
@@ -210,6 +220,8 @@ func _show_router() -> void:
 		t += "\n\n[b]On the web[/b]\n"
 		for s in SITES:
 			t += "\n[url=http://%s/]%s[/url]" % [s, SITES[s]]
+		for s in _more:
+			t += "\n[url=http://%s/]%s[/url]   %s" % [s, _more[s][0], _more[s][1]]
 	if _page.text != t:
 		_page.text = t
 

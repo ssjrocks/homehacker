@@ -37,3 +37,10 @@ func things() -> Array:
 ## gets a `desk` if it has such a variable.
 func apps() -> Array:
 	return []
+
+
+## Pages for the Browser, by the name in their address: {"flea": ["Flea market", "what one finds there, in
+## a few words", PageFlea]}. Each gets a button at the top of the Browser. The page is a PanelContainer with
+## a variable `desk`, made when somebody first opens it; page_kit.gd has its looks.
+func sites() -> Dictionary:
+	return {}
