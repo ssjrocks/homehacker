@@ -75,20 +75,23 @@ func rc() -> void:
 	await wait(2.5)
 	check(f.sim.velocity().length() < 0.3, "without the transmitter it rolls out: %.2f m/s" % f.sim.velocity().length())
 	check(f.groups().size() == 1 and v.frames.size() == 1, "and it is still in one piece")
-	var top := await _run(f, t)
-	print("  full power: %.1f km/h after 3 s, %d pieces" % [top * 3.6, f.pieces.size()])
+	var road := await _run(f, t, Vector3(0, 0.06, 15.0))
+	t.switch_off()
+	var lawn := await _run(f, t, Vector3(-8, 0.06, 24.0))
+	t.switch_off()
+	print("  2 s ahead: %.1f km/h on the drive, %.1f km/h on the grass" % [road * 3.6, lawn * 3.6])
+	check(road > 2.5 and lawn < road - 0.2 and lawn > 1.5, "it is slower on grass")
+	check(f.pieces.size() == 13, "and still whole")
 
 
-func _run(f: Frame, t: Transmitter) -> float:
-	f.global_transform = Transform3D(Basis(Vector3.UP, 0), Vector3(0, 0.06, 15.0))
+func _run(f: Frame, t: Transmitter, at: Vector3) -> float:
+	f.global_transform = Transform3D(Basis(Vector3.UP, 0), at)
 	f._start(Vector3.ZERO)
 	t.switch_on(v)
 	await wait(1.0)
-	press(KEY_SHIFT)
 	press(KEY_W)
 	await wait(2.0)
 	var fast := f.sim.velocity().length()
-	press(KEY_SHIFT, false)
 	press(KEY_W, false)
 	return fast
 

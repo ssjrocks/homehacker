@@ -32,6 +32,7 @@ var _models := {}  ## by piece
 var _arms := []  ## nodes that a servo turns, in the order of the simulation
 var _wheels := []  ## of [node, shaft, 1 or -1]
 var _shapes := []
+var _on_table := false  ## that somebody carries
 var _shown := 0.0  ## milliseconds of the simulation that the picture shows
 var _look_in := 0
 var _seen := -1
@@ -423,7 +424,7 @@ func _start(velocity: Vector3, spin := Vector3.ZERO) -> void:
 	freeze = true
 	if not is_inside_tree() or pieces.is_empty():
 		return
-	var free := not held and not editing
+	var free := not held and not editing and not _on_table
 	if free:
 		sim.put(global_transform, velocity, spin)
 		_shown = sim.clock()
@@ -438,6 +439,11 @@ func moving() -> bool:
 
 func _physics_process(delta: float) -> void:
 	if held or editing or pieces.is_empty():
+		return
+	if (collision_layer == 0) != _on_table:  # Furniture that is carried takes along what stands on it
+		_on_table = collision_layer == 0
+		_start(Vector3.ZERO)
+	if _on_table:
 		return
 	_look_in -= 1
 	if _look_in <= 0:
@@ -460,7 +466,7 @@ func _physics_process(delta: float) -> void:
 
 
 func _process(delta: float) -> void:
-	if not held and not editing and not pieces.is_empty():
+	if not held and not editing and not pieces.is_empty() and not _on_table and collision_layer:
 		var now := float(sim.clock()) - BEHIND
 		_shown += delta * 1000.0
 		_shown = now if absf(now - _shown) > 90.0 else lerpf(_shown, now, 1.0 - exp(-delta * 6.0))

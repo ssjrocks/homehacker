@@ -6,7 +6,7 @@ extends Addon
 const GOODS := {
 	"kit_car": {
 		"name": "RC car, ready to drive", "price": 89.0, "mass": 1.6, "box": Vector3(0.36, 0.16, 0.24), "thing": true, "plan": "RC car",
-		"about": "Built and wired, with its battery and a transmitter: put it down, take the transmitter and drive. Everything on it can be taken off, moved and wired in a different way.",
+		"about": "Built and wired, with battery and transmitter: put it down and drive. Everything on it can be taken off, moved and wired in another way.",
 	},
 	"kit_robot": {
 		"name": "Robot on two wheels", "price": 42.0, "mass": 0.7, "box": Vector3(0.26, 0.14, 0.2), "thing": true, "plan": "Robot",

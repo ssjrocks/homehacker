@@ -11,7 +11,7 @@ pcb:plans pcb:editor pcb:keep pcb:mistakes pcb:logger pcb:packs pcb:drawn pcb:pl
 jobs:mishap jobs:mow
 shapes:starts shapes:drawing shapes:files
 cameras:onboard cameras:crash cameras:hands cameras:keep
-frame:build frame:crash frame:save vehicles:rc vehicles:robot vehicles:auto
+frame:build frame:crash frame:save frame:table vehicles:rc vehicles:robot vehicles:auto
 scrap:models scrap:strip scrap:used scrap:keep
 bench extras hands ears look shop yard yard_look joined scope updates"
 start=$SECONDS

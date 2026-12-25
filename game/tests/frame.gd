@@ -1,7 +1,7 @@
 extends "res://tests/kit.gd"
 ## Builds a robot from nothing in the frame editor, with the mouse and the keys. Then undo, a crash that
 ## breaks a car, its repair, and all of it in a saved garage.
-## Parts: build (default), crash, save.
+## Parts: build (default), crash, save, table.
 var v: Vehicles
 var ed: FrameEditor
 
@@ -154,3 +154,26 @@ func _from_drawer(kind: String) -> void:
 ## Clicks a point of the frame.
 func _on(local: Vector3) -> void:
 	await click_at(ed.cam.unproject_position(ed.frame.global_transform * local))
+
+
+## On a table that is moved.
+func table() -> void:
+	var t: Furniture = main.add_furniture("table_fold")
+	t.put_down(Vector3(0, 0, 9.0), 0.0)
+	await wait(0.3)
+	var f := v.make("Robot")
+	f.put_down(Vector3(0.1, t._foot.end.y, 9.0), 0.4)
+	await wait(1.0)
+	var high := f.global_position.y
+	check(high > 0.6, "the robot stands on the table: %.2f m" % high)
+	main.player.global_position = Vector3(0, 0.02, 10.6)
+	main.player.look(0.0, -0.2)
+	await wait(0.2)
+	main.player.pick_up(t)
+	main.player.look(-0.9, -0.2)
+	await wait(1.0)
+	main.player.put_down()
+	await wait(1.0)
+	var on := t.to_local(f.global_position)
+	check(t.global_position.distance_to(Vector3(0, 0, 9.0)) > 0.5, "the table has moved")
+	check(absf(on.x - 0.1) < 0.03 and absf(on.z) < 0.03 and absf(on.y - high) < 0.02, "and the robot with it: %s" % on)

@@ -54,3 +54,24 @@ func steps() -> void:
 	face(Vehicles.CRATE_AT + Vector3(-0.2, 0.5, 0))
 	await wait(0.5)
 	await shot("v_crate")
+	await shop()
+
+
+## The shelves of the Parts Bin with things for frames.
+func shop() -> void:
+	main.player.global_position = Vector3(-0.72, 0.02, -1.75)
+	face(main.laptop.global_position + Vector3(0, 0.12, -0.05))
+	await wait(0.3)
+	await tap(KEY_F)
+	await wait(1.0)
+	var desk: Desk = main.laptop.desk
+	desk.show_app("Browser")
+	await wait(0.5)
+	await desk_click(button(desk.browser, "Parts Bin"))
+	await wait(0.5)
+	var page: PageShop = desk.browser._sites["partsbin"]
+	for n in [Vehicles.SHELF, Framing.SHELF, "Motors and remote control"]:
+		page.show_shelf(n)
+		await wait(2.5)
+		await shot("v_shop_" + n.split(" ")[0].to_lower())
+	main.close_laptop()

@@ -23,7 +23,7 @@ static func info() -> Dictionary:
 	return {
 		"gearmotor": {
 			"name": "Gear motor", "leads": ["+", "-"], "min": 1, "mass": 0.029, "far": true,
-			"about": "Slow and strong: 200 turns a minute at 6 V. It takes far more current than a pin can give, so put a DRV8833 in between. Swap its wires and it turns the other way.",
+			"about": "Slow and strong: 200 turns a minute at 6 V. A pin can't feed it: put a DRV8833 in between. Swap its wires and it turns the other way.",
 		},
 		"drv8833": {
 			"name": "DRV8833 motor driver", "wide": true, "size": Vector2(6, 6), "mass": 0.002,
@@ -36,7 +36,7 @@ static func info() -> Dictionary:
 		},
 		"esc_car": {
 			"name": "Speed controller for cars", "size": Vector2(3, 1), "mass": 0.034,
-			"about": "Drives a strong motor, forward and back. SIG takes the same pulses as a servo: 1.5 ms is stop, 2 ms full ahead, 1 ms full back. Wait half a second on stop first. It also makes 5 V for your board out of the battery.",
+			"about": "Drives a strong motor by the pulses at SIG: 1.5 ms is stop, 2 ms full ahead, 1 ms full back. Wants half a second of stop first. Makes 5 V for your board.",
 			"pins": [["GND", 0, 0], ["5V", 1, 0], ["SIG", 2, 0]],
 		},
 		"lipo2s": {
