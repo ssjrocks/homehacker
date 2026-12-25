@@ -8,6 +8,8 @@ out=build/logs/all; rm -rf "$out" "$out.txt"; mkdir -p "$out"
 all="flight rocketry:at_bench rocketry:bottles rocketry:stages rocketry:nozzles rocketry:motors rocketry:roofs telemetry network server
 start:play start:keep libraries shop_parts more_parts devkits radios:altitude radios:parts radios:doorbell radios:lora radios:lamp radios:module radios:values
 pcb:plans pcb:editor pcb:keep pcb:mistakes pcb:logger pcb:packs pcb:drawn pcb:plugs bare:adapter bare:module bare:buttons bare:gerber
+jobs:mishap jobs:mow
+shapes:starts shapes:drawing shapes:files
 cameras:onboard cameras:crash cameras:hands cameras:keep
 bench extras hands ears look shop yard yard_look joined scope updates"
 start=$SECONDS

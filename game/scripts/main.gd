@@ -5,6 +5,8 @@ const FLY_ALONG := "Press C to fly along."
 ## Parts of the game that look after themselves. One line each: preload("res://scripts/....gd"),
 const ADDONS := [
 	preload("res://scripts/first_steps.gd"),
+	preload("res://scripts/jobs/neighbourhood.gd"),
+	preload("res://scripts/printing.gd"),
 	preload("res://scripts/cameras.gd"),
 ]
 

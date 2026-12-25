@@ -134,6 +134,22 @@ a narrower nozzle lets the same push out over a longer time,
 stages push and drop off one after another, and hobby motors follow a measured thrust curve. The parachute opens when the servo in the nose turns
 past 120 degrees, so releasing it is up to your code.
 
+### Neighbours and their jobs (`jobs/`)
+
+`neighbourhood.gd` is an addon: three people, each with a mood from 0 to 1 and a short memory of what the player did to them.
+A bad memory lowers what they pay and changes what they say, until it is made good: by doing the same job well, or with
+flowers. A lawn (`lawn.gd`) keeps the height of its grass for every ten centimetres in a small picture, which the shader of
+the blades reads. The mower tells where its blades went between two physics steps, and exactly those cells are cut. It has
+nothing to do with who pushes: `Lawn.cut` takes any path, so a mower that drives itself needs only that call.
+
+### Shapes (`shape.gd`, `shape_kit.gd`, `solid.gd`, `shape.rs`)
+
+A design is a shape to start from with its numbers, and a list of steps: an outline seen from above, the front or the side, pulled
+through a depth and added or cut. The solid is worked out from that list each time something changes, by the solid modelling that
+comes with Godot (CSG), in a few milliseconds. From there on a shape is only its triangles, in millimetres with z up, as in an STL
+file; `shape.rs` measures them: volume, centre of mass, whether the skin is closed, slices through it. Everything that needs to know
+a shape asks for one of those and not for how it was drawn, so an STL file from elsewhere is as good as a design of the game's.
+
 ### Cameras and films (`film_eye.gd`, `film_cam.gd`, `cameras.gd`, `film.gd`, `channel.gd`)
 
 The laptop's webcam and the cameras from the shop share one eye (`film_eye.gd`). It draws the world a second time from where
@@ -175,7 +191,7 @@ addon). One that was saved before is never asked, but its notes can start the st
 
 | | |
 |---|---|
-| `game/scripts/` | the game: `main.gd` ties it together, `proto_board.gd` and `board_editor.gd` are the bench, `pcb*.gd`, `layout_view.gd` and `circuit_board.gd` the player's own circuit boards, `app_*.gd` the laptop's programs |
+| `game/scripts/` | the game: `main.gd` ties it together, `proto_board.gd` and `board_editor.gd` are the bench, `pcb*.gd`, `layout_view.gd` and `circuit_board.gd` the player's own circuit boards, `shape*.gd` and `solid.gd` the player's own parts, `app_*.gd` the laptop's programs |
 | `game/scripts/parts.gd` | the part catalogue: pins, sizes, limits, looks |
 | `native/hh-sim/` | the simulation; `native/hh-gdext/` binds it to Godot |
 | `game/tests/`, `tools/test_game.sh` | the game, played by script |
@@ -183,12 +199,18 @@ addon). One that was saved before is never asked, but its notes can start the st
 | `third_party/` | the emulator's protocol file and one register header |
 
 The garage is saved in `~/.local/share/godot/app_userdata/Homehacker`: `save.json`, `sketches/`, `downloads/`, and one
-flash image per chip in `chips/`. Circuit board designs are JSON files in `circuits/`.
+flash image per chip in `chips/`. Circuit board designs are JSON files in `circuits/`, shapes in `shapes/`, with STL files in `shapes/stl/`.
 
 ## Adding a feature
 
 A script that extends `Addon` (`addon.gd`) and one line in `ADDONS` of `main.gd`. It starts with the garage, keeps its own data in the
 save under its own key, can hand programs to the laptop and pages to the Browser (`sites`), and what the player carries of it is back in their hands after loading.
+
+## Adding a job
+
+A script in `jobs/` that extends `Job` (`job.gd` describes every method) and one line in `KINDS` of `neighbourhood.gd`. It says who has such
+work, what they say, when they need it, what to put into the world, and how good the result is. Offers, the page in the
+Browser, talking at the door, pay, moods, memories and saving are done for it. `job_mow.gd` is a complete example.
 
 ## Adding a part
 
