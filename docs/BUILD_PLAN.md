@@ -157,7 +157,8 @@ part `logger`.)
 
 ## 1.0 The whole garage
 
-- A gentle start for people who have never seen an LED's long leg, with the manual on the laptop.
+- **Done:** a gentle start for people who have never seen an LED's long leg.
+- A manual on the laptop, in short pages with pictures and a search.
 - Workshop upgrades: more benches, a shed, a bigger field.
 - Sharing builds and sketches as files. Windows version. Controller support. Translations.
 

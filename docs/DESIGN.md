@@ -178,6 +178,15 @@ A real screen in the world: a viewport drawn on the lid, with the mouse mapped t
 puts it down anywhere, **F** opens it. Sketches are normal files in a normal folder, so any editor works. The library
 manager is arduino-cli's, with a folder of the game's own.
 
+### First steps (`first_steps.gd`, `lessons.gd`, `wiring.gd`)
+
+`lessons.gd` has the steps as a list: what the card says, a function that tells whether it is done, one that says what is wrong, and
+one that names what to point at. None of them asks for a certain click. They look at the garage: whether a current could go round
+from pin 4 through a resistor and an LED (`wiring.gd`), whether the LED was seen to change, which sketch is in the chip. So a step
+that is done already is skipped, and every way there counts. `first_steps.gd` shows the card, asks these functions eight times a
+second, and waits 1.4 s before it calls something wrong, because half a wire is no mistake. A new garage asks first (`fresh()` of an
+addon). One that was saved before is never asked, but its notes can start the steps, on a protoboard that is still empty.
+
 ## Files
 
 | | |

@@ -17,6 +17,11 @@ func start() -> void:
 	pass
 
 
+## This is a new garage: there was nothing to load. Its bench, laptop and rocket are in place.
+func fresh() -> void:
+	pass
+
+
 ## What to remember, in types that JSON knows: numbers come back as floats. Null for nothing.
 func to_save() -> Variant:
 	return null

@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.." || exit 1
 export PATH="$HOME/.cargo/bin:$HOME/.local/bin:$PATH" HH_HEADLESS=1
 out=build/logs/all; rm -rf "$out" "$out.txt"; mkdir -p "$out"
 all="flight rocketry:at_bench rocketry:bottles rocketry:stages rocketry:nozzles rocketry:motors rocketry:roofs telemetry network server
-libraries shop_parts more_parts devkits radios:altitude radios:parts radios:doorbell radios:lora radios:lamp radios:module radios:values
+start:play start:keep libraries shop_parts more_parts devkits radios:altitude radios:parts radios:doorbell radios:lora radios:lamp radios:module radios:values
 pcb:plans pcb:editor pcb:keep pcb:mistakes pcb:logger pcb:packs pcb:drawn pcb:plugs bare:adapter bare:module bare:buttons bare:gerber
 jobs:mishap jobs:mow
 shapes:starts shapes:drawing shapes:files
