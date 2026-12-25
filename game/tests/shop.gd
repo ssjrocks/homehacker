@@ -59,7 +59,7 @@ func order_parts() -> void:
 	shop._find.grab_focus()
 	type_text("barometer")
 	await frames(4)
-	check(shop.shown() == ["bmp280"], "searching for \"barometer\" finds %s" % [shop.shown()])
+	check(shop.shown() == ["bmp280", "bmp280_lga"], "searching for \"barometer\" finds %s" % [shop.shown()])
 	await desk_click(button(shop, "Add"))
 	await frames(3)
 	check(bank.basket == {"bmp280": 1}, "Add puts it in the basket")

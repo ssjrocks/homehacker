@@ -13,12 +13,17 @@ const TOOLS := [
 	["cable", "Cables", "Click a chip board to plug it into the computer, or a ribbon socket to join it to the nearest other board. Again to unplug."],
 	["delete", "Delete", "Click a part or a wire to take it off the board."],
 	["scope", "Scope", "Click a hole to hook a probe of the oscilloscope into it, and again to take it out. It has two."],
+	["paste", "Paste", "Hold the mouse and sweep over the small pads. Do it before the parts go on, then set them down in it."],
+	["air", "Hot air", "Hold the mouse over a small part until its paste melts, and take the air away soon after: chips don't like more."],
 ]
+## The ones for parts that lie flat on a circuit board. They need the hot air station.
+const FLAT_TOOLS := ["paste", "air"]
 ## What some of them do on a circuit board.
 const PCB_HINTS := {
 	"select": "Click an empty place to put its part there, or a part to see and change it. Hold the mouse on buttons and sensors to touch them.",
-	"wire": "Click one pad, then another, to join them with a wire. It mends a connection that the board lacks.",
+	"wire": "Click one pad, then another, to join them with a wire. Onto a pin header or into a screw terminal it goes without solder.",
 	"solder": "Hold the mouse and sweep the iron over the pads. Each pin needs its own solder, or it has no contact.",
+	"cable": "Click a USB socket or a chip board to plug it into the computer. Again to unplug.",
 	"meter": "Click a pad for the red probe, then one for the black. Right-click takes them away.",
 	"delete": "Click a part or a wire to take it off. On a bare track the knife cuts it through, for good.",
 	"scope": "Click a pad to hook a probe of the oscilloscope onto it, and again to take it off. It has two.",
@@ -41,6 +46,10 @@ var _probes: Array[Vector2i] = []
 var _drag := {}
 var _pressing := -1
 var _soldering := false
+var _pasting := false
+var _air_at := Vector3.INF  ## where the hot air blows
+var _nozzle: Node3D
+var _hiss := AudioStreamPlayer.new()
 var _before := {}  ## the layout when the drag or the soldering began, until something changes
 var _yaw := 0.0
 var _pitch := 1.15
@@ -76,6 +85,9 @@ func _ready() -> void:
 	cam.near = 0.01
 	cam.fov = 42.0
 	cam.cull_mask = Player.SELF_HIDDEN
+	_hiss.volume_db = -20.0
+	_hiss.pitch_scale = 1.7
+	add_child(_hiss)
 	_build_ui()
 	main.bank.changed.connect(func(): _stale = true)
 	_count()
@@ -86,7 +98,7 @@ func _ready() -> void:
 func _count() -> void:
 	_stale = false
 	var bank: Bank = main.bank
-	for shelf in Parts.SHELVES:
+	for shelf in _part_heads:
 		var any := false
 		for k in Parts.SHELVES[shelf]:
 			var b: Button = _part_buttons[k]
@@ -101,10 +113,13 @@ func _count() -> void:
 
 ## Takes a part off the board and puts it back in its drawer, unless it is broken.
 func _take_off(id: int) -> void:
+	if pcb() and pcb().in_use(id):
+		main.toast("Something is plugged into it. Take that out first.")
+		return
 	board.remember(board.to_save())
 	var d := board.find(id)
 	if d.has("kind") and not board.looks.get(id, {}).get("broken", false):
-		main.bank.give(d.kind)
+		main.bank.give(Parts.drawer(d))
 	board.remove(id)
 
 
@@ -113,11 +128,16 @@ func open(b: ProtoBoard) -> void:
 	visible = true
 	board.changed.connect(_on_changed)
 	board.event.connect(_on_event)
+	if pcb():
+		pcb().melted.connect(_on_melted)
+		pcb().cooked.connect(_on_cooked)
 	board.add_child(cam)
 	board.add_child(_aids)
 	_yaw = 0.0
 	_pitch = 1.15
 	_dist = clampf(board.size.x * 2.0, 0.13, 0.27)
+	if pcb():
+		_dist = clampf(maxf(board.size.x, board.size.z * 1.5) * 2.3, 0.06, 0.27)
 	_pan = Vector3.ZERO
 	if board.parts.any(func(d): return d.kind == "keypad"):
 		_pan.x = -board.size.x / 2 + 0.012  # it lies to the left, where the list of parts would cover it
@@ -134,6 +154,8 @@ func open(b: ProtoBoard) -> void:
 	_empty = -1
 	_supply.visible = pcb() == null
 	_places.visible = pcb() != null
+	for t in FLAT_TOOLS:
+		_tool_buttons[t].visible = pcb() != null and pcb().pcb.has_small()
 	_pick_tool("select")
 	_show_places()
 	_show_inspector()
@@ -160,11 +182,15 @@ func close() -> void:
 	_clear_probes()
 	board.changed.disconnect(_on_changed)
 	board.event.disconnect(_on_event)
+	if pcb():
+		pcb().melted.disconnect(_on_melted)
+		pcb().cooked.disconnect(_on_cooked)
 	board.remove_child(cam)
 	board.remove_child(_aids)
 	for c in _aids.get_children():
 		c.free()
 	_ghost = null
+	_nozzle = null
 	board = null
 	visible = false
 	done.emit()
@@ -202,6 +228,8 @@ func _build_ui() -> void:
 	list.add_theme_constant_override("separation", 4)
 	scroll.add_child(list)
 	for shelf in Parts.SHELVES:
+		if shelf == Parts.BOARD_SHELF:
+			continue  # nothing on it fits a protoboard
 		var head := Ui.label(list, shelf, 13, Ui.DIM)
 		_part_heads[shelf] = head
 		for k in Parts.SHELVES[shelf]:
@@ -322,7 +350,9 @@ func _after_pick() -> void:
 		_part_buttons[k].set_pressed_no_signal(k == kind)
 	_wire_row.visible = tool == "wire"
 	_meter_box.visible = tool == "meter"
-	if tool == "place":
+	if tool == "place" and pcb():
+		_hint.text = "Click a connector that takes it. In a screw terminal, plus comes first. Esc puts it back."
+	elif tool == "place":
 		var two: bool = Parts.INFO[kind].has("leads")
 		_hint.text = "Click a hole for %s, then one for %s. Esc puts it back." % Parts.INFO[kind].leads if two else "Click to place it. R turns it. Esc puts it back."
 	else:
@@ -344,10 +374,20 @@ func _local(at: Vector2) -> Vector3:
 	return from + dir * t if t > 0 else Vector3.INF
 
 
+## The hole under a point. On a circuit board the contacts of a connector go before its pads, except
+## for the iron and the paste.
+func _hole(p: Vector3) -> Vector2i:
+	return pcb().contact_at(p) if pcb() and not tool in ["solder", "paste", "air"] else board.hole_at(p)
+
+
 ## The part or wire under a point: a pin first, then a wire's run, then a part's body.
 func thing_at(p: Vector3) -> int:
 	if board.beside_at(p) > 0:
 		return board.beside_at(p)
+	if pcb():  # a plug hides what it is in
+		for d in board.parts:
+			if not d.has("ref") and board.footprint(d).has_point(board.grid(p)):
+				return d.id
 	var g := board.grid(p)
 	var h := board.hole_at(p)
 	var used := board.taken()
@@ -397,12 +437,13 @@ func _joined(h: Vector2i) -> String:
 	var out := []
 	for n in board.net_at(h):
 		var pin: String = n[1]
-		var one := "%s %s" % [n[0].get("ref", Parts.INFO[n[0].kind].name.get_slice(" ", 0)), Parts.pin_label(pin)]
+		var one := "%s %s" % [n[0].get("ref", Parts.of(n[0]).name.get_slice(" ", 0)), Parts.pin_label(pin)]
 		if one != board.spot_name(h):
 			out.append(one)
 	var text := board.spot_name(h) + ("" if out.is_empty() else ":  " + ", ".join(out.slice(0, 6)))
 	if pcb() and not pcb().has_solder(h):
-		text = "%s: %s" % [board.spot_name(h), "nothing on it yet" if pcb().part_on(h).is_empty() else "not soldered"]
+		var paste := pcb().has_paste(h)
+		text = "%s: %s" % [board.spot_name(h), ("paste on it" if paste else "nothing on it yet") if pcb().part_on(h).is_empty() else "the paste hasn't melted" if paste else "not soldered"]
 	if tool == "place" and Parts.INFO[kind].has("leads"):
 		var leads: Array = Parts.INFO[kind].leads
 		text = "%s goes here\n%s" % [{"+": "plus (+)", "-": "minus (-)", "A": "leg A, where the current goes in", "K": "leg K, where it comes out"}.get(leads[0 if _first.x < 0 else 1], "this end"), text]
@@ -433,13 +474,18 @@ func _battery_advice(h: Vector2i) -> String:
 func _why_dark(d: Dictionary) -> String:
 	var at := board.pins_of(d)
 	var power := Parts.power_pin(d.kind)
-	var plus := board.net_at(at[power]).filter(func(n): return n[1] == "+")
+	var near := board.net_at(at[power])
+	var plus := near.filter(func(n): return n[1] == "+" and Parts.INFO[n[0].kind].has("leads"))
+	if plus.is_empty() and near.any(func(n): return n[0].kind == "usb" and n[1] == "VBUS"):
+		return "\nPut a cable into the board's USB socket."
+	if plus.is_empty() and near.any(func(n): return n[0].kind == "jst"):
+		return "\nNothing is plugged into its battery socket."
 	if plus.is_empty():
 		return "\nPlug in USB, or connect a battery: plus to %s, minus to GND." % power
 	var back := false
 	for g in ["GND", "GND2", "GND3", "GND4"]:
 		if at.has(g):
-			back = back or board.net_at(at[g]).any(func(n): return n[1] == "-")
+			back = back or board.net_at(at[g]).any(func(n): return n[1] == "-" and n[0].kind != "jst")
 	if not back:
 		return "\nMinus isn't connected to GND, so no current flows."
 	if plus.all(func(n): return n[0].get("input", 1.0) < 0.5):
@@ -534,8 +580,10 @@ func key(e: InputEventKey) -> bool:
 			if selected > 0:
 				_take_off(selected)
 				_select(-1)
-		KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7:
-			_pick_tool(TOOLS[e.physical_keycode - KEY_1][0])
+		KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9:
+			var t: String = TOOLS[e.physical_keycode - KEY_1][0]
+			if _tool_buttons[t].visible:
+				_pick_tool(t)
 		_:
 			return false
 	return true
@@ -554,11 +602,11 @@ func undo(back := true) -> void:
 	var need := {}
 	for d in then.parts:
 		if board.find(d.id).is_empty():
-			need[d.kind] = need.get(d.kind, 0) + 1
+			need[Parts.drawer(d)] = need.get(Parts.drawer(d), 0) + 1
 	var spare := {}
 	for d in board.parts:
 		if not then.parts.any(func(o): return o.id == d.id) and not board.looks.get(d.id, {}).get("broken", false):
-			spare[d.kind] = spare.get(d.kind, 0) + 1
+			spare[Parts.drawer(d)] = spare.get(Parts.drawer(d), 0) + 1
 	for k in need:
 		if not main.bank.free_parts and main.bank.count(k) + spare.get(k, 0) < need[k]:
 			main.toast("That needs a %s, and there is none left in the drawer." % Parts.INFO[k].name)
@@ -597,9 +645,15 @@ func turn_part() -> void:
 
 func _moved(at: Vector2) -> void:
 	var p := _local(at)
-	var h := board.hole_at(p) if p.is_finite() else Vector2i(-1, -1)
+	var h := _hole(p) if p.is_finite() else Vector2i(-1, -1)
 	if _soldering and p.is_finite():
 		_solder(p)
+	if _pasting and p.is_finite():
+		_put_paste(p)
+	if _air_at.is_finite() and p.is_finite():
+		_air_at = p
+	if is_instance_valid(_nozzle) and p.is_finite():
+		_nozzle.position = p
 	var empty := pcb().empty_at(p) if pcb() and tool == "select" and p.is_finite() and thing_at(p) < 0 else -1
 	if h != hover or empty != _empty:
 		hover = h
@@ -607,8 +661,10 @@ func _moved(at: Vector2) -> void:
 		if not _drag.is_empty() and h.x >= 0:
 			_drag_to(h)
 		_draw_aids()
-	_tip.visible = (h.x >= 0 or _empty >= 0) and p.is_finite()
-	if _tip.visible:
+	_tip.visible = (h.x >= 0 or _empty >= 0) and p.is_finite() and tool != "air"
+	if tool == "air":
+		_tip.position = at + Vector2(26, -46)
+	elif _tip.visible:
 		_tip.text = pcb().pcb.title_of(_empty) if _empty >= 0 else _joined(h)
 		_tip.reset_size()
 		_tip.position = (at + Vector2(18, 20)).clamp(Vector2.ZERO, size - _tip.size)
@@ -618,7 +674,7 @@ func _moved(at: Vector2) -> void:
 func click(p: Vector3) -> void:
 	if not p.is_finite():
 		return
-	var h := board.hole_at(p)
+	var h := _hole(p)
 	match tool:
 		"select":
 			var key_ := board.key_at(p)
@@ -653,8 +709,8 @@ func click(p: Vector3) -> void:
 			if h.x < 0:
 				return
 			if _first.x < 0:
-				if board.taken().has(h) and pcb() == null:
-					main.toast("That hole is full. Any other hole in its strip joins the same way.")
+				if board.taken().has(h) and (pcb() == null or h.y == CircuitBoard.CONTACT):
+					_say_full()
 				else:
 					_first = h
 			else:
@@ -663,13 +719,29 @@ func click(p: Vector3) -> void:
 					board.remember(was)
 					Sounds.play("tap", board.global_position, -14.0, 1.6)
 				elif h != _first:
-					main.toast("That hole is full. Any other hole in its strip joins the same way.")
+					_say_full()
 				_first = Vector2i(-1, -1)
 			_draw_aids()
 		"solder":
 			_soldering = true
 			_before = board.to_save()
+			if h.x >= 0 and pcb() and Parts.of(pcb().part_on(h)).get("under", false) and not pcb().has_solder(h):
+				main.toast("Its pads are underneath, where no iron gets. It needs paste and hot air.")
 			_solder(p)
+		"paste", "air":
+			if not main.bank.has("hotair"):
+				main.toast("That takes the hot air station from the Parts Bin.")
+				return
+			_before = board.to_save()
+			if tool == "paste":
+				_pasting = true
+				if h.x >= 0 and pcb().is_small(h) and not pcb().part_on(h).is_empty() and not pcb().has_solder(h):
+					main.toast("%s is in the way. Take it off, put the paste on and set it down again." % pcb().part_on(h).ref)
+				_put_paste(p)
+			else:
+				_air_at = p
+				_hiss.stream = Sounds.fan()
+				_hiss.play()
 		"meter":
 			if h.x < 0:
 				return
@@ -694,7 +766,7 @@ func click(p: Vector3) -> void:
 					_show_inspector()
 		"cable":
 			var id := thing_at(p)
-			if board.chips().any(func(d): return d.id == id):
+			if board.sockets().any(func(d): return d.id == id):
 				toggle_cable(id)
 			elif board.find(id).get("kind", "") == "ribbon":
 				toggle_ribbon(id)
@@ -721,6 +793,9 @@ func _release() -> void:
 		board.hand = ""
 	_drag = {}
 	_soldering = false
+	_pasting = false
+	_air_at = Vector3.INF
+	_hiss.stop()
 	_before = {}
 
 
@@ -766,30 +841,40 @@ func toggle_cable(id: int) -> void:
 	_show_inspector()
 
 
+func _say_full() -> void:
+	main.toast("There is a wire or a plug on that pin already." if pcb() else "That hole is full. Any other hole in its strip joins the same way.")
+
+
 func _place(h: Vector2i) -> void:
 	var info: Dictionary = Parts.INFO[kind]
 	var d := {"kind": kind, "c": h.x, "y": h.y}
+	if pcb():
+		d = pcb().plug_at(kind, h)
+		if d.is_empty():
+			var into := Parts.INFO.keys().filter(func(k): return kind in Parts.INFO[k].get("takes", [])).map(func(k): return Parts.INFO[k].name.get_slice(",", 0))
+			main.toast("It goes into a %s, once that is on the board." % " or a ".join(into.reduce(func(a, n): return a if n in a else a + [n], [])))
+			return
 	if info.has("value"):
 		d.value = _value
 	if info.has("colors"):
 		d.color = _part_color
-	if info.has("leads"):
+	if info.has("leads") and not d.has("c2"):
 		if _first.x < 0:
 			if board.taken().has(h):
-				main.toast("That hole is full. Any other hole in its strip joins the same way.")
+				_say_full()
 				return
 			_first = h
 			_draw_aids()
 			return
-		if Vector2(_first - h).length() < info.min:
+		if pcb() and _first == h or pcb() == null and Vector2(_first - h).length() < info.min:
 			main.toast("Its legs need to be further apart.")
 			return
-		if Vector2(_first - h).length() > 8.5 and not info.get("far", false):
+		if pcb() == null and Vector2(_first - h).length() > 8.5 and not info.get("far", false):
 			main.toast("Its legs don't reach that far. Use a wire for the rest.")
 			return
 		d.merge({"c": _first.x, "y": _first.y, "c2": h.x, "y2": h.y}, true)
-	else:
-		d.rot = _rot
+	elif not info.has("leads"):
+		d.rot = 0 if pcb() else _rot
 	if not main.bank.has(kind):
 		main.toast("You have no %s left. Buy one at the Parts Bin, in a computer's Browser." % info.name)
 		return
@@ -800,10 +885,10 @@ func _place(h: Vector2i) -> void:
 		board.remember(was)
 		main.bank.take(kind)
 	if id < 0:
-		main.toast("It doesn't fit there: a pin would miss the board or land in a full hole.")
+		main.toast("There is something on these pins already." if pcb() else "It doesn't fit there: a pin would miss the board or land in a full hole.")
 	else:
 		Sounds.play("tap", board.global_position, -10.0, 1.2)
-		if info.get("chip", false) or not info.has("leads") or kind == "psu":
+		if info.get("chip", false) or not info.has("leads") or kind == "psu" or pcb():
 			_pick_tool("select")
 			_select(id)
 	_draw_aids()
@@ -845,28 +930,39 @@ func fit(i: int) -> void:
 	if other >= 0:
 		main.toast("%s doesn't fit: %s is in the way." % [d.ref, b.pcb.parts[other].ref])
 		return
-	if not main.bank.has(d.kind):
+	if not main.bank.has(Parts.drawer(d)):
 		_need = main.bank.missing([d])
 		_select(-1)
-		main.toast("You have no %s left." % Parts.INFO[d.kind].name)
+		main.toast("You have no %s left." % Parts.of(d).name)
+		return
+	if Parts.of(d).get("under", false) and b.unpasted(i):
+		main.toast("%s has its pads underneath. Put solder paste on them before it goes on." % d.ref)
 		return
 	board.remember(board.to_save())
-	main.bank.take(d.kind)
+	main.bank.take(Parts.drawer(d))
 	_empty = -1
 	_select(b.fit_part(i))
 	Sounds.play("tap", board.global_position, -10.0, 1.2)
 
 
-## All parts that are in the drawers and fit. What is missing can go in the shop's basket.
+## All parts that are in the drawers and fit. What is missing can go in the shop's basket. Small parts
+## wait for their paste, if there is any in the house.
 func fit_all() -> void:
 	var b := pcb()
 	var was := board.to_save()
 	var before := b.parts.size()
+	var waiting := 0
 	for i in b.missing():
-		var kind_: String = b.pcb.parts[i].kind
-		if main.bank.has(kind_) and b.in_the_way_of(i) < 0:
-			main.bank.take(kind_)
-			b.fit_part(i)
+		var from := Parts.drawer(b.pcb.parts[i])
+		if not main.bank.has(from) or b.in_the_way_of(i) >= 0:
+			continue
+		if b.unpasted(i) and (main.bank.has("hotair") or Parts.of(b.pcb.parts[i]).get("under", false)):
+			waiting += 1
+			continue
+		main.bank.take(from)
+		b.fit_part(i)
+	if waiting:
+		main.toast("%s for solder paste on the pads. Put it on with the Paste tool, then press this again." % Ui.count(waiting, "small part waits", "small parts wait"), 7.0)
 	if b.parts.size() > before:
 		board.remember(was)
 		Sounds.play("tap", board.global_position)
@@ -886,11 +982,19 @@ func _show_places() -> void:
 		var b := Ui.button(_place_list, pcb().pcb.title_of(i), fit.bind(i), "Click to put it in its place")
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		b.modulate.a = 1.0 if main.bank.has(d.kind) else 0.55
+		b.modulate.a = 1.0 if main.bank.has(Parts.drawer(d)) else 0.55
 		b.mouse_entered.connect(func(): _point_at(i))
 		b.mouse_exited.connect(func(): _point_at(-1))
 	if pcb().missing().is_empty():
 		Ui.wrapped(_place_list, "Every part is in its place.", 200)
+	var plugs := pcb().pluggable()
+	if plugs:
+		Ui.label(_place_list, "To plug in", 15, Ui.DIM)
+	for k in plugs:
+		var b := Ui.button(_place_list, Parts.INFO[k].name, _pick_part.bind(k), "Click this, and then the connector it goes into")
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		b.modulate.a = 1.0 if main.bank.has(k) else 0.55
 
 
 ## Shows on the board where a part goes.
@@ -922,6 +1026,43 @@ func _solder(p: Vector3) -> void:
 		_smoke(p)
 
 
+func _put_paste(p: Vector3) -> void:
+	var h := board.hole_at(p)
+	if h.x < 0 or not pcb().is_small(h) or pcb().has_paste(h) or not pcb().part_on(h).is_empty():
+		return
+	_changing()
+	pcb().paste(h)
+	Sounds.play("tap", board.global_position, -22.0, 0.7)
+	_tip.text = _joined(h)
+
+
+## Blows for as long as the mouse is held, and says how hot the part under it is by now.
+func _blow(delta: float) -> void:
+	var top := pcb().blow(_air_at, delta)
+	_tip.visible = true
+	if top.is_empty():
+		_tip.text = "No small part here"
+	else:
+		var d := board.find(top[0])
+		var why := "Broken by the heat" if board.looks.get(d.id, {}).get("broken", false) else "The paste melts at %d" % CircuitBoard.MELTS if pcb().wet_pins(d) \
+			else "Soldered. Take the air away." if d.soldered else "There is no paste under it"
+		_tip.text = "%s: %d °C\n%s" % [d.ref, roundi(top[1]), why]
+	_tip.reset_size()
+
+
+func _on_melted(at: Vector3) -> void:
+	_changing()
+	Sounds.play("sizzle", board.global_position, -16.0, 1.3)
+	_smoke(at)
+
+
+func _on_cooked(id: int) -> void:
+	var d := board.find(id)
+	main.toast("%s got too hot and is broken. Its paste melts at %d °C: take the air away soon after that." % [d.ref, CircuitBoard.MELTS], 8.0)
+	Sounds.play("fizz", board.global_position)
+	_show_inspector.call_deferred()
+
+
 func _smoke(p: Vector3) -> void:
 	var s := CPUParticles3D.new()
 	s.one_shot = true
@@ -933,8 +1074,8 @@ func _smoke(p: Vector3) -> void:
 	s.gravity = Vector3(0, 0.05, 0)
 	s.initial_velocity_min = 0.02
 	s.initial_velocity_max = 0.05
-	s.scale_amount_min = 0.004
-	s.scale_amount_max = 0.010
+	s.scale_amount_min = 0.015 * _dist
+	s.scale_amount_max = 0.037 * _dist
 	var q := QuadMesh.new()
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -991,8 +1132,18 @@ func _draw_aids() -> void:
 	for c in _aids.get_children():
 		c.queue_free()
 	_ghost = null
+	_nozzle = null
 	if board == null:
 		return
+	if tool == "air" and main.bank.has("hotair"):
+		_nozzle = Node3D.new()
+		_nozzle.position = _local(get_local_mouse_position())
+		if not _nozzle.position.is_finite():
+			_nozzle.position = Vector3(0, ProtoBoard.TOP, 0)
+		_nozzle.rotation_degrees = Vector3(-52, 0, -30)  # leaning away, so that the part stays in sight
+		_nozzle.scale = Vector3.ONE * 0.7
+		_aids.add_child(_nozzle)
+		SmallModels.nozzle(_nozzle, Vector3(0, 0.005, 0))
 	if hover.x >= 0 and tool in ["place", "wire", "meter", "select", "scope"]:
 		if pcb():  # every pad on the same copper
 			for h in pcb().along(hover):
@@ -1018,6 +1169,8 @@ func _draw_aids() -> void:
 		MeshKit.add(_aids, MeshKit.tube(MeshKit.arch(a, b, 0.006 + a.distance_to(b) * 0.28), 0.00075), MeshKit.mat(ProtoBoard.WIRE_COLORS[_wire_color], 0.5))
 	if tool == "place" and hover.x >= 0:
 		var d := {"kind": kind, "c": hover.x, "y": hover.y, "rot": _rot, "value": _value, "color": _part_color}
+		if pcb():
+			return  # the dot on the contact says enough
 		if Parts.INFO[kind].has("leads"):
 			if _first.x < 0 or _first == hover:
 				return
@@ -1071,7 +1224,7 @@ func _on_changed() -> void:
 
 func _on_event(id: int, what: String) -> void:
 	var d := board.find(id)
-	var who: String = Parts.INFO[d.kind].name if d.has("kind") else "part"
+	var who: String = Parts.of(d).name if d.has("kind") else "part"
 	main.toast({
 		"led_burnt": "The %s burnt out. It needs a resistor, or a larger one." % who,
 		"chip_burnt": "The %s let its smoke out: too much voltage. Click it to fit a new one." % who,
@@ -1117,6 +1270,9 @@ func _show_inspector() -> void:
 	if tool == "scope":
 		_show_scope()
 		return
+	if tool in FLAT_TOOLS:
+		_show_station()
+		return
 	var d := board.find(selected) if selected > 0 else {}
 	if d.is_empty() and pcb():
 		_show_pcb()
@@ -1140,7 +1296,7 @@ func _show_inspector() -> void:
 		Ui.wrapped(_inspect, "%s to %s. %s" % [board.spot_name(Vector2i(d.c, d.y)), board.spot_name(Vector2i(d.c2, d.y2)), _joint(d)], 270)
 		Ui.button(_inspect, "Remove", func(): _take_off(selected); _select(-1))
 		return
-	var info: Dictionary = Parts.INFO[d.kind]
+	var info := Parts.of(d)
 	Ui.label(_inspect, info.name, 18)
 	Ui.wrapped(_inspect, info.about, 270)
 	_live = Ui.label(_inspect, "", 15, Ui.ACCENT)
@@ -1192,15 +1348,16 @@ func _show_inspector() -> void:
 	if ProtoBoard.HANDS.has(d.kind):
 		Ui.wrapped(_inspect, "Hold the mouse on it to %s." % ProtoBoard.HANDS[d.kind], 270, 14, Ui.ACCENT)
 	if board.looks.get(d.id, {}).get("broken", false):
-		if not main.bank.has(d.kind):
-			_offer({d.kind: 1})
+		if not main.bank.has(Parts.drawer(d)):
+			_offer({Parts.drawer(d): 1})
 		Ui.button(_inspect, "Fit a new one", func():
-			if not _from_drawer(d.kind):
+			if not _from_drawer(Parts.drawer(d)):
 				return
 			_select(board.replace_part(d.id))
 			Sounds.play("tap", board.global_position))
-	if info.get("chip", false):
+	if info.get("chip", false) or d.kind == "usb":
 		Ui.button(_inspect, "Unplug USB" if board.cables.has(d.id) else "Plug USB into the computer", toggle_cable.bind(d.id))
+	if info.get("chip", false):
 		Ui.button(_inspect, "Press reset", func():
 			board.sim.reset_chip(d.id)
 			Sounds.play("click", board.global_position, -12.0))
@@ -1216,16 +1373,43 @@ func _show_pcb() -> void:
 	var b := pcb()
 	Ui.label(_inspect, b.title, 18)
 	var dry := b.dry_pins()
-	var text := "%s by %s mm, %.1f g.\n%d of %d parts on it." % [String.num(b.pcb.w, 1), String.num(b.pcb.h, 1), b.payload_mass() * 1000.0, b.parts.size(), b.pcb.parts.size()]
+	var text := "%s by %s mm, %.1f g.\n%d of %d parts on it." % [Ui.num(b.pcb.w), Ui.num(b.pcb.h), b.payload_mass() * 1000.0, b.parts.size(), b.pcb.parts.size()]
 	if b.parts:
 		text += "\n%s without solder: no contact there." % Ui.count(dry, "pin") if dry else "\nEverything on it is soldered."
 	if b.wires:
 		text += "\n%s added." % Ui.count(b.wires.size(), "wire")
 	Ui.wrapped(_inspect, text, 270)
+	var dull := b.unpasted_pads()
+	if dull:
+		Ui.wrapped(_inspect, "%s no solder paste on yet." % Ui.count(dull, "small pad has", "small pads have"), 270, 14, Ui.DIM)
+		if b.design.get("stencil", false) and main.bank.has("hotair"):
+			Ui.button(_inspect, "Paste through the stencil", spread, "Lays the stencil on the board and wipes paste over it: every small pad at once")
 	if not _need.is_empty():
 		_offer(_need)
 	if b.parts.size() + b.wires.size() > 0:
 		Ui.button(_inspect, "Take everything off", _clear_board, "The parts go back into the drawers")
+
+
+## Paste on all small pads at once, with the stencil that came with the board.
+func spread() -> void:
+	board.remember(board.to_save())
+	pcb().paste_all()
+	Sounds.play("tap", board.global_position, -12.0, 0.6)
+	_show_inspector()
+
+
+## What the paste and hot air tools need, or how to use them.
+func _show_station() -> void:
+	Ui.label(_inspect, Goods.title("hotair"), 18)
+	if not main.bank.has("hotair"):
+		Ui.wrapped(_inspect, Goods.about("hotair"), 270)
+		_offer({"hotair": 1})
+		return
+	Ui.wrapped(_inspect, "1. Paste on every small pad.\n2. Set the parts down in it.\n3. Hot air until the paste turns to shiny solder.", 270)
+	var dull := pcb().unpasted_pads()
+	Ui.label(_inspect, "%s without paste." % Ui.count(dull, "free pad") if dull else "Every free pad has its paste.", 14, Ui.ACCENT)
+	if dull and pcb().design.get("stencil", false):
+		Ui.button(_inspect, "Paste through the stencil", spread, "Lays the stencil on the board and wipes paste over it: every small pad at once")
 
 
 ## Turns the work on this protoboard into a design, and shows it on the computer.
@@ -1410,6 +1594,10 @@ func _hold(parent: Node, text: String, id: int, axis: int) -> void:
 
 
 func _joint(d: Dictionary) -> String:
+	if pcb() and d.has("kind") and not d.has("ref"):
+		return "It has come out." if d.loose else "Plugged in."
+	if pcb() and not d.has("kind") and not d.soldered:
+		return "It has come off." if d.loose else "It is held by a connector."
 	if d.has("joints") and not d.loose and not d.soldered:
 		return "%d of %d pins soldered." % [d.joints.size(), board.pins_of(d).size()]
 	return "It has come loose." if d.loose else "Soldered." if d.soldered else "Not soldered."
@@ -1422,7 +1610,7 @@ func _clear_board() -> void:
 		board.unplug(id)
 	for d in board.parts:
 		if not board.looks.get(d.id, {}).get("broken", false):
-			main.bank.give(d.kind)
+			main.bank.give(Parts.drawer(d))
 	board.parts = []
 	board.wires = []
 	board.rebuild()
@@ -1446,11 +1634,13 @@ func _options(now: Dictionary, info: Dictionary, set_: Callable) -> void:
 			_swatch(row, Parts.LED_COLORS[c], c, func(): set_.call("color", c))
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if board == null:
 		return
 	if _stale:
 		_count()
+	if _air_at.is_finite():
+		_blow(delta)
 	if tool == "meter":
 		_meter.text = "- - - -" if is_nan(board.meter) or _probes.size() < 2 else "%.3f V" % board.meter if absf(board.meter) < 10.0 else "%.2f V" % board.meter
 	for i in _scope_said.size():
@@ -1462,8 +1652,9 @@ func _process(_delta: float) -> void:
 	if _live and selected > 0:
 		var l: Dictionary = board.looks.get(selected, {})
 		var d := board.find(selected)
-		if l.is_empty() or d.is_empty():
+		if d.is_empty() or l.is_empty() and not (d.has("kind") and Parts.INFO[d.kind].has("contact")):
 			return
+		l.merge({"volts": 0.0, "amps": 0.0, "broken": false, "powered": false, "level": 0.0})
 		var t := "%.2f V   %.1f mA" % [l.volts, l.amps * 1000.0]
 		if l.broken:
 			t = "Broken."
@@ -1471,6 +1662,10 @@ func _process(_delta: float) -> void:
 			t = "%.2f V   %.0f mA   %d %% charged" % [l.volts, l.amps * 1000.0, roundi(l.level * 100)]
 		elif d.kind == "psu":
 			t = "Off" if not l.powered else "%.2f V   %.0f mA%s" % [l.volts, l.amps * 1000.0, "\nAt its current limit" if l.level > 0.5 else ""]
+		elif d.kind == "usb":
+			t = "No cable in it" if not l.powered else "%.2f V   %.0f mA%s" % [l.volts, l.amps * 1000.0, "\nMore than the port gives" if l.level > 0.5 else ""]
+		elif Parts.INFO[d.kind].has("contact"):
+			t = "Something is plugged in." if pcb().in_use(d.id) else "Nothing is plugged in."
 		elif d.kind == "servo":
 			t = "%.0f degrees" % l.level
 		elif d.kind == "buzzer":

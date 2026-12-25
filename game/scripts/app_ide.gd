@@ -301,6 +301,8 @@ func refresh_ports() -> void:
 					continue  # that cable goes to another computer
 				var kind: String = b.find(id).kind
 				var info: Dictionary = Parts.INFO[kind]
+				if not info.get("chip", false):
+					continue  # a USB socket that only takes power
 				_targets.append({"kind": kind, "board": b, "id": id, "air": ""})
 				_ports.add_item("%s on %s%d" % [info.name, info.port, n[info.port]])
 				n[info.port] += 1

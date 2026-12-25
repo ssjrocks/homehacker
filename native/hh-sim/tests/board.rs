@@ -369,3 +369,35 @@ fn a_new_wire_disturbs_nothing() {
     assert!(first.contains("ESP-ROM") && charged > 0.5, "{charged} {first}");
     assert!(!then.contains("ESP-ROM") && !then.is_empty(), "started again: {then}");
 }
+
+/// A socket on the player's own board gives 5 V while a cable is in it, and no more than a port can.
+#[test]
+fn a_usb_socket_feeds_a_board() {
+    let mut b = board("usb");
+    let def = |ohms| BoardDef {
+        parts: vec![
+            part(1, "usb", 0.0, &[("VBUS", "+1"), ("GND", "-1")]),
+            part(2, "resistor", ohms, &[("1", "a5"), ("2", "a10")]),
+            part(3, "led", 0.0, &[("A", "b10"), ("K", "b11")]),
+        ],
+        wires: vec![wire("+3", "c5"), wire("c11", "-3")],
+    };
+    b.rewire(def(470.0));
+    run(&mut b, 50);
+    assert_eq!(look(&b, 3).level, 0.0, "no cable");
+    b.set_usb(1, true);
+    run(&mut b, 50);
+    let l = look(&b, 1);
+    assert!(l.powered && (l.volts - 5.0).abs() < 0.05, "{l:?}");
+    assert!((look(&b, 3).amps - 0.0065).abs() < 0.001);
+    // Too much hot air on the LED: from then on it stays dark.
+    b.break_part(3);
+    b.rewire(def(470.0));
+    run(&mut b, 50);
+    assert!(look(&b, 3).broken && look(&b, 3).amps.abs() < 1e-6);
+    // A short circuit gets what the port can give.
+    b.rewire(BoardDef { parts: vec![part(1, "usb", 0.0, &[("VBUS", "+1"), ("GND", "-1")])], wires: vec![wire("+3", "-3")] });
+    run(&mut b, 50);
+    let l = look(&b, 1);
+    assert!(l.level > 0.5 && l.volts < 0.1, "{l:?}");
+}

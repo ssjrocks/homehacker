@@ -111,11 +111,17 @@ func rewire() -> void:
 	var def := {"parts": [], "wires": []}
 	for b in boards:
 		for d in b.parts:
+			if Parts.INFO[d.kind].has("contact"):
+				continue  # a connector does nothing by itself, see CircuitBoard.number
 			var pins := {}
 			if not d.loose:
 				var at := b.pins_of(d)
 				for n in at:
 					pins[n] = boards.find(b) * BoardSim.HOLES + b.pin_number(d, n, at[n])
+				for s in _twins(b, d, at):
+					def.wires.append({"a": pins[s[0]], "b": pins[s[1]]})
+				for n in Parts.of(d).get("twins", {}):
+					pins.erase(n)
 			def.parts.append({"id": d.id, "kind": d.kind, "value": float(d.get("value", 0.0)), "color": d.get("color", ""), "pins": pins, "place": boards.find(b)})
 		for w in b.wires:
 			if not w.loose:
@@ -127,6 +133,12 @@ func rewire() -> void:
 		push_error("rewire: " + err)
 
 
+## Pads of a part that are joined inside it, as pairs of pin names, where both have contact.
+static func _twins(b: ProtoBoard, d: Dictionary, at: Dictionary) -> Array:
+	var twins: Dictionary = Parts.of(d).get("twins", {})
+	return twins.keys().filter(func(n): return at.has(n) and b.joined(d, n) and b.joined(d, twins[n])).map(func(n): return [n, twins[n]])
+
+
 ## Everything a hole is connected to, through copper, jumper wires and ribbons: [part, pin name].
 func net_at(on: ProtoBoard, h: Vector2i) -> Array:
 	var strip := func(b: ProtoBoard, c: int, y: int) -> int:
@@ -136,6 +148,11 @@ func net_at(on: ProtoBoard, h: Vector2i) -> Array:
 		for w in b.wires:
 			if not w.loose:
 				links.append([strip.call(b, w.c, w.y), strip.call(b, w.c2, w.y2)])
+	for b in boards:
+		for d in b.parts:
+			var at := b.pins_of(d) if d.has("pack") or d.kind == "usb" else {}
+			for s in _twins(b, d, at):
+				links.append([strip.call(b, at[s[0]].x, at[s[0]].y), strip.call(b, at[s[1]].x, at[s[1]].y)])
 	for s in _strands():
 		links.append([strip.call(s[0], s[1].x, s[1].y), strip.call(s[2], s[3].x, s[3].y)])
 	var seen := {strip.call(on, h.x, h.y): true}

@@ -67,7 +67,7 @@ func give(kind: String, n := 1) -> void:
 func missing(parts: Array) -> Dictionary:
 	var need := {}
 	for d in parts:
-		need[d.kind] = need.get(d.kind, 0) + 1
+		need[Parts.drawer(d)] = need.get(Parts.drawer(d), 0) + 1
 	var out := {}
 	for k in need:
 		if not has(k, need[k]):

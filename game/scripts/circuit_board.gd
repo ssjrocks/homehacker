@@ -2,16 +2,28 @@ class_name CircuitBoard
 extends ProtoBoard
 ## A circuit board from the player's own design. Its holes are the pads of the design, joined by the
 ## copper that really came out of the factory, and a part only has contact where it is soldered.
+## A connector on it has further holes, its contacts, which take wires and plugs without solder.
+
+signal melted(at: Vector3)  ## paste under a part became solder
+signal cooked(id: int)  ## a part got too hot
 
 const ROW := 100  ## what a pad has for a row: its column is its place in the design's list of pads
+const CONTACT := 101  ## the row of what a connector on that pad offers
 const NEAR := 0.4  ## how far from a pad, in mm, still means that pad
+const AIR := 7.0  ## how far hot air reaches, in mm
+const AIR_HOT := 390.0  ## degrees where it comes out
+const MELTS := 217.0
+const TOO_HOT := 330.0
 
 var pcb: Pcb
 var design := {}  ## as it was ordered
 var cuts: Array = []  ## of {track, x, y}: where the player's knife went through a track
+var pasted: Array = []  ## pads with solder paste on them that hasn't melted yet
+var warm := {}  ## parts that hot air has been on, by id: degrees Celsius
 
 var _made := PackedInt32Array()  ## which copper each pad is part of, and then each track
 var _coppers := 0
+var _aired := {}  ## parts that hot air is on right now: these don't cool
 
 
 func _init(design_: Dictionary) -> void:
@@ -55,9 +67,15 @@ static func left_of(tracks: Array, cuts_: Array) -> Array:
 
 # ---- pads for holes
 
-func hole_pos(col: float, _y: float) -> Vector3:
+func hole_pos(col: float, y: float) -> Vector3:
 	var p: Dictionary = pcb.pads()[int(col)]
-	return _spot(Vector2(p.x, p.y))
+	var at := _spot(Vector2(p.x, p.y))
+	if int(y) != CONTACT:
+		return at
+	var d: Dictionary = pcb.parts[p.part]
+	var c: Vector3 = Parts.of(d).contact
+	var out := Pcb.turned(Vector2(c.x, c.z), d.rot)
+	return at + Vector3(out.x, c.y, out.y) * MM
 
 
 ## A point of the design on the board.
@@ -80,7 +98,9 @@ func place(at: Vector2) -> Vector3:
 
 ## Pads beyond the edge were never made.
 func has_hole(c: int, y: int) -> bool:
-	return y == ROW and c >= 0 and c < pcb.pads().size() and _made[c] >= 0
+	if c < 0 or c >= pcb.pads().size():
+		return false
+	return _made[c] >= 0 if y == ROW else y == CONTACT and Parts.of(pcb.parts[pcb.pads()[c].part]).has("contact") and not part_on(Vector2i(c, ROW)).is_empty()
 
 
 func hole_at(local: Vector3) -> Vector2i:
@@ -98,7 +118,26 @@ func hole_at(local: Vector3) -> Vector2i:
 	return Vector2i(best, ROW) if best >= 0 else Vector2i(-1, -1)
 
 
+## The contact of a connector under a point, for a wire or a plug, or else the pad there.
+func contact_at(local: Vector3) -> Vector2i:
+	var at := drawn_at(local)
+	for d in parts:
+		var i := pcb.find(d.get("ref", ""))
+		if i >= 0 and Parts.of(d).has("contact") and pcb.area_of(i).grow(0.6).has_point(at):
+			var best := Vector2i(-1, -1)
+			var near := INF
+			for h in pins_of(d).values():
+				var far := at.distance_to(drawn_at(hole_pos(h.x, ROW)))
+				if far < near:
+					near = far
+					best = Vector2i(h.x, CONTACT)
+			return best
+	return hole_at(local)
+
+
 func pins_of(d: Dictionary) -> Dictionary:
+	if not d.has("ref"):
+		return Parts.pins_of(d)  # it is plugged in: its columns run along the connector's pads
 	var out := {}
 	var i := pcb.find(d.ref)
 	var all := pcb.pads()
@@ -113,6 +152,10 @@ func strip(h: Vector2i) -> int:
 
 
 func number(h: Vector2i) -> int:
+	if h.y == CONTACT:
+		var d := part_on(h)
+		if d.is_empty() or not joined(d, pcb.pads()[h.x].pin):
+			return BoardSim.COPPER + _coppers + pcb.pads().size() + h.x
 	return BoardSim.COPPER + (_made[h.x] if _made[h.x] >= 0 else _coppers + h.x)
 
 
@@ -122,11 +165,12 @@ func pin_number(d: Dictionary, pin: String, h: Vector2i) -> int:
 
 
 func joined(d: Dictionary, pin: String) -> bool:
-	return not d.loose and pin in d.joints
+	return not d.loose and (not d.has("ref") or pin in d.joints)
 
 
+## Flat parts have no hole for the solder to show in: theirs is drawn with the paste.
 func has_joint(d: Dictionary, pin: String) -> bool:
-	return pin in d.joints
+	return pin in d.get("joints", []) and not Parts.of(d).get("smd", false)
 
 
 func spot_name(h: Vector2i) -> String:
@@ -136,7 +180,7 @@ func spot_name(h: Vector2i) -> String:
 
 ## The pads that hang on the same copper as this one.
 func along(h: Vector2i) -> Array:
-	return range(pcb.pads().size()).filter(func(i): return _made[i] == _made[h.x]).map(func(i): return Vector2i(i, ROW))
+	return range(pcb.pads().size()).filter(func(i): return number(Vector2i(i, ROW)) == number(h)).map(func(i): return Vector2i(i, ROW))
 
 
 ## The part whose pin is on a pad, or nothing.
@@ -148,11 +192,119 @@ func has_solder(h: Vector2i) -> bool:
 	return pcb.pads()[h.x].pin in part_on(h).get("joints", [])
 
 
+func is_small(h: Vector2i) -> bool:
+	return pcb.pads()[h.x].hole <= 0.0
+
+
+func has_paste(h: Vector2i) -> bool:
+	return h.x in pasted
+
+
+## The pins of a part that stand in paste.
+func wet_pins(d: Dictionary) -> Array:
+	var at := pins_of(d)
+	return at.keys().filter(func(n): return at[n].x in pasted)
+
+
+## True when a place of the design has a small pad that is still without paste.
+func unpasted(i: int) -> bool:
+	var all := pcb.pads()
+	return range(all.size()).any(func(k): return all[k].part == i and all[k].hole <= 0.0 and _made[k] >= 0 and not k in pasted)
+
+
+## Small pads that have neither paste nor a part on them.
+func unpasted_pads() -> int:
+	var all := pcb.pads()
+	return range(all.size()).filter(func(k): return all[k].hole <= 0.0 and _made[k] >= 0 and not k in pasted and part_on(Vector2i(k, ROW)).is_empty()).size()
+
+
+## Soldered, screwed in and in a battery socket is safe. What only sits on pins isn't.
+func loose_count() -> int:
+	return (parts + wires).filter(func(d): return not d.soldered if d.has("ref") else not _held(d)).size()
+
+
+## Puts solder paste on a pad. Not on one that has a part on it already.
+func paste(h: Vector2i) -> bool:
+	if not has_hole(h.x, h.y) or h.y != ROW or not is_small(h) or h.x in pasted or not part_on(h).is_empty():
+		return false
+	pasted.append(h.x)
+	_redraw()
+	changed.emit()
+	return true
+
+
+## Paste on every pad that takes it, through a stencil.
+func paste_all() -> int:
+	var n := 0
+	for i in pcb.pads().size():
+		var h := Vector2i(i, ROW)
+		if is_small(h) and has_hole(i, ROW) and not i in pasted and part_on(h).is_empty():
+			pasted.append(i)
+			n += 1
+	if n:
+		_redraw()
+		changed.emit()
+	return n
+
+
+## Hot air on a point of the board. Paste under a part melts when that is warm enough, all of its
+## pads at once. Returns the hottest part there and how hot it is: [id, degrees].
+func blow(local: Vector3, delta: float) -> Array:
+	var at := drawn_at(local)
+	var top := []
+	for d in parts:
+		if not d.has("ref") or not Parts.of(d).get("smd", false):
+			continue
+		var area := pcb.area_of(pcb.find(d.ref))
+		var far := at.distance_to(at.clamp(area.position, area.end))
+		if far > AIR:
+			continue
+		var was: float = warm.get(d.id, 25.0)
+		var now := was + (AIR_HOT - was) * (1.0 - exp(-0.42 * (1.0 - far / AIR) * delta))
+		warm[d.id] = now
+		_aired[d.id] = true
+		if top.is_empty() or now > top[1]:
+			top = [d.id, now]
+		if was < MELTS and now >= MELTS:
+			_melt(d)
+		if was < TOO_HOT and now >= TOO_HOT and not d.kind in ["resistor", "capacitor", "usb"] and not looks.get(d.id, {}).get("broken", false):
+			sim.break_part(d.id)
+			rebuild()
+			cooked.emit(d.id)
+	return top
+
+
+func _melt(d: Dictionary) -> void:
+	var at := pins_of(d)
+	var wet := wet_pins(d)
+	if wet.is_empty():
+		return
+	for n in wet:
+		pasted.erase(at[n].x)
+		if not n in d.joints:
+			d.joints.append(n)
+	d.loose = false
+	_look_over(d)
+	rebuild()
+	melted.emit(hole_pos(at[wet[0]].x, ROW))
+
+
+func _process(delta: float) -> void:
+	super(delta)
+	for id in warm.keys():
+		if _aired.has(id):
+			continue
+		warm[id] = 25.0 + (warm[id] - 25.0) * exp(-0.12 * delta)
+		if warm[id] < 26.0:
+			warm.erase(id)
+	_aired.clear()
+
+
 # ---- parts in their places
 
 func part_at(ref: String) -> Dictionary:
 	for d in parts:
-		if d.ref == ref:
+		if d.get("ref", "") == ref:
 			return d
 	return {}
 
@@ -184,20 +336,63 @@ func in_the_way_of(i: int) -> int:
 func fit_part(i: int) -> int:
 	var d: Dictionary = pcb.parts[i]
 	var n := {"kind": d.kind, "ref": d.ref}
-	for k in ["value", "color"]:
+	for k in ["pack", "value", "color"]:
 		if d.has(k):
 			n[k] = d[k]
 	return add_part(n)
 
 
+## What goes into a connector there, as a part with its holes: {} when it takes no such thing. The
+## second lead is left out where it is up to the player.
+func plug_at(kind: String, h: Vector2i) -> Dictionary:
+	if h.y != CONTACT:
+		return {}
+	var on := part_on(h)
+	var info := Parts.of(on)
+	if not kind in info.get("takes", []):
+		return {}
+	var first: int = pins_of(on).values()[0].x
+	if info.get("keyed", false):
+		return {"kind": kind, "c": first, "y": CONTACT, "c2": first + 1, "y2": CONTACT}
+	if Parts.INFO[kind].has("leads"):
+		return {"kind": kind, "c": h.x, "y": CONTACT}
+	# As near to where the mouse is as its row of pins allows.
+	var most: int = first + info.pins.size() - Parts.INFO[kind].pins.size()
+	return {"kind": kind, "c": clampi(h.x, first, most), "y": CONTACT, "rot": 0} if most >= first else {}
+
+
+## The things that a connector on the board takes and that aren't in one yet.
+func pluggable() -> Array:
+	var out := {}
+	var full := taken()
+	for d in parts:
+		if d.has("ref") and Parts.of(d).has("contact") and not pins_of(d).values().any(func(h): return full.has(Vector2i(h.x, CONTACT))):
+			for k in Parts.of(d).takes:
+				out[k] = true
+	return out.keys()
+
+
+## Whether anything is plugged into a part.
+func in_use(id: int) -> bool:
+	var d := find(id)
+	var full := taken()
+	return d.has("ref") and Parts.of(d).has("contact") and pins_of(d).values().any(func(h): return full.has(Vector2i(h.x, CONTACT)))
+
+
 func fits(d: Dictionary) -> bool:
+	if not d.has("ref"):
+		var full := taken()
+		var at := pins_of(d).values()
+		return at.size() > 1 and at.all(func(h): return has_hole(h.x, h.y) and h.y == CONTACT and full.get(h, d.get("id", -1)) == d.get("id", -1) and d.kind in Parts.of(part_on(h)).takes) \
+			and at[0] != at[-1] and (part_on(at[0]) == part_on(at[-1]) or d.has("c2"))
 	var i := pcb.find(d.get("ref", ""))
-	return i >= 0 and pcb.parts[i].kind == d.kind and part_at(d.ref).get("id", -1) == d.get("id", -1) and in_the_way_of(i) < 0
+	return i >= 0 and pcb.parts[i].kind == d.kind and pcb.parts[i].get("pack", "") == d.get("pack", "") and part_at(d.ref).get("id", -1) == d.get("id", -1) and in_the_way_of(i) < 0
 
 
 func _set_up(d: Dictionary) -> void:
 	super(d)
-	d.joints = []
+	if d.has("ref"):
+		d.joints = []
 
 
 ## Every pin of the part, or as many as have a pad.
@@ -216,8 +411,9 @@ func solder(id: int) -> void:
 ## Joins one pin to its pad. False when there is no pin there, or it was joined already.
 func solder_pad(h: Vector2i) -> bool:
 	var d := part_on(h)
-	if d.is_empty() or has_solder(h):
+	if d.is_empty() or has_solder(h) or h.y != ROW or Parts.of(d).get("under", false):
 		return false
+	pasted.erase(h.x)
 	d.joints.append(pcb.pads()[h.x].pin)
 	d.loose = false
 	_look_over(d)
@@ -242,17 +438,22 @@ func replace_part(id: int) -> int:
 ## Pins that sit on a pad and aren't soldered.
 func dry_pins() -> int:
 	var n := 0
-	for d in parts:
+	for d in parts.filter(func(o): return o.has("ref")):
 		var at := pins_of(d)
 		n += at.keys().filter(func(p): return not p in d.joints and has_hole(at[p].x, ROW)).size()
 	return n
 
 
-## A wire goes from pad to pad, also where there is a pin already, and is soldered at once.
+## A wire goes from pad to pad, also where there is a pin already, and is soldered at once. On a
+## connector it is only pushed on, or screwed in, and there is room for one.
 func add_wire(a: Vector2i, b: Vector2i, wire_color: String) -> int:
-	if a == b or not has_hole(a.x, a.y) or not has_hole(b.x, b.y):
+	var full := taken()
+	for h in [a, b]:
+		if not has_hole(h.x, h.y) or h.y == CONTACT and (full.has(h) or Parts.of(part_on(h)).get("keyed", false)):
+			return -1
+	if a == b:
 		return -1
-	wires.append({"id": next_id, "c": a.x, "y": a.y, "c2": b.x, "y2": b.y, "color": wire_color, "soldered": true, "loose": false})
+	wires.append({"id": next_id, "c": a.x, "y": a.y, "c2": b.x, "y2": b.y, "color": wire_color, "soldered": a.y == ROW and b.y == ROW, "loose": false})
 	next_id += 1
 	rebuild()
 	return next_id - 1
@@ -270,11 +471,13 @@ func taken() -> Dictionary:
 	return out
 
 
-## One pin with solder is enough to hold a part.
+## One pin with solder is enough to hold a part. Plugs and wires come off a pin header, but not out
+## of a battery socket or a screw terminal.
 func shake(g: float) -> int:
 	var n := 0
-	for d in parts:
-		if d.joints.is_empty() and not d.loose and randf() < clampf((g - 5.0) / 40.0, 0.0, 1.0):
+	for d in parts + wires:
+		var holds: bool = not d.joints.is_empty() if d.has("ref") else _held(d)
+		if not holds and not d.loose and randf() < clampf((g - 5.0) / 40.0 if d.has("ref") else (g - 15.0) / 120.0, 0.0, 1.0):
 			d.loose = true
 			n += 1
 	if n > 0:
@@ -282,10 +485,15 @@ func shake(g: float) -> int:
 	return n
 
 
+## True for a plug or a wire that no knock takes off its connectors.
+func _held(d: Dictionary) -> bool:
+	return (pins_of(d).values() if d.has("kind") else [Vector2i(d.c, d.y), Vector2i(d.c2, d.y2)]).all(func(h): return h.y == ROW or not part_on(h).kind.begins_with("header"))
+
+
 func payload_mass() -> float:
 	var m := pcb.mass() + wires.size() * 0.0003
 	for d in parts:
-		m += Parts.INFO[d.kind].mass
+		m += Parts.of(d).mass
 	return m
 
 
@@ -335,6 +543,15 @@ func _show_faces() -> void:
 
 
 func as_laid(d: Dictionary) -> Dictionary:
+	if not d.has("ref"):
+		var plug := d.duplicate()
+		plug.merge({"c": 0, "y": 0}, true)
+		if d.has("c2"):
+			var to := (hole_pos(d.c2, d.y2) - hole_pos(d.c, d.y)) / P
+			plug.merge({"c2": to.x, "y2": to.z}, true)
+		else:
+			plug.rot = pcb.parts[pcb.pads()[d.c].part].rot
+		return plug
 	var p: Dictionary = pcb.parts[pcb.find(d.ref)]
 	var out := d.duplicate()
 	out.merge({"c": 0, "y": 0}, true)
@@ -355,20 +572,48 @@ func ghost(i: int) -> Node3D:
 
 
 func seat(d: Dictionary) -> Vector3:
+	if not d.has("ref"):
+		return hole_pos(d.c, d.y)
 	var p: Dictionary = pcb.parts[pcb.find(d.ref)]
 	return _spot(Vector2(p.x, p.y))
 
 
 func footprint(d: Dictionary) -> Rect2:
+	if not d.has("ref"):
+		var out := Rect2(grid(seat(d)), Vector2.ZERO)
+		for h in pins_of(d).values():
+			out = out.expand(grid(hole_pos(h.x, h.y)))
+		return out.grow(0.5)
 	var r := pcb.area_of(pcb.find(d.ref))
 	return Rect2(r.position / Pcb.P, r.size / Pcb.P)
+
+
+func _redraw() -> void:
+	super()
+	var old := get_node_or_null("paste")
+	if old:
+		remove_child(old)
+		old.queue_free()
+	var on := Node3D.new()
+	on.name = "paste"
+	add_child(on)
+	var all := pcb.pads()
+	for i in pasted:
+		var p: Dictionary = all[i]
+		MeshKit.box(on, Vector3(p.w * 0.86, 0.14, p.h * 0.86) * MM, MeshKit.mat(Color(0.42, 0.43, 0.45), 0.9, 0.2), hole_pos(i, ROW) + Vector3(0, 0.07, 0) * MM)
+	for d in parts:
+		if d.has("ref") and Parts.of(d).get("smd", false):
+			var at := pins_of(d)
+			for n in d.joints:
+				var p: Dictionary = all[at[n].x]
+				MeshKit.box(on, Vector3(p.w * 0.94, 0.2, p.h * 0.94) * MM, MeshKit.mat(Color(0.86, 0.87, 0.89), 0.12, 0.95), hole_pos(at[n].x, ROW) + Vector3(0, 0.08, 0) * MM)
 
 
 # ---- saving
 
 func to_save() -> Dictionary:
 	var out := super()
-	out.merge({"size": "pcb", "design": design, "cuts": cuts.duplicate(true)}, true)
+	out.merge({"size": "pcb", "design": design, "cuts": cuts.duplicate(true), "pasted": pasted.duplicate()}, true)
 	return out
 
 
@@ -376,13 +621,15 @@ func from_save(s: Dictionary) -> void:
 	cuts = s.get("cuts", [])
 	for c in cuts:
 		c.track = int(c.track)
+	pasted = s.get("pasted", []).map(func(i): return int(i))
 	_etch()
 	# Parts whose place is gone, should a later version draw them differently, are left out.
-	s.parts = s.get("parts", []).filter(func(d): return pcb.find(d.get("ref", "")) >= 0)
+	s.parts = s.get("parts", []).filter(func(d): return not d.has("ref") or pcb.find(d.ref) >= 0)
 	super(s)
 
 
 func restore(layout: Dictionary) -> void:
+	pasted = layout.get("pasted", []).duplicate()
 	if cuts != layout.get("cuts", cuts):
 		cuts = layout.cuts.duplicate(true)
 		_etch()

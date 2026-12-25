@@ -186,3 +186,29 @@ fn the_router_manages_random_boards() {
         routed(&l, &BTreeMap::new());
     }
 }
+
+/// A sensor with eight pads 0.65 mm apart, a transistor, and small resistors, on a board that is
+/// hardly larger than they are.
+#[test]
+fn the_router_gets_in_between_small_pads() {
+    let mut l = Layout { w: 24.0, h: 16.0, fill: Some(1), ..Default::default() };
+    let (x, y) = (6.35, 7.62);
+    let small = |net, dx: f64, dy: f64| Pad { net, x: x + dx, y: y + dy, w: 0.35, h: 0.5, round: false, hole: 0.0 };
+    for (i, net) in [1, 0, 2, 3].into_iter().enumerate() {
+        l.pads.push(small(net, -0.975 + 0.65 * i as f64, 1.0));
+    }
+    for (i, net) in [0, 1, 0, 1].into_iter().enumerate() {
+        l.pads.push(small(net, -0.975 + 0.65 * i as f64, -1.0));
+    }
+    for (i, net) in [2, 3].into_iter().enumerate() {
+        let at = 3.81 + 5.08 * i as f64;
+        l.pads.push(chip(net, 13.97 - 0.95, at));
+        l.pads.push(chip(0, 13.97 + 0.95, at));
+    }
+    for net in 0..4 {
+        l.pads.push(pin(net, 21.59, 3.81 + 2.54 * net as f64));
+    }
+    let done = routed(&l, &BTreeMap::from([(0, 0.5), (1, 0.5)]));
+    assert_eq!(check(&done).open, [] as [[usize; 2]; 0]);
+    assert_eq!(check(&done).faults, []);
+}

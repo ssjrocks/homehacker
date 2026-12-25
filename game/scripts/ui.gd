@@ -78,8 +78,13 @@ static func mono() -> Font:
 
 
 ## "1 part", "2 parts"
-static func count(n: int, what: String) -> String:
-	return "%d %s%s" % [n, what, "" if n == 1 else "s"]
+static func count(n: int, what: String, many := "") -> String:
+	return "%d %s" % [n, what if n == 1 else many if many else what + "s"]
+
+
+## A number without zeros behind the point: "86", "1.6".
+static func num(v: float) -> String:
+	return String.num(v, 1).trim_suffix(".0")
 
 
 static func label(parent: Node, text: String, size := 15, color := INK) -> Label:

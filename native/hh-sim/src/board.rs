@@ -237,6 +237,7 @@ fn part_pins(kind: &str) -> &'static [&'static str] {
         "pot" => &["1", "W", "3"],
         "switch" => &["1", "C", "3"],
         "buzzer" | "lipo" | "batt9v" | "psu" | "motor" => &["+", "-"],
+        "usb" => &["VBUS", "GND"],
         "servo" => &["VCC", "GND", "SIG"],
         "npn" => &["E", "B", "C"],
         "mosfet" => &["G", "D", "S"],
@@ -265,6 +266,15 @@ fn part_pins(kind: &str) -> &'static [&'static str] {
         "buck" => &["IN+", "IN-", "OUT+", "OUT-"],
         "ribbon" => &[],
         _ => &["VCC", "GND"],
+    }
+}
+
+/// The two pins that a battery, a supply or a USB socket feeds a circuit through.
+fn supply_pins(kind: &str) -> Option<(&'static str, &'static str)> {
+    match kind {
+        "lipo" | "batt9v" | "psu" => Some(("+", "-")),
+        "usb" => Some(("VBUS", "GND")),
+        _ => None,
     }
 }
 
@@ -644,6 +654,7 @@ impl Board {
                 "ina219" => &[("VIN+", "VIN-")],
                 "buck" => &[("IN-", "OUT-")],
                 "lipo" | "batt9v" | "psu" => &[("+", "-")],
+                "usb" => &[("VBUS", "GND")],
                 _ => &[("GND", "GND2"), ("GND", "GND3"), ("GND", "GND4")],
             };
             for (a, b) in ends {
@@ -655,8 +666,7 @@ impl Board {
         let batteries: Vec<(Node, u32)> = self
             .parts
             .iter()
-            .filter(|p| matches!(p.def.kind.as_str(), "lipo" | "batt9v" | "psu"))
-            .map(|p| (p.nodes["+"], p.def.id))
+            .filter_map(|p| Some((p.nodes[supply_pins(&p.def.kind)?.0], p.def.id)))
             .collect();
         // What a regulator gives comes from a battery too.
         let regulated: Vec<Node> = self
@@ -843,6 +853,7 @@ impl Board {
                 e.push(c.add(Elem::Source { p: n("+"), n: n("-"), volts: 0.0, ohms: OFF }))
             }
             "psu" => e.push(c.add(Elem::Supply { p: n("+"), n: n("-"), volts: 0.0, amps: 0.0, mode: Mode::Idle })),
+            "usb" => e.push(c.add(Elem::Supply { p: n("VBUS"), n: n("GND"), volts: 0.0, amps: 0.0, mode: Mode::Idle })),
             "nema17" => {
                 for (a, b) in [("A+", "A-"), ("B+", "B-")] {
                     c.add(Elem::Resistor { a: n(a), b: n(b), ohms: 1.7 });
@@ -1615,6 +1626,8 @@ impl Board {
                     let on = on > 0.5 && volts > 0.0;
                     c.set_supply(p.elems[0], if on { volts.min(30.0) } else { 0.0 }, if on { amps.clamp(0.001, 3.0) } else { 0.0 });
                 }
+                // A computer's port gives 5 V, and shuts nothing off: it just gives no more than this.
+                "usb" => c.set_supply(p.elems[0], if p.mem.usb { 5.0 } else { 0.0 }, if p.mem.usb { 0.9 } else { 0.0 }),
                 _ => {}
             }
         }
@@ -2022,6 +2035,13 @@ impl Board {
         }
     }
 
+    /// Breaks a part for good, as too much heat does.
+    pub fn break_part(&mut self, id: u32) {
+        if let Some(p) = self.part(id) {
+            p.mem.broken = true;
+        }
+    }
+
     pub fn reset_chip(&mut self, id: u32) {
         if let Some(chip) = self.part(id).and_then(|p| p.mem.chip.as_mut()) {
             chip.reset();
@@ -2160,6 +2180,11 @@ impl Board {
                         l.level = self.circuit.limiting(p.elems[0]) as u8 as f64;
                         l.powered = p.mem.input[0] > 0.5;
                         l.volts = across("+", "-");
+                    }
+                    "usb" => {
+                        l.level = self.circuit.limiting(p.elems[0]) as u8 as f64;
+                        l.powered = p.mem.usb;
+                        l.volts = across("VBUS", "GND");
                     }
                     "button" | "pot" | "switch" | "touch" | "keypad" => l.level = p.mem.input[0],
                     "gps" => l.level = p.mem.gps.as_ref().is_some_and(|g| g.has_fix()) as u8 as f64,

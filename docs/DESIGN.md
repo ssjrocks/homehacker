@@ -49,6 +49,13 @@ out again.
 
 The names of the nets come from the pins on the protoboard: power first, then what a module calls the pin, then the chip's GPIO.
 
+A small version of a part is only another package (`pack`) of the same kind: it has pads, a model, a mass and a drawer of its
+own, and the simulation never learns of it. Pads that belong together inside a part, like a regulator's tab and its output, are
+`twins`. Solder paste is a list of pads; hot air warms the parts near it, and paste under a part becomes solder once that is
+hot enough. A connector isn't simulated either: it offers a second hole above each of its pads, which is the pad's copper as
+soon as that pin is soldered. What is plugged in sits in those holes like a part on a protoboard. The USB socket is a supply
+that gives up to 0.9 A while a cable is in it.
+
 ### Chips (`avr.rs`, `esp.rs`)
 
 The game never interprets sketches. arduino-cli compiles them for the exact board, and the binary is written to the

@@ -62,7 +62,7 @@ func use(main: Node) -> void:
 
 ## True for a board that belongs in this stack and has nothing on it.
 func takes(b: Carryable) -> bool:
-	return b is CircuitBoard and b.parts.is_empty() and b.wires.is_empty() and b.cuts.is_empty() and Pcb.key(b.design) == Pcb.key(design)
+	return b is CircuitBoard and b.parts.is_empty() and b.wires.is_empty() and b.cuts.is_empty() and b.pasted.is_empty() and Pcb.key(b.design) == Pcb.key(design)
 
 
 func add(n: int) -> void:

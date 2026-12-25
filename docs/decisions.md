@@ -75,3 +75,12 @@ modules mostly do. Lines between boxes with thirty pins would need as much tidyi
 
 **2026-12-25, the game can route.** Drawing tracks is fun for ten of them. The router leaves what the player drew alone, so
 the important ones can be drawn by hand.
+
+**2026-12-25, small parts are packages, not parts.** A resistor in size 0805 is a resistor with another body. Sketches, faults
+and tips keep working without knowing about it, and a design can swap one for the other at any time.
+
+**2026-12-25, hot air can do harm, paste runs out for nobody.** The skill is when to take the air away, so that is what the
+game asks for. Counting syringes of paste would be a chore.
+
+**2026-12-25, no bare MPU-6050.** Its pads are 0.5 mm apart. The router works on a grid of a third of a millimetre, which gets
+between pads down to 0.65 mm, and most cheap board makers want the same room. The module stays.

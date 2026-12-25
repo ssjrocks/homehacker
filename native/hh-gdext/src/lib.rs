@@ -63,6 +63,7 @@ enum Cmd {
     Usb(u32, bool),
     Input(u32, usize, f64),
     Charge(u32, f64),
+    Break(u32),
     Reset(u32),
     Send(u32, Vec<u8>),
     Flash { id: u32, dir: PathBuf, sketch: String, boot_app0: PathBuf },
@@ -113,6 +114,7 @@ fn work(cfg: Config, rx: Receiver<Cmd>, shared: Arc<Mutex<Shared>>, backlog: Arc
             Cmd::Usb(id, on) => board.set_usb(id, on),
             Cmd::Input(id, axis, v) => board.set_axis(id, axis, v),
             Cmd::Charge(id, v) => board.set_charge(id, v),
+            Cmd::Break(id) => board.break_part(id),
             Cmd::Reset(id) => board.reset_chip(id),
             Cmd::Send(id, data) => board.serial_send(id, &data),
             Cmd::Flash { id, dir, sketch, boot_app0 } => {
@@ -493,6 +495,13 @@ impl BoardSim {
     #[func]
     fn set_charge(&self, id: i64, value: f64) {
         self.cmd(Cmd::Charge(id as u32, value));
+    }
+
+    /// Breaks a part, for what the simulation doesn't see, like too much hot air. It shows from the
+    /// next `rewire` on.
+    #[func]
+    fn break_part(&self, id: i64) {
+        self.cmd(Cmd::Break(id as u32));
     }
 
     #[func]

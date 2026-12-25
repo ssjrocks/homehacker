@@ -701,6 +701,10 @@ impl Router<'_> {
                 no_via[i] = SHUT;
             }
         }
+        // Between two places a way can come closer to a corner than at either of them. Where that may
+        // be, the step itself is measured against what is closest.
+        let beside = (wide / 2.0 + CLEAR).hypot(GRID * std::f64::consts::FRAC_1_SQRT_2);
+        let mut near = vec![(f64::MAX, 0usize); half * 2];
         for (n, p) in pieces.iter().enumerate() {
             if p.net == net {
                 if p.pad {
@@ -709,7 +713,14 @@ impl Router<'_> {
                 continue;
             }
             let how = if push && movable(n) { TAKEN } else { SHUT };
-            self.around(&p.shape, wide.max(VIA) / 2.0 + CLEAR, |i, d| {
+            self.around(&p.shape, (wide.max(VIA) / 2.0 + CLEAR).max(beside), |i, d| {
+                if how == SHUT && d < beside {
+                    for side in 0..2 {
+                        if p.layers >> side & 1 == 1 && d < near[side * half + i].0 {
+                            near[side * half + i] = (d, n);
+                        }
+                    }
+                }
                 if d < VIA / 2.0 + CLEAR - EPS {
                     no_via[i] = no_via[i].max(how);
                 }
@@ -791,6 +802,10 @@ impl Router<'_> {
                 let bend = if dir < 8 { (d as i32 - dir as i32).rem_euclid(8).min((dir as i32 - d as i32).rem_euclid(8)) } else { 0 };
                 let j = side * half + ny as usize * self.cols + nx as usize;
                 if bend > 2 || shut[j] == SHUT {
+                    continue;
+                }
+                let step = Shape::Line { a: self.place(i), b: self.place(j), r: wide / 2.0 };
+                if [near[i], near[j]].iter().any(|(d, n)| *d < beside && step.gap(&pieces[*n].shape).0 < CLEAR - EPS) {
                     continue;
                 }
                 let len = if d % 2 == 0 { GRID } else { GRID * std::f64::consts::SQRT_2 };

@@ -264,7 +264,7 @@ func _board(d: Dictionary) -> void:
 	if rocket.board:
 		var loose := rocket.board.loose_count()
 		var has_battery := rocket.board.parts.any(func(p): return p.kind in ["lipo", "batt9v"])
-		Ui.wrapped(_box, "In the nose: your protoboard, %.0f g. %s%s" % [rocket.payload() * 1000.0,
+		Ui.wrapped(_box, "In the nose: your %s, %.0f g. %s%s" % ["circuit board" if rocket.board is CircuitBoard else "protoboard", rocket.payload() * 1000.0,
 			"All soldered." if loose == 0 else "%d parts and wires aren't soldered and will shake loose." % loose,
 			"" if has_battery else " It has no battery, so it is off."], WIDE, 14, Ui.DIM if loose == 0 and has_battery else Ui.ACCENT)
 		Ui.button(_box, "Take the board out", func(): main.unload_board(rocket))

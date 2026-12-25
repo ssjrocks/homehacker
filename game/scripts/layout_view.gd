@@ -419,7 +419,10 @@ func _draw() -> void:
 			PcbFace.words(self, Vector2(r.get_center().x, r.position.y - 0.9) if low else r.get_center(), pcb.parts[i].ref, 1.2 if low else 1.8, Color(0.95, 0.96, 0.97, 0.85))
 	if zoom > 11.0:
 		for p in pcb.pads():
-			PcbFace.words(self, Vector2(p.x, p.y), Parts.pin_label(p.pin), 0.62, Color.WHITE)
+			var label := Parts.pin_label(p.pin)
+			var high := minf(0.62, p.w * 1.5 / label.length())  # so that names on narrow pads don't run together
+			if high * zoom > 6.0:
+				PcbFace.words(self, Vector2(p.x, p.y), label, high, Color.WHITE)
 	if _from.is_finite():
 		var way := bend(_from, _next()[0])
 		for i in way.size() - 1:

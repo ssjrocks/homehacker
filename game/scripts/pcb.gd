@@ -22,12 +22,16 @@ const THICKS := [1.6, 1.0, 0.8]
 const LETTERS := {
 	"resistor": "R", "capacitor": "C", "led": "D", "diode": "D", "rgbled": "D", "npn": "Q", "mosfet": "Q", "button": "SW", "switch": "SW",
 	"touch": "SW", "pot": "RV", "lipo": "BT", "batt9v": "BT", "psu": "BT", "motor": "M", "servo": "M", "stepper": "M", "nema17": "M",
-	"buzzer": "BZ", "ribbon": "J", "keypad": "J", "uno": "J",
+	"buzzer": "BZ", "ribbon": "J", "keypad": "J", "uno": "J", "header3": "J", "header4": "J", "header6": "J", "header8": "J", "jst": "J",
+	"screw": "J", "usb": "J",
 }
 ## These lie next to the board: only their pins take up room on it.
 const OFF_BOARD := ["lipo", "batt9v", "psu", "motor", "stepper", "nema17", "servo", "uno", "keypad"]
 ## So flat that a module on its pins fits over them.
 const FLAT := ["resistor", "diode"]
+## How far apart the legs of a new part are, in pins' distances. Others get what they need at least.
+const SPANS := {"resistor": 4, "diode": 4, "capacitor": 2}
+const STENCIL := 3.0  ## dollars
 
 static var frozen := {}  ## designs as they were ordered, by their goods, for as long as they are in the post
 static var _bodies := {}  ## by kind and span
@@ -39,7 +43,7 @@ var color := "green"
 var thick := 1.6
 var fill := true  ## ground copper on all that is free on the back
 var version := 0  ## how often it was ordered
-var parts: Array = []  ## of {ref, kind, value, color, x, y, rot, span, nets: pin to net name}
+var parts: Array = []  ## of {ref, kind, pack, value, color, x, y, rot, span, nets: pin to net name}
 var tracks: Array = []  ## of {net, layer (0 front, 1 back), x1, y1, x2, y2, w}
 var vias: Array = []  ## of {net, x, y}
 
@@ -69,26 +73,34 @@ static func turned(v: Vector2, rot: int) -> Vector2:
 	return v
 
 
-## A part's pads around its first pin, unturned.
-static func footprint(kind: String, span := 1) -> Array:
+## A part's pads around its first pin or, for one with pads of its own, around its middle. Unturned.
+static func footprint(d: Dictionary) -> Array:
 	var out := []
-	var info: Dictionary = Parts.INFO[kind]
-	var pins: Array = [[info.leads[0], 0, 0], [info.leads[1], span, 0]] if info.has("leads") else info.pins
+	var info := Parts.of(d)
+	if info.has("pads"):
+		for p in info.pads:
+			var hole: float = p[5] if p.size() > 5 else 0.0
+			out.append({"pin": p[0], "x": p[1], "y": p[2], "w": p[3], "h": p[4], "round": hole > 0.0 and p[3] == p[4] and not out.is_empty(), "hole": hole})
+		return out
+	var pins: Array = [[info.leads[0], 0, 0], [info.leads[1], d.get("span", 1), 0]] if info.has("leads") else info.pins
 	for p in pins:
 		out.append({"pin": p[0], "x": p[1] * P, "y": p[2] * P, "w": 1.7, "h": 1.7, "round": not out.is_empty(), "hole": 1.0})
 	return out
 
 
-## The area a part covers around its first pin, unturned.
-static func body(kind: String, span := 1) -> Rect2:
-	var key := "%s %d" % [kind, span]
+## The area a part covers around the same point, unturned.
+static func body(d: Dictionary) -> Rect2:
+	var span: int = d.get("span", 1)
+	var key := "%s %d" % [Parts.drawer(d), span]
 	if not _bodies.has(key):
 		var r := Rect2()
-		for p in footprint(kind, span):
+		for p in footprint(d):
 			var one := Rect2(p.x - p.w / 2, p.y - p.h / 2, p.w, p.h)
 			r = one if r.size == Vector2.ZERO else r.merge(one)
-		if not kind in OFF_BOARD:
-			var m := Parts.build({"kind": kind, "c": 0, "y": 0, "c2": span, "y2": 0, "rot": 0, "value": Parts.INFO[kind].get("value", 0.0)})
+		if not d.kind in OFF_BOARD:
+			var laid := Parts.made(Parts.drawer(d))
+			laid.merge({"c": 0, "y": 0, "c2": span, "y2": 0, "rot": 0})
+			var m := Parts.build(laid)
 			var b := Photo.bounds(m)
 			m.free()
 			r = r.merge(Rect2(Vector2(b.position.x, b.position.z) * 1000.0, Vector2(b.size.x, b.size.z) * 1000.0))
@@ -101,7 +113,7 @@ func pads() -> Array:
 	if _pads.is_empty():
 		for i in parts.size():
 			var d: Dictionary = parts[i]
-			for f in footprint(d.kind, d.get("span", 1)):
+			for f in footprint(d):
 				var at := Vector2(d.x, d.y) + turned(Vector2(f.x, f.y), d.rot)
 				var lies: bool = d.rot % 2 == 1
 				_pads.append({"part": i, "pin": f.pin, "net": d.nets.get(f.pin, ""), "x": at.x, "y": at.y, "w": f.h if lies else f.w, "h": f.w if lies else f.h,
@@ -111,7 +123,7 @@ func pads() -> Array:
 
 func area_of(i: int) -> Rect2:
 	var d: Dictionary = parts[i]
-	var r := body(d.kind, d.get("span", 1))
+	var r := body(d)
 	var a := turned(r.position, d.rot)
 	var b := turned(r.end, d.rot)
 	return Rect2(Vector2(d.x, d.y) + a, b - a).abs()
@@ -128,7 +140,7 @@ func title_of(i: int) -> String:
 
 ## "Resistor 220 ohm", "red LED"
 static func what_is(d: Dictionary) -> String:
-	var t: String = Parts.INFO[d.kind].name
+	var t: String = Parts.of(d).name
 	if d.kind in ["resistor", "capacitor"]:
 		t += " " + Parts.value_text(d.kind, d.value)
 	elif Parts.INFO[d.kind].has("colors"):
@@ -160,15 +172,21 @@ func mass() -> float:
 func mass_with_parts() -> float:
 	var m := mass()
 	for d in parts:
-		m += Parts.INFO[d.kind].mass
+		m += Parts.of(d).mass
 	return m
 
 
+## True when some of its parts have pads that take solder paste.
+func has_small() -> bool:
+	return parts.any(func(d): return Parts.of(d).get("smd", false))
+
+
 ## Dollars for so many of them: something for setting up the machines, and the rest by size.
-func price(count: int) -> float:
+func price(count: int, stencil := false) -> float:
 	var sum := 2.0 + 0.045 * w * h / 100.0 * count
 	sum += 0.0 if color == "green" else 1.0
 	sum += 0.0 if thick > 1.5 else 1.5
+	sum += STENCIL if stencil else 0.0
 	return snappedf(sum, 0.05)
 
 
@@ -222,7 +240,7 @@ func state() -> Dictionary:
 	for c in in_the_way():
 		faults.append({"what": "way", "at": area_of(c[0]).intersection(area_of(c[1])).get_center(),
 			"text": "%s and %s are in each other's way: only one will fit" % [parts[c[0]].ref, parts[c[1]].ref]})
-	_state = {"open": open, "faults": faults}
+	_state = {"open": open, "faults": faults, "empty": parts.is_empty()}
 	return _state
 
 
@@ -237,9 +255,16 @@ func in_the_way() -> Array:
 
 
 func clash(i: int, j: int) -> bool:
-	if parts[i].kind in FLAT or parts[j].kind in FLAT:
-		return false
-	return area_of(i).grow(-0.6).intersects(area_of(j).grow(-0.6))
+	return not _flat(i) and not _flat(j) and _solid(i).intersects(_solid(j))
+
+
+func _flat(i: int) -> bool:
+	return parts[i].kind in FLAT and not parts[i].has("pack")
+
+
+## What of a part's area nothing else can share. Large ones may overlap a little.
+func _solid(i: int) -> Rect2:
+	return area_of(i).grow(-0.1 if Parts.of(parts[i]).has("pads") else -0.6)
 
 
 ## Which copper of the finished board belongs together: a number for each pad and then each track.
@@ -269,13 +294,14 @@ func route() -> int:
 	return r.left
 
 
-## Takes off the tracks that lead to a part, up to the next pad or to where they branch.
-func loosen(i: int) -> void:
+## Takes off the tracks that lead to a part, or to one of its pins, up to the next pad or to where
+## they branch.
+func loosen(i: int, only := "") -> void:
 	var todo := []  # points where a track may go on: [point, how near, layer or -1 for both, net]
 	for p in pads():
-		if p.part == i and p.net != "":
+		if p.part == i and p.net != "" and only in ["", p.pin]:
 			todo.append([Vector2(p.x, p.y), maxf(p.w, p.h) / 2, -1 if p.hole > 0.0 else 0, p.net])
-	var others := pads().filter(func(p): return p.part != i)
+	var others := pads().filter(func(p): return p.part != i or only != "" and p.pin != only)
 	while todo:
 		var at: Array = todo.pop_back()
 		var here := func(t: Dictionary) -> bool: return t.net == at[3] and (at[2] < 0 or t.layer == at[2]) and \
@@ -382,8 +408,168 @@ static func from_board(b: ProtoBoard, name_: String) -> Pcb:
 			var n := _unused(_name_for(g), names)
 			for e in g:
 				e[0].nets[e[1]] = n
-	c._unstack()
+	for i in c.parts.size():
+		if Parts.INFO[c.parts[i].kind].get("far", false):
+			c._settle(i)
 	return c
+
+
+# ---- changing it by hand
+
+## Puts in a new part, by the name of its drawer, where there is room. Returns its place in the list.
+func add(goods: String) -> int:
+	var d := Parts.made(goods)
+	d.merge({"ref": _next_ref(d.kind), "x": roundf(w / 2 / STEP) * STEP, "y": roundf(h / 2 / STEP) * STEP, "rot": 0, "nets": {}})
+	if not d.has("pack") and Parts.INFO[d.kind].has("leads"):
+		d.span = usual_span(d.kind)
+	parts.append(d)
+	touch()
+	# The middle of the part belongs in the middle of the board, not its first pin.
+	var off := ((Vector2(w, h) / 2 - area_of(parts.size() - 1).get_center()) / STEP).round() * STEP
+	d.x += off.x
+	d.y += off.y
+	_settle(parts.size() - 1)
+	return parts.size() - 1
+
+
+static func usual_span(kind: String) -> int:
+	return SPANS.get(kind, 1 if Parts.INFO[kind].get("far", false) else maxi(Parts.INFO[kind].min, 1))
+
+
+func _next_ref(kind: String) -> String:
+	var letter: String = LETTERS.get(kind, "U")
+	var n := 1
+	while find(letter + str(n)) >= 0:
+		n += 1
+	return letter + str(n)
+
+
+func remove(i: int) -> void:
+	loosen(i)
+	parts.remove_at(i)
+	_tidy()
+
+
+## Joins two pins, and with them everything that each was joined to. Returns the net's name.
+func connect_pins(i: int, pin: String, j: int, to: String) -> String:
+	var a: String = parts[i].nets.get(pin, "")
+	var b: String = parts[j].nets.get(to, "")
+	var name_ := a if a != "" else b
+	if a == "" and b == "":
+		var taken := {}
+		for n in nets():
+			taken[n] = true
+		name_ = _unused(_name_for([[parts[i], pin], [parts[j], to]]), taken)
+	elif a != "" and b != "" and a != b:
+		# Ground and power keep their names, and a name beats a number.
+		var weight := func(n: String) -> int: return 3 if n == "GND" else 2 if strong(n) else 0 if n.trim_prefix("N").is_valid_int() else 1
+		name_ = a if weight.call(a) >= weight.call(b) else b
+		rename_net(b if name_ == a else a, name_)
+	for e in [[i, pin], [j, to]]:
+		for p in _twins(parts[e[0]], e[1]):
+			parts[e[0]].nets[p] = name_
+	touch()
+	return name_
+
+
+## Takes a pin off its net.
+func disconnect_pin(i: int, pin: String) -> void:
+	for p in _twins(parts[i], pin):
+		loosen(i, p)
+		parts[i].nets.erase(p)
+	_tidy()
+
+
+## Gives a net another name. If there is one with that name, the two become one.
+func rename_net(from: String, to: String) -> void:
+	for d in parts:
+		for p in d.nets:
+			if d.nets[p] == from:
+				d.nets[p] = to
+	for t in tracks + vias:
+		if t.net == from:
+			t.net = to
+	touch()
+
+
+## All pads that belong to the same pin of a part, itself first.
+static func _twins(d: Dictionary, pin: String) -> Array:
+	var twins: Dictionary = Parts.of(d).get("twins", {})
+	var main: String = twins.get(pin, pin)
+	return [main] + twins.keys().filter(func(k): return twins[k] == main)
+
+
+## Forgets nets that only one pin is left on, with their tracks.
+func _tidy() -> void:
+	var ends := {}
+	for d in parts:
+		for p in d.nets:
+			if not Parts.of(d).get("twins", {}).has(p):
+				ends[d.nets[p]] = ends.get(d.nets[p], 0) + 1
+	for d in parts:
+		for p in d.nets.keys():
+			if ends.get(d.nets[p], 0) < 2:
+				d.nets.erase(p)
+	tracks = tracks.filter(func(t): return ends.get(t.net, 0) > 1)
+	vias = vias.filter(func(v): return ends.get(v.net, 0) > 1)
+	touch()
+
+
+## Swaps a part for its small version, or with "" for the one with legs. Its middle stays in place.
+func repack(i: int, pack: String) -> void:
+	var d: Dictionary = parts[i]
+	var was := area_of(i).get_center()
+	loosen(i)
+	for p in Parts.of(d).get("twins", {}):
+		d.nets.erase(p)
+	d.erase("pack")
+	d.erase("span")
+	if pack != "":
+		d.pack = pack
+	elif Parts.INFO[d.kind].has("leads"):
+		d.span = usual_span(d.kind)
+	for p in d.nets.keys():
+		for t in _twins(d, p):
+			d.nets[t] = d.nets[p]
+	var values: Array = Parts.of(d).get("values", [])
+	if values and not values.any(func(v): return is_equal_approx(v, d.value)):
+		values = values.duplicate()
+		values.sort_custom(func(a, b): return absf(log(a / d.value)) < absf(log(b / d.value)))
+		d.value = values[0]
+	touch()
+	var off := ((was - area_of(i).get_center()) / STEP).round() * STEP
+	d.x += off.x
+	d.y += off.y
+	touch()
+
+
+## Every part that comes in a small version gets it. Returns how many that were.
+func repack_all() -> int:
+	var n := 0
+	for i in parts.size():
+		if not parts[i].has("pack") and Parts.packs(parts[i].kind):
+			repack(i, Parts.packs(parts[i].kind)[0])
+			n += 1
+	return n
+
+
+## Puts a connector where something's wires would be soldered on.
+func give_socket(i: int, socket: String) -> void:
+	var d: Dictionary = parts[i]
+	var info: Dictionary = Parts.INFO[d.kind]
+	var from: Array = info.leads if info.has("leads") else info.pins.map(func(p): return p[0])
+	var was := area_of(i).get_center()
+	loosen(i)
+	var nets_ := {}
+	for k in from.size():
+		if d.nets.has(from[k]):
+			nets_[Parts.INFO[socket].pins[k][0]] = d.nets[from[k]]
+	parts[i] = {"ref": _next_ref(socket), "kind": socket, "x": d.x, "y": d.y, "rot": d.rot, "nets": nets_}
+	touch()
+	var off := ((was - area_of(i).get_center()) / STEP).round() * STEP
+	parts[i].x += off.x
+	parts[i].y += off.y
+	_settle(i)
 
 
 static func _unused(want: String, names: Dictionary) -> String:
@@ -407,11 +593,16 @@ static func _name_for(pins: Array) -> String:
 		labels[l] = true
 		if Parts.INFO[e[0].kind].get("chip", false):
 			chip = l if chip == "" else chip
+	if labels.has("VBUS"):
+		return "5V"
 	for l in ["GND", "3V3", "5V", "VIN"]:
 		if labels.has(l) and (l == "GND" or chip != "" or l != "VIN"):
 			return l
 	for e in pins:
-		if e[0].kind in ["lipo", "batt9v", "psu"]:
+		if e[1] == "OUT" and e[0].kind in ["ld1117", "lm7805"]:
+			return "3V3" if e[0].kind == "ld1117" else "5V"
+	for e in pins:
+		if e[0].kind in ["lipo", "batt9v", "psu", "jst"]:
 			return "GND" if e[1] == "-" else "BAT"
 	for l in SIGNALS:
 		if labels.has(l):
@@ -421,42 +612,33 @@ static func _name_for(pins: Array) -> String:
 	return "N"
 
 
-## Leads that ran far across the protoboard now end side by side, where something else may be: such
-## a part moves to the nearest free place.
-func _unstack() -> void:
-	for i in parts.size():
-		var d: Dictionary = parts[i]
-		if not Parts.INFO[d.kind].get("far", false):
-			continue
-		var at := Vector2(d.x, d.y)
-		var best := INF
-		for dy in range(-20, 21):
-			for dx in range(-30, 31):
-				var to := at + Vector2(dx, dy) * STEP
-				if to.distance_to(at) < best:
-					d.x = to.x
-					d.y = to.y
-					touch()
-					if _free(i):
-						best = to.distance_to(at)
-						d.fits = to
-		var to: Vector2 = d.get("fits", at)
-		d.erase("fits")
-		d.x = to.x
-		d.y = to.y
-		touch()
-
-
-## True when a part's pads are on the board and clear of all others.
-func _free(i: int) -> bool:
+## Moves a part to the nearest place where it is on the board and clear of everything else, if there
+## is one. Leads that ran far across a protoboard end side by side here, where something else may be.
+func _settle(i: int) -> void:
+	var d: Dictionary = parts[i]
+	touch()
 	var board := Rect2(0, 0, w, h).grow(-1.5)
 	var mine := area_of(i)
-	if not board.encloses(mine):
-		return false
-	for p in pads():
-		if p.part != i and mine.grow(0.8).has_point(Vector2(p.x, p.y)):
-			return false
-	return range(parts.size()).all(func(j): return j == i or not clash(i, j))
+	var solid := _solid(i)
+	var pins := pads().filter(func(p): return p.part != i).map(func(p): return Rect2(p.x - p.w / 2, p.y - p.h / 2, p.w, p.h))
+	var others := range(parts.size()).filter(func(j): return j != i and not _flat(j)).map(_solid)
+	var best := INF
+	var by := Vector2.ZERO
+	var reach := ceili(maxf(w, h) / STEP)
+	for dy in range(-reach, reach + 1):
+		for dx in range(-reach, reach + 1):
+			var to := Vector2(dx, dy) * STEP
+			if to.length() >= best or not board.encloses(Rect2(mine.position + to, mine.size)):
+				continue
+			var here := Rect2(mine.position + to, mine.size).grow(0.5)
+			var hard := Rect2(solid.position + to, solid.size)
+			if pins.any(func(r): return here.intersects(r)) or not _flat(i) and others.any(func(r): return hard.intersects(r)):
+				continue
+			best = to.length()
+			by = to
+	d.x += by.x
+	d.y += by.y
+	touch()
 
 
 # ---- saving
@@ -476,7 +658,7 @@ static func from_save(s: Dictionary) -> Pcb:
 	c.fill = s.get("fill", true)
 	c.version = int(s.get("version", 0))
 	# A later version of the game may have parts this one doesn't know.
-	c.parts = s.get("parts", []).filter(func(d): return Parts.INFO.has(d.kind)).duplicate(true)
+	c.parts = s.get("parts", []).filter(func(d): return Parts.INFO.has(d.kind) and Parts.INFO.has(d.get("pack", d.kind))).duplicate(true)
 	for d in c.parts:
 		d.rot = int(d.rot)
 		if d.has("span"):

@@ -79,9 +79,9 @@ It comes in three releases:
 
 **0.4.1, small parts.** Boards get smaller than any module, and get proper sockets.
 
-- [ ] Surface-mount parts, solder paste and hot air
-- [ ] Pin headers, screw terminals, JST and USB connectors
-- [ ] Add parts and change connections in the schematic, or start one from nothing
+- [x] Surface-mount parts, solder paste and hot air
+- [x] Pin headers, screw terminals, JST and USB connectors
+- [x] Add parts and change connections in the schematic, or start one from nothing
 
 **0.4.2, bare chips.** No ready-made board under your own any more.
 

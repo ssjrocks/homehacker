@@ -109,11 +109,18 @@ const CABLES := {
 	"cable_20": {"name": "Network cable, 20 m", "price": 9.0, "metres": 20.0, "color": Color(0.85, 0.45, 0.08), "about": "From the router in the garage out to the lawn."},
 	"cable_60": {"name": "Network cable, 60 m", "price": 19.0, "metres": 60.0, "color": Color(0.12, 0.12, 0.13), "about": "Made for outdoors. Reaches far into the field behind the launch pad."},
 }
+## So do these, and stay there: the bench uses what is in the drawers.
+const TOOLS := {
+	"hotair": {
+		"name": "Hot air station", "price": 24.0,
+		"about": "Blows air of nearly 400 degrees, and comes with a syringe of solder paste. For the tiny parts that lie flat on a circuit board: paste on the pads, the part on top, and a few seconds of hot air.",
+	},
+}
 const SHELVES := {
 	"Network": ["router", "ap_mast", "repeater", "switch", "server", "cable_10", "cable_20", "cable_60"],
 	"Computers": ["laptop_silver", "desktop", "workstation"],
 	"Mining": ["miner_stick", "miner_box", "miner_rig"],
-	"Bench tools": ["scope"],
+	"Bench tools": ["scope", "hotair"],
 	"Furniture": ["table_fold", "table_picnic", "bench_work", "bench_steel", "bench_garden", "stool", "chair_camp", "shelf_steel", "parasol", "light_work"],
 }
 
@@ -140,7 +147,7 @@ static func is_pcb(goods: String) -> bool:
 static func _own(goods: String) -> Dictionary:
 	if Pcb.frozen.has(goods):
 		return {"name": "%s, bare board" % Pcb.frozen[goods].name, "price": 0.0, "about": "A circuit board of your own."}
-	return MACHINES.get(goods, FURNITURE.get(goods, CABLES.get(goods, Rocketry.info(goods))))
+	return MACHINES.get(goods, FURNITURE.get(goods, CABLES.get(goods, TOOLS.get(goods, Rocketry.info(goods)))))
 
 
 static func title(goods: String) -> String:

@@ -367,6 +367,11 @@ func axis(id: int, which: int) -> float:
 	return _axes.get(id, {}).get(which, 0.0)
 
 
+## Everything a USB cable can go into.
+func sockets() -> Array:
+	return parts.filter(func(d): return Parts.INFO[d.kind].get("chip", false) or d.kind == "usb")
+
+
 func chips() -> Array:
 	return parts.filter(func(d): return Parts.INFO[d.kind].get("chip", false))
 

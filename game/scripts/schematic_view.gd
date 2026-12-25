@@ -2,8 +2,13 @@ class_name SchematicView
 extends Control
 ## A design as a schematic: every part as its symbol, and at every pin the name of what it is joined
 ## to. Pins with the same name are connected. Pointing at one shows where its connection goes.
+## Clicking one pin and then another joins them.
 
 signal picked(part: int)
+signal pin_picked  ## or let go of, see `from`
+signal joined(part: int, pin: String, other: int, other_pin: String)
+signal cleared(part: int, pin: String)  ## Del on a pin, or on a part, which has no pin name
+signal undone(back: bool)
 
 const STUB := 22.0
 const ROW := 19.0
@@ -17,12 +22,17 @@ var selected := -1
 var zoom := 1.0
 var centre := Vector2.ZERO
 
+var from: Array = []  ## the pin that was clicked last, as [part, name], until it is joined to another
+
+var _mouse := Vector2.ZERO  ## on the page
+var _drawn: Array = []  ## what the symbols were laid out for
 var _spots: Array = []  ## for each part {box, pins: {name: {at, side}}}
 var _pans := false
 
 
 func _init() -> void:
 	clip_contents = true
+	focus_mode = FOCUS_ALL
 	mouse_filter = MOUSE_FILTER_STOP
 	size_flags_horizontal = SIZE_EXPAND_FILL
 	size_flags_vertical = SIZE_EXPAND_FILL
@@ -32,8 +42,30 @@ func _init() -> void:
 func open(design: Pcb) -> void:
 	pcb = design
 	net = ""
+	from = []
+	selected = -1
 	arrange()
 	show_all()
+
+
+## After a change to the design. New parts get a place, the rest of the page may move for them.
+func refresh() -> void:
+	if pcb and _drawn != _kinds():
+		selected = -1
+		arrange()
+		if from:
+			from = []
+			pin_picked.emit()
+	queue_redraw()
+
+
+func _kinds() -> Array:
+	return pcb.parts.map(func(d): return d.kind + d.ref)
+
+
+func pick(part: int) -> void:
+	selected = part
+	queue_redraw()
 
 
 func show_all() -> void:
@@ -54,6 +86,7 @@ func _all() -> Rect2:
 
 ## Finds a place for every symbol: chips first, then the modules, then everything with two legs.
 func arrange() -> void:
+	_drawn = _kinds()
 	_spots = []
 	_spots.resize(pcb.parts.size())
 	var kinds := [[], [], []]
@@ -136,6 +169,9 @@ func _gui_input(e: InputEvent) -> void:
 			centre -= e.relative / zoom
 			queue_redraw()
 			return
+		_mouse = to_page(e.position)
+		if from:
+			queue_redraw()
 		var pin := pin_at(to_page(e.position))
 		var n: String = pcb.parts[pin[0]].nets.get(pin[1], "") if pin else ""
 		if n != net:
@@ -147,12 +183,66 @@ func _gui_input(e: InputEvent) -> void:
 			zoom = clampf(zoom * (1.15 if e.button_index == MOUSE_BUTTON_WHEEL_UP else 1 / 1.15), 0.2, 4.0)
 			centre += under - to_page(e.position)
 			queue_redraw()
+		elif e.button_index == MOUSE_BUTTON_RIGHT and e.pressed:
+			_let_go()
 		elif e.button_index == MOUSE_BUTTON_LEFT:
-			_pans = e.pressed
+			_pans = false
 			if e.pressed:
-				selected = part_at(to_page(e.position))
-				picked.emit(selected)
-				queue_redraw()
+				grab_focus()
+				click(to_page(e.position))
+	elif e is InputEventKey and e.pressed and not e.echo:
+		if key(e):
+			accept_event()
+
+
+## A click at a point of the page: on a pin, a part or neither.
+func click(at: Vector2) -> void:
+	_mouse = at
+	var pin := pin_at(at)
+	if pin and from and pin != from:
+		var was := from
+		_let_go()
+		joined.emit(was[0], was[1], pin[0], pin[1])
+	elif pin:
+		selected = -1
+		picked.emit(-1)
+		from = [] if pin == from else pin
+		pin_picked.emit()
+	else:
+		_let_go()
+		selected = part_at(at)
+		_pans = selected < 0
+		picked.emit(selected)
+	queue_redraw()
+
+
+func _let_go() -> void:
+	if from:
+		from = []
+		pin_picked.emit()
+		queue_redraw()
+
+
+func key(e: InputEventKey) -> bool:
+	if e.ctrl_pressed:
+		if e.keycode in [KEY_Z, KEY_Y]:
+			undone.emit(e.keycode == KEY_Z and not e.shift_pressed)
+			return true
+		return false
+	match e.physical_keycode:
+		KEY_DELETE, KEY_X:
+			if from:
+				cleared.emit(from[0], from[1])
+			elif selected >= 0:
+				cleared.emit(selected, "")
+		_: return false
+	return true
+
+
+## The middle of a pin's name on the page, for tests and for whoever wants to click it.
+func spot_of(part: int, pin: String) -> Vector2:
+	var p: Dictionary = _spots[part].pins[pin]
+	return p.at + Vector2(p.side * 8, 0)
 
 
 # ---- drawing
@@ -171,12 +261,18 @@ func _draw() -> void:
 		_draw_part(d, s, i == selected)
 		for n in s.pins:
 			var on: String = d.nets.get(n, "")
-			_draw_pin(s.pins[n], on, on != "" and on == net)
+			_draw_pin(s.pins[n], on, on != "" and on == net or from == [i, n])
 			if on != "" and on == net:
 				lit.append(s.pins[n].at)
 	for i in lit.size() - 1:
 		draw_dashed_line(lit[i], lit[i + 1], Color(LayoutView.LIT, 0.55), 1.2, 6.0)
+	if from:
+		var at: Vector2 = _spots[from[0]].pins[from[1]].at
+		draw_circle(at, 4.0, LayoutView.LIT)
+		draw_dashed_line(at, _mouse, LayoutView.LIT, 1.4, 6.0)
 	draw_set_transform_matrix(Transform2D.IDENTITY)
+	if pcb.parts.is_empty():
+		_text(Vector2(24, 40), "Nothing on it yet. Add parts from the list on the right, then join their pins.", 16, Ui.DIM)
 
 
 ## What a pin is joined to: ground and power have a sign of their own, the rest is written down.

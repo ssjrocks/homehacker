@@ -6,11 +6,14 @@ extends "res://tests/kit.gd"
 ##   HH_PART=logger    the rocket logger on a board of its own, at half the weight, up and back
 ##   HH_PART=keep      stacks, orders and half-soldered boards in the save file; boards too large for the nose
 ##   HH_PART=mistakes  a short and a missing track, mended with the knife and a wire
+##   HH_PART=packs     every small part and connector, and every ready-made board with all it can have of them
+##   HH_PART=drawn     a design from nothing but the schematic, then stencil, paste and hot air
+##   HH_PART=plugs     the logger with a bare barometer chip and a battery socket; what shakes off
 
 
 func steps() -> void:
 	var part := OS.get_environment("HH_PART")
-	for p in ["plans", "editor", "keep", "mistakes", "logger"]:
+	for p in ["plans", "editor", "keep", "mistakes", "logger", "packs", "drawn", "plugs"]:
 		if part in ["", p]:
 			await call(p)
 
@@ -91,7 +94,7 @@ func have_made() -> CircuitBoard:
 	await shot("pcb_order")
 	var c := circuits().pcb
 	var had: float = main.bank.money
-	var cost := c.price(3)
+	var cost := circuits().price()
 	await desk_click(button(circuits()._order, "Order 3 for %s" % Bank.dollars(cost)))
 	check(main.bank.orders.size() == 1 and absf(had - cost - main.bank.money) < 0.01, "three boards ordered for %s" % Bank.dollars(cost))
 	main.bank.orders[0].left = 0.1
@@ -115,6 +118,23 @@ func solder(b: CircuitBoard, pads: Array) -> void:
 	for i in pads:
 		await click_at(main._editor.cam.unproject_position(b.to_global(b.hole_pos(i, CircuitBoard.ROW))))
 	await tap(KEY_1)
+
+
+## Holds the hot air over a part of a board that is open at the bench, for as long as `on` says.
+func blow(b: CircuitBoard, ref: String, on: Callable, most: float) -> bool:
+	var at: Vector2 = main._editor.cam.unproject_position(b.to_global(b.place(b.pcb.area_of(b.pcb.find(ref)).get_center() / Pcb.P)))
+	move(at)
+	await frames(2)
+	mouse(at)
+	var done: bool = await until(on, most)
+	mouse(at, MOUSE_BUTTON_LEFT, false)
+	await frames(2)
+	return done
+
+
+## Presses the button of a part in the list to the left of a circuit board.
+func from_list(what: String) -> void:
+	await click_at(button(main._editor._place_list, what).get_global_rect().get_center())
 
 
 # ---- plans
@@ -177,7 +197,7 @@ func editor() -> void:
 	check(at.call("U2") != was, "Redo moves it again")
 	# R turns the part that was clicked.
 	await click_at(on_layout(at.call("U2")))
-	check(l.selected == c.find("U2") and circuits()._part.text.begins_with("U2"), "clicked: %s" % circuits()._part.text)
+	check(l.selected == c.find("U2") and circuits()._about[1].get_child(0).text.begins_with("U2"), "clicked: %s" % circuits()._about[1].get_child(0).text)
 	await tap(KEY_R)
 	check(c.parts[c.find("U2")].rot == 1, "R turns it")
 	await desk_click(button(circuits(), "Undo"))
@@ -484,3 +504,333 @@ func keep() -> void:
 		var fits := size == Vector2(54, 86)
 		check((r.board == x) == fits, "%d by %d mm %s the nose" % [size.x, size.y, "goes into" if fits else "is too large for"])
 		main.player.held = null
+
+
+# ---- small parts and connectors
+
+func packs() -> void:
+	for k in Parts.INFO:
+		var info := Parts.look_up(k)
+		if not info.has("pads"):
+			continue
+		var pads: Array = info.pads.map(func(p): return p[0])
+		var pins: Array = info.leads if info.has("leads") else info.pins.map(func(p): return p[0])
+		var twins: Dictionary = info.get("twins", {})
+		var c := Pcb.new()
+		c.add(k)
+		var ok := pins.all(func(n): return n in pads) and pads.all(func(n): return n in pins or twins.has(n)) and twins.values().all(func(n): return n in pads)
+		check(ok and c.state().faults.is_empty() and Goods.price(k) > 0.0, "%s: %d pads, one for each pin, %.1f by %.1f mm" % [info.name, pads.size(), c.area_of(0).size.x, c.area_of(0).size.y])
+	for name_ in Builds.LIST:
+		var b: ProtoBoard = main.add_board("full" if name_ in Builds.LARGE else "half")
+		Builds.lay(b, name_)
+		var c := Pcb.from_board(b, name_)
+		var plugs := {}
+		for i in c.parts.size():
+			var kind: String = c.parts[i].kind
+			if Parts.sockets_for(kind):
+				c.give_socket(i, Parts.sockets_for(kind)[0])
+				plugs[i] = kind
+		var small := c.repack_all()
+		var left := c.route()
+		var s := c.state()
+		check(left == 0 and s.open.is_empty() and s.faults.is_empty(), "%s: %d small parts, %d connectors, %d open, %s" % [name_, small, plugs.size(), left, s.faults.map(func(f): return f.text)])
+		# With everything soldered and plugged in, it joins what the protoboard joins.
+		var f: CircuitBoard = main.add_pcb(JSON.parse_string(JSON.stringify(c.to_save())))
+		var same := {}  # the parts of the protoboard's, by their number on the other
+		for i in c.parts.size():
+			var id := f.fit_part(i)
+			f.solder(id)
+			same[id] = i
+		for i in plugs:
+			var on := f.pins_of(f.part_at(c.parts[i].ref)).values()
+			var d := f.plug_at(plugs[i], Vector2i(on[0].x, CircuitBoard.CONTACT))
+			if not d.has("c2") and Parts.INFO[plugs[i]].has("leads"):
+				d.merge({"c2": on[1].x, "y2": CircuitBoard.CONTACT})
+			same[f.add_part(d)] = i
+		var wrong := []
+		for id in same:
+			var d := f.find(id)
+			if d.is_empty() or Parts.INFO[d.kind].has("contact"):
+				continue
+			var there: Dictionary = b.parts[same[id]]
+			for n in b.pins_of(there):
+				var want := b.net_at(b.pins_of(there)[n]).map(func(x): return [b.parts.find(x[0]), x[1]])
+				var got := f.net_at(f.pins_of(d)[n]).filter(func(x): return not Parts.INFO[x[0].kind].has("contact") and not Parts.of(x[0]).get("twins", {}).has(x[1])).map(func(x): return [same[x[0].id], x[1]])
+				want.sort()
+				got.sort()
+				if want != got:
+					wrong.append("%s %s: %s, not %s" % [d.kind, n, got, want])
+		check(wrong.is_empty(), "  and does the same as on the protoboard %s" % [wrong])
+		for x in [b, f]:
+			main.boards.erase(x)
+			x.sim.close()
+			x.queue_free()
+		await frames(1)
+
+
+## Clicks a pin in the schematic.
+func pin(ref: String, name_: String) -> void:
+	var s := circuits().schematic
+	await click_at(on_screen(s, s.to_screen(s.spot_of(s.pcb.find(ref), name_))))
+
+
+func join(a: String, a_pin: String, b: String, b_pin: String) -> void:
+	await pin(a, a_pin)
+	await pin(b, b_pin)
+
+
+func drawn() -> void:
+	main.open_laptop(main.laptop)
+	main.laptop.desk.show_app("Circuits")
+	await frames(3)
+	await desk_click(button(circuits(), "New design"))
+	var a := circuits()
+	var c := a.pcb
+	check(c != null and c.parts.is_empty() and AppCircuits.verdict(c.state()).contains("nothing"), "an empty design: %s" % AppCircuits.verdict(c.state()))
+	await shot("pcb_nothing")
+	# Parts out of the list, found by a word.
+	await desk_click(a._find)
+	await type_text("0805")
+	await frames(2)
+	check(a._shelf.item_count == 3, "looking for 0805 finds %d" % a._shelf.item_count)
+	for i in [0, 2]:
+		await click_at(on_screen(a._shelf, a._shelf.get_item_rect(i).get_center()))
+		await desk_click(button(a, "Put it in the design"))
+	for k in ["usb", "reg_sot", "c0805"]:
+		a.add_part(k)
+	await frames(2)
+	a.schematic.show_all()
+	await frames(2)
+	check(c.parts.map(func(d): return d.ref) == ["R1", "D1", "J1", "U1", "C1"] and c.state().faults.is_empty(), "five parts, none in another's way: %s" % [c.parts.map(func(d): return c.what_is(d))])
+	# Pin to pin.
+	await join("J1", "VBUS", "U1", "IN")
+	await join("J1", "GND", "U1", "GND")
+	await join("U1", "OUT", "C1", "1")
+	await join("C1", "2", "J1", "GND")
+	await join("R1", "1", "C1", "1")
+	await join("R1", "2", "D1", "A")
+	await join("D1", "K", "U1", "IN")  # wrong on purpose
+	check(c.nets().has("GND") and c.nets().has("5V") and c.parts[1].nets.K == "5V", "joined: %s" % [c.nets()])
+	await pin("D1", "K")
+	check(a._about[0].get_child(1).text.contains("U1 IN"), "it says what the pin is joined to: %s" % a._about[0].get_child(1).text)
+	await shot("pcb_joining")
+	await tap(KEY_X)
+	check(not c.parts[1].nets.has("K") and c.parts[3].nets.IN == "5V", "X takes that pin off again, and only that")
+	await tap(KEY_ESCAPE) if main.mode != "laptop" else await frames(1)
+	a.schematic._let_go()
+	await join("D1", "K", "C1", "2")
+	check(c.parts[1].nets.K == "GND" and c.parts[3].nets.TAB == c.parts[3].nets.OUT, "and the tab of the regulator belongs to its output")
+	# Its value, and what is taken off comes back.
+	await click_at(on_screen(a.schematic, a.schematic.to_screen(a.schematic._spots[0].box.get_center())))
+	check(a.layout.selected == 0, "clicked the resistor")
+	var values: OptionButton = a._about[0].find_children("*", "OptionButton", true, false)[0]
+	for i in values.item_count:
+		if values.get_item_text(i).begins_with("330 "):
+			values.item_selected.emit(i)
+	check(c.parts[0].value == 330.0, "%s" % c.what_is(c.parts[0]))
+	await frames(2)
+	await desk_click(button(a._about[0], "Remove it"))
+	check(c.parts.size() == 4 and not c.parts[0].nets.has("A"), "removed, and the LED's pin is free")
+	await desk_click(button(a, "Undo"))
+	check(c.parts.size() == 5 and c.parts[0].value == 330.0 and c.parts[1].nets.A == c.parts[0].nets["2"], "Undo brings it back")
+	# The board.
+	await tab("Board")
+	c.w = 24.0
+	c.h = 20.0
+	c.touch()
+	for d in [["J1", Vector2(12.7, 5.08), 2], ["U1", Vector2(7.62, 12.7), 0], ["C1", Vector2(15.24, 10.16), 0], ["R1", Vector2(15.24, 13.97), 0], ["D1", Vector2(20.32, 13.97), 0]]:
+		var p: Dictionary = c.parts[c.find(d[0])]
+		p.x = d[1].x
+		p.y = d[1].y
+		p.rot = d[2]
+	c.touch()
+	a._changed()
+	a.layout.show_all()
+	await frames(2)
+	await desk_click(button(a, "Route the rest"))
+	await shot("pcb_small_routed")
+	var s := c.state()
+	await need(s.open.is_empty() and s.faults.is_empty(), "routed: %s %s" % [AppCircuits.verdict(s), s.faults.map(func(f): return f.text)])
+	await tab("Order")
+	var plain := a.price()
+	a._order.find_children("*", "CheckButton", true, false)[0].button_pressed = true
+	await frames(2)
+	check(absf(a.price() - plain - Pcb.STENCIL) < 0.01, "the stencil costs %s" % Bank.dollars(Pcb.STENCIL))
+	var b := await have_made()
+	check(b.design.get("stencil", false), "it came with its stencil")
+
+	# At the bench.
+	for d in c.parts:
+		main.bank.give(Parts.drawer(d), 2)
+	main.open_bench(b)
+	await frames(3)
+	var ed: BoardEditor = main._editor
+	await tap(KEY_8)
+	check(ed.tool == "paste" and button(ed._inspect, "Paste through the stencil") == null, "the paste tool wants the station first")
+	await shot("pcb_no_station")
+	main.bank.give("hotair", 1)
+	await tap(KEY_1)
+	await click_at(button(ed, "Fit all I have").get_global_rect().get_center())
+	check(b.parts.is_empty(), "small parts wait for their paste")
+	await tap(KEY_8)
+	await click_at(button(ed._inspect, "Paste through the stencil").get_global_rect().get_center())
+	check(b.unpasted_pads() == 0 and b.pasted.size() == c.pads().size(), "paste on all %d pads" % b.pasted.size())
+	await shot("pcb_pasted")
+	await click_at(button(ed, "Fit all I have").get_global_rect().get_center())
+	check(b.parts.size() == 5 and b.dry_pins() == c.pads().size(), "five parts lie in it, nothing is soldered")
+	var led: int = b.part_at("D1").id
+	var usb: int = b.part_at("J1").id
+	await tap(KEY_5)
+	await click_at(ed.cam.unproject_position(b.to_global(b.place(c.area_of(c.find("J1")).get_center() / Pcb.P))))
+	check(b.cables.has(usb), "a cable in the USB socket")
+	await wait(0.5)
+	check(b.looks[usb].powered and b.looks[led].level < 0.001, "without solder no light")
+	await tap(KEY_9)
+	await blow(b, "D1", func(): return b.warm.get(led, 0.0) > 150.0, 5.0)
+	check(b.pasted.size() == c.pads().size() and not b.part_at("D1").soldered, "150 degrees melt nothing")
+	for ref in ["J1", "U1", "C1", "R1", "D1"]:
+		var ok: bool = await blow(b, ref, func(): return b.part_at(ref).soldered, 6.0)
+		check(ok and b.warm.get(b.part_at(ref).id, 0.0) < 260.0, "%s soldered at %d degrees" % [ref, b.warm.get(b.part_at(ref).id, 0.0)])
+	await shot("pcb_hot_air")
+	check(b.pasted.is_empty() and b.dry_pins() == 0, "no paste left, no pin without solder")
+	check(await until(func(): return b.looks[led].level > 0.05, 3), "the LED shines, behind the regulator: %.1f mA" % (b.looks[led].amps * 1000.0))
+	check(absf(b.looks[usb].volts - 5.0) < 0.1, "from the 5 V of the USB socket")
+	var ide: AppIde = main.laptop.desk.ide
+	ide.refresh_ports()
+	check(ide._targets.all(func(t): return t.id != usb), "which is no port for sketches")
+	# Too long under the hot air.
+	check(await blow(b, "D1", func(): return b.looks[led].broken, 15.0), "too much heat breaks it")
+	await tap(KEY_1)
+	ed._select(led)
+	await frames(2)
+	check(b.looks[led].level < 0.001 and button(ed._inspect, "Fit a new one") != null, "dark, and a new one can go in")
+	await click_at(button(ed._inspect, "Fit a new one").get_global_rect().get_center())
+	led = b.part_at("D1").id
+	check(not b.part_at("D1").soldered, "which needs solder")
+	await tap(KEY_3)
+	for n in b.pins_of(b.part_at("D1")).values():
+		await click_at(ed.cam.unproject_position(b.to_global(b.hole_pos(n.x, n.y))))
+	check(await until(func(): return b.looks.get(led, {}).get("level", 0.0) > 0.05, 3), "the iron does for that one, and it shines")
+	await tap(KEY_1)
+	await shot("pcb_small_done")
+	# Half pasted, half soldered comes back from the save file.
+	b.remove(led)
+	await tap(KEY_8)
+	b.paste(Vector2i(pad(c, "D1", "A"), CircuitBoard.ROW))
+	ed.close()
+	var copy := CircuitBoard.new(JSON.parse_string(JSON.stringify(b.design)))
+	copy.from_save(JSON.parse_string(JSON.stringify(b.to_save())))
+	check(copy.pasted == b.pasted and copy.pasted.size() == 1 and copy.parts.size() == 4 and copy.parts.all(func(d): return Parts.INFO.has(Parts.drawer(d)) and d.soldered), "it is the same when it comes back")
+	copy.free()
+
+
+func plugs() -> void:
+	Builds.lay(main.boards[0], "Rocket logger")
+	var old: float = main.boards[0].payload_mass() * 1000.0
+	var c := await make_design(main.boards[0], "Light logger")
+	var a := circuits()
+	await tab("Schematic")
+	await click_at(on_screen(a.schematic, a.schematic.to_screen(a.schematic._spots[c.find("BT1")].box.get_center())))
+	await desk_click(button(a._about[0], "Use a JST battery socket"))
+	check(c.find("BT1") < 0 and c.parts[c.find("J1")].nets["-"] == "GND", "a socket for the battery: %s" % [c.parts[c.find("J1")].nets])
+	await click_at(on_screen(a.schematic, a.schematic.to_screen(a.schematic._spots[c.find("U2")].box.get_center())))
+	var o: OptionButton = a._about[0].find_children("*", "OptionButton", true, false)[0]
+	o.item_selected.emit(1)
+	check(c.parts[c.find("U2")].get("pack", "") == "bmp280_lga" and c.parts[c.find("U2")].nets.VDDIO == c.parts[c.find("U2")].nets.VCC, "the bare barometer chip: %s" % c.title_of(c.find("U2")))
+	await tab("Board")
+	c.thick = 1.0
+	for d in [["U3", Vector2(29.21, 22.86)], ["U2", Vector2(40.64, 30.48)], ["J1", Vector2(31.75, 29.21)]]:
+		c.parts[c.find(d[0])].x = d[1].x
+		c.parts[c.find(d[0])].y = d[1].y
+	c.touch()
+	print("  parts: ", c.parts.map(func(d): return [d.ref, d.kind, d.x, d.y, d.rot, c.area_of(c.find(d.ref))]))
+	await desk_click(button(a, "Fit the board to the parts"))
+	await desk_click(button(a, "Route the rest"))
+	await shot("pcb_plugs_routed")
+	var s := c.state()
+	await need(s.open.is_empty() and s.faults.is_empty(), "routed on %.1f by %.1f mm: %s %s" % [c.w, c.h, AppCircuits.verdict(s), s.faults.map(func(f): return f.text)])
+	var b := await have_made()
+	for d in c.parts:
+		main.bank.give(Parts.drawer(d), 1)
+	main.bank.give("lipo", 1)
+	main.bank.give("hotair", 1)
+	main.open_bench(b)
+	await frames(3)
+	var ed: BoardEditor = main._editor
+	ed.fit(c.find("U2"))
+	check(b.parts.is_empty(), "the bare chip doesn't go on without paste")
+	await tap(KEY_8)
+	for i in c.pads().size():
+		if c.pads()[i].part == c.find("U2"):
+			await click_at(ed.cam.unproject_position(b.to_global(b.hole_pos(i, CircuitBoard.ROW))))
+	check(b.pasted.size() == 8, "paste on its %d pads, by hand" % b.pasted.size())
+	await click_at(button(ed, "Fit all I have").get_global_rect().get_center())
+	check(b.parts.size() == 4, "everything is in its place")
+	await tap(KEY_3)
+	await click_at(ed.cam.unproject_position(b.to_global(b.hole_pos(pad(c, "U2", "SDA"), CircuitBoard.ROW))))
+	check(b.part_at("U2").joints.is_empty(), "the iron doesn't get under it")
+	await tap(KEY_9)
+	check(await blow(b, "U2", func(): return b.part_at("U2").soldered, 6.0), "hot air does")
+	await solder(b, range(c.pads().size()).filter(func(i): return c.pads()[i].hole > 0.0))
+	check(b.dry_pins() == 0 and b.loose_count() == 0, "the rest with the iron")
+	var chip: int = b.chips()[0].id
+	await wait(0.5)
+	check(not b.looks[chip].powered, "no battery yet")
+	await from_list("LiPo cell" if button(ed._place_list, "LiPo cell") else Parts.INFO.lipo.name)
+	await click_at(ed.cam.unproject_position(b.to_global(b.hole_pos(pad(c, "J1", "+"), CircuitBoard.CONTACT))))
+	var cell: Array = b.parts.filter(func(d): return d.kind == "lipo")
+	check(cell.size() == 1 and b.pins_of(cell[0])["+"].x == pad(c, "J1", "+"), "the battery is plugged in, plus on plus")
+	check(await until(func(): return b.looks[chip].powered, 5), "and the chip runs")
+	await shot("pcb_plugged")
+	ed._take_off(b.part_at("J1").id)
+	check(not b.part_at("J1").is_empty(), "the socket stays while the battery is in it")
+	check(b.plug(chip, main.laptop), "USB cable plugged in")
+	ed.close()
+	var ide: AppIde = main.laptop.desk.ide
+	ide.refresh_ports()
+	ide.open("rocket_logger")
+	ide.choose(chip)
+	ide.compile(true)
+	await until(func(): return not ide.busy, 100)
+	await need(await until(func(): return b.logs[chip].contains("barometer ok, motion sensor ok"), 30), "the logger reads the bare chip like the module")
+	var grams := b.payload_mass() * 1000.0
+	check(grams < old * 0.5, "%.1f g, %.1f g on the protoboard" % [grams, old])
+	for i in 20:
+		b.shake(250.0)
+	check(b.parts.all(func(d): return not d.loose), "hard knocks take nothing off")
+	b.unplug(chip)
+	# The same cell in a screw terminal, a servo and a wire on pins: the first holds, the others don't.
+	var p := Pcb.new()
+	for k in ["screw", "header4", "header3", "r0805"]:
+		p.add(k)
+	p.connect_pins(0, "1", 1, "1")
+	p.connect_pins(1, "2", 3, "1")
+	p.connect_pins(0, "2", 3, "2")
+	check(p.route() == 0 and p.state().faults.is_empty(), "a board with a terminal and pins")
+	var t: CircuitBoard = main.add_pcb(JSON.parse_string(JSON.stringify(p.to_save())))
+	for i in 4:
+		t.solder(t.fit_part(i))
+	var at := func(ref: String, n: String) -> Vector2i: return Vector2i(pad(p, ref, n), CircuitBoard.CONTACT)
+	var from: Vector2i = at.call("J1", "1")
+	var to: Vector2i = at.call("J1", "2")
+	check(t.plug_at("lipo", from) == {"kind": "lipo", "c": from.x, "y": from.y}, "a screw terminal takes one end at a time")
+	var bat := t.add_part({"kind": "lipo", "c": from.x, "y": from.y, "c2": to.x, "y2": to.y})
+	var r: int = t.part_at("R1").id
+	await wait(0.5)
+	check(bat > 0 and t.looks[r].amps < 1e-6, "one side of the resistor hangs on nothing")
+	var wire := t.add_wire(at.call("J2", "1"), at.call("J2", "2"), "red")
+	check(wire > 0 and not t.is_small(Vector2i(at.call("J2", "1").x, 100)), "a wire from pin to pin")
+	check(await until(func(): return t.looks[r].amps > 0.001, 3), "closes the circuit: %.1f mA" % (t.looks[r].amps * 1000.0))
+	check(t.add_wire(at.call("J2", "1"), at.call("J2", "3"), "red") < 0, "one pin takes one wire")
+	var servo := t.add_part(t.plug_at("servo", at.call("J3", "2")))
+	check(servo > 0 and t.loose_count() == 2, "a servo on its header: %d things that a knock can take off" % t.loose_count())
+	for i in 30:
+		t.shake(250.0)
+	check(t.find(servo).loose and t.find(wire).loose and not t.find(bat).loose, "a launch does: servo and wire are off, the battery holds")
+	check(await until(func(): return t.looks[r].amps < 1e-6, 3), "and the circuit is open")
+	t.reseat(wire)
+	check(await until(func(): return t.looks[r].amps > 0.001, 3), "pushed back on, it works again")
+	var copy := CircuitBoard.new(JSON.parse_string(JSON.stringify(t.design)))
+	copy.from_save(JSON.parse_string(JSON.stringify(t.to_save())))
+	check(copy.parts.size() == t.parts.size() and copy.wires.size() == 1 and copy.pins_of(copy.find(bat)) == t.pins_of(t.find(bat)), "saved with everything plugged in")
+	copy.free()

@@ -49,7 +49,14 @@ const SHELVES := {
 		"lipo": [6.0, 1], "batt9v": [3.0, 1], "psu": [32.0, 1],
 		"lm7805": [0.8, 1], "ld1117": [0.8, 1], "buck": [2.2, 1],
 	},
+	BOARD_SHELF: {
+		"r0805": [0.8, 20], "c0805": [1.0, 10], "led0805": [0.8, 10], "diode_sod": [0.8, 10], "npn_sot": [0.8, 10], "mosfet_sot": [1.0, 5],
+		"reg_sot": [0.9, 2], "bmp280_lga": [1.6, 1], "hc595_so": [0.8, 2],
+		"header3": [0.6, 5], "header4": [0.6, 5], "header6": [0.8, 5], "header8": [1.0, 5], "jst": [0.8, 5], "screw": [1.0, 3], "usb": [0.8, 2],
+	},
 }
+## The shelf with what only fits on a circuit board: small parts and connectors.
+const BOARD_SHELF := "For circuit boards"
 
 static var ORDER := _order()
 
@@ -382,7 +389,150 @@ static var INFO := {
 		"name": "Bench power supply", "leads": ["+", "-"], "min": 1, "mass": 1.1, "far": true,
 		"about": "Gives any voltage from 0 to 30 V, and never more current than you allow: set the limit low and a mistake burns nothing. Click a hole for plus, then one for minus, then click the supply to set it.",
 	},
+
+	# Small versions of other parts. They do the same as what they are `like`, and lie flat on a circuit
+	# board. `pads` are [pin, x, y, width, height, hole] in millimetres around the middle of the part,
+	# without a hole for those on the surface. `twins` are pads that share a pin.
+	"r0805": {
+		"name": "Resistor 0805", "like": "resistor", "smd": true, "mass": 0.000005, "pads": [["1", -0.95, 0.0, 1.0, 1.3], ["2", 0.95, 0.0, 1.0, 1.3]],
+		"about": "A resistor of 2 by 1.25 mm. Put paste on its two pads, set it down, and blow hot air on it. A steady hand with an iron does it too.",
+	},
+	"c0805": {
+		"name": "Capacitor 0805", "like": "capacitor", "smd": true, "mass": 0.000006, "pads": [["1", -0.95, 0.0, 1.0, 1.3], ["2", 0.95, 0.0, 1.0, 1.3]],
+		"value": 1e-7, "values": [1e-7, 1e-6, 1e-5, 2.2e-5],
+		"about": "Ceramic, 2 by 1.25 mm, and either way round will do. 100 nF next to the power pin of every chip is a good habit.",
+	},
+	"led0805": {
+		"name": "LED 0805", "like": "led", "smd": true, "mass": 0.000004, "pads": [["A", -0.95, 0.0, 1.0, 1.3], ["K", 0.95, 0.0, 1.0, 1.3]],
+		"about": "A tiny LED. It needs a resistor as much as a large one does. The green mark is on the K side.",
+	},
+	"diode_sod": {
+		"name": "Diode SOD-123", "like": "diode", "smd": true, "mass": 0.00001, "pads": [["A", -1.65, 0.0, 1.0, 1.3], ["K", 1.65, 0.0, 1.0, 1.3]],
+		"about": "Lets current through one way only. The stripe is on the K side, where it comes out.",
+	},
+	"npn_sot": {
+		"name": "NPN transistor SOT-23", "like": "npn", "smd": true, "mass": 0.00001,
+		"pads": [["B", -0.95, 1.0, 0.7, 1.2], ["E", 0.95, 1.0, 0.7, 1.2], ["C", 0.0, -1.0, 0.7, 1.2]],
+		"about": "An MMBT2222: what the large one does, in 3 mm. B and E are on one side, C on the other.",
+	},
+	"mosfet_sot": {
+		"name": "MOSFET SOT-23", "like": "mosfet", "smd": true, "mass": 0.00001,
+		"pads": [["G", -0.95, 1.0, 0.7, 1.2], ["S", 0.95, 1.0, 0.7, 1.2], ["D", 0.0, -1.0, 0.7, 1.2]],
+		"about": "An AO3400: switches a motor or a strip of LEDs from a pin of a chip, and is hardly larger than a grain of rice.",
+	},
+	"reg_sot": {
+		"name": "3.3 V regulator SOT-223", "like": "ld1117", "smd": true, "mass": 0.00012, "twins": {"TAB": "OUT"},
+		"pads": [["GND", -2.3, 3.15, 1.5, 2.0], ["OUT", 0.0, 3.15, 1.5, 2.0], ["IN", 2.3, 3.15, 1.5, 2.0], ["TAB", 0.0, -3.15, 3.8, 2.0]],
+		"about": "The LD1117 in its flat form. Its tab is the output too. Makes 3.3 V out of 4.5 to 15 V.",
+	},
+	"bmp280_lga": {
+		"name": "BMP280 bare chip", "like": "bmp280", "smd": true, "under": true, "mass": 0.00001, "twins": {"VDDIO": "VCC", "GND2": "GND"},
+		"pads": [["GND", -0.975, 1.03, 0.35, 0.5], ["CSB", -0.325, 1.03, 0.35, 0.5], ["SDA", 0.325, 1.03, 0.35, 0.5], ["SCL", 0.975, 1.03, 0.35, 0.5],
+			["SDO", 0.975, -1.03, 0.35, 0.5], ["VDDIO", 0.325, -1.03, 0.35, 0.5], ["GND2", -0.325, -1.03, 0.35, 0.5], ["VCC", -0.975, -1.03, 0.35, 0.5]],
+		"about": "The barometer without its little board: 2.5 by 2 mm, 3.3 V only. Its eight pads are underneath, where no iron gets. It takes paste and hot air.",
+	},
+	"hc595_so": {
+		"name": "Shift register SO-16", "like": "hc595", "smd": true, "mass": 0.00015,
+		"pads": _two_sides(["VCC", "QA", "SER", "OE", "RCLK", "SRCLK", "CLR", "NEXT"], ["QB", "QC", "QD", "QE", "QF", "QG", "QH", "GND"], 1.27, 5.4, Vector2(0.6, 1.5)),
+		"about": "The 74HC595 with flat legs, a quarter of the size.",
+	},
+
+	# Connectors for the player's own circuit boards. What `takes` them is plugged in, not soldered.
+	"header3": {
+		"name": "Pin header, 3 pins", "size": Vector2(3, 1), "mass": 0.0005, "contact": Vector3(0, 2.6, 0), "takes": ["servo"],
+		"about": "For a servo: its plug goes right on, and comes off again. Wires go on the pins as well.",
+		"pins": [["1", 0, 0], ["2", 1, 0], ["3", 2, 0]],
+	},
+	"header4": {
+		"name": "Pin header, 4 pins", "size": Vector2(4, 1), "mass": 0.0006, "contact": Vector3(0, 2.6, 0), "takes": ["servo", "nema17"],
+		"about": "A servo or a NEMA 17 motor plugs on and comes off again. Wires go on the pins as well.",
+		"pins": [["1", 0, 0], ["2", 1, 0], ["3", 2, 0], ["4", 3, 0]],
+	},
+	"header6": {
+		"name": "Pin header, 6 pins", "size": Vector2(6, 1), "mass": 0.0009, "contact": Vector3(0, 2.6, 0), "takes": ["servo", "nema17", "stepper"],
+		"about": "The small stepper motor plugs right on. Wires go on the pins as well, and come off again.",
+		"pins": [["1", 0, 0], ["2", 1, 0], ["3", 2, 0], ["4", 3, 0], ["5", 4, 0], ["6", 5, 0]],
+	},
+	"header8": {
+		"name": "Pin header, 8 pins", "size": Vector2(8, 1), "mass": 0.0012, "contact": Vector3(0, 2.6, 0), "takes": ["servo", "nema17", "stepper"],
+		"about": "Wires go on its pins and come off again.",
+		"pins": [["1", 0, 0], ["2", 1, 0], ["3", 2, 0], ["4", 3, 0], ["5", 4, 0], ["6", 5, 0], ["7", 6, 0], ["8", 7, 0]],
+	},
+	"jst": {
+		"name": "JST battery socket", "mass": 0.0004, "contact": Vector3(0, 3.2, 4.0), "takes": ["lipo"], "keyed": true,
+		"pads": [["+", -1.0, 0.0, 1.3, 1.7, 0.8], ["-", 1.0, 0.0, 1.3, 1.7, 0.8]], "pins": [["+", 0, 0], ["-", 1, 0]],
+		"about": "A LiPo cell plugs in, and only the right way round. Take the cell out to charge it, or use it on another board.",
+	},
+	"screw": {
+		"name": "Screw terminal, 2 way", "mass": 0.0025, "contact": Vector3(0, 4.0, 4.2), "takes": ["lipo", "batt9v", "psu", "motor"],
+		"pads": [["1", -2.54, 0.0, 2.6, 2.6, 1.3], ["2", 2.54, 0.0, 2.6, 2.6, 1.3]], "pins": [["1", 0, 0], ["2", 1, 0]],
+		"about": "Holds the bare ends of two wires, of a battery, a power supply or a motor. Nothing keeps you from mixing them up.",
+	},
+	"usb": {
+		"name": "Micro USB socket", "smd": true, "mass": 0.0009, "twins": {"SH1": "GND", "SH2": "GND"},
+		"pads": [["VBUS", -1.3, -1.6, 0.4, 1.4], ["D-", -0.65, -1.6, 0.4, 1.4], ["D+", 0.0, -1.6, 0.4, 1.4], ["ID", 0.65, -1.6, 0.4, 1.4], ["GND", 1.3, -1.6, 0.4, 1.4],
+			["SH1", -3.5, 1.0, 1.6, 1.9], ["SH2", 3.5, 1.0, 1.6, 1.9]],
+		"pins": [["VBUS", 0, 0], ["D-", 1, 0], ["D+", 2, 0], ["ID", 3, 0], ["GND", 4, 0]],
+		"about": "Feeds your board with 5 V from a computer: VBUS is plus. Its two large pads hold it in place and belong to GND.",
+	},
 }
+
+static var _whole := {}  ## what `look_up` put together, by kind
+
+
+## What there is to know about a part of a board or a design. A small one has the pins, values and
+## colours of what it is like.
+static func of(d: Dictionary) -> Dictionary:
+	return look_up(drawer(d))
+
+
+static func look_up(k: String) -> Dictionary:
+	if not INFO[k].has("like"):
+		return INFO[k]
+	if not _whole.has(k):
+		var out: Dictionary = INFO[k].duplicate()
+		for what in ["pins", "leads", "value", "values", "color", "colors"]:
+			if INFO[out.like].has(what) and not out.has(what):
+				out[what] = INFO[out.like][what]
+		_whole[k] = out
+	return _whole[k]
+
+
+## A new part by the name of what is in the drawer: {kind, pack, value, color}, as far as it has them.
+static func made(goods: String) -> Dictionary:
+	var i := look_up(goods)
+	var d := {"kind": i.get("like", goods)}
+	if i.has("like"):
+		d.pack = goods
+	if i.has("value"):
+		d.value = i.value
+	if i.has("colors"):
+		d.color = "red"
+	return d
+
+
+## The drawer that a part comes from, which is also what the shop calls it.
+static func drawer(d: Dictionary) -> String:
+	return d.get("pack", d.kind)
+
+
+## The small versions there are of a kind of part.
+static func packs(kind: String) -> Array:
+	return INFO.keys().filter(func(k): return INFO[k].get("like", "") == kind)
+
+
+## What can take the place of something that would be soldered on by its wires.
+static func sockets_for(kind: String) -> Array:
+	return INFO.keys().filter(func(k): return kind in INFO[k].get("takes", []) and (INFO[kind].has("leads") or INFO[k].pins.size() == INFO[kind].pins.size()))
+
+
+## Pads along both sides of a chip, the first row above. `apart` is from row to row.
+static func _two_sides(top: Array, bottom: Array, pitch: float, apart: float, size: Vector2) -> Array:
+	var out := []
+	for row in [[top, -apart / 2], [bottom, apart / 2]]:
+		for i in row[0].size():
+			out.append([row[0][i], (i - (row[0].size() - 1) / 2.0) * pitch, row[1], size.x, size.y])
+	return out
 
 
 static func _order() -> Array:
@@ -450,18 +600,23 @@ static func pins_of(d: Dictionary) -> Dictionary:
 
 static func value_text(kind: String, v: float) -> String:
 	if kind == "capacitor":
-		if v >= 1e-3: return "%s mF" % snappedf(v * 1e3, 0.1)
-		if v >= 1e-6: return "%s uF" % snappedf(v * 1e6, 0.1)
-		return "%s nF" % snappedf(v * 1e9, 0.1)
-	if v >= 1e6: return "%s M" % snappedf(v / 1e6, 0.1)
-	if v >= 1e3: return "%s k" % snappedf(v / 1e3, 0.1)
-	return "%s ohm" % snappedf(v, 0.1)
+		if v >= 0.99e-3: return "%s mF" % Ui.num(v * 1e3)
+		if v >= 0.99e-6: return "%s uF" % Ui.num(v * 1e6)
+		return "%s nF" % Ui.num(v * 1e9)
+	if v >= 1e6: return "%s M" % Ui.num(v / 1e6)
+	if v >= 1e3: return "%s k" % Ui.num(v / 1e3)
+	return "%s ohm" % Ui.num(v)
 
 
 ## Builds the model with its first pin's hole at the origin; +x along the columns, +z down the rows.
+## Parts with `pads` have their middle there instead.
 static func build(d: Dictionary) -> Node3D:
 	var n := Node3D.new()
-	var info: Dictionary = INFO[d.kind]
+	var info := of(d)
+	if info.has("like") or info.has("contact") or info.has("smd"):
+		n.rotation.y = -PI / 2 * d.get("rot", 0)
+		SmallModels.build(n, drawer(d), d)
+		return n
 	var legs := MeshKit.mat(Color(0.78, 0.78, 0.8), 0.3, 0.9)
 	if info.has("leads"):
 		var span := Vector3((d.c2 - d.c) * P, 0, (d.y2 - d.y) * P)

@@ -54,7 +54,7 @@ missing if it can't.
 | R or mouse wheel | turn the furniture you carry |
 | C | fly along with the rocket |
 | Esc | leave, menu |
-| 1 to 7, R, Del | on the protoboard: tools, rotate, remove |
+| 1 to 9, R, Del | on a board: tools, rotate, remove |
 | Ctrl+Z, Ctrl+Y | on the protoboard: undo and redo |
 
 The Notes app on the laptop walks through the first LED, the first flight and earning money.
@@ -91,6 +91,9 @@ check that lists what is still open or too close and a router for the tracks you
 arrive as you drew them, mistakes included. Solder the parts in pin by pin; a knife and a wire mend the rest. The flight logger
 weighs half as much on a board of its own.
 
+Or start from an empty page: add parts to the schematic and join their pins. Many parts also come in a version of two or three
+millimetres, for solder paste and hot air. Batteries, motors and servos plug into sockets, and a USB socket feeds the board.
+
 ### What is on the bench
 
 - **Dev boards:** ESP32-C3 SuperMini, XIAO ESP32-C3, ESP32 DevKit V1, ESP32-C6 DevKitC-1, ESP32-S3 DevKitC-1, XIAO
@@ -106,6 +109,8 @@ weighs half as much on a board of its own.
 - **Radio:** nRF24L01+, LoRa at 868 MHz, HC-05 Bluetooth
 - **To measure:** a multimeter, and an oscilloscope with two probes that shows the real pin edges
 - **Boards:** three sizes of protoboard, joined by ribbon cables, and circuit boards of your own design
+- **For circuit boards:** resistors, capacitors and LEDs in size 0805, diode, transistor, MOSFET, 3.3 V regulator, 74HC595 and
+  BMP280 as bare surface-mount parts; pin headers, screw terminals, JST and micro USB sockets; a hot air station
 
 Sketchbook has a library manager: it finds Arduino libraries by name or by part, installs them and opens their examples.
 
@@ -125,8 +130,8 @@ Overload a part and it burns out. Leave it unsoldered and a launch shakes it off
 - The laptop's Bluetooth can't pair with Low Energy devices that ask for a passkey.
 - Between boards only the usual ports are open (TCP 23, 80, 81, 5000, 8080 and UDP 4210, 5005, 8888), and UDP broadcast
   isn't carried. ESP-NOW is.
-- A circuit board takes its parts and connections from a protoboard; the schematic can't be changed by hand yet. Its tracks
-  carry any current without getting warm.
+- The tracks of a circuit board carry any current without getting warm. Its USB socket only takes power: the data lines come
+  with bare chips.
 - A board that was programmed with version 0.2 hears the garage's network but no other until you upload its sketch again.
 - The oscilloscope doesn't show the serial data a chip sends, only what sensors and I2C or SPI parts say.
 

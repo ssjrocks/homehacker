@@ -48,6 +48,15 @@ When a circuit works on the protoboard, give it a real board: lighter, tidier, a
      [b]Order[/b] sends the design away, and the boards arrive as you drew them, with every mistake. The list next to the board says what is wrong: read it first
 Press F at the stack for one board. Click each empty place to put its part in, then sweep the soldering iron over all the pins: a pin without solder has no contact. A missing connection is mended with a wire, and a wrong one is cut with the Delete tool.
 
+[font_size=20][b]7.  Smaller still[/b][/font_size]
+Most parts also come in a tiny version without legs, a grain of rice that lies flat on the board. In the [b]Circuits[/b] program, click a part and pick its small one, or press [b]Small parts wherever possible[/b]. They do the same as the large ones. To solder them you need the [b]hot air station[/b] from the Parts Bin, which comes with solder paste:
+     [b]Paste[/b] first: sweep over the small pads. If you ordered a [b]stencil[/b] with the boards, one button does all of them
+     Then set the parts down in the paste
+     [b]Hot air[/b]: hold the mouse over a part. At 217 degrees the paste turns into shiny solder. Take the air away then, for above 330 degrees chips and LEDs die
+An iron does it too, except for parts with their pads underneath, like the bare BMP280.
+[b]Connectors[/b] save you from soldering a battery to the board. Click the battery in the schematic and give it a [b]JST socket[/b]: at the bench you plug the cell in, and it can't go in the wrong way round. A [b]screw terminal[/b] holds any two wires, a [b]pin header[/b] takes a servo or a stepper motor, but a hard launch shakes them off again. A [b]micro USB socket[/b] brings 5 V from the computer.
+[b]From nothing:[/b] press [b]New design[/b], add parts from the list, click one pin and then another to join them. X takes a pin off again. Nobody has tested such a circuit yet, so try new ideas on the protoboard first.
+
 [font_size=20][b]Money[/b][/font_size]
 You start with $100 and a few parts in the drawers. The [b]Parts Bin[/b] in the Browser sells everything else. An order arrives at the front door of the house, next to the garage, in under a minute. Press F at the parcel: the parts go to your drawers, a computer or a miner stands where the box stood.
 [b]Videos:[/b] open Camera, press Record, and show the webcam what you made. It goes on recording when you walk away. A running board earns more than an empty garage, and a rocket launch the most. In the Browser, [b]TinkerTube[/b] has one button that uploads everything new, and the ads pay at once.
