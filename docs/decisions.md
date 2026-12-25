@@ -151,6 +151,22 @@ file manager with a card reader would be true to life and a chore each time.
 **2026-12-25, one camera for walls and rockets, one key.** E straps a camera to what the player looks at, if it moves or stands
 upright, and puts it down on anything flat. No straps, mounts or tape to buy.
 
+**2026-12-26, dead things are dead for a reason.** Each appliance is a real circuit with a real fault in it. A list of
+symptoms would have been quicker to make, but then measuring would be a guessing game with extra steps.
+
+**2026-12-26, used parts stay out of the drawers.** The drawers count parts because one new resistor is like the next. No two
+used ones are alike, so they are kept one by one in a crate of their own, and nothing in the drawers changes for anybody who
+never buys anything old.
+
+**2026-12-26, the game doesn't say which part is bad.** It shows what the multimeter reads and what a good part would give.
+Deciding is up to the player, who can write "good" or "bad" on it, right or wrong.
+
+**2026-12-26, large parts in small devices.** Real phones and laptops are full of parts that no hand can take off. These have
+the parts of the workbench on their boards, so that what comes out is of use, and one big chip that stays.
+
+**2026-12-26, a first radio for nothing.** Every garage has an old radio on the television, with the plug of its loudspeaker
+out. One sees the fault without measuring, and learns to open things without spending money.
+
 **2026-12-26, the first steps check the garage, not the clicks.** A tour that waits for one certain click breaks as soon as somebody
 does the right thing in another order. Looking at the circuit, the chip and the rocket allows any way, and can say what is wrong.
 
@@ -159,6 +175,19 @@ stability of 1. Larger fins do it too, but weight in front is easier to understa
 
 **2026-12-26, a card in the corner instead of a voice or a locked screen.** Everything stays usable while it is there. At the
 laptop the view steps back a little, so that the card covers nothing of the screen.
+
+**2026-12-26, cutting never destroys anything.** A video only remembers which moments of which film it shows, so "Start over"
+always works and a beginner can press every button. "Keep the best part" does it all in one click, and cutting by hand is
+there for those who like it. Nobody has to cut: a video as it was filmed earns nearly as much as before.
+
+**2026-12-26, the game says what a video would earn, and why.** Guessing what an audience likes is realistic and no fun. The list of
+reasons teaches what to film next: something new, something higher, less waiting.
+
+**2026-12-26, the ads still pay at once, when a video is online.** Views that trickle in over days would need a calendar, and
+the player wants to order parts now. What takes time is the upload, and that depends on the Wi-Fi they built.
+
+**2026-12-26, sponsors ask once.** One letter at a time, two deals at most, no deadline, and "No, thank you" is final. Their gifts
+point at the next thing to build: a rocket film brings a barometer, the first smoke brings a new chip.
 
 **2026-12-26, the manual writes the pages of parts itself.** Wiring that stands in a text goes wrong the first time a ready-made
 board changes. So the table on a part's page is read from the boards that use it, and only what the game can't know is written by

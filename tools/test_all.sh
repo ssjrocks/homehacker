@@ -10,7 +10,8 @@ start:play start:keep manual:pages manual:code libraries shop_parts more_parts d
 pcb:plans pcb:editor pcb:keep pcb:mistakes pcb:logger pcb:packs pcb:drawn pcb:plugs bare:adapter bare:module bare:buttons bare:gerber
 jobs:mishap jobs:mow
 shapes:starts shapes:drawing shapes:files
-cameras:onboard cameras:crash cameras:hands cameras:keep
+cameras:onboard cameras:crash cameras:hands cameras:keep cameras:cut cameras:upload cameras:income
+scrap:models scrap:strip scrap:used scrap:keep
 bench extras hands ears look shop yard yard_look joined scope updates"
 start=$SECONDS
 { tools/test_native.sh > "$out/simulator.txt" 2>&1; echo "code $?" >> "$out/simulator.txt"; } &

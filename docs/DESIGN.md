@@ -150,7 +150,7 @@ comes with Godot (CSG), in a few milliseconds. From there on a shape is only its
 file; `shape.rs` measures them: volume, centre of mass, whether the skin is closed, slices through it. Everything that needs to know
 a shape asks for one of those and not for how it was drawn, so an STL file from elsewhere is as good as a design of the game's.
 
-### Cameras and films (`film_eye.gd`, `film_cam.gd`, `cameras.gd`, `film.gd`, `channel.gd`)
+### Cameras, films and the channel (`film*.gd`, `cameras.gd`, `channel.gd`, `uploads.gd`, `sponsors.gd`)
 
 The laptop's webcam and the cameras from the shop share one eye (`film_eye.gd`). It draws the world a second time from where
 the lens is, into a picture of 480 by 270, 12 times a second, and only while it records or somebody looks at its screen. Two
@@ -166,11 +166,49 @@ A film (`film.gd`) is one file with the pictures one after another, and a log of
 every quarter of a second. A minute takes about 9 MB. All films together get 250 MB: after that the pictures of the oldest
 ones that are already online go, then of the oldest that wait. The log and one picture stay, so a film can still be uploaded.
 
+A video is a list of pieces: which film, from when to when (`Channel.pieces`). Cutting changes only that list, so everything can
+be undone, and a video can have pieces of several films. After every cut the logs of its films say again what is in it. "Keep
+the best part" takes the moments that are worth most, with a second before and after.
+
+What a video earns (`Channel.appraise`) is a list of reasons, which the player sees before and after uploading: every
+topic it shows, the height and speed of an on-board camera, a sharp picture, and up to 40 % for having no boring moments. A
+topic the channel has never shown counts half as much again, then less each time, down to a quarter. Height and speed keep their
+full value when they are the channel's best so far.
+
+Uploading (`uploads.gd`) sends 0.15 MB for a second of film at 0.08 to 0.6 MB/s, depending on the computer's Wi-Fi bars. It
+stops while the network has no internet and goes on by itself, also after loading. The ads pay when a video is online.
+
+Sponsors (`sponsors.gd`) are a table: what a company likes, how many videos of it make it write, what it sends, and what the next
+video has to show for a bonus. A new one is one more entry there.
+
 A camera strapped to something isn't its child: it follows by itself after the other has moved, and the save remembers what
 it sat on. For a rocket it is a load (`Load` in `rocket.rs`): its mass moves the centre of mass, also sideways, and the wind
 pushes on it, so a phone on one side makes a bottle rocket lean and takes half its height. Each camera has a hardest blow it
 survives. A rocket's landing speed becomes a push in g over 6 cm of give, which breaks a phone at 13 m/s and an action camera
 at 47 m/s.
+
+### Second-hand things (`scrap.gd`, `gadget*.gd`, `ads.gd`, `used_*.gd`, `wear.gd`, `worn.rs`)
+
+An old appliance is a circuit like one on a protoboard. `gadgets.gd` has a table for each model: which parts are in it, where
+they sit, what holds them, and to which nets their pins go. `Trial` (`worn.rs`) solves that circuit once, for a second of
+simulated time, when somebody switches the thing on or asks its seller a question. A radio is silent because its capacitor is
+shorted, not because a flag says so, and the same capacitor shorts a board of the player's.
+
+A used part is the same kind of part to the simulator as a new one. It may bring a fault along: `dead` (open inside), `short`,
+`weak` with an amount, or `stuck`. `board.rs` honours these in the part's own equations, so a weak motor draws less and turns
+slower, and a weak cell sags under load. `wear.gd` decides what years do to a part, and which readings a multimeter gives of
+it; those readings are solved as well. The game never says that a part is faulty. It shows the reading next to what a good
+part gives, and the player marks it.
+
+The drawers count new parts by kind. Used ones never go in there: each is one item in the crate (`used_box.gd`), with where it
+comes from, its age and the player's verdict. The workbench lists them above the drawers. On a board such a part has a `used`
+with the same facts, and taking it off, clearing the board and undo bring it back into the crate.
+
+An ad (`ads.gd`) holds the finished thing, with all its faults, before anybody buys it. Eight sellers each have a character:
+some have tried it, one measures, some don't know, some lie. Their answers come from switching that very thing on.
+
+A new model is an entry in `MODELS`, with its case in `gadget_look.gd`. `tools/test_game.sh scrap:models` checks that it
+works when whole, that each fault in `culprits` stops it, and that nothing in it overlaps.
 
 ### The laptop
 
