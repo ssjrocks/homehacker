@@ -100,6 +100,7 @@ func steps() -> void:
 	b.add_part({"kind": "lipo", "c": 0, "y": 16, "c2": 0, "y2": 17, "value": 500.0})
 	b.add_wire(Vector2i(0, 4), Vector2i(2, 16), "red")
 	var minus := b.add_wire(Vector2i(2, 4), Vector2i(2, 17), "black")
+	await until(func(): return b.looks.has(chip), 10)  # with much going on the simulator's first answer takes a while
 	await wait(1.8)
 	check(not b.looks[chip].broken and not b.looks[chip].powered and said == ["no_ground"], "minus on 3V3 by mistake: nothing burns, and the game says %s" % [said])
 	b.remove(minus)

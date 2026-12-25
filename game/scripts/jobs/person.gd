@@ -31,7 +31,7 @@ func _ready() -> void:
 		MeshKit.box(self, Vector3(0.1, 0.07, 0.26), MeshKit.mat(Color(0.22, 0.15, 0.1), 0.6), Vector3(s * 0.09, 0.035, 0.05))
 	MeshKit.cyl(self, 0.15, 0.43, top, Vector3(0, 1.085, 0), Vector3.ZERO, 0.166, 24)
 	MeshKit.ball(self, 0.166, top, Vector3(0, 1.3, 0), 0.95)
-	MeshKit.ball(self, 0.152, legs, Vector3(0, 0.875, 0), 0.5)
+	MeshKit.ball(self, 0.144, legs, Vector3(0, 0.872, 0), 0.5)
 	if looks.has("apron"):
 		var cloth := MeshKit.mat(looks.apron, 0.95)
 		MeshKit.cyl(self, 0.178, 0.55, cloth, Vector3(0, 0.95, 0.012), Vector3.ZERO, 0.162, 24)
