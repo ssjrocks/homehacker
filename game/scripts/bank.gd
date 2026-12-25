@@ -140,11 +140,13 @@ func arrivals(delta: float) -> Array:
 # ---- videos
 
 ## What the ads on a video bring in: a little for its length, more for what there is to see in it,
-## less when the channel has shown the same thing before.
+## less when the channel has shown the same thing before. On board a rocket, height counts as well.
 func worth(v: Dictionary) -> float:
 	var sum: float = 0.25 + 0.015 * v.seconds
 	for what in v.seen:
 		sum += v.seen[what]
+	if v.seen.has("onboard"):
+		sum += Channel.HEIGHT * sqrt(v.get("high", 0.0))
 	var before := videos.filter(func(o): return o.earned > 0.0 and o.subject == v.subject).size()
 	return maxf(snappedf(sum * v.lens * maxf(1.0 / (1.0 + 0.35 * before), 0.25), 0.01), 0.1)
 
