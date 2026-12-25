@@ -117,6 +117,17 @@ next to the main program and before it, and the sketch only says what they shoul
 **2026-12-25, zoom while you hold it.** Shift and the right mouse button, up to 24 times: enough to see a bottle rocket at
 250 m. The mouse slows down as much as the picture grows.
 
+**2026-12-25, jobs are offers, never duties.** Nobody waits, nothing runs out, and giving a job back costs nothing. A lawn
+takes two or three minutes and brings about as much as a decent video, and it needs a while to grow again, so it is
+something to do between two builds and not a way to get rich.
+
+**2026-12-25, a mishap costs, but can be made good.** Mown roses cost money and goodwill at once and stay in the neighbour's
+memory. Doing the job well the next time, or a bunch of flowers, settles it. A grudge for good would only make people load an
+old save.
+
+**2026-12-25, a push mower that wants a walk.** Running bends the grass instead of cutting it. Otherwise everybody would run,
+and mowing would be a race over the lawn instead of steering around flower beds.
+
 **2026-12-25, shapes start from something.** A beginner who meets an empty sheet has to learn drawing before the first fin. So
 a design starts from a shape near to the goal, and a few numbers get one there. Drawing comes on top, with only outlines and
 depths: no constraints, no assemblies, no roundings along edges.
@@ -139,6 +150,15 @@ file manager with a card reader would be true to life and a chore each time.
 
 **2026-12-25, one camera for walls and rockets, one key.** E straps a camera to what the player looks at, if it moves or stands
 upright, and puts it down on anything flat. No straps, mounts or tape to buy.
+
+**2026-12-26, the first steps check the garage, not the clicks.** A tour that waits for one certain click breaks as soon as somebody
+does the right thing in another order. Looking at the circuit, the chip and the rocket allows any way, and can say what is wrong.
+
+**2026-12-26, the first rocket gets 100 g of clay.** With 0.6 l of water and the fins it has, the bottle needs that much for a
+stability of 1. Larger fins do it too, but weight in front is easier to understand. It flies 47 m high.
+
+**2026-12-26, a card in the corner instead of a voice or a locked screen.** Everything stays usable while it is there. At the
+laptop the view steps back a little, so that the card covers nothing of the screen.
 
 **2026-12-26, a second is a minute.** Three fins take a minute, a nose cone two. Long enough to do something else meanwhile, and to
 be glad of a small part, but nobody waits an evening as with a real printer. The Print page shows the real time as well.
