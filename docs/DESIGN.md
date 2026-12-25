@@ -134,6 +134,14 @@ a narrower nozzle lets the same push out over a longer time,
 stages push and drop off one after another, and hobby motors follow a measured thrust curve. The parachute opens when the servo in the nose turns
 past 120 degrees, so releasing it is up to your code.
 
+### Neighbours and their jobs (`jobs/`)
+
+`neighbourhood.gd` is an addon: three people, each with a mood from 0 to 1 and a short memory of what the player did to them.
+A bad memory lowers what they pay and changes what they say, until it is made good: by doing the same job well, or with
+flowers. A lawn (`lawn.gd`) keeps the height of its grass for every ten centimetres in a small picture, which the shader of
+the blades reads. The mower tells where its blades went between two physics steps, and exactly those cells are cut. It has
+nothing to do with who pushes: `Lawn.cut` takes any path, so a mower that drives itself needs only that call.
+
 ### Shapes (`shape.gd`, `shape_kit.gd`, `solid.gd`, `shape.rs`)
 
 A design is a shape to start from with its numbers, and a list of steps: an outline seen from above, the front or the side, pulled
@@ -188,6 +196,12 @@ flash image per chip in `chips/`. Circuit board designs are JSON files in `circu
 
 A script that extends `Addon` (`addon.gd`) and one line in `ADDONS` of `main.gd`. It starts with the garage, keeps its own data in the
 save under its own key, can hand programs to the laptop and pages to the Browser (`sites`), and what the player carries of it is back in their hands after loading.
+
+## Adding a job
+
+A script in `jobs/` that extends `Job` (`job.gd` describes every method) and one line in `KINDS` of `neighbourhood.gd`. It says who has such
+work, what they say, when they need it, what to put into the world, and how good the result is. Offers, the page in the
+Browser, talking at the door, pay, moods, memories and saving are done for it. `job_mow.gd` is a complete example.
 
 ## Adding a part
 
