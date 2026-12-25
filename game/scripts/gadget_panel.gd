@@ -8,7 +8,8 @@ signal done
 const TOOLS := [
 	["hand", "Hand", "Lift the lid off, pull plugs, take out what isn't held by anything"],
 	["driver", "Screwdriver", "Hold it on a screw until the screw is out"],
-	["iron", "Soldering iron", "Hold it on a part until the solder melts and the part comes off"],
+	["iron", "Soldering iron", "Hold it on a part until the solder melts and it comes off, or on an empty place to solder one in"],
+	["meter", "Multimeter", "Click a part to measure at its pins. The black probe is on ground. Volts while it is switched on, ohms while it is off"],
 ]
 const TAKES := {"driver": 0.4, "iron": 0.9}  ## seconds a tool has to be held
 
@@ -31,7 +32,7 @@ var _pitch := 1.2
 var _dist := 0.5
 var _pan := Vector3.ZERO
 var _sure := false  ## asked whether the rest may go
-var _seen := []  ## what happened when it was switched on
+var _measured := ""  ## the bit whose pins the multimeter reads
 var _mark := MeshInstance3D.new()
 
 
@@ -95,7 +96,7 @@ func open(g: Gadget) -> void:
 	_pitch = 1.2
 	_pan = Vector3.ZERO
 	_dist = _far_enough()
-	_seen = []
+	_measured = ""
 	_place_cam()
 	cam.make_current()
 	visible = true
@@ -149,10 +150,15 @@ func _show_info() -> void:
 	Ui.label(_info, "%s, %s old" % [Gadgets.sentence(spec.what), Ui.count(g.age, "year")], 14, Ui.DIM)
 	Ui.wrapped(_info, spec.about, 280)
 	Ui.wrapped(_info, _next(), 280, 15, Ui.ACCENT)
-	Ui.button(_info, "Switch it on", switch_on, "Tries what it still does")
-	for s in _seen:
+	Ui.button(_info, "Switch it off" if gadget.on else "Switch it on", switch_on, "Tries what it still does")
+	for s in gadget.now.get("says", []):
 		Ui.wrapped(_info, s, 280, 15, Ui.INK)
+	if tool == "meter" and not g.lid:
+		_show_meter()
+	if g.lid and gadget.on and gadget.now.runs and Scrap.USES.has(g.model):
+		Ui.button(_info, "Use it as a computer", use_it, "It takes its place among your computers, for good")
 	if not g.lid:
+		Ui.button(_info, "Put the lid back on", close_lid)
 		Ui.button(_info, "Throw the rest away" if not _sure else "Yes, away with it", throw_away)
 		if _sure:
 			Ui.wrapped(_info, "%s still in there that you could take." % Ui.count(gadget.left(), "thing is", "things are"), 280, 14, Ui.BAD)
@@ -160,19 +166,54 @@ func _show_info() -> void:
 
 ## What to do next, in a sentence.
 func _next() -> String:
+	if gadget.state.lid and gadget.on and gadget.now.runs:
+		return "It works. Keep it, or sell it in the small ads."
 	if gadget.state.lid:
 		var n := gadget.screws_left()
 		return "%s its lid. Take the screwdriver and hold it on %s." % ["One screw holds" if n == 1 else "%d screws hold" % n, "it" if n == 1 else "each of them"] if n else "The lid is free. Lift it off by hand."
 	if gadget.left() == 0:
 		return "There is nothing left in it that anybody could use."
+	if tool == "meter":
+		return "Click a part to see what reaches its pins. Follow the current from the battery on, until it stops."
 	return "Pull, unscrew and unsolder what you like. It goes into the crate of used parts, on the left."
 
 
 func switch_on() -> void:
-	var now := Gadgets.power(gadget.state)
-	_seen = now.says
+	gadget.switch(not gadget.on)
 	Sounds.play("click", gadget.global_position, -10.0)
 	_show_info()
+
+
+## What the multimeter reads at the part that was clicked last.
+func _show_meter() -> void:
+	if _measured == "":
+		return
+	Ui.label(_info, Gadgets.bit_title(gadget.state, _measured), 16)
+	var rows := Repair.measure(gadget.state, _measured, gadget.on)
+	if rows.is_empty():
+		Ui.wrapped(_info, "Its plug is out." if gadget.state.bits[_measured].loose else "The probes find nothing to measure on it.", 280)
+		return
+	Ui.wrapped(_info, "Volts against ground%s:" % (", while you press it" if gadget.on and Gadgets.MODELS[gadget.state.model].bits[_measured].kind == "button" else "") if gadget.on else "Ohms to ground, switched off:", 280)
+	for r in rows:
+		var p := PanelContainer.new()
+		p.add_theme_stylebox_override("panel", Ui.box(Color(0.66, 0.72, 0.62), 4, Color(0.3, 0.33, 0.28), Vector2(10, 1)))
+		_info.add_child(p)
+		var row := HBoxContainer.new()
+		p.add_child(row)
+		Ui.label(row, r[0], 15, Color(0.08, 0.1, 0.07)).size_flags_horizontal = SIZE_EXPAND_FILL
+		Ui.label(row, r[1], 17, Color(0.08, 0.1, 0.07)).add_theme_font_override("font", Ui.mono())
+
+
+func close_lid() -> void:
+	gadget.close_lid()
+	Sounds.play("click", gadget.global_position, -8.0, 0.6)
+	_changed()
+
+
+func use_it() -> void:
+	var g := gadget
+	close()
+	Scrap.it.make_computer(g)
 
 
 func throw_away() -> void:
@@ -213,6 +254,8 @@ func _words(t: Dictionary) -> String:
 			return "Lid" + (", held by %s" % Ui.count(gadget.screws_left(), "screw") if gadget.screws_left() else "")
 		"screw":
 			return "Screw"
+		"place":
+			return "Empty: " + Gadgets.bit_title(gadget.state, t.ref)
 		"plug":
 			var name_ := Gadgets.bit_title(gadget.state, t.ref)
 			return "%s of %s" % ["Loose plug" if gadget.state.bits[t.ref].loose else "Plug", name_]
@@ -284,7 +327,7 @@ func _unhandled_key_input(e: InputEvent) -> void:
 	match e.physical_keycode:
 		KEY_ESCAPE:
 			close()
-		KEY_1, KEY_2, KEY_3:
+		KEY_1, KEY_2, KEY_3, KEY_4:
 			pick_tool(TOOLS[e.physical_keycode - KEY_1][0])
 		_:
 			return
@@ -300,6 +343,25 @@ func _let_go() -> void:
 
 ## Puts the tool to a thing.
 func use_on(t: Dictionary) -> void:
+	if tool == "meter":
+		if t.what in ["bit", "plug"]:
+			_measured = t.ref
+			Sounds.play("tap", gadget.global_position, -16.0, 1.6)
+			_show_info()
+		return
+	if t.what == "place":
+		var soldered: bool = Gadgets.MODELS[gadget.state.model].bits[t.ref].by == "solder"
+		if _choice(t.ref).is_empty():
+			main.toast(_none(t.ref), 6.0)
+		elif soldered and tool != "iron":
+			main.toast("It gets soldered in. Take the iron: press 3.")
+		elif not soldered and tool != "hand":
+			main.toast("That goes in by hand: press 1.")
+		elif soldered:
+			_hold(t, "sizzle", randf_range(0.9, 1.1))
+		else:
+			put_in(t.ref)
+		return
 	var held := Gadgets.held_by(gadget.state, t.ref) if t.what == "bit" else ""
 	match tool:
 		"driver":
@@ -363,21 +425,47 @@ func _finish(t: Dictionary) -> void:
 		if t.ref == "" and gadget.screws_left() == 0:
 			main.toast("That was the last one. Now lift the lid off by hand: press 1.", 4.0)
 		_changed()
+	elif t.what == "place":
+		put_in(t.ref)
 	else:
 		take(t.ref)
+
+
+func _choice(ref: String) -> Dictionary:
+	return Repair.choose(gadget.state.model, ref, UsedBox.here.find(list.picked) if list.chosen else {}, main.bank)
+
+
+func _none(ref: String) -> String:
+	var b: Dictionary = Gadgets.MODELS[gadget.state.model].bits[ref]
+	return "You have no %s. %s" % [Gadgets.bit_title(gadget.state, ref).get_slice(", ", 1), "Another old thing may have one." if Gadgets.PIECES.has(b.kind) else "The Parts Bin sells them."]
+
+
+## Puts the part that is picked in the crate into an empty place, or a new one from the drawers.
+func put_in(ref: String) -> void:
+	var item := _choice(ref)
+	if item.has("new"):
+		main.bank.take(item.kind)
+		item.erase("new")
+	else:
+		UsedBox.here.take(item.uid)
+	gadget.put_in(ref, item)
+	Sounds.play("click", gadget.global_position, -10.0, 0.8)
+	main.toast("%s is in, %s." % [Gadgets.bit_title(gadget.state, ref), "new from the drawers" if item.from == "" else UsedBox.story(item)], 4.0)
+	_changed()
 
 
 ## Takes a bit out and puts it into the crate.
 func take(ref: String) -> void:
 	var item := UsedBox.here.add(gadget.take_out(ref))
 	Sounds.play("tap", gadget.global_position, -10.0, 1.3)
-	list.pick(item.uid)
+	list.pick(item.uid, false)
 	_changed()
 
 
 func _changed() -> void:
 	_sure = false
-	_seen = []
+	if _measured and not gadget.state.bits[_measured].in:
+		_measured = ""
 	_over = {}
 	_mark.visible = false
 	_tip.visible = false
