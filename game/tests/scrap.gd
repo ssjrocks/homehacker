@@ -132,6 +132,7 @@ func strip() -> void:
 	var p := it.panel
 	await need(main.mode == "scrap" and p.visible and p.gadget == g, "F opens it up")
 	await wait(0.2)
+	main.rocket.put_down(Vector3(-2, 0, 1.5), 0.0)
 	await shot("scrap_4_closed")
 	await desk_free(button(p, "Switch it on"))
 	check(p._seen == ["Nothing happens at all."], "switched on: %s" % [p._seen])

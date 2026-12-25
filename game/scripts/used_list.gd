@@ -66,7 +66,7 @@ func refresh() -> void:
 	if item.is_empty():
 		return
 	Ui.label(_card, UsedBox.title(item), 17)
-	Ui.wrapped(_card, UsedBox.story(item).capitalize() if item.from == "" else "F" + UsedBox.story(item).substr(1), WIDE)
+	Ui.wrapped(_card, Gadgets.sentence(UsedBox.story(item)), WIDE)
 	readings(_card, item, WIDE)
 	var row := HBoxContainer.new()
 	_card.add_child(row)

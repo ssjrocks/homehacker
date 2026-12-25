@@ -60,7 +60,7 @@ const MODELS := {
 			"R3": {"kind": "resistor", "value": 100.0, "at": Vector2(24, -20), "by": "solder", "nets": {"1": "ON", "2": "LAMP2"}},
 			"D2": {"kind": "led", "color": "white", "at": Vector2(26, -40), "by": "solder", "nets": {"A": "LAMP2", "K": "GND"}},
 			"S2": {"kind": "button", "at": Vector2(-22, 24), "by": "solder", "nets": {"A1": "ON", "B1": "HORN"}},
-			"LS1": {"kind": "buzzer", "at": Vector2(2, 16), "by": "solder", "nets": {"+": "HORN", "-": "GND"}},
+			"LS1": {"kind": "buzzer", "at": Vector2(8, 8), "by": "solder", "nets": {"+": "HORN", "-": "GND"}},
 		},
 		"fixed": [["GATE", "GND", 1e6]],
 		"signs": [
@@ -168,11 +168,11 @@ const MODELS := {
 		"name": "Norvik Slate 14", "what": "laptop", "size": Vector3(338, 27, 236), "mass": 2.1, "years": [5, 14], "worth": 130.0, "flip": true,
 		"shell": Color(0.17, 0.19, 0.22), "board": [Rect2(-160, -108, 250, 104)], "green": Color(0.04, 0.27, 0.20), "button": "S1", "latch": ["BAT", "MAIN"],
 		"screws": [Vector2(-160, -109), Vector2(160, -109), Vector2(-160, 109), Vector2(160, 109), Vector2(0, -109), Vector2(0, 109)],
-		"about": "Three lithium cells, a fan, a screen and a drive. Mended, it is a computer like your own, only faster.",
+		"about": "Three lithium cells, a fan, a screen and a drive, around a board whose parts can still be soldered.",
 		"bits": {
-			"B1": {"kind": "lipo", "value": 2200.0, "at": Vector2(-95, 78), "by": "plug", "screws": 1, "nets": {"+": "CELL1", "-": "GND"}},
-			"B2": {"kind": "lipo", "value": 2200.0, "at": Vector2(-28, 78), "by": "plug", "screws": 1, "nets": {"+": "CELL2", "-": "CELL1"}},
-			"B3": {"kind": "lipo", "value": 2200.0, "at": Vector2(39, 78), "by": "plug", "screws": 1, "nets": {"+": "BAT", "-": "CELL2"}},
+			"B1": {"kind": "lipo", "value": 2200.0, "at": Vector2(-101, 78), "by": "plug", "screws": 1, "nets": {"+": "CELL1", "-": "GND"}},
+			"B2": {"kind": "lipo", "value": 2200.0, "at": Vector2(-37, 78), "by": "plug", "screws": 1, "nets": {"+": "CELL2", "-": "CELL1"}},
+			"B3": {"kind": "lipo", "value": 2200.0, "at": Vector2(27, 78), "by": "plug", "screws": 1, "nets": {"+": "BAT", "-": "CELL2"}},
 			"HDD": {"kind": "disk", "at": Vector2(118, 62), "turn": 90, "by": "plug", "screws": 2, "nets": {}},
 			"M1": {"kind": "motor", "at": Vector2(126, -56), "by": "plug", "screws": 3, "look": "blower", "nets": {"+": "5V", "-": "FAN"}},
 			"RAM": {"kind": "memory", "at": Vector2(-20, -28), "by": "clip", "nets": {}},
@@ -267,6 +267,11 @@ static func read(g: Dictionary) -> Dictionary:
 			g.bits[ref] = {"in": spec.bits[ref].by == "fixed", "loose": false, "screws": [], "age": g.age, "fault": "", "amount": 0.0}
 		g.bits[ref].screws = g.bits[ref].screws.map(func(s): return int(s))
 	return g
+
+
+## With a capital letter in front.
+static func sentence(t: String) -> String:
+	return t.left(1).to_upper() + t.substr(1)
 
 
 static func title(g: Dictionary) -> String:

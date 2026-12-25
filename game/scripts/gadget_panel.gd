@@ -44,6 +44,7 @@ func _ready() -> void:
 	cam.near = 0.01
 	cam.cull_mask = Player.SELF_HIDDEN
 	_light.light_energy = 0.35
+	_light.light_specular = 0.0
 	_light.omni_range = 2.5
 	_light.position = Vector3(0.12, 0.10, 0)
 	cam.add_child(_light)
@@ -132,6 +133,7 @@ func _far_enough() -> float:
 
 
 func _place_cam() -> void:
+	cam.near = maxf(_dist - gadget.size.length() * 0.75, 0.01)  # what stands next to it isn't in the way
 	var from := Basis(Vector3.UP, _yaw) * Basis(Vector3.RIGHT, -_pitch) * Vector3(0, 0, _dist)
 	cam.position = Vector3(0, gadget.size.y * 0.6, 0) + _pan + from
 	cam.look_at_from_position(gadget.to_global(cam.position), gadget.to_global(Vector3(0, gadget.size.y * 0.6, 0) + _pan), gadget.global_basis * (Basis(Vector3.UP, _yaw) * Vector3.FORWARD))
@@ -144,7 +146,7 @@ func _show_info() -> void:
 	var g := gadget.state
 	var spec: Dictionary = Gadgets.MODELS[g.model]
 	Ui.label(_info, spec.name, 20)
-	Ui.label(_info, "%s, %s old" % [spec.what.capitalize(), Ui.count(g.age, "year")], 14, Ui.DIM)
+	Ui.label(_info, "%s, %s old" % [Gadgets.sentence(spec.what), Ui.count(g.age, "year")], 14, Ui.DIM)
 	Ui.wrapped(_info, spec.about, 280)
 	Ui.wrapped(_info, _next(), 280, 15, Ui.ACCENT)
 	Ui.button(_info, "Switch it on", switch_on, "Tries what it still does")
