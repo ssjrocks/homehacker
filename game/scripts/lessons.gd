@@ -24,6 +24,7 @@ var _changes := 0
 var _dark_since := 0.0
 var _saw_dark := false  ## the LED was off with light on the sensor
 var _flew := {}
+var _mine: ProtoBoard
 var _found := ""  ## the sketch that the list was scrolled to
 
 
@@ -32,7 +33,7 @@ func _init(main_: Node3D) -> void:
 	steps = [
 		{"id": "bench", "part": 0, "title": "Go to the workbench", "where": "",
 			"text": "Walk with [b]W A S D[/b] and look around with the mouse. A green board full of holes lies on the workbench. Put the white cross on it and press [b]F[/b].",
-			"done": func(): return main.mode == "bench", "why": _why_bench, "point": func(): return at_board(),
+			"done": func(): return main.mode == "bench" and at_mine(), "why": _why_bench, "point": func(): return at_board(),
 			"said": "This is a protoboard. Parts go into its holes."},
 		{"id": "chip", "part": 0, "title": "Put a chip board in", "where": "bench",
 			"text": "Click [b]ESP32-C3 SuperMini[/b] in the list on the left, then the marked hole. It is a tiny computer. The name of each pin is printed next to it.",
@@ -135,16 +136,30 @@ func start_of(part: int) -> int:
 	return 0
 
 
-# ---- what is there
-
-## The board that the steps are about: the one that is being worked on, or else the one with a chip on it.
+## The protoboard that all this happens on: one that was empty, so that nothing the player built before gets
+## in the way. Null when there is none.
 func board() -> ProtoBoard:
-	if main._editor.board and main._editor.pcb() == null:
-		return main._editor.board
-	for b in main.boards:
-		if not _chip_on(b).is_empty():
-			return b
-	return main.boards[0] if main.boards else null
+	var open: ProtoBoard = main._editor.board
+	if open and not open is CircuitBoard and open.parts.is_empty():
+		_mine = open
+	elif not is_instance_valid(_mine) or not _mine in main.boards:
+		_mine = null
+		for b in main.boards:
+			if _mine == null and not b is CircuitBoard and b.parts.is_empty():
+				_mine = b
+	return _mine
+
+
+func at_mine() -> bool:
+	return board() != null and main._editor.board == board()
+
+
+func number() -> int:
+	return main.boards.find(board())
+
+
+func set_number(n: int) -> void:
+	_mine = main.boards[n] if n >= 0 and n < main.boards.size() else null
 
 
 func _chip_on(b: ProtoBoard) -> Dictionary:
@@ -314,7 +329,9 @@ func _example(sketch: String) -> String:
 func _why_bench() -> String:
 	if main.player.held is ProtoBoard:
 		return "You picked the board up, which is E. Press E again to put it down. F is for working on it."
-	return "You picked up the %s. E puts it down again." % main.player.held.title if main.player.held else ""
+	if main.player.held:
+		return "You picked up the %s. E puts it down again." % main.player.held.title
+	return "All your boards are in use. Take a new one off the pile between the drawers and the soldering station, and put it on the bench." if board() == null else ""
 
 
 func _why_no_chip() -> String:
@@ -400,7 +417,7 @@ func _why_order() -> String:
 	var bank: Bank = main.bank
 	if bank.basket.has("ldr"):
 		return "It is in the basket. Now press Order and pay, on the right." if bank.money >= bank.basket_total() else "What is in the basket costs more than you have. Take something out again."
-	return "" if bank.money >= Goods.price("ldr") else "You are out of money. The page Money in the manual says how to earn some."
+	return "" if bank.money >= Goods.price("ldr") else "You are out of money. The notes on this laptop say how to earn some."
 
 
 func _why_parcel() -> String:
@@ -488,7 +505,7 @@ func at_laptop() -> Dictionary:
 ## A part in the list on the left, and then the holes for it.
 func at_part(kind: String, first: Vector2i, second := Vector2i(-1, -1)) -> Dictionary:
 	var ed: BoardEditor = main._editor
-	if ed.board == null:
+	if not at_mine():
 		return {}
 	if ed.tool != "place" or ed.kind != kind:
 		return {"control": ed._part_buttons[kind]}
@@ -498,6 +515,8 @@ func at_part(kind: String, first: Vector2i, second := Vector2i(-1, -1)) -> Dicti
 
 func at_tool(which: String, holes := []) -> Dictionary:
 	var ed: BoardEditor = main._editor
+	if not at_mine():
+		return {}
 	return {"control": ed._tool_buttons[which]} if ed.tool != which else {"holes": holes}
 
 
@@ -550,7 +569,7 @@ func _point_partner() -> Dictionary:
 
 func _point_cover() -> Dictionary:
 	var ed: BoardEditor = main._editor
-	if ed.board == null or light().part.is_empty():
+	if not at_mine() or light().part.is_empty():
 		return {}
 	return {"control": ed._tool_buttons["select"]} if ed.tool != "select" else {"part": light().part.id}
 

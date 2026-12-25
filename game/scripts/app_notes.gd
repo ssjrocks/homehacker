@@ -139,6 +139,12 @@ var desk: Desk
 
 
 func _ready() -> void:
+	for a in desk.main.addons:
+		if a is FirstSteps:
+			var row := HBoxContainer.new()
+			add_child(row)
+			Ui.button(row, "Show me the first steps", a.begin)
+			Ui.label(row, "From an LED to your first launch, one small thing at a time.", 14, Ui.DIM)
 	var t := RichTextLabel.new()
 	t.bbcode_enabled = true
 	t.text = TEXT

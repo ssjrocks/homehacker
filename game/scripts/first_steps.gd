@@ -13,6 +13,7 @@ var lessons: Lessons
 var on := false
 var at := 0  ## of lessons.steps
 
+var _did := []  ## the steps that the player really took, without those skipped
 var _asked := true  ## whether the player has said if they want this
 var _layer := CanvasLayer.new()
 var _marks := Control.new()  ## what is pointed at
@@ -63,12 +64,14 @@ func fresh() -> void:
 
 
 func to_save() -> Variant:
-	return {"asked": _asked, "on": on, "at": lessons.steps[at].id, "height": lessons.height}
+	return {"asked": _asked, "on": on, "at": lessons.steps[at].id, "did": _did, "board": lessons.number(), "height": lessons.height}
 
 
 func from_save(d: Variant) -> void:
 	at = maxi(lessons.find(d.at), 0)
 	lessons.height = d.height
+	_did = d.did
+	lessons.set_number(int(d.board))
 	_asked = d.asked
 	if not _asked:
 		ask.call_deferred()
@@ -90,7 +93,7 @@ func ask() -> void:
 	v.add_child(row)
 	_strong(Ui.button(row, "Show me the first steps", begin))
 	Ui.button(row, "I'll look around by myself", leave).custom_minimum_size.y = 42
-	Ui.wrapped(v, "The manual on the laptop has all of it as well, and starts the first steps whenever you like.", 470, 14)
+	Ui.wrapped(v, "The notes on the laptop have all of it as well, and start the first steps whenever you like.", 470, 14)
 
 
 ## Starts at one of the parts, 0 for the first.
@@ -101,6 +104,7 @@ func begin(part := 0) -> void:
 	_asked = true
 	on = true
 	at = lessons.start_of(part)
+	lessons.board()  # picks one
 	lessons.forget()
 	lessons.try_again()
 	_praise_until = 0.0
@@ -117,7 +121,7 @@ func leave() -> void:
 	_show()
 	_restore_laptop()
 	if was:
-		main.toast("You find the manual on the laptop. It also has the first steps, should you want them later.", 7.0)
+		main.toast("The notes on the laptop tell you how everything works. The first steps start from there too, should you want them later.", 7.0)
 
 
 func skip() -> void:
@@ -140,10 +144,16 @@ func _finish() -> void:
 	on = false
 	_show()
 	_restore_laptop()
-	var v := _middle("You did it")
-	Ui.wrapped(v, "An LED that blinks, a program you changed, a light that feels the dark%s You know now how everything else in this garage works, too: parts, a sketch, and a look at what it does." % (
-		", and a rocket that went %.0f m high." % lessons.height if lessons.height > 0.0 else "."), 470, 16, Ui.INK)
-	Ui.wrapped(v, "Some things to try next. The manual on the laptop has a page for each:\n\u2022  A flight logger that rides in the nose and measures the height\n\u2022  A parachute, and a weather station\n\u2022  Making videos of what you build, to pay for more parts", 470, 16, Ui.INK)
+	var v := _middle("You did it" if "flight" in _did else "That's all of it")
+	var made := []
+	for m in [["look", "an LED that blinks"], ["faster", "a program you changed"], ["cover", "a light that feels the dark"], ["flight", "a rocket that went %.0f m high" % lessons.height]]:
+		if m[0] in _did:
+			made.append(m[1])
+	if made:
+		var last: String = made.pop_back()
+		var all: String = ", ".join(made) + (" and " if made else "") + last
+		Ui.wrapped(v, all[0].to_upper() + all.substr(1) + ". Everything else in this garage works the same way: parts, a sketch, and a look at what it does.", 470, 16, Ui.INK)
+	Ui.wrapped(v, "Some things to try next. The notes on the laptop tell you how:\n\u2022  A flight logger that rides in the nose and measures the height\n\u2022  A parachute, and a weather station\n\u2022  Making videos of what you build, to pay for more parts", 470, 16, Ui.INK)
 	_strong(Ui.button(v, "Carry on", func():
 		_close_ask()
 		main._set_mode("walk")))
@@ -263,6 +273,8 @@ func _scroll_to(b: Control) -> void:
 func _directions() -> String:
 	var s: Dictionary = lessons.steps[at]
 	var m: String = main.mode
+	if m == "bench" and (s.where == "bench" or s.id == "bench") and not lessons.at_mine():
+		return "This is another one of your boards. Press Esc, look at the one with the sign, and press F."
 	if m == s.where or m == "walk" and s.where == "" or m in ["menu", "gear"]:
 		return ""
 	var up: String = {"laptop": "Press Esc to get up from the laptop. ", "bench": "Press Esc to get up from the workbench. ", "rocket": "Press Esc when you are done here. "}.get(m, "")
@@ -342,6 +354,8 @@ func _check() -> void:
 	var from := at
 	while on and _end_in < 0.0 and lessons.steps[at].done.call():
 		said = lessons.steps[at].said
+		if not lessons.steps[at].id in _did:
+			_did.append(lessons.steps[at].id)
 		_go(at + 1)
 	if _end_in >= 0.0:
 		_card.visible = false

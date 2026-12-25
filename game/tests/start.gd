@@ -497,6 +497,28 @@ func keep() -> void:
 	check(_steps_of(other)._ask == null and not _steps_of(other).on and other.mode == "walk", "an older garage is never asked")
 	await gone(other)
 
+	# Later, by the player's own wish: with a board that is in use, on a new one.
+	main.close_laptop()
+	var used: ProtoBoard = main.boards[0]
+	Builds.lay(used, "Weather station")
+	fs.lessons._mine = null
+	main.open_laptop()
+	main.laptop.desk.show_app("Notes")
+	await wait(0.3)
+	await desk_click(button(main.laptop.desk.notes, "Show me the first steps"))
+	check(fs.on and step() == "bench" and main.mode == "walk", "the notes start the first steps")
+	await complains("All your boards are in use")
+	main.open_bench(used)
+	await wait(0.5)
+	check(step() == "bench" and fs._way.text.contains("another one of your boards") and fs._point.is_empty(), "the board with the weather station isn't meant")
+	await tap(KEY_ESCAPE)
+	var fresh: ProtoBoard = main.add_board()
+	fresh.put_down(World.BENCH_AT + Vector3(0.3, World.BENCH_TOP + 0.003, 0.3), 0.0)
+	await wait(0.5)
+	check(fs.lessons.board() == fresh and fs._point.at.distance_to(fresh.global_position) < 0.1, "the sign stands over a new one")
+	main.open_bench(fresh)
+	await arrives("chip", "and there it goes on")
+
 
 func card(text: String) -> Vector2:
 	return button(fs._card, text).get_global_rect().get_center()
