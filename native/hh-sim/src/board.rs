@@ -17,20 +17,24 @@ pub const STEP: f64 = 1e-3;
 const STEP_NS: u64 = 1_000_000;
 
 /// Holes on each of the boards that are joined into one circuit: board N starts at N * HOLES.
-pub const HOLES: u16 = 1024;
+pub const HOLES: u16 = 4096;
 /// As many boards as fit into a hole's number, and a strip's.
 pub const BOARDS: usize = 16;
+/// From this number on nothing is joined by itself: on a printed circuit board every piece of copper
+/// has a number of its own.
+pub const COPPER: u16 = 1024;
 
 /// Holes are numbered row * 64 + column. Rows: 0 and 1 are the top rails (+ and -), 2 to 6 are
 /// a to e, 7 to 11 are f to j, 12 and 13 the bottom rails (+ and -).
 fn strip(hole: u16) -> u16 {
     let (board, hole) = (hole / HOLES, hole % HOLES);
     let (row, col) = (hole / 64, hole % 64);
-    board * 4096
+    board * HOLES
         + match row {
-            2..=6 => 1000 + col,
-            7..=11 => 2000 + col,
-            r => 3000 + r,
+            _ if hole >= COPPER => hole,
+            2..=6 => col,
+            7..=11 => 64 + col,
+            r => 128 + r,
         }
 }
 
@@ -1973,11 +1977,12 @@ impl Board {
     /// Rebuilds wires that give the present connections, for a rebuild without a new layout.
     fn wires_now(&self) -> Vec<WireDef> {
         let hole = |s: u16| {
-            s / 4096 * HOLES
-                + match s % 4096 {
-                    s @ 1000..2000 => 2 * 64 + s - 1000,
-                    s @ 2000..3000 => 7 * 64 + s - 2000,
-                    s => (s - 3000) * 64,
+            s / HOLES * HOLES
+                + match s % HOLES {
+                    s @ 0..64 => 2 * 64 + s,
+                    s @ 64..128 => 7 * 64 + s - 64,
+                    s @ 128..COPPER => (s - 128) * 64,
+                    s => s,
                 }
         };
         let mut first: HashMap<Node, u16> = HashMap::new();

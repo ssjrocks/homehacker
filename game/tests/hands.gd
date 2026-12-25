@@ -125,7 +125,7 @@ func steps() -> void:
 	var fresh := b.replace_part(chip)
 	await wait(0.3)
 	ed._select(fresh)
-	await wait(0.2)
+	await until(func(): return ed._live.text != "", 5)
 	check(ed._live.text.contains("connect a battery"), "a dark chip says what it needs: " + ed._live.text.replace("\n", " / "))
 	# Placing the battery with the mouse: the tip names the lead and warns about bad pins.
 	main.bank.give("lipo")

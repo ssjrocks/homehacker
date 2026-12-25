@@ -1,6 +1,7 @@
 class_name BoardEditor
 extends Control
-## Working on a protoboard up close: placing parts, wiring, soldering, measuring, plugging in USB.
+## Working on a board up close: placing parts, wiring, soldering, measuring, plugging in USB. On a
+## circuit board of the player's own every part has its place, and gets soldered pin by pin.
 
 signal done
 
@@ -13,6 +14,15 @@ const TOOLS := [
 	["delete", "Delete", "Click a part or a wire to take it off the board."],
 	["scope", "Scope", "Click a hole to hook a probe of the oscilloscope into it, and again to take it out. It has two."],
 ]
+## What some of them do on a circuit board.
+const PCB_HINTS := {
+	"select": "Click an empty place to put its part there, or a part to see and change it. Hold the mouse on buttons and sensors to touch them.",
+	"wire": "Click one pad, then another, to join them with a wire. It mends a connection that the board lacks.",
+	"solder": "Hold the mouse and sweep the iron over the pads. Each pin needs its own solder, or it has no contact.",
+	"meter": "Click a pad for the red probe, then one for the black. Right-click takes them away.",
+	"delete": "Click a part or a wire to take it off. On a bare track the knife cuts it through, for good.",
+	"scope": "Click a pad to hook a probe of the oscilloscope onto it, and again to take it off. It has two.",
+}
 
 var main: Node
 var board: ProtoBoard
@@ -52,6 +62,10 @@ var _wire_row: HBoxContainer
 var _meter: Label
 var _scope_said: Array[Label] = []  ## what the oscilloscope measured, by probe
 var _meter_box: PanelContainer
+var _supply: Control  ## the list of parts on the left
+var _places: Control  ## what a circuit board still needs, in its stead
+var _place_list := VBoxContainer.new()
+var _empty := -1  ## the empty place of a circuit board that the mouse is over
 
 
 func _ready() -> void:
@@ -117,9 +131,18 @@ func open(b: ProtoBoard) -> void:
 	cam.make_current()
 	selected = -1
 	_need = {}
+	_empty = -1
+	_supply.visible = pcb() == null
+	_places.visible = pcb() != null
 	_pick_tool("select")
+	_show_places()
 	_show_inspector()
 	grab_focus()
+
+
+## The board, if it is a circuit board.
+func pcb() -> CircuitBoard:
+	return board as CircuitBoard
 
 
 ## The camera and the markers belong to no scene while no board is open, so nothing else frees them.
@@ -150,7 +173,20 @@ func close() -> void:
 # ---- panels
 
 func _build_ui() -> void:
+	var places := Ui.panel(self, PRESET_LEFT_WIDE)
+	_places = places.get_parent()
+	Ui.label(places, "Still to fit", 18)
+	var list_scroll := ScrollContainer.new()
+	list_scroll.size_flags_vertical = SIZE_EXPAND_FILL
+	list_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	list_scroll.custom_minimum_size.x = 214
+	places.add_child(list_scroll)
+	_place_list.size_flags_horizontal = SIZE_EXPAND_FILL
+	_place_list.add_theme_constant_override("separation", 4)
+	list_scroll.add_child(_place_list)
+	Ui.button(places, "Fit all I have", fit_all, "Puts every part from your drawers in its place. Soldering is up to you.")
 	var left := Ui.panel(self, PRESET_LEFT_WIDE)
+	_supply = left.get_parent()
 	Ui.label(left, "Parts", 18)
 	_owned.text = "Only what I have"
 	_owned.focus_mode = FOCUS_NONE
@@ -292,7 +328,7 @@ func _after_pick() -> void:
 	else:
 		for t in TOOLS:
 			if t[0] == tool:
-				_hint.text = t[2]
+				_hint.text = PCB_HINTS.get(tool, t[2]) if pcb() else t[2]
 	_draw_aids()
 	_show_inspector()
 
@@ -315,12 +351,12 @@ func thing_at(p: Vector3) -> int:
 	var g := board.grid(p)
 	var h := board.hole_at(p)
 	var used := board.taken()
-	if used.has(h) and g.distance_to(Vector2(h)) < 0.45:
+	if used.has(h) and g.distance_to(_spot(h)) < 0.45:
 		return used[h]
 	var best := -1
 	var near := 0.42
 	for w in board.wires:
-		var d := g.distance_to(Geometry2D.get_closest_point_to_segment(g, Vector2(w.c, w.y), Vector2(w.c2, w.y2)))
+		var d := g.distance_to(Geometry2D.get_closest_point_to_segment(g, _spot(Vector2i(w.c, w.y)), _spot(Vector2i(w.c2, w.y2))))
 		if d < near:
 			near = d
 			best = w.id
@@ -335,10 +371,15 @@ func thing_at(p: Vector3) -> int:
 	return best
 
 
+## Where a hole is, in hole steps.
+func _spot(h: Vector2i) -> Vector2:
+	return board.grid(board.hole_pos(h.x, h.y))
+
+
 ## The area a part covers seen from above, wider than its pins for the modules.
 func _body(d: Dictionary) -> Rect2:
 	var f := board.footprint(d)
-	if d.has("c2") or d.get("rot", 0) != 0:
+	if pcb() or d.has("c2") or d.get("rot", 0) != 0:
 		return f
 	var cover: Array = Parts.INFO[d.kind].get("cover", [])
 	if cover:
@@ -353,15 +394,15 @@ func _body(d: Dictionary) -> Rect2:
 
 ## What a hole is connected to, through the board's copper and through wires, as text.
 func _joined(h: Vector2i) -> String:
-	var row: int = Parts.ROWS[h.y]
 	var out := []
 	for n in board.net_at(h):
 		var pin: String = n[1]
-		out.append("%s %s" % [Parts.INFO[n[0].kind].name.get_slice(" ", 0), Parts.pin_label(pin)])
-	var name_ := Parts.hole_name(h.x, h.y)
-	if row in [0, 1, 12, 13]:
-		name_ = ("top " if row < 2 else "bottom ") + ("plus rail" if row in [0, 12] else "minus rail")
-	var text := name_ + ("" if out.is_empty() else ":  " + ", ".join(out.slice(0, 6)))
+		var one := "%s %s" % [n[0].get("ref", Parts.INFO[n[0].kind].name.get_slice(" ", 0)), Parts.pin_label(pin)]
+		if one != board.spot_name(h):
+			out.append(one)
+	var text := board.spot_name(h) + ("" if out.is_empty() else ":  " + ", ".join(out.slice(0, 6)))
+	if pcb() and not pcb().has_solder(h):
+		text = "%s: %s" % [board.spot_name(h), "nothing on it yet" if pcb().part_on(h).is_empty() else "not soldered"]
 	if tool == "place" and Parts.INFO[kind].has("leads"):
 		var leads: Array = Parts.INFO[kind].leads
 		text = "%s goes here\n%s" % [{"+": "plus (+)", "-": "minus (-)", "A": "leg A, where the current goes in", "K": "leg K, where it comes out"}.get(leads[0 if _first.x < 0 else 1], "this end"), text]
@@ -390,7 +431,7 @@ func _battery_advice(h: Vector2i) -> String:
 
 ## What a chip board without power is missing, as far as its wiring shows.
 func _why_dark(d: Dictionary) -> String:
-	var at := Parts.pins_of(d)
+	var at := board.pins_of(d)
 	var power := Parts.power_pin(d.kind)
 	var plus := board.net_at(at[power]).filter(func(n): return n[1] == "+")
 	if plus.is_empty():
@@ -408,7 +449,7 @@ func _why_dark(d: Dictionary) -> String:
 
 ## Why a part that has power does nothing, as far as its wiring shows.
 func _why_idle(d: Dictionary, l: Dictionary) -> String:
-	var at := Parts.pins_of(d)
+	var at := board.pins_of(d)
 	var joined := func(pin: String, to: String) -> bool:
 		return board.net_at(at[pin]).any(func(n): return n[1] == to)
 	match d.kind:
@@ -541,7 +582,7 @@ func turn_part() -> void:
 		_draw_aids()
 	elif selected > 0:
 		var d := board.find(selected)
-		if d.has("c2"):
+		if d.has("c2") or pcb():
 			return
 		for i in range(1, 4):
 			var n: Dictionary = d.duplicate()
@@ -559,14 +600,16 @@ func _moved(at: Vector2) -> void:
 	var h := board.hole_at(p) if p.is_finite() else Vector2i(-1, -1)
 	if _soldering and p.is_finite():
 		_solder(p)
-	if h != hover:
+	var empty := pcb().empty_at(p) if pcb() and tool == "select" and p.is_finite() and thing_at(p) < 0 else -1
+	if h != hover or empty != _empty:
 		hover = h
+		_empty = empty
 		if not _drag.is_empty() and h.x >= 0:
 			_drag_to(h)
 		_draw_aids()
-	_tip.visible = h.x >= 0 and p.is_finite()
+	_tip.visible = (h.x >= 0 or _empty >= 0) and p.is_finite()
 	if _tip.visible:
-		_tip.text = _joined(h)
+		_tip.text = pcb().pcb.title_of(_empty) if _empty >= 0 else _joined(h)
 		_tip.reset_size()
 		_tip.position = (at + Vector2(18, 20)).clamp(Vector2.ZERO, size - _tip.size)
 
@@ -580,6 +623,9 @@ func click(p: Vector3) -> void:
 		"select":
 			var key_ := board.key_at(p)
 			var id: int = key_[0] if key_ else thing_at(p)
+			if id <= 0 and pcb() and pcb().empty_at(p) >= 0:
+				fit(pcb().empty_at(p))
+				return
 			_select(id)
 			if id > 0:
 				var d := board.find(id)
@@ -594,7 +640,7 @@ func click(p: Vector3) -> void:
 				board.hand = what if ProtoBoard.HANDS.has(what) else ""
 				if key_:
 					return
-				if h.x >= 0:
+				if h.x >= 0 and pcb() == null:
 					var end := 0
 					if d.has("c2"):
 						end = 1 if h == Vector2i(d.c, d.y) else 2 if h == Vector2i(d.c2, d.y2) else 0
@@ -607,7 +653,7 @@ func click(p: Vector3) -> void:
 			if h.x < 0:
 				return
 			if _first.x < 0:
-				if board.taken().has(h):
+				if board.taken().has(h) and pcb() == null:
 					main.toast("That hole is full. Any other hole in its strip joins the same way.")
 				else:
 					_first = h
@@ -658,6 +704,12 @@ func click(p: Vector3) -> void:
 				_take_off(id)
 				Sounds.play("tap", board.global_position, -14.0, 1.3)
 				_select(-1)
+			elif pcb():
+				var t := pcb().track_at(p)
+				if t:
+					board.remember(board.to_save())
+					pcb().cut(t[0], t[1])
+					Sounds.play("rip", board.global_position, -16.0, 1.8)
 
 
 func _release() -> void:
@@ -785,7 +837,78 @@ func _drag_to(h: Vector2i) -> void:
 		board.rebuild()
 
 
+## Puts a part from the drawer in its place on a circuit board.
+func fit(i: int) -> void:
+	var b := pcb()
+	var d: Dictionary = b.pcb.parts[i]
+	var other := b.in_the_way_of(i)
+	if other >= 0:
+		main.toast("%s doesn't fit: %s is in the way." % [d.ref, b.pcb.parts[other].ref])
+		return
+	if not main.bank.has(d.kind):
+		_need = main.bank.missing([d])
+		_select(-1)
+		main.toast("You have no %s left." % Parts.INFO[d.kind].name)
+		return
+	board.remember(board.to_save())
+	main.bank.take(d.kind)
+	_empty = -1
+	_select(b.fit_part(i))
+	Sounds.play("tap", board.global_position, -10.0, 1.2)
+
+
+## All parts that are in the drawers and fit. What is missing can go in the shop's basket.
+func fit_all() -> void:
+	var b := pcb()
+	var was := board.to_save()
+	var before := b.parts.size()
+	for i in b.missing():
+		var kind_: String = b.pcb.parts[i].kind
+		if main.bank.has(kind_) and b.in_the_way_of(i) < 0:
+			main.bank.take(kind_)
+			b.fit_part(i)
+	if b.parts.size() > before:
+		board.remember(was)
+		Sounds.play("tap", board.global_position)
+	_need = main.bank.missing(b.missing().map(func(i): return b.pcb.parts[i]))
+	_select(-1)
+
+
+## The list of what a circuit board still needs.
+func _show_places() -> void:
+	for c in _place_list.get_children():
+		_place_list.remove_child(c)
+		c.queue_free()
+	if pcb() == null:
+		return
+	for i in pcb().missing():
+		var d: Dictionary = pcb().pcb.parts[i]
+		var b := Ui.button(_place_list, pcb().pcb.title_of(i), fit.bind(i), "Click to put it in its place")
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		b.modulate.a = 1.0 if main.bank.has(d.kind) else 0.55
+		b.mouse_entered.connect(func(): _point_at(i))
+		b.mouse_exited.connect(func(): _point_at(-1))
+	if pcb().missing().is_empty():
+		Ui.wrapped(_place_list, "Every part is in its place.", 200)
+
+
+## Shows on the board where a part goes.
+func _point_at(i: int) -> void:
+	_empty = i
+	_draw_aids()
+
+
 func _solder(p: Vector3) -> void:
+	if pcb():
+		var h := board.hole_at(p)
+		if h.x >= 0 and not pcb().part_on(h).is_empty() and not pcb().has_solder(h):
+			_changing()
+			pcb().solder_pad(h)
+			Sounds.play("sizzle", board.global_position, -10.0, randf_range(0.9, 1.15))
+			_smoke(p)
+			_tip.text = _joined(h)
+		return
 	var id := thing_at(p)
 	if id < 0:
 		return
@@ -851,6 +974,19 @@ func _dot3(h: Vector2i, color: Color, r := 0.0011) -> void:
 	MeshKit.add(_aids, t, m, board.hole_pos(h.x, h.y) + Vector3(0, 0.0003, 0))
 
 
+## The copper strip that the hole under the mouse belongs to.
+func _draw_strip() -> void:
+	var row: int = Parts.ROWS[hover.y]
+	var strip := []
+	if row in [0, 1, 12, 13]:
+		strip = [Vector2(0, hover.y), Vector2(board.cols - 1, hover.y)]
+	else:
+		strip = [Vector2(hover.x, 3 if row < 7 else 10), Vector2(hover.x, 7 if row < 7 else 14)]
+	var a := board.hole_pos(strip[0].x, strip[0].y)
+	var b := board.hole_pos(strip[1].x, strip[1].y)
+	MeshKit.box(_aids, Vector3(absf(b.x - a.x) + 0.0022, 0.0001, absf(b.z - a.z) + 0.0022), MeshKit.mat(Color(1.0, 0.75, 0.25, 0.28), 0.6), (a + b) / 2 + Vector3(0, 0.00015, 0))
+
+
 func _draw_aids() -> void:
 	for c in _aids.get_children():
 		c.queue_free()
@@ -858,16 +994,11 @@ func _draw_aids() -> void:
 	if board == null:
 		return
 	if hover.x >= 0 and tool in ["place", "wire", "meter", "select", "scope"]:
-		# The copper strip this hole belongs to.
-		var row: int = Parts.ROWS[hover.y]
-		var strip := []
-		if row in [0, 1, 12, 13]:
-			strip = [Vector2(0, hover.y), Vector2(board.cols - 1, hover.y)]
+		if pcb():  # every pad on the same copper
+			for h in pcb().along(hover):
+				_dot3(h, Color(1.0, 0.55, 0.15), 0.0013)
 		else:
-			strip = [Vector2(hover.x, 3 if row < 7 else 10), Vector2(hover.x, 7 if row < 7 else 14)]
-		var a := board.hole_pos(strip[0].x, strip[0].y)
-		var b := board.hole_pos(strip[1].x, strip[1].y)
-		MeshKit.box(_aids, Vector3(absf(b.x - a.x) + 0.0022, 0.0001, absf(b.z - a.z) + 0.0022), MeshKit.mat(Color(1.0, 0.75, 0.25, 0.28), 0.6), (a + b) / 2 + Vector3(0, 0.00015, 0))
+			_draw_strip()
 		_dot3(hover, Color(1, 0.8, 0.3))
 	if _first.x >= 0:
 		_dot3(_first, Color(0.3, 1.0, 0.5), 0.0014)
@@ -896,12 +1027,17 @@ func _draw_aids() -> void:
 		_ghost.position = board.hole_pos(d.c, d.y)
 		if not board.fits(d):
 			_tint(_ghost, MeshKit.mat(Color(1.0, 0.2, 0.15, 0.55), 0.6))
+	if pcb() and _empty in pcb().missing():
+		var lying := pcb().ghost(_empty)
+		_aids.add_child(lying)
+		_tint(lying, MeshKit.mat(Color(1.0, 0.75, 0.3, 0.45), 0.6))
 	if selected > 0:
 		var d := board.find(selected)
 		if not d.is_empty():
-			var r := _body(d) if d.has("kind") else Rect2(Vector2(mini(d.c, d.c2), mini(d.y, d.y2)), Vector2(absi(d.c - d.c2), absi(d.y - d.y2))).grow(0.5)
+			var a := _spot(Vector2i(d.c, d.y)) if not d.has("kind") else Vector2.ZERO
+			var r := _body(d) if d.has("kind") else Rect2(a, Vector2.ZERO).expand(_spot(Vector2i(d.c2, d.y2))).grow(0.5)
 			var edge := MeshKit.mat(Color(1.0, 0.7, 0.2), 0.5, 0.0, 1.5)
-			var c := board.hole_pos(r.get_center().x, r.get_center().y) + Vector3(0, 0.0004, 0)
+			var c := board.place(r.get_center()) + Vector3(0, 0.0004, 0)
 			var s := r.size * Parts.P
 			for z in [-1, 1]:
 				MeshKit.box(_aids, Vector3(s.x, 0.0003, 0.0004), edge, c + Vector3(0, 0, z * s.y / 2))
@@ -926,6 +1062,10 @@ func _select(id: int) -> void:
 func _on_changed() -> void:
 	if selected > 0 and board.find(selected).is_empty():
 		selected = -1
+	if pcb():
+		_show_places()
+		if selected < 0:
+			_show_inspector.call_deferred()
 	_draw_aids()
 
 
@@ -978,6 +1118,9 @@ func _show_inspector() -> void:
 		_show_scope()
 		return
 	var d := board.find(selected) if selected > 0 else {}
+	if d.is_empty() and pcb():
+		_show_pcb()
+		return
 	if d.is_empty():
 		Ui.label(_inspect, board.title.capitalize(), 18)
 		var loose := board.loose_count()
@@ -987,12 +1130,14 @@ func _show_inspector() -> void:
 			"Everything is soldered." if loose == 0 else "%d not soldered yet." % loose], 270)
 		if all > 0:
 			Ui.button(_inspect, "Clear the board", _clear_board, "Everything goes back into the drawers")
+			if board.parts:
+				Ui.button(_inspect, "Make a circuit board of it", design_it, "Opens the Circuits program on the computer with these parts and connections. This board stays as it is.")
 		elif not _need.is_empty():
 			_offer(_need)
 		return
 	if not d.has("kind"):
 		Ui.label(_inspect, "Wire", 18)
-		Ui.wrapped(_inspect, "%s to %s. %s" % [Parts.hole_name(d.c, d.y), Parts.hole_name(d.c2, d.y2), _joint(d)], 270)
+		Ui.wrapped(_inspect, "%s to %s. %s" % [board.spot_name(Vector2i(d.c, d.y)), board.spot_name(Vector2i(d.c2, d.y2)), _joint(d)], 270)
 		Ui.button(_inspect, "Remove", func(): _take_off(selected); _select(-1))
 		return
 	var info: Dictionary = Parts.INFO[d.kind]
@@ -1064,6 +1209,37 @@ func _show_inspector() -> void:
 	if d.loose:
 		Ui.button(_inspect, "Push it back in", func(): board.reseat(d.id); _show_inspector())
 	Ui.button(_inspect, "Remove", func(): _take_off(selected); _select(-1))
+
+
+## A circuit board as a whole.
+func _show_pcb() -> void:
+	var b := pcb()
+	Ui.label(_inspect, b.title, 18)
+	var dry := b.dry_pins()
+	var text := "%s by %s mm, %.1f g.\n%d of %d parts on it." % [String.num(b.pcb.w, 1), String.num(b.pcb.h, 1), b.payload_mass() * 1000.0, b.parts.size(), b.pcb.parts.size()]
+	if b.parts:
+		text += "\n%s without solder: no contact there." % Ui.count(dry, "pin") if dry else "\nEverything on it is soldered."
+	if b.wires:
+		text += "\n%s added." % Ui.count(b.wires.size(), "wire")
+	Ui.wrapped(_inspect, text, 270)
+	if not _need.is_empty():
+		_offer(_need)
+	if b.parts.size() + b.wires.size() > 0:
+		Ui.button(_inspect, "Take everything off", _clear_board, "The parts go back into the drawers")
+
+
+## Turns the work on this protoboard into a design, and shows it on the computer.
+func design_it() -> void:
+	var c := Pcb.from_board(board, Pcb.new_name())
+	c.store()
+	var computer: Laptop = main.nearest_computer(board.global_position)
+	if computer.global_position.distance_to(board.global_position) > 3.0:
+		main.toast("The design is ready, as %s. Open it in the Circuits program of a computer." % c.name, 8.0)
+		return
+	close()
+	computer.desk.circuits.open(c.name)
+	computer.desk.show_app("Circuits")
+	main.open_laptop(computer)
 
 
 ## What is on an SD card, and a way to get it off.
@@ -1234,6 +1410,8 @@ func _hold(parent: Node, text: String, id: int, axis: int) -> void:
 
 
 func _joint(d: Dictionary) -> String:
+	if d.has("joints") and not d.loose and not d.soldered:
+		return "%d of %d pins soldered." % [d.joints.size(), board.pins_of(d).size()]
 	return "It has come loose." if d.loose else "Soldered." if d.soldered else "Not soldered."
 
 
@@ -1314,7 +1492,7 @@ func _process(_delta: float) -> void:
 			t = "Nothing comes in" if not l.powered else "%.2f V out   %.0f mA\n%.0f °C" % [l.volts, l.amps * 1000.0, Game.air(board.global_position) + l.level]
 		elif d.kind == "hc05" and l.powered:
 			t = ["Off", "Waits for a connection", "Connected", "Takes commands"][clampi(roundi(l.level), 0, 3)]
-			if board.net_at(Parts.pins_of(d).RXD).any(func(n): return n[0].kind in ["nano", "uno"]):
+			if board.net_at(board.pins_of(d).RXD).any(func(n): return n[0].kind in ["nano", "uno"]):
 				t += "\nRXD gets 5 V and takes 3.3. Go through two resistors, as in Nano with Bluetooth."
 		elif d.kind in ["nrf24", "lora"] and l.powered:
 			t = "Heard nothing yet" if l.level > -1.0 else "Last heard at %d dBm" % roundi(l.level)

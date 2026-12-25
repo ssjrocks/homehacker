@@ -39,6 +39,15 @@ The Parts Bin sells a [b]rocket workbench[/b]. Press F at it, and the rocket nea
 [b]Real motors[/b] are for members of the [b]Rocket Club[/b], a page in the Browser. Its first badge takes a bottle rocket that reaches 40 m and floats back on its parachute. Then the shop sells you a cardboard tube, a launch rail and the first motors. Two more badges open larger ones.
 A motor opens the parachute itself, some seconds after it has burnt out. Pick the delay that comes closest to the top; the bench tells you how fast the rocket still is then.
 
+[font_size=20][b]6.  A circuit board of your own[/b][/font_size]
+When a circuit works on the protoboard, give it a real board: lighter, tidier, and nothing shakes loose. Open the protoboard and press [b]Make a circuit board of it[/b]. The [b]Circuits[/b] program opens with the design.
+     [b]Schematic[/b] shows what is joined to what. Pins with the same name are connected: point at one to see where it goes
+     [b]Board[/b] is where you lay it out. Drag the parts close together, R turns them. Thin yellow lines are connections that need a track. Pick [b]Draw tracks[/b], click a pad, the corners, and the pad at the other end. V goes on at the other side of the board, through a small hole
+     Tracks on the same side must not cross. The back is all ground, so GND pins need no tracks. In a hurry, [b]Route the rest[/b] finds the way for you
+     [b]Fit the board to the parts[/b] makes it small. Small is cheap, and light for a rocket. Nothing over 86 by 54 mm fits in the rocket's nose
+     [b]Order[/b] sends the design away, and the boards arrive as you drew them, with every mistake. The list next to the board says what is wrong: read it first
+Press F at the stack for one board. Click each empty place to put its part in, then sweep the soldering iron over all the pins: a pin without solder has no contact. A missing connection is mended with a wire, and a wrong one is cut with the Delete tool.
+
 [font_size=20][b]Money[/b][/font_size]
 You start with $100 and a few parts in the drawers. The [b]Parts Bin[/b] in the Browser sells everything else. An order arrives at the front door of the house, next to the garage, in under a minute. Press F at the parcel: the parts go to your drawers, a computer or a miner stands where the box stood.
 [b]Videos:[/b] open Camera, press Record, and show the webcam what you made. It goes on recording when you walk away. A running board earns more than an empty garage, and a rocket launch the most. In the Browser, [b]TinkerTube[/b] has one button that uploads everything new, and the ads pay at once.

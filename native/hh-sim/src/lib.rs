@@ -6,6 +6,7 @@ pub mod avr;
 pub mod board;
 pub mod bt;
 pub mod circuit;
+pub mod copper;
 pub mod devices;
 pub mod esp;
 pub mod fat;

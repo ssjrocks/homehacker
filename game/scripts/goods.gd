@@ -131,8 +131,15 @@ static func is_thing(goods: String) -> bool:
 	return MACHINES.has(goods) or FURNITURE.has(goods)
 
 
+## True for circuit boards made of the player's design.
+static func is_pcb(goods: String) -> bool:
+	return goods.begins_with("pcb:")
+
+
 ## What this file says about it, empty for a part.
 static func _own(goods: String) -> Dictionary:
+	if Pcb.frozen.has(goods):
+		return {"name": "%s, bare board" % Pcb.frozen[goods].name, "price": 0.0, "about": "A circuit board of your own."}
 	return MACHINES.get(goods, FURNITURE.get(goods, CABLES.get(goods, Rocketry.info(goods))))
 
 

@@ -87,7 +87,7 @@ func owner_of(id: int) -> ProtoBoard:
 
 ## The number of a hole for the simulation.
 func hole(b: ProtoBoard, h: Vector2i) -> int:
-	return boards.find(b) * BoardSim.HOLES + Parts.hole_id(h.x, h.y)
+	return boards.find(b) * BoardSim.HOLES + b.number(h)
 
 
 ## Pairs of holes that the ribbons join, as [board, hole, board, hole].
@@ -98,10 +98,11 @@ func _strands() -> Array:
 		var b := owner_of(r.b)
 		if a == null or b == null or a.find(r.a).loose or b.find(r.b).loose:
 			continue
-		var from := Parts.pins_of(a.find(r.a))
-		var to := Parts.pins_of(b.find(r.b))
+		var from := a.pins_of(a.find(r.a))
+		var to := b.pins_of(b.find(r.b))
 		for n in from:
-			out.append([a, from[n], b, to[n]])
+			if a.joined(a.find(r.a), n) and b.joined(b.find(r.b), n):
+				out.append([a, from[n], b, to[n]])
 	return out
 
 
@@ -112,9 +113,9 @@ func rewire() -> void:
 		for d in b.parts:
 			var pins := {}
 			if not d.loose:
-				var at := Parts.pins_of(d)
+				var at := b.pins_of(d)
 				for n in at:
-					pins[n] = hole(b, at[n])
+					pins[n] = boards.find(b) * BoardSim.HOLES + b.pin_number(d, n, at[n])
 			def.parts.append({"id": d.id, "kind": d.kind, "value": float(d.get("value", 0.0)), "color": d.get("color", ""), "pins": pins, "place": boards.find(b)})
 		for w in b.wires:
 			if not w.loose:
@@ -129,8 +130,7 @@ func rewire() -> void:
 ## Everything a hole is connected to, through copper, jumper wires and ribbons: [part, pin name].
 func net_at(on: ProtoBoard, h: Vector2i) -> Array:
 	var strip := func(b: ProtoBoard, c: int, y: int) -> int:
-		var row: int = Parts.ROWS[y]
-		return boards.find(b) * 1000 + (900 + row if row in [0, 1, 12, 13] else c * 2 + int(row > 6))
+		return boards.find(b) * BoardSim.HOLES + b.strip(Vector2i(c, y))
 	var links := []
 	for b in boards:
 		for w in b.wires:
@@ -150,9 +150,9 @@ func net_at(on: ProtoBoard, h: Vector2i) -> Array:
 	var out := []
 	for b in boards:
 		for d in b.parts:
-			var at := Parts.pins_of(d)
+			var at := b.pins_of(d)
 			for n in at:
-				if not d.loose and d.kind != "ribbon" and seen.has(strip.call(b, at[n].x, at[n].y)):
+				if b.joined(d, n) and d.kind != "ribbon" and seen.has(strip.call(b, at[n].x, at[n].y)):
 					out.append([d, String(n)])
 	return out
 

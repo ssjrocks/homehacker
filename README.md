@@ -17,9 +17,10 @@ storage and Wi-Fi connect to a simulated circuit and a simulated world.
 | ![An oscilloscope on a motor's control pin](docs/images/scope.jpg) | ![Eight LEDs on a shift register](docs/images/running_lights.jpg) |
 | ![Building a rocket at the workbench](docs/images/rocket_bench.jpg) | ![The home server's page with curves of what the boards measured](docs/images/server.jpg) |
 | ![The router's settings: name, password, cables and who is connected](docs/images/router.jpg) | ![A mast with an access point next to the launch pad](docs/images/mast.jpg) |
+| ![Laying out a circuit board on the in-game laptop](docs/images/circuit_design.jpg) | ![The finished rocket logger on its own circuit board](docs/images/circuit_board.jpg) |
 
-**Status: 0.3.** From the bench to a rocket flight, with money, a shop, videos, mining, rockets of your own design, and radio
-that has a range. The plan is in
+**Status: 0.4.** From the bench to a rocket flight, with money, a shop, videos, mining, rockets of your own design, radio
+that has a range, and circuit boards you lay out yourself. The plan is in
 [docs/BUILD_PLAN.md](docs/BUILD_PLAN.md), and how it all works is in [docs/DESIGN.md](docs/DESIGN.md).
 
 ## Play
@@ -83,6 +84,13 @@ The workbench in the yard builds rockets from bottles of different sizes and str
 stages, and fills them with water, salt water, foam, syrup, oil or something fizzy. The rocket club gives badges for good flights, and
 each badge opens up larger hobby motors, from an A8 to a G80 that goes half a kilometre up.
 
+### Circuit boards
+
+When a circuit works on the protoboard, one button turns it into a design. Lay it out on the laptop, on two layers, with a
+check that lists what is still open or too close and a router for the tracks you don't want to draw. Order it, and the boards
+arrive as you drew them, mistakes included. Solder the parts in pin by pin; a knife and a wire mend the rest. The flight logger
+weighs half as much on a board of its own.
+
 ### What is on the bench
 
 - **Dev boards:** ESP32-C3 SuperMini, XIAO ESP32-C3, ESP32 DevKit V1, ESP32-C6 DevKitC-1, ESP32-S3 DevKitC-1, XIAO
@@ -97,7 +105,7 @@ each badge opens up larger hobby motors, from an A8 to a G80 that goes half a ki
   INA219
 - **Radio:** nRF24L01+, LoRa at 868 MHz, HC-05 Bluetooth
 - **To measure:** a multimeter, and an oscilloscope with two probes that shows the real pin edges
-- **Boards:** three sizes, joined by ribbon cables
+- **Boards:** three sizes of protoboard, joined by ribbon cables, and circuit boards of your own design
 
 Sketchbook has a library manager: it finds Arduino libraries by name or by part, installs them and opens their examples.
 
@@ -117,6 +125,8 @@ Overload a part and it burns out. Leave it unsoldered and a launch shakes it off
 - The laptop's Bluetooth can't pair with Low Energy devices that ask for a passkey.
 - Between boards only the usual ports are open (TCP 23, 80, 81, 5000, 8080 and UDP 4210, 5005, 8888), and UDP broadcast
   isn't carried. ESP-NOW is.
+- A circuit board takes its parts and connections from a protoboard; the schematic can't be changed by hand yet. Its tracks
+  carry any current without getting warm.
 - A board that was programmed with version 0.2 hears the garage's network but no other until you upload its sketch again.
 - The oscilloscope doesn't show the serial data a chip sends, only what sensors and I2C or SPI parts say.
 

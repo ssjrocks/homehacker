@@ -8,7 +8,7 @@ game played by script. The order puts what other steps need first. It can change
 | **0.1** | **Bench to rocket** (done) | wire, solder, code, flash, launch, recover, read telemetry |
 | 0.2 | Shop and parts bin | earn and spend money, order parts, own what you use |
 | **0.3** | **Networks** (done) | set up routers and access points, plug in ethernet, talk between boards |
-| 0.4 | Real PCBs | turn a protoboard into a circuit board and order it |
+| **0.4** | **Real PCBs** (0.4.0 done) | turn a protoboard into a circuit board and order it |
 | 0.5 | 3D printing | design and print parts that fit your build |
 | 0.6 | Things that drive and fly | buy, build and modify RC cars, planes and drones |
 | 0.7 | Cameras and the channel | film, upload, earn views |
@@ -68,12 +68,25 @@ into the field changes where that is. (Both are checked by `game/tests/telemetry
 ## 0.4 Real PCBs
 
 **You can** press "make a PCB" on a working protoboard, tidy the layout, order it, and solder the board that arrives.
+It comes in three releases:
 
-- Schematic made from the protoboard's connections; board editor with two layers, footprints, routing and a rule check.
-- Order by post with a price by size and quantity; boards arrive with your mistakes in them.
-- Surface-mount parts, solder paste and hot air; pin headers, screw terminals, JST and USB connectors.
-- Bare chips (ESP32 modules, ATmega) with the circuit they need around them, programmed over a serial adapter.
-- Export as Gerber files, so a design can be made for real.
+**0.4.0, from protoboard to PCB.** A board you know works becomes one of your own, with the same parts on it.
+
+- [x] Schematic made from the protoboard's connections, in a program on the laptop
+- [x] Board editor with two layers, footprints, tracks, vias, a ground fill and a rule check; it can route the rest for you
+- [x] Order by post with a price by size and quantity; boards arrive with your mistakes in them
+- [x] Soldering pin by pin; a knife and a wire mend what went wrong
+
+**0.4.1, small parts.** Boards get smaller than any module, and get proper sockets.
+
+- [ ] Surface-mount parts, solder paste and hot air
+- [ ] Pin headers, screw terminals, JST and USB connectors
+- [ ] Add parts and change connections in the schematic, or start one from nothing
+
+**0.4.2, bare chips.** No ready-made board under your own any more.
+
+- [ ] ESP32 modules and an ATmega with the circuit they need around them, programmed over a serial adapter
+- [ ] Export as Gerber files, so a design can be made for real
 
 **Done when** the rocket logger flies on a PCB designed in the game, at half the weight.
 

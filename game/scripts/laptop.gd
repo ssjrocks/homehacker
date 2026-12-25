@@ -90,11 +90,13 @@ func usb_point() -> Vector3:
 
 func start() -> void:
 	in_use = true
+	_view.notify_mouse_entered()  # or it wouldn't show what the mouse is over
 	cam.make_current()
 
 
 func stop() -> void:
 	in_use = false
+	_view.notify_mouse_exited()
 	desk.let_go()
 
 
@@ -113,7 +115,7 @@ func _process(delta: float) -> void:
 
 ## True while a drop-down list is open on the screen: Esc closes that first.
 func list_open() -> bool:
-	return _view.get_embedded_subwindows().any(func(w): return w.visible)
+	return _view.get_embedded_subwindows().any(func(w): return w.visible and w.theme_type_variation != &"TooltipPanel")
 
 
 ## Passes the player's mouse and keys to the screen.

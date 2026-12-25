@@ -1,10 +1,11 @@
 //! Godot's view of the simulation: `BoardSim` runs one protoboard on its own thread, `RocketSim`
-//! flies one bottle rocket.
+//! flies one bottle rocket, `Copper` checks and routes circuit boards.
 
 use godot::prelude::*;
 use hh_sim::air::{LAPTOPS, air, forward};
 use hh_sim::bt::{self, Host, bluetooth};
-use hh_sim::board::{BOARDS, Board, BoardDef, Config, HOLES, Look, Luggage};
+use hh_sim::board::{BOARDS, Board, BoardDef, COPPER, Config, HOLES, Look, Luggage};
+use hh_sim::copper;
 use hh_sim::devices::{Env, radio};
 use hh_sim::mqtt::{self, brokers};
 use hh_sim::ota::{Sending, Trouble};
@@ -482,6 +483,9 @@ impl BoardSim {
     /// The holes of the Nth joined board start at N times this.
     #[constant]
     const HOLES: i32 = HOLES as i32;
+    /// From this hole on, every number is a piece of copper of its own.
+    #[constant]
+    const COPPER: i32 = COPPER as i32;
     /// How many boards can be joined.
     #[constant]
     const BOARDS: i32 = BOARDS as i32;
@@ -874,5 +878,70 @@ impl RocketSim {
     #[func]
     fn stability(&self) -> f64 {
         self.get(|r| r.stability())
+    }
+}
+
+/// The copper of printed circuit boards. All of it works on a layout as JSON, see
+/// `hh_sim::copper::Layout`.
+#[derive(GodotClass)]
+#[class(base = RefCounted, init)]
+struct Copper {}
+
+impl Copper {
+    fn layout(json: &GString) -> copper::Layout {
+        serde_json::from_str(&json.to_string()).unwrap_or_else(|e| {
+            godot_error!("layout: {e}");
+            copper::Layout::default()
+        })
+    }
+}
+
+#[godot_api]
+impl Copper {
+    /// How wide a via is, in thousandths of a mm.
+    #[constant]
+    const VIA_UM: i32 = (copper::VIA * 1000.0) as i32;
+    /// The gap that the ground fill leaves around other copper, in thousandths of a mm.
+    #[constant]
+    const FILL_GAP_UM: i32 = (copper::FILL_GAP * 1000.0) as i32;
+
+    /// What is still to do and what breaks the rules: "open" has pairs of pads, one after the other,
+    /// and "faults" has what, at and the two nets of each.
+    #[func]
+    fn check(layout: GString) -> VarDictionary {
+        let r = copper::check(&Self::layout(&layout));
+        let open: PackedInt32Array = r.open.iter().flatten().map(|&i| i as i32).collect();
+        let faults: Array<VarDictionary> = r
+            .faults
+            .iter()
+            .map(|f| {
+                let at = Vector2::new(f.at.0 as f32, f.at.1 as f32);
+                vdict! { "what" => f.what, "at" => at, "a" => f.nets[0], "b" => f.nets[1] }
+            })
+            .collect();
+        vdict! { "open" => &open, "faults" => &faults }
+    }
+
+    /// Which copper of the finished board belongs together: a number for each pad, then for each
+    /// track and each via. -1 is not on the board.
+    #[func]
+    fn made(layout: GString) -> PackedInt32Array {
+        copper::made(&Self::layout(&layout)).into_iter().collect()
+    }
+
+    /// Finds a way for every connection that is still open. `wide` is JSON as well: net to the width
+    /// of its tracks. Gives the new "tracks" (net, layer, x1, y1, x2, y2, w) and "vias" (net, x, y) as
+    /// plain numbers, and how many connections are "left".
+    #[func]
+    fn route(layout: GString, wide: GString) -> VarDictionary {
+        let wide = serde_json::from_str(&wide.to_string()).unwrap_or_default();
+        let r = copper::route(&Self::layout(&layout), &wide);
+        let tracks: PackedFloat64Array = r
+            .tracks
+            .iter()
+            .flat_map(|t| [t.net as f64, t.layer as f64, t.x1, t.y1, t.x2, t.y2, t.w])
+            .collect();
+        let vias: PackedFloat64Array = r.vias.iter().flat_map(|v| [v.net as f64, v.x, v.y]).collect();
+        vdict! { "tracks" => &tracks, "vias" => &vias, "left" => r.left as i64 }
     }
 }

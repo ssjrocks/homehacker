@@ -62,3 +62,16 @@ parachute, much as real clubs certify their members, and the shop sells each cla
 
 **2026-12-25, the library stays loaded until the game ends.** Godot unloads it at exit while a network thread can still be
 running in it, which crashed. It is linked with `-z nodelete`.
+
+**2026-12-25, circuit boards in three releases.** 0.4.0 takes a circuit from the protoboard to a board that flies. 0.4.1
+brings small parts, solder paste and hot air, connectors, and schematics drawn from nothing. 0.4.2 brings bare chips with
+the circuit they need, a serial adapter to program them, and Gerber files. Each one is something to play with by itself.
+
+**2026-12-25, a delivered board is its copper, not its schematic.** What touches is joined, what doesn't isn't, whatever the
+design meant. That way every mistake behaves as it would on a real board, without a rule for each.
+
+**2026-12-25, a schematic with names instead of lines.** Each pin shows the name of its connection, as real schematics with
+modules mostly do. Lines between boxes with thirty pins would need as much tidying as the board itself.
+
+**2026-12-25, the game can route.** Drawing tracks is fun for ten of them. The router leaves what the player drew alone, so
+the important ones can be drawn by hand.

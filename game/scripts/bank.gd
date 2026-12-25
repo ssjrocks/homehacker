@@ -8,6 +8,7 @@ signal moved(amount: float, why: String)  ## money came in or went out
 const START := 100.0
 const DRAWERS := {"esp32c3": 1, "resistor": 20, "led": 10, "button": 2, "capacitor": 5, "pot": 1, "buzzer": 1}
 const DELIVERY := 40.0  ## seconds from the order to the door
+const BOARDS := 80.0  ## and for circuit boards, which have to be made first
 
 var money := START
 var stock := DRAWERS.duplicate()
@@ -117,6 +118,12 @@ func order() -> bool:
 	return true
 
 
+## Has boards made of a design, as it is now. They are paid for already.
+func order_boards(design: Dictionary, count: int) -> void:
+	orders.append({"goods": {Pcb.freeze(design): count}, "left": BOARDS})
+	changed.emit()
+
+
 ## Orders that have arrived in the last `delta` seconds, each as goods to packs.
 func arrivals(delta: float) -> Array:
 	var out := []
@@ -162,10 +169,11 @@ func upload_all() -> float:
 
 func to_save() -> Dictionary:
 	return {"money": money, "stock": stock, "free_parts": free_parts, "basket": basket, "orders": orders, "videos": videos, "coins": coins,
-		"designs": designs, "flights": flights, "badges": badges}
+		"designs": designs, "flights": flights, "badges": badges, "circuits": Pcb.frozen}
 
 
 func from_save(s: Dictionary) -> void:
+	Pcb.frozen = s.get("circuits", {})
 	money = s.get("money", START)
 	free_parts = s.get("free_parts", false)
 	coins = s.get("coins", 0.0)

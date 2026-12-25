@@ -3,6 +3,7 @@ extends Carryable
 ## A cardboard box from the shop. F opens it.
 
 var goods := {}  ## goods to packs
+var from := "Parts Bin"
 var fresh := true  ## nobody has touched it yet: it still has a sign over it
 var size: Vector3
 var _sign := Label3D.new()
@@ -16,6 +17,9 @@ func _init(what := {}) -> void:
 	for g in goods:
 		if Goods.FURNITURE.has(g):
 			size = Goods.FURNITURE[g].box
+		elif Goods.is_pcb(g):
+			size = Vector3(0.17, 0.06, 0.13)
+			from = AppCircuits.SHOP
 		elif Goods.is_machine(g):
 			size = {"laptop": Vector3(0.46, 0.09, 0.34), "desktop": Vector3(0.72, 0.52, 0.42), "stick": Vector3(0.16, 0.07, 0.12), "box": Vector3(0.32, 0.36, 0.42), "rig": Vector3(0.74, 0.44, 0.42)}[Goods.MACHINES[g].form]
 	mass = 1.0 + size.x * size.y * size.z * 60.0
@@ -32,8 +36,8 @@ func _ready() -> void:
 	for s in [-1, 1]:
 		MeshKit.box(self, Vector3(0.0006, size.y * 0.35, 0.045), tape, Vector3(s * size.x / 2, size.y * 0.83, 0))
 	MeshKit.box(self, Vector3(0.09, 0.0006, 0.06), MeshKit.mat(Color(0.95, 0.95, 0.93), 0.8), Vector3(size.x * 0.22, size.y + 0.0006, size.z * 0.28))
-	MeshKit.label(self, "PARTS BIN\nTo: the garage", Vector3(size.x * 0.22, size.y + 0.0012, size.z * 0.28), 8.0, Color(0.1, 0.1, 0.1))
-	MeshKit.label(self, "PARTS BIN", Vector3(0, size.y * 0.45, size.z / 2 + 0.001), minf(size.y, 0.2) * 260.0, Color(0.25, 0.15, 0.08), Vector3.ZERO)
+	MeshKit.label(self, from.to_upper() + "\nTo: the garage", Vector3(size.x * 0.22, size.y + 0.0012, size.z * 0.28), 8.0, Color(0.1, 0.1, 0.1))
+	MeshKit.label(self, from.to_upper(), Vector3(0, size.y * 0.45, size.z / 2 + 0.001), minf(size.y, 0.2) * 260.0, Color(0.25, 0.15, 0.08), Vector3.ZERO)
 	_sign.text = "your parcel"
 	_sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_sign.no_depth_test = true

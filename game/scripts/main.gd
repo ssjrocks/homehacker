@@ -9,6 +9,7 @@ var laptop: Laptop  ## the one the garage came with; `computers` has them all
 var computers: Array[Laptop] = []
 var miners: Array[Miner] = []
 var parcels: Array[Parcel] = []
+var stacks: Array[PcbStack] = []
 var furniture: Array[Furniture] = []
 var bank := Bank.new()
 var network := Network.new()
@@ -95,11 +96,46 @@ func _fresh_start() -> void:
 
 
 func add_board(size := "half") -> ProtoBoard:
-	var b := ProtoBoard.new(size)
+	return _add_board(ProtoBoard.new(size))
+
+
+## A circuit board of the player's own design.
+func add_pcb(design: Dictionary) -> CircuitBoard:
+	return _add_board(CircuitBoard.new(design)) as CircuitBoard
+
+
+func _add_board(b: ProtoBoard) -> ProtoBoard:
 	add_child(b)
 	boards.append(b)
 	b.changed.connect(refresh_ports, CONNECT_DEFERRED)
 	return b
+
+
+func add_stack(design: Dictionary, count: int) -> PcbStack:
+	var s := PcbStack.new(design, count)
+	add_child(s)
+	stacks.append(s)
+	return s
+
+
+## Takes a bare circuit board off its stack, or puts the one in hand back.
+func take_pcb(s: PcbStack) -> void:
+	if player.held:
+		if s.takes(player.held):
+			s.add(1)
+			_put_back(player.held)
+		else:
+			toast("Only a bare board of the same kind goes back on this stack.")
+		return
+	var b := add_pcb(s.design)
+	b.global_transform = s.global_transform
+	player.pick_up(b)
+	Sounds.play("tap", s.global_position, -12.0)
+	if s.count > 1:
+		s.add(-1)
+	else:
+		stacks.erase(s)
+		s.queue_free()
 
 
 func add_rocket() -> RocketNode:
@@ -187,7 +223,7 @@ func nearest_computer(at: Vector3) -> Laptop:
 # ---- deliveries
 
 ## The van has been: puts an order's parcels on the doormat. Parts come together in one box, every
-## machine and every piece of furniture in its own.
+## machine, every piece of furniture and every kind of circuit board in its own.
 func deliver(goods: Dictionary) -> void:
 	var boxes := []
 	var small := {}
@@ -195,6 +231,8 @@ func deliver(goods: Dictionary) -> void:
 		if Goods.is_thing(g):
 			for i in goods[g]:
 				boxes.append({g: 1})
+		elif Goods.is_pcb(g):
+			boxes.append({g: goods[g]})
 		else:
 			small[g] = goods[g]
 	if not small.is_empty():
@@ -237,11 +275,20 @@ func open_parcel(p: Parcel) -> void:
 			else:
 				thing.put_down(at, player.rotation.y if in_hand else p.global_rotation.y)
 			refresh_ports.call_deferred()
+		elif Goods.is_pcb(g):
+			var s := add_stack(Pcb.frozen[g], p.goods[g])
+			s.global_transform = p.global_transform
+			if in_hand:
+				player.pick_up(s)
+			else:
+				s.put_down(p.global_position, p.global_rotation.y)
 		else:
 			parts[g] = p.goods[g] * Goods.pack(g)
 			bank.give(g, parts[g])
 	Sounds.play("rip", p.global_position)
-	if player.held is Furniture:
+	if Goods.is_pcb(p.goods.keys()[0]):
+		toast("Your boards, %d of them. F takes one off the stack. Solder it at the bench, or anywhere else." % p.goods.values()[0], 8.0)
+	elif player.held is Furniture:
 		toast("%s: carry it to its place and press E. R or the mouse wheel turns it." % Goods.title(p.goods.keys()[0]), 8.0)
 	else:
 		toast("In your drawers: %s." % Goods.amounts(parts) if parts else "Unpacked: %s. Pick it up with E." % Goods.title(p.goods.keys()[0]), 7.0)
@@ -428,6 +475,9 @@ func load_board(r: RocketNode) -> void:
 		return
 	if b.which == "full":
 		toast("The large protoboard is too long for the nose. Use a smaller one.")
+		return
+	if b is CircuitBoard and (maxf(b.size.x, b.size.z) > Rocketry.BOARD.x or minf(b.size.x, b.size.z) > Rocketry.BOARD.y):
+		toast("This board is too large for the nose: %d by %d mm is the most." % [roundi(Rocketry.BOARD.x * 1000), roundi(Rocketry.BOARD.y * 1000)])
 		return
 	for d in b.parts:
 		if d.kind in ["uno", "keypad", "psu", "stepper", "nema17"]:
@@ -635,7 +685,7 @@ func interact() -> void:
 		open_parcel(player.held)
 		return
 	if t and t.has_method("use"):
-		if player.held and t is Carryable and not (t is RocketNode and player.held is ProtoBoard) and not (t is RocketBench and player.held is RocketNode):
+		if player.held and t is Carryable and not (t is PcbStack and player.held is CircuitBoard) and not (t is RocketNode and player.held is ProtoBoard) and not (t is RocketBench and player.held is RocketNode):
 			toast("Put down the %s first." % player.held.title)
 			return
 		t.use(self)
@@ -845,6 +895,8 @@ func _show_prompt() -> void:
 			text += "      F  put it in the rocket's nose"
 		elif player.held is Parcel:
 			text += "      F  open it"
+		elif t is PcbStack and t.takes(player.held):
+			text += "      F  put it back on its stack"
 		elif t is Usable:
 			text += "      F  %s" % ("put it back" if player.held is ProtoBoard and t.title.begins_with("blank") else t.use_hint())
 	elif t:
@@ -872,11 +924,15 @@ static func _to_xf(a: Array) -> Transform3D:
 
 
 func save() -> void:
+	_forget_designs()
 	for c in computers:
 		c.desk.ide.save()
+		c.desk.circuits.store()
 	var d := {"version": 1, "boards": [], "clock": Game.clock, "laptop": _xf(laptop), "rocket": rocket.to_save(),
 		"rocket_at": _xf(rocket), "on_pad": rocket.on_pad, "player": _xf(player), "in_rocket": boards.find(rocket.board),
-		"held": _held_name(), "bank": bank.to_save(), "computers": [], "miners": [], "parcels": [], "furniture": [], "ribbons": [], "cables": network.to_save(), "price": mint.price, "prices": Array(mint.history), "more_rockets": [], "spent": []}
+		"held": _held_name(), "bank": bank.to_save(), "computers": [], "miners": [], "parcels": [], "furniture": [], "ribbons": [], "cables": network.to_save(), "price": mint.price, "prices": Array(mint.history), "more_rockets": [], "spent": [], "stacks": []}
+	for s in stacks:
+		d.stacks.append({"design": s.design, "count": s.count, "at": _xf(s)})
 	for r in rockets:
 		if r != rocket:
 			d.more_rockets.append({"rocket": r.to_save(), "at": _xf(r), "on_pad": r.on_pad, "board": boards.find(r.board)})
@@ -913,6 +969,18 @@ func save() -> void:
 	DirAccess.rename_absolute(Paths.save_file() + ".new", Paths.save_file())
 
 
+## Drops the designs of boards that have arrived and were unpacked.
+func _forget_designs() -> void:
+	var there := {}
+	for o in bank.orders:
+		there.merge(o.goods)
+	for p in parcels:
+		there.merge(p.goods)
+	for g in Pcb.frozen.keys():
+		if not there.has(g):
+			Pcb.frozen.erase(g)
+
+
 ## What is in the player's hands, as the save file calls it. Boards are just their number.
 func _held_name() -> String:
 	var h := player.held
@@ -922,7 +990,7 @@ func _held_name() -> String:
 		return "rocket"  # what is in hand is always the current one
 	if h == laptop:
 		return "laptop"
-	var lists := {"computer": computers, "miner": miners, "parcel": parcels, "furniture": furniture}
+	var lists := {"computer": computers, "miner": miners, "parcel": parcels, "furniture": furniture, "stack": stacks}
 	for kind in lists:
 		var at := Array(lists[kind], TYPE_NIL, "", null).find(h)  # a typed list balks at other types
 		if at >= 0:
@@ -947,7 +1015,7 @@ func _load() -> bool:
 	player.global_position = _to_xf(d.player).origin + Vector3(0, 0.02, 0)
 	player.look(_to_xf(d.player).basis.get_euler().y, 0.0)
 	for s in d.boards:
-		var b := add_board(s.layout.get("size", "half"))
+		var b := add_pcb(s.layout.design) if s.layout.has("design") else add_board(s.layout.get("size", "half"))
 		b.global_transform = _to_xf(s.at)
 		b.from_save(s.layout)
 	for r in d.get("ribbons", []):
@@ -988,6 +1056,9 @@ func _load() -> bool:
 		if not goods.is_empty():
 			var p := add_parcel(goods, s.fresh)
 			p.global_transform = _to_xf(s.at)
+	for s in d.get("stacks", []):
+		add_stack(s.design, int(s.count)).global_transform = _to_xf(s.at)
+	_forget_designs()
 	# Chips and SD cards that were thrown away leave their memory behind; it is no use to anyone now.
 	for f in _chip_files():
 		if not boards.any(func(b): return b.parts.any(func(p): return p.id == _part_of(f))):
@@ -1013,7 +1084,7 @@ func _load() -> bool:
 	elif hand == "laptop":
 		player.pick_up(laptop)
 	elif hand.contains(":"):
-		var all: Array = {"computer": computers, "miner": miners, "parcel": parcels, "furniture": furniture}[hand.get_slice(":", 0)]
+		var all: Array = {"computer": computers, "miner": miners, "parcel": parcels, "furniture": furniture, "stack": stacks}[hand.get_slice(":", 0)]
 		var at := hand.get_slice(":", 1).to_int()
 		if at < all.size():
 			player.pick_up(all[at])

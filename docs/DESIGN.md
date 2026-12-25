@@ -38,6 +38,17 @@ Holes and wires become nodes, and parts become resistors, sources, diodes and ca
 Supplies are modelled down to what makes a build fail: a lithium cell sags with charge and load, a DevKit's regulator
 needs over 4.4 V, a chip browns out and restarts.
 
+### Circuit boards (`copper.rs`, `pcb.gd`, `circuit_board.gd`)
+
+A design holds parts, the net each pin belongs to, tracks and vias, in millimetres. `copper.rs` works on its geometry alone:
+it finds the connections still open, reports copper that touches or comes too close, finds ways for tracks on a grid, and says
+which pieces of copper really hang together. A delivered board is simulated from that last answer, not from the nets, so a
+crossing is a short and a forgotten track is an open connection. Every group of joined copper becomes one node, as a strip of
+the protoboard does. A pin only joins its pad once it is soldered, and a cut splits a track in two before the copper is worked
+out again.
+
+The names of the nets come from the pins on the protoboard: power first, then what a module calls the pin, then the chip's GPIO.
+
 ### Chips (`avr.rs`, `esp.rs`)
 
 The game never interprets sketches. arduino-cli compiles them for the exact board, and the binary is written to the
@@ -114,14 +125,14 @@ manager is arduino-cli's, with a folder of the game's own.
 
 | | |
 |---|---|
-| `game/scripts/` | the game: `main.gd` ties it together, `proto_board.gd` and `board_editor.gd` are the bench, `app_*.gd` the laptop's programs |
+| `game/scripts/` | the game: `main.gd` ties it together, `proto_board.gd` and `board_editor.gd` are the bench, `pcb*.gd`, `layout_view.gd` and `circuit_board.gd` the player's own circuit boards, `app_*.gd` the laptop's programs |
 | `game/scripts/parts.gd` | the part catalogue: pins, sizes, limits, looks |
 | `native/hh-sim/` | the simulation; `native/hh-gdext/` binds it to Godot |
 | `game/tests/`, `tools/test_game.sh` | the game, played by script |
 | `third_party/` | the emulator's protocol file and one register header |
 
 The garage is saved in `~/.local/share/godot/app_userdata/Homehacker`: `save.json`, `sketches/`, `downloads/`, and one
-flash image per chip in `chips/`.
+flash image per chip in `chips/`. Circuit board designs are JSON files in `circuits/`.
 
 ## Adding a part
 

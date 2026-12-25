@@ -2,11 +2,11 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 # Exit 1 (and say which) if a game seems to be running on the GPU: a Windows program, a native game or
-# emulator, or anything holding over 4 GiB of video memory. Exit 0 if the GPU is free for a test run.
+# emulator (this one too, as installed), or anything holding over 4 GiB of video memory. Exit 0 if the GPU is free for a test run.
 set -uo pipefail
 command -v nvidia-smi >/dev/null || exit 0
 own='Xvfb|xvfb-run'
-games='retroarch|dolphin-emu|pcsx2|rpcs3|duckstation|ppsspp|ryujinx|yuzu|citra|lime3ds|azahar|cemu|xemu|xenia|mame|mednafen|mgba|melonds|flycast|shadps4|steamapps/common|/Games/|gamescope'
+games='retroarch|dolphin-emu|pcsx2|rpcs3|duckstation|ppsspp|ryujinx|yuzu|citra|lime3ds|azahar|cemu|xemu|xenia|mame|mednafen|mgba|melonds|flycast|shadps4|steamapps/common|/Games/|/\.local/opt/|gamescope'
 busy=""
 while read -r pid mib; do
     cmd=$(tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null | cut -c1-400)

@@ -12,6 +12,7 @@ var camera: AppCamera
 var miner: AppMiner
 var wifi: AppWifi
 var bluetooth: AppBluetooth
+var circuits: AppCircuits
 
 var _apps := {}
 var _buttons := {}
@@ -42,6 +43,7 @@ func _ready() -> void:
 	miner = AppMiner.new()
 	wifi = AppWifi.new()
 	bluetooth = AppBluetooth.new()
+	circuits = AppCircuits.new()
 	var bar := PanelContainer.new()
 	bar.add_theme_stylebox_override("panel", Ui.box(Color(0.04, 0.05, 0.06, 0.97), 0, Color.TRANSPARENT, Vector2(10, 6)))
 	add_child(bar)
@@ -49,7 +51,7 @@ func _ready() -> void:
 	bar.grow_vertical = GROW_DIRECTION_BEGIN
 	var row := HBoxContainer.new()
 	bar.add_child(row)
-	for a in [["Notes", notes], ["Sketchbook", ide], ["Browser", browser], ["Data", data], ["Bluetooth", bluetooth], ["Camera", camera], ["Miner", miner]]:
+	for a in [["Notes", notes], ["Sketchbook", ide], ["Circuits", circuits], ["Browser", browser], ["Data", data], ["Bluetooth", bluetooth], ["Camera", camera], ["Miner", miner]]:
 		_add_app(row, a[0], a[1])
 	var gap := Control.new()
 	gap.size_flags_horizontal = SIZE_EXPAND_FILL

@@ -140,6 +140,7 @@ const SHELVES := {
 const COLORS := [Color(0.86, 0.22, 0.12), Color(0.10, 0.42, 0.75), Color(0.95, 0.70, 0.08), Color(0.12, 0.55, 0.32), Color(0.92, 0.92, 0.90), Color(0.13, 0.13, 0.15)]
 const MOST_STAGES := 3
 const NOSE := 0.16
+const BOARD := Vector2(0.086, 0.054)  ## the largest board that fits in the nose, in metres
 const GAS := 8.314 * 293.0  ## joules a mole, at 20 degrees
 
 

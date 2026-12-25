@@ -33,6 +33,11 @@ static func downloads() -> String:
 	return _dir("downloads")
 
 
+## The player's circuit board designs, one file for each.
+static func circuits() -> String:
+	return _dir("circuits")
+
+
 static func videos() -> String:
 	return _dir("videos")
 

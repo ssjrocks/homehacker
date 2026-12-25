@@ -1,6 +1,7 @@
 class_name ProtoBoard
 extends Carryable
 ## A solderable protoboard, wired like a breadboard. Keeps the layout and draws it. Its rig runs it.
+## CircuitBoard builds on it, and changes what its holes are and what joins them.
 
 signal serial(chip: int, bytes: PackedByteArray)
 signal event(part: int, what: String)
@@ -70,12 +71,18 @@ var _charge_tick := 0.0
 
 func _init(which_ := "half") -> void:
 	super()
+	if which_ == "":
+		return  # a circuit board, which knows better
 	which = which_ if SIZES.has(which_) else "half"
 	var s: Dictionary = SIZES[which]
 	cols = s.cols
-	size = Vector3(cols * P + 0.008, THICK, (18 if s.rails else 12) * P + 0.006)
-	title = s.name
-	mass = 0.04 + s.mass
+	_begin(s.name, Vector3(cols * P + 0.008, THICK, (18 if s.rails else 12) * P + 0.006), s.mass)
+
+
+func _begin(title_: String, size_: Vector3, mass_: float) -> void:
+	title = title_
+	size = size_
+	mass = 0.04 + mass_
 	hold_offset = Vector3(0, -0.1, -0.24)
 	hold_turn = Vector3(40, 0, 0)
 	add_shape(Vector3(size.x, 0.022, size.z), Vector3(0, 0.011, 0))
@@ -110,6 +117,45 @@ func grid(local: Vector3) -> Vector2:
 	return Vector2(local.x / P + (cols - 1) / 2.0, local.z / P + 8.5)
 
 
+## And back again.
+func place(at: Vector2) -> Vector3:
+	return hole_pos(at.x, at.y)
+
+
+## The hole of each of a part's pins, by name.
+func pins_of(d: Dictionary) -> Dictionary:
+	return Parts.pins_of(d)
+
+
+## Holes with the same number are joined by the board itself.
+func strip(h: Vector2i) -> int:
+	var row: int = Parts.ROWS[h.y]
+	return 900 + row if row in [0, 1, 12, 13] else h.x * 2 + int(row > 6)
+
+
+## A hole's number for the simulation, before that of the board among others is added.
+func number(h: Vector2i) -> int:
+	return Parts.hole_id(h.x, h.y)
+
+
+## The same for the end of a part's pin, which may not be joined to its hole.
+func pin_number(_d: Dictionary, _pin: String, h: Vector2i) -> int:
+	return number(h)
+
+
+## True when a pin has contact.
+func joined(d: Dictionary, _pin: String) -> bool:
+	return not d.loose
+
+
+## What to call a hole.
+func spot_name(h: Vector2i) -> String:
+	var row: int = Parts.ROWS[h.y]
+	if row in [0, 1, 12, 13]:
+		return ("top " if row < 2 else "bottom ") + ("plus rail" if row in [0, 12] else "minus rail")
+	return Parts.hole_name(h.x, h.y)
+
+
 func has_hole(c: int, y: int) -> bool:
 	return c >= 0 and c < cols and Parts.ROWS.has(y) and (SIZES[which].rails or y > 2 and y < 15)
 
@@ -123,7 +169,7 @@ func hole_at(local: Vector3) -> Vector2i:
 func taken() -> Dictionary:
 	var out := {}
 	for d in parts:
-		for h in Parts.pins_of(d).values():
+		for h in pins_of(d).values():
 			out[h] = d.id
 	for w in wires:
 		out[Vector2i(w.c, w.y)] = w.id
@@ -134,7 +180,7 @@ func taken() -> Dictionary:
 func fits(d: Dictionary) -> bool:
 	var used := taken()
 	var seen := {}
-	for h in Parts.pins_of(d).values():
+	for h in pins_of(d).values():
 		if not has_hole(h.x, h.y) or used.get(h, d.get("id", -1)) != d.get("id", -1) or seen.has(h):
 			return false
 		seen[h] = true
@@ -150,7 +196,7 @@ func fits(d: Dictionary) -> bool:
 func footprint(d: Dictionary) -> Rect2:
 	var r := Rect2()
 	var first := true
-	for h in Parts.pins_of(d).values():
+	for h in pins_of(d).values():
 		var one := Rect2(Vector2(h) - Vector2(0.5, 0.5), Vector2.ONE)
 		r = one if first else r.merge(one)
 		first = false
@@ -162,6 +208,14 @@ func add_part(d: Dictionary) -> int:
 		return -1
 	d.id = next_id
 	next_id += 1
+	_set_up(d)
+	parts.append(d)
+	rebuild()
+	return d.id
+
+
+## Gives a new part what it starts with.
+func _set_up(d: Dictionary) -> void:
 	d.merge({"soldered": false, "loose": false})
 	if d.kind in ["lipo", "batt9v"]:
 		d.merge({"input": 1.0})  # switched on
@@ -173,9 +227,6 @@ func add_part(d: Dictionary) -> int:
 		d.merge({"input": 5.0})  # volts
 	elif d.kind == "switch":
 		d.merge({"input": 0.0})
-	parts.append(d)
-	rebuild()
-	return d.id
 
 
 ## Everything a hole is connected to, on the boards joined to this one too: [part, pin name] pairs.
@@ -806,11 +857,12 @@ func _redraw() -> void:
 	_tones.clear()
 	_beside.clear()
 	for d in parts:
-		var m := Parts.build(d)
+		var laid := as_laid(d)
+		var m := Parts.build(laid)
 		add_child(m)
-		m.position = hole_pos(d.c, d.y)
+		m.position = seat(d)
 		if BESIDE.has(d.kind):
-			_draw_battery(m, d)
+			_draw_battery(m, laid)
 		match d.kind:
 			"servo": _draw_servo(m, d)
 			"uno": _draw_uno(m)
@@ -818,8 +870,8 @@ func _redraw() -> void:
 		if d.loose:
 			m.position.y += 0.004
 			m.rotation_degrees += Vector3(9, 5, 12)
-		if d.soldered:
-			_draw_joints(m, Parts.pins_of(d).values(), Vector2i(d.c, d.y), d.get("rot", 0) if not d.has("c2") else 0)
+		var pins := pins_of(d)
+		_draw_joints(m, pins.keys().filter(func(n): return has_joint(d, n)).map(func(n): return hole_pos(pins[n].x, pins[n].y)))
 		_models[d.id] = m
 	for w in wires:
 		var m := Node3D.new()
@@ -832,14 +884,28 @@ func _redraw() -> void:
 		for at in [Vector3.ZERO, end]:
 			MeshKit.cyl(m, 0.0004, 0.004, MeshKit.mat(Color(0.8, 0.8, 0.82), 0.3, 0.9), at, Vector3.ZERO, -1, 6)
 		if w.soldered:
-			_draw_joints(m, [Vector2i(w.c, w.y), Vector2i(w.c2, w.y2)], Vector2i(w.c, w.y), 0)
+			_draw_joints(m, [hole_pos(w.c, w.y), hole_pos(w.c2, w.y2)])
 		_models[w.id] = m
 
 
-func _draw_joints(m: Node3D, holes: Array, origin: Vector2i, rot: int) -> void:
-	for h in holes:
-		var off := Parts.turn(h.x - origin.x, h.y - origin.y, (4 - rot) % 4)
-		MeshKit.cyl(m, 0.00095, 0.0009, MeshKit.mat(Color(0.82, 0.83, 0.85), 0.18, 0.95), Vector3(off.x * P, 0.0004, off.y * P), Vector3.ZERO, 0.0004, 10)
+## Solder at some points of the board, as part of the model `m`.
+func _draw_joints(m: Node3D, at: Array) -> void:
+	for p in at:
+		MeshKit.cyl(m, 0.00095, 0.0009, MeshKit.mat(Color(0.82, 0.83, 0.85), 0.18, 0.95), m.transform.affine_inverse() * p + Vector3(0, 0.0004, 0), Vector3.ZERO, 0.0004, 10)
+
+
+## A part as it would lie on a protoboard, for drawing it.
+func as_laid(d: Dictionary) -> Dictionary:
+	return d
+
+
+## Where a part's first pin is.
+func seat(d: Dictionary) -> Vector3:
+	return hole_pos(d.c, d.y)
+
+
+func has_joint(d: Dictionary, _pin: String) -> bool:
+	return d.soldered
 
 
 const BESIDE := {"lipo": Vector3(35, 6, 22), "batt9v": Vector3(48, 17, 26), "psu": Vector3(96, 42, 74), "motor": Vector3(21, 6, 21), "stepper": Vector3(66, 8, 36), "nema17": Vector3(43, 40, 43)}  # mm
@@ -869,12 +935,12 @@ func _draw_battery(m: Node3D, d: Dictionary) -> void:
 	for r in _beside.values():
 		if (r.position.y < 0.0) == behind:
 			left = maxf(left, r.end.x + 0.007)
-	var place := Rect2(left, size.z / 2 + 0.004, body.x, body.z)
+	var ground := Rect2(left, size.z / 2 + 0.004, body.x, body.z)
 	if behind:
 		var gap := 0.075 if parts.any(func(o): return o.kind == "uno") else 0.014
-		place.position.y = -size.z / 2 - gap - body.z
-	_beside[d.id] = place
-	var at := Vector3(place.get_center().x, body.y / 2, place.get_center().y) - m.position
+		ground.position.y = -size.z / 2 - gap - body.z
+	_beside[d.id] = ground
+	var at := Vector3(ground.get_center().x, body.y / 2, ground.get_center().y) - m.position
 	if d.kind == "motor":
 		PartModels.motor_body(m, at - Vector3(0, body.y / 2, 0))
 		_draw_leads(m, d, at + Vector3(0, 0.002, -0.01))
@@ -939,7 +1005,7 @@ func _draw_servo(m: Node3D, d: Dictionary) -> void:
 	body.transform = back * Transform3D(Basis(Vector3.UP, PI / 2), Vector3(size.x / 2 + 0.009, -0.004, z))
 	var colors := [Color(0.32, 0.17, 0.08), Color(0.8, 0.08, 0.06), Color(0.95, 0.5, 0.08)]
 	var i := 0
-	for h in Parts.pins_of(d).values():
+	for h in pins_of(d).values():
 		var a := hole_pos(h.x, h.y) + Vector3(0, 0.0025, 0)
 		var b := Vector3(size.x / 2 + 0.003, 0.004, z + (i - 1) * 0.0013)
 		var pts := PackedVector3Array()
