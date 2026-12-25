@@ -6,8 +6,7 @@ stand, what is left, and what is good to know before the first change.
 
 ## Where it stands
 
-Versions 0.1 to 0.4 of the plan are done and released, the last one as 0.4.4. **0.4.5 is finished and tested on `main`, but
-not published.**
+Versions 0.1 to 0.4 of the plan are done. The last release is 0.4.5, and `main` holds nothing newer than that but this page.
 
 | | |
 |---|---|
@@ -31,14 +30,6 @@ not published.**
 Checked by `radios:altitude` with a real flight: the digits were never more than 0.3 m off, the page never more than 0.2 m.
 
 ## Left to do
-
-### Right away
-
-1. **Publish 0.4.5**, once the owner says so: `tools/publish.sh release/notes-0.4.5.md`. The notes are written. (`release/` isn't in
-   the repository, only on the owner's computer.)
-2. **Wire the owner's own two boards** in their garage. A script for it is ready, and tried on copies only:
-   `build/own_boards/README.md` on the owner's computer. It changes their save, so ask first. After it, both sketches still
-   have to be uploaded in the game.
 
 ### Small
 
