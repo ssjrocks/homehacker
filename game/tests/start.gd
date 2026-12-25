@@ -285,6 +285,8 @@ func first_sensor() -> void:
 	await shot("start_16_order")
 	await follow_to("parcel", "the light resistor is ordered")
 	check(is_equal_approx(bank.money, 100.0 - Goods.price("ldr")), "for %s" % Bank.dollars(Goods.price("ldr")))
+	var desk: Desk = main.laptop.desk
+	check(desk._apps["Browser"].get_global_rect().end.y <= desk._buttons["Browser"].get_global_rect().position.y, "the shop leaves the taskbar free")
 	await shot("start_17_ordered")
 	await tap(KEY_ESCAPE)
 	await wait(0.3)
@@ -346,7 +348,6 @@ func first_sensor() -> void:
 func upload_night() -> void:
 	var ide: AppIde = main.laptop.desk.ide
 	for i in 4:  # Sketchbook, the sketch in the list, Upload
-		print("  DBG ", fs._point, fs._on_glass(fs._point.desk.get_global_rect().get_center()) if fs._point.get("desk") else "", ide.sketch, main.laptop.desk._apps.keys().filter(func(a): return main.laptop.desk._apps[a].visible), fs._card.get_global_rect(), root.get_visible_rect(), main._using.cam.position, main._using.cam.h_offset)
 		if step() == "night" and not ide.busy:
 			await follow()
 	check(ide.sketch == "night_light", "night_light is open")
