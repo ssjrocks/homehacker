@@ -1,6 +1,6 @@
 class_name GearBox
 extends VBoxContainer
-## The settings of a router, access point, repeater or switch: its name, its cables, who is on it.
+## The settings of a router, access point, repeater, switch or server: its name, its cables, who is on it.
 ## Shown by the box itself and on the laptop, at http://router/settings.
 
 const WIDE := 420.0
@@ -9,6 +9,7 @@ const ABOUT := {
 	"ap_mast": "Sends far across the ground, less far straight up. A cable joins it to a router: it then takes over that network's name and password.",
 	"repeater": "Hears a network and sends it out again. Stand it halfway: where it still hears the router well, and closer to where you need it.",
 	"switch": "More sockets for cables. No Wi-Fi of its own.",
+	"server": "Boards tell it things and ask it for things, with MakerMqtt.h in their sketch. Open http://server/ in the Browser to see it all. Example: mqtt_weather.",
 }
 
 var net: Network
@@ -40,7 +41,9 @@ func fill() -> void:
 		fill())
 	add_child(power)
 	if gear.model == "repeater":
-		_pick_network()
+		_pick_network("Repeats")
+	elif gear.model == "server":
+		_pick_network("Wi-Fi")
 	elif gear.model != "switch":
 		var name_ := _field("Name", gear.ssid)
 		var password := _field("Password", gear.password)
@@ -88,10 +91,10 @@ func rename(name_: String, password: String) -> bool:
 	return true
 
 
-func _pick_network() -> void:
+func _pick_network(what: String) -> void:
 	var row := HBoxContainer.new()
 	add_child(row)
-	Ui.label(row, "Repeats").custom_minimum_size.x = 90
+	Ui.label(row, what).custom_minimum_size.x = 90
 	var pick := OptionButton.new()
 	pick.focus_mode = FOCUS_NONE
 	pick.size_flags_horizontal = SIZE_EXPAND_FILL
@@ -143,16 +146,24 @@ func _cables() -> void:
 
 
 static func label_of(g: NetGear) -> String:
-	return g.title + (" \"%s\"" % g.ssid if g.model != "switch" else "")
+	return g.title + (" \"%s\"" % g.ssid if g.model not in ["switch", "server"] else "")
 
 
 func _tell() -> void:
 	_wait = 0.5
 	var bad := gear.ailing()
 	var good := "Hears \"%s\" at %d dBm." % [gear.ssid, gear.uplink.rssi] if gear.uplink else "Working. It is on the internet." if net.online(gear.lan) else "Working, but without a cable to the garage's router there is no internet here."
+	if gear.model == "server" and not bad:
+		good = "Working, %s. Boards reach it as \"%s\", at %s." % ["by cable" if gear.wired else "on \"%s\" at %d dBm" % [gear.ssid, gear.uplink.rssi], gear.host, gear.ip]
 	_state.text = bad if bad else good
-	_state.add_theme_color_override("font_color", Ui.BAD if bad else Ui.GOOD if gear.uplink or net.online(gear.lan) else Ui.ACCENT)
+	_state.add_theme_color_override("font_color", Ui.BAD if bad else Ui.GOOD if gear.uplink or net.online(gear.lan) or gear.model == "server" else Ui.ACCENT)
 	PageKit.clear(_people)
+	if gear.model == "server":
+		for c in BoardSim.server_state(gear.uid).get("clients", []):
+			Ui.label(_people, c, 14)
+		if _people.get_child_count() == 0:
+			Ui.label(_people, "Nobody.", 14, Ui.DIM)
+		return
 	var own := [2, 0x48, 0x48, 0, gear.uid >> 8 & 255, gear.uid & 255]
 	var list := net.devices(gear.lan)
 	for ip in list:

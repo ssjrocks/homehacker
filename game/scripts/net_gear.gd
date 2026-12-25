@@ -1,6 +1,6 @@
 class_name NetGear
 extends Furniture
-## A box with a network plug or an antenna: routers, access points, repeaters and switches.
+## A box with a network plug or an antenna: routers, access points, repeaters, switches and servers.
 
 ## gain is how strong the antenna is in dB, rod how flat it sends: a flat one reaches further along
 ## the ground and less far up. top is where the antenna is, plug where the cables go.
@@ -9,6 +9,7 @@ const KINDS := {
 	"ap_mast": {"gain": 5.0, "rod": 1.5, "ports": 1, "top": Vector3(0, 2.32, 0), "plug": Vector3(0, 0.10, -0.03)},
 	"repeater": {"gain": 1.0, "rod": 1.0, "ports": 0, "top": Vector3(0, 0.10, 0), "plug": Vector3.ZERO},
 	"switch": {"ports": 8, "top": Vector3(0, 0.03, 0), "plug": Vector3(0, 0.014, -0.05)},
+	"server": {"gain": 0.0, "rod": 0.0, "ports": 1, "top": Vector3(0, 0.03, 0), "plug": Vector3(0.03, 0.02, -0.062)},
 }
 
 static var next_uid := Network.HOME + 1
@@ -19,7 +20,11 @@ var password := ""
 var named := false  ## the player or a router gave it its name
 var on := true
 var lan := 0
-var uplink := {}  ## what a repeater hears: {rssi, from}
+var uplink := {}  ## what a repeater, or a server without a cable, hears: {rssi, from}
+var wired := false  ## a cable leads to something that is on
+var ip := ""  ## of a server on a network
+var host := ""  ## and its name there
+var kept := {}  ## a server's messages that outlast being switched off: topic to text
 var _lamp: StandardMaterial3D
 
 
@@ -28,7 +33,7 @@ func _init(which := "router") -> void:
 	title = Goods.FURNITURE[which].name
 	uid = next_uid
 	next_uid += 1
-	ssid = {"router": "router%d" % uid, "ap_mast": "mast%d" % uid, "repeater": Game.WIFI_SSID}.get(which, "")
+	ssid = {"router": "router%d" % uid, "ap_mast": "mast%d" % uid, "repeater": Game.WIFI_SSID, "server": Game.WIFI_SSID}.get(which, "")
 	password = Game.WIFI_PASSWORD
 
 
@@ -68,6 +73,8 @@ func ailing() -> String:
 		return "It is switched off."
 	if model == "repeater" and uplink.is_empty():
 		return "It can't hear \"%s\" from here. Bring it closer to the router." % ssid
+	if model == "server" and not wired and uplink.is_empty():
+		return "It is on no network: it can't hear \"%s\" from here. Bring it closer, or plug in a cable." % ssid
 	return ""
 
 
@@ -94,7 +101,12 @@ func aim(eye: Vector3, look: Vector3, yaw: float) -> void:
 
 
 func to_save() -> Dictionary:
-	return {"uid": uid, "ssid": ssid, "password": password, "named": named, "on": on}
+	var s := {"uid": uid, "ssid": ssid, "password": password, "named": named, "on": on}
+	if model == "server":
+		if on:
+			kept = BoardSim.server_kept(uid)
+		s.kept = kept
+	return s
 
 
 func from_save(s: Dictionary) -> void:
@@ -104,6 +116,7 @@ func from_save(s: Dictionary) -> void:
 	password = s.password
 	named = s.named
 	on = s.on
+	kept = s.get("kept", {})
 
 
 # ---- models
@@ -134,6 +147,18 @@ static func model_of(n: Node3D, which: String) -> Array:
 			for i in 8:
 				_lamp_at(n, i, Vector3(-0.07 + i * 0.02, 0.014, 0.048))
 			return [[Vector3(0.20, 0.03, 0.095), Vector3(0, 0.015, 0)]]
+		"server":
+			# A small computer without a fan: ribs on top carry the warmth away.
+			var dark := MeshKit.mat(Color(0.13, 0.14, 0.16), 0.45, 0.6)
+			MeshKit.slab(n, Vector3(0.13, 0.034, 0.12), 0.008, dark)
+			for i in 11:
+				MeshKit.box(n, Vector3(0.004, 0.008, 0.106), dark, Vector3(-0.055 + i * 0.011, 0.038, 0))
+			MeshKit.box(n, Vector3(0.018, 0.007, 0.002), MeshKit.mat(Color(0.1, 0.2, 0.55), 0.4), Vector3(-0.045, 0.017, 0.0605))
+			MeshKit.box(n, Vector3(0.018, 0.007, 0.002), MeshKit.mat(Color(0.1, 0.2, 0.55), 0.4), Vector3(-0.02, 0.017, 0.0605))
+			_lamp_at(n, 0, Vector3(0.05, 0.017, 0.0605))
+			MeshKit.label(n, "SERVER", Vector3(0.02, 0.017, 0.0608), 5.0, Color(0.8, 0.82, 0.85), Vector3.ZERO)
+			_sockets(n, 1, Vector3(0.03, 0.02, -0.0605))
+			return [[Vector3(0.13, 0.042, 0.12), Vector3(0, 0.021, 0)]]
 	# A mast on a cross of feet, with a weatherproof box and two rods at the top.
 	var steel := MeshKit.mat(Color(0.62, 0.64, 0.67), 0.4, 0.8)
 	for i in 4:

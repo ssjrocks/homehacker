@@ -3,9 +3,9 @@ extends VBoxContainer
 ## Sketchbook: edits real Arduino sketches on disk, compiles them with arduino-cli and flashes
 ## the result into whichever board is on the USB cable.
 
-const EXAMPLES := ["blink", "beeper", "web_switch", "night_light", "parking_sensor", "burglar_alarm", "weather_station", "strip_rainbow", "fan_speed", "code_lock", "color_thermometer", "data_logger", "running_lights", "second_hand", "strong_motor", "rocket_logger", "rocket_live", "rocket_radio", "ground_station"]
+const EXAMPLES := ["blink", "beeper", "web_switch", "night_light", "parking_sensor", "burglar_alarm", "weather_station", "strip_rainbow", "fan_speed", "code_lock", "color_thermometer", "data_logger", "running_lights", "second_hand", "strong_motor", "rocket_logger", "rocket_live", "rocket_radio", "ground_station", "mqtt_weather"]
 const EXTRA_FILES := {"rocket_logger": ["rocket_tools.h"]}  # besides the sketch itself
-const LIBRARY := ["library.properties", "src/MakerParts.h", "src/MakerParts.cpp", "src/MakerRadio.h", "src/MakerUpdates.h"]
+const LIBRARY := ["library.properties", "src/MakerParts.h", "src/MakerParts.cpp", "src/MakerRadio.h", "src/MakerUpdates.h", "src/MakerMqtt.h"]
 const KINDS := ["esp32c3", "xiao_c3", "esp32", "esp32c6", "esp32s3", "xiao_s3", "nano", "uno"]
 
 var desk: Desk

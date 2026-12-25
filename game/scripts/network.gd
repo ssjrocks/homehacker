@@ -23,6 +23,11 @@ var cables: Array[Dictionary] = []  ## of {a, b: the gear at its ends, kind, mes
 var sources: Array[Dictionary] = []  ## access points on the air: ssid, password, bssid, channel, lan, at, gain...
 var chips := {}  ## running chips by number: what BoardSim.radio_state says, and at, gain, board, part
 var _wait := 0.0
+var _serving := []  ## numbers of the servers that run
+
+
+func _ready() -> void:
+	BoardSim.server_tell("[]")  # none is left from another garage
 
 
 func _process(delta: float) -> void:
@@ -104,6 +109,7 @@ func tick() -> void:
 	_check_cables()
 	_find_lans()
 	_find_sources()
+	_tell_servers()
 	var told := {}
 	for id in chips:
 		var peers := {}
@@ -146,26 +152,74 @@ func _find_sources() -> void:
 		g.uplink = {}
 		if g.model == "repeater":
 			left.append(g)
-		elif g.on and g.model != "switch":
+		elif g.on and g.model in ["router", "ap_mast"]:
 			sources.append(g.source())
 	# A repeater carries on what it hears itself, maybe from another repeater.
 	var grew := true
 	while grew:
 		grew = false
 		for g in left.duplicate():
-			var best := {}
-			for s in sources:
-				if s.ssid == g.ssid and not s.has("chip"):
-					var rssi := roundi(reach(s, g.antenna()))
-					if rssi >= JOIN and rssi > best.get("rssi", -999):
-						best = {"rssi": rssi, "from": s}
-			if best and g.on:
-				g.uplink = best
-				g.lan = best.from.lan
-				g.password = best.from.password
+			if g.on and _join(g):
 				sources.append(g.source())
 				left.erase(g)
 				grew = true
+	for g in gear():
+		if g.model == "server":
+			g.wired = cables.any(func(c): return g in [c.a, c.b] and c.a.on and c.b.on)
+			if g.on and not g.wired:
+				_join(g)
+
+
+## Puts a box without a cable on the network it is set to, through the strongest antenna it hears.
+func _join(g: NetGear) -> bool:
+	var best := {}
+	for s in sources:
+		if s.ssid == g.ssid and not s.has("chip"):
+			var rssi := roundi(reach(s, g.antenna()))
+			if rssi >= JOIN and rssi > best.get("rssi", -999):
+				best = {"rssi": rssi, "from": s}
+	if best:
+		g.uplink = best
+		g.lan = best.from.lan
+		g.password = best.from.password
+	return not best.is_empty()
+
+
+## Servers on a network, by the name they have there: "server", then "server2" and so on.
+func servers(lan: int) -> Dictionary:
+	var out := {}
+	for g in gear():
+		if g.model == "server" and g.on and g.lan == lan and g.host:
+			out[g.host] = g
+	return out
+
+
+func _tell_servers() -> void:
+	var list := []
+	var n := {}
+	for g in gear():
+		if g.model != "server":
+			continue
+		g.ip = ""
+		g.host = ""
+		if not g.on:
+			if _serving.has(g.uid):
+				g.kept = BoardSim.server_kept(g.uid)
+			continue
+		var there: bool = g.ailing() == ""
+		if there:
+			n[g.lan] = n.get(g.lan, 0) + 1
+			g.ip = "10.77.1.%d" % (8 + n[g.lan])
+			g.host = "server" if n[g.lan] == 1 else "server%d" % n[g.lan]
+		list.append({"id": g.uid, "lan": g.lan if there else 0, "ip": [10, 77, 1, 8 + n.get(g.lan, 0)], "name": g.host})
+		if not _serving.has(g.uid):
+			list[-1].kept = g.kept
+	if list.is_empty() and _serving.is_empty():
+		return
+	_serving = list.map(func(s): return s.id)
+	var err := BoardSim.server_tell(JSON.stringify(list))
+	if err != "":
+		push_error("server: " + err)
 
 
 # ---- who is there

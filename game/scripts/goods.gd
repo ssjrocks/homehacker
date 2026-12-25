@@ -98,6 +98,10 @@ const FURNITURE := {
 		"name": "Eight-port switch", "price": 14.0, "mass": 0.5, "box": Vector3(0.28, 0.07, 0.2),
 		"about": "For when a router's four sockets are full.",
 	},
+	"server": {
+		"name": "Home server", "price": 45.0, "mass": 0.7, "box": Vector3(0.24, 0.09, 0.22),
+		"about": "Your boards send their readings here and hear from each other (MQTT). Its page on the laptop shows it all as numbers and curves, and has the buttons. By cable or Wi-Fi.",
+	},
 }
 ## They go into the drawers like parts do.
 const CABLES := {
@@ -106,7 +110,7 @@ const CABLES := {
 	"cable_60": {"name": "Network cable, 60 m", "price": 19.0, "metres": 60.0, "color": Color(0.12, 0.12, 0.13), "about": "Made for outdoors. Reaches far into the field behind the launch pad."},
 }
 const SHELVES := {
-	"Network": ["router", "ap_mast", "repeater", "switch", "cable_10", "cable_20", "cable_60"],
+	"Network": ["router", "ap_mast", "repeater", "switch", "server", "cable_10", "cable_20", "cable_60"],
 	"Computers": ["laptop_silver", "desktop", "workstation"],
 	"Mining": ["miner_stick", "miner_box", "miner_rig"],
 	"Bench tools": ["scope"],

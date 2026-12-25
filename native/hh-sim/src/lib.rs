@@ -12,6 +12,7 @@ pub mod fat;
 pub mod gdb;
 pub mod hash;
 pub mod mcu;
+pub mod mqtt;
 pub mod ota;
 pub mod pb;
 pub mod rocket;

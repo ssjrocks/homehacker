@@ -60,6 +60,11 @@ ota esp32:esp32:esp32s3 ota_s3 2 &
 ota esp32:esp32:esp32c6:CDCOnBoot=cdc ota_c6 1 &
 ota esp32:esp32:esp32c6:CDCOnBoot=cdc ota_c6 2 &
 for job in $(jobs -p); do wait "$job"; done
+c esp32:esp32:nologo_esp32c3_super_mini mqtt_c3 mqtt_proof &
+c esp32:esp32:esp32doit-devkit-v1 mqtt_esp32 mqtt_proof &
+c esp32:esp32:esp32s3 mqtt_s3 mqtt_proof &
+c esp32:esp32:esp32c6:CDCOnBoot=cdc mqtt_c6 mqtt_proof &
+for job in $(jobs -p); do wait "$job"; done
 c arduino:avr:nano hc05_avr hc05_proof &
 c esp32:esp32:nologo_esp32c3_super_mini hc05_c3 hc05_proof &
 c esp32:esp32:esp32doit-devkit-v1 hc05_esp32 hc05_proof &

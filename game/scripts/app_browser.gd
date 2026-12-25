@@ -106,12 +106,17 @@ func go(url: String, remember := true) -> void:
 	_http.cancel_request()
 	var host := url.get_slice("/", 2).get_slice(":", 0)
 	var here: Dictionary = desk.laptop.wifi.on
-	_show_site(host if here and (not SITES.has(host) or network().online(lan())) else "")
+	var server := _server(host)
+	_show_site("server" if server else host if here and SITES.has(host) and network().online(lan()) else "")
 	if here.is_empty():
 		_fail("Not connected", "This computer is on no network. Click the bars at the bottom right to pick one.")
 	elif SITES.has(host):
 		if not network().online(lan()):
 			_fail("No internet", "The network \"%s\" isn't joined to the router in the garage, which has the phone line." % here.ssid)
+	elif server:
+		_sites.server.show_server(server)
+	elif host.begins_with("server"):
+		_fail("No server", "There is no \"%s\" on this network. The Parts Bin sells one, under Network: switch it on, and plug it into the router or let it join the Wi-Fi." % host)
 	elif url == HOME:
 		_show_router()
 	elif url == SETTINGS:
@@ -149,17 +154,27 @@ func _no_answer(head: String, why: String) -> void:
 		_fail(head, why)
 
 
+## The server of this network that has a name or an address, or null.
+func _server(host: String) -> NetGear:
+	var all := network().servers(lan()) if lan() else {}
+	for h in all:
+		if host in [h, all[h].ip]:
+			return all[h]
+	return null
+
+
 func _show_site(host: String) -> void:
 	_settings.visible = false
-	if SITES.has(host) and not _sites.has(host):
-		var p: PanelContainer = PageShop.new() if host == "partsbin" else PageTube.new() if host == "tinkertube" else PageClub.new()
+	var built_in := SITES.has(host) or host == "server"
+	if built_in and not _sites.has(host):
+		var p: PanelContainer = {"partsbin": PageShop, "tinkertube": PageTube, "rocketclub": PageClub, "server": PageServer}[host].new()
 		p.desk = desk
 		p.size_flags_vertical = SIZE_EXPAND_FILL
 		_sites[host] = p
 		add_child(p)
 	for h in _sites:
 		_sites[h].visible = h == host
-	_page.visible = not SITES.has(host)
+	_page.visible = not built_in
 
 
 ## The box whose page this is: the access point the laptop is on, or null on a board's own network.
@@ -186,6 +201,11 @@ func _show_router() -> void:
 		t += "\n[url=http://%s/]%s[/url]   %s%s" % [ip, ip, list[ip].name, "   %d dBm" % list[ip].rssi if list[ip].rssi else ""]
 	if list.is_empty():
 		t += "\nNone. A board shows up here once its sketch has joined this network."
+	var servers := network().servers(lan())
+	if servers:
+		t += "\n\n[b]Servers[/b]\n"
+		for h in servers:
+			t += "\n[url=http://%s/]%s[/url]   what your boards say, at %s" % [h, h, servers[h].ip]
 	if network().online(lan()):
 		t += "\n\n[b]On the web[/b]\n"
 		for s in SITES:

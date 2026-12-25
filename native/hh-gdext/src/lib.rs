@@ -5,6 +5,7 @@ use godot::prelude::*;
 use hh_sim::air::{LAPTOPS, air, forward};
 use hh_sim::board::{BOARDS, Board, BoardDef, Config, HOLES, Look, Luggage};
 use hh_sim::devices::Env;
+use hh_sim::mqtt::{self, brokers};
 use hh_sim::ota::{Sending, Trouble};
 use hh_sim::rocket::{Design, Liquid, Motor, Phase, Quat, Rocket, Stage};
 use hh_sim::scope::{Picture, Settings};
@@ -237,6 +238,59 @@ impl BoardSim {
         match forward(from as u32, ip.octets(), port as u16) {
             Ok(port) => port.unwrap_or(0) as i64,
             Err(_) => -1,
+        }
+    }
+
+    /// Which servers there are, as a JSON list of {id, lan, ip, name, kept}. Those that are no longer
+    /// in it stop. Gives what is wrong with the list, or nothing.
+    #[func]
+    fn server_tell(json: GString) -> GString {
+        GString::from(&mqtt::tell(&json.to_string()).err().unwrap_or_default())
+    }
+
+    /// Who is connected to a server and what was said last: {clients, topics: [{topic, text, count,
+    /// age, kept, curve}]}. Empty when it isn't running.
+    #[func]
+    fn server_state(id: i64) -> VarDictionary {
+        let mut out = VarDictionary::new();
+        let all = brokers();
+        let Some(b) = all.get(&(id as u32)) else { return out };
+        out.set("clients", &b.clients().iter().map(GString::from).collect::<PackedStringArray>());
+        let mut topics = VarArray::new();
+        for (name, t) in b.topics() {
+            let text: String = String::from_utf8_lossy(&t.payload).chars().take(400).collect();
+            let curve: PackedVector2Array = t.curve.iter().map(|p| Vector2::new(p.0 as f32, p.1 as f32)).collect();
+            topics.push(&vdict! {
+                "topic" => name.as_str(), "text" => text.as_str(), "count" => t.count as i64,
+                "age" => t.at.elapsed().as_secs_f64(), "kept" => t.kept.is_some(), "curve" => &curve,
+            }.to_variant());
+        }
+        out.set("topics", &topics);
+        out
+    }
+
+    /// What a server keeps for those who come later: topic to text.
+    #[func]
+    fn server_kept(id: i64) -> VarDictionary {
+        let mut out = VarDictionary::new();
+        for (name, t) in brokers().get(&(id as u32)).map(|b| b.topics()).unwrap_or_default() {
+            if let Some(k) = t.kept {
+                out.set(name.as_str(), String::from_utf8_lossy(&k).as_ref());
+            }
+        }
+        out
+    }
+
+    /// Sends something as if a board had. False when a topic can't be called that.
+    #[func]
+    fn server_send(id: i64, topic: GString, text: GString, keep: bool) -> bool {
+        brokers().get(&(id as u32)).is_some_and(|b| b.publish(&topic.to_string(), text.to_string().as_bytes(), keep))
+    }
+
+    #[func]
+    fn server_forget(id: i64, topic: GString) {
+        if let Some(b) = brokers().get(&(id as u32)) {
+            b.forget(&topic.to_string());
         }
     }
 

@@ -61,6 +61,13 @@ The garage's Wi-Fi comes from the router on the shelf above the bench. Walls, di
      [b]Without any network:[/b] with [b]rocket_radio[/b] on the rocket and [b]ground_station[/b] on a second board, the two talk directly. Pick Ground station under Ready-made boards
 A board can also make a network of its own, with WiFi.softAP in its sketch. It shows up in the laptop's list, and the board is at http://192.168.4.1/ there.
 
+[font_size=20][b]A server for all your boards[/b][/font_size]
+With a [b]home server[/b] from the Parts Bin, boards no longer need a page of their own. They send it what they measure, under a name like garage/warmth, and whoever follows that name hears about it. The usual word for this is MQTT.
+     Put the server anywhere in the garage. It joins the Wi-Fi, or takes a cable to the router
+     Upload [b]mqtt_weather[/b] to a weather station and open [b]http://server/[/b] in the Browser: every name gets a card, numbers get a curve
+     Send a text to garage/note at the bottom of that page, and the station's LCD shows it. Whatever is "on" or "off" gets a button
+In your own sketches, [b]MakerMqtt.h[/b] does it with mqttBegin(), mqttSend() and mqttFollow(). Two boards can talk to each other this way as well.
+
 [font_size=20][b]Uploading without the cable[/b][/font_size]
 An ESP32 can get its next sketch over Wi-Fi, even inside the rocket out on the pad. The sketch that is in it has to allow that:
      Put [b]#include <MakerUpdates.h>[/b] at the top, and [b]allowUpdates();[/b] in setup(), after WiFi.begin(...). The examples web_switch, rocket_live and rocket_logger have it already

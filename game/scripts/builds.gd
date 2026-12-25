@@ -10,7 +10,7 @@ const LIST := {
 	"Night light": "A light resistor that switches an LED on in the dark. Sketch: night_light.",
 	"Parking sensor": "Beeps faster when something comes closer. Sketch: parking_sensor.",
 	"Burglar alarm": "A motion sensor, a siren and a light. Sketch: burglar_alarm.",
-	"Weather station": "Temperature and humidity on an LCD. Sketch: weather_station.",
+	"Weather station": "Temperature and humidity on an LCD. Sketches: weather_station, mqtt_weather.",
 	"Rainbow strip": "Eight color LEDs and a knob. Sketch: strip_rainbow.",
 	"Fan": "A knob that sets the speed of a motor, through a MOSFET. Sketch: fan_speed.",
 	"Code lock": "A keypad and a servo that opens the lock. Sketch: code_lock.",
