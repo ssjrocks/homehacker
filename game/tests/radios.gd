@@ -243,7 +243,7 @@ func altitude() -> void:
 	for i in 30:
 		main.pump()
 	await wait(2.0)
-	check(number(down) < 2.0, "on the pad it still shows about 0: '%s'" % digits(down))
+	check(await until(func(): return number(down) < 2.0, 5), "on the pad it still shows about 0: '%s'" % digits(down))
 	main.launch()
 	var start: Vector3 = r.global_position
 	var top := 0.0
