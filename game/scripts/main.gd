@@ -29,6 +29,7 @@ var _gear: GearPanel
 var _menu: Control
 var _hud: Control
 var _prompt: Label
+var _zoom: Label  ## how many times larger things look
 var _toast: Label
 var _cross: Control
 var _flight: Label
@@ -723,8 +724,12 @@ func _build_hud() -> void:
 	var low := VBoxContainer.new()
 	_hud.add_child(low)
 	low.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	low.offset_top = -130
+	low.offset_top = -165
+	low.alignment = BoxContainer.ALIGNMENT_END
+	low.offset_bottom = -92
 	low.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_zoom = _line(Control.PRESET_CENTER_BOTTOM, 90, 15, low)
+	_zoom.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_prompt = _line(Control.PRESET_CENTER_BOTTOM, 90, 18, low)
 	_prompt.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_editor = BoardEditor.new()
@@ -808,7 +813,7 @@ func _build_menu() -> Control:
 	v.get_parent().grow_vertical = Control.GROW_DIRECTION_BOTH
 	v.custom_minimum_size.x = 340
 	Ui.label(v, "Homehacker " + str(ProjectSettings.get_setting("application/config/version")), 24)
-	Ui.wrapped(v, "WASD walk, Shift run, Space jump\nE pick up and put down, R or mouse wheel turn furniture\nF use, Esc leave\nC fly along with the rocket", 340)
+	Ui.wrapped(v, "WASD walk, Shift run, Space jump\nShift and right mouse button zoom, wheel for closer or further\nE pick up and put down, R or mouse wheel turn furniture\nF use, Esc leave\nC fly along with the rocket", 340)
 	Ui.button(v, "Carry on", _close_menu)
 	Ui.label(v, "Mouse speed", 14, Ui.DIM)
 	Ui.slider(v, 0.0006, 0.006, 0.0002, 0.0022, func(x): player.sensitivity = x)
@@ -855,6 +860,9 @@ func _process(delta: float) -> void:
 	if ready:
 		world.guide(Rocketry.is_tube(ready.design.stages[0]) and bank.has("launch_kit"), Rocketry.BODIES[ready.design.stages[0].body].wide / 2)
 	_show_pad()
+	_zoom.visible = player.zooming
+	if _zoom.visible:
+		_zoom.text = "%d times closer      mouse wheel  changes that" % roundi(player.zoom)
 	if mode == "walk":
 		_show_prompt()
 		_pump_wait -= delta

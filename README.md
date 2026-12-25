@@ -49,6 +49,7 @@ missing if it can't.
 | Key | |
 |---|---|
 | WASD, Shift, Space | walk, run, jump |
+| Shift + right mouse button | zoom in while you hold it. The wheel goes closer or further, up to 24 times |
 | E | pick up, put down |
 | F | use: open the laptop, the protoboard, the rocket, the launch box; unpack a parcel; sit down |
 | R or mouse wheel | turn the furniture you carry |
@@ -73,7 +74,9 @@ on them, sit at them, and move a table with everything on it.
 
 The garage's Wi-Fi comes from a router on a shelf, and it fades with distance, walls and the ground. A rocket can show its
 height on the laptop while it flies, until it is out of reach. Stand an outdoor access point in the field, run a cable to the
-router, and it gets further; or use a repeater, or let two boards talk directly over ESP-NOW. nRF24 and LoRa modules reach further, Bluetooth connects a board to the laptop, and
+router, and it gets further; or use a repeater, or let two boards talk directly over ESP-NOW. Two ready-made boards go
+together: a flight computer that sends its height by radio, and a display that shows it live on four digits and passes it on
+to a web page. nRF24 and LoRa modules reach further, Bluetooth connects a board to the laptop, and
 a small home server collects what boards tell it over MQTT. An ESP32 takes its next sketch over Wi-Fi, if the one in it allows
 that. `WiFi.RSSI()`, scans, wrong
 passwords and lost connections behave in a sketch as they do on a real board.

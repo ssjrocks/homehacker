@@ -102,3 +102,17 @@ same boards went through the same reader once, with equal copper.
 
 **2026-12-25, roofs without grip.** A bottle that lies on a roof is lost: there is no ladder, and climbing would be a game of its
 own. So roofs are solid but have no friction, and whatever lands there slides off to where it can be fetched.
+
+**2026-12-25, lights are seen by an eye.** The brightness of LEDs and digits is averaged over 20 ms before it is drawn. Digits
+that take turns, as on every real clock, look steady that way and don't flicker with the frame rate. The current in the
+circuit isn't touched by it.
+
+**2026-12-25, shift registers for the altitude display.** Four digits on eight pins alone, by turning pins into inputs
+(charlieplexing), showed shadows: the ESP emulator reports pin levels at once, but whether a pin is an input only every
+400 ms. Two 74HC595 change all their outputs at the same moment, need three pins, and cost a dollar each.
+
+**2026-12-25, digits get a task of their own.** Sending a web page takes longer than one digit may stay lit. So the digits run
+next to the main program and before it, and the sketch only says what they should show.
+
+**2026-12-25, zoom while you hold it.** Shift and the right mouse button, up to 24 times: enough to see a bottle rocket at
+250 m. The mouse slows down as much as the picture grows.

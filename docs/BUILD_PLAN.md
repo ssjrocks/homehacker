@@ -55,7 +55,7 @@ burnt one is gone.
 - [x] Radio range from distance, walls and antennas: signal strength in the laptop and in `WiFi.RSSI()`
 - [x] Routers, access points, repeaters and switches to buy and place, each with its own settings; ethernet cables you plug in
 - [x] ESP32 as its own access point; board to board over Wi-Fi and ESP-NOW
-- [x] Live telemetry on a page, and by radio to a ground station
+- [x] Live telemetry on a page, and by radio to a ground station or to a display that passes it on to a page
 - [x] MQTT, with a small server in the garage and a page that shows every topic
 - [x] LoRa and nRF24 modules for telemetry from beyond Wi-Fi; Bluetooth: the ESP32s' own, HC-05 modules, and a program on
   the laptop

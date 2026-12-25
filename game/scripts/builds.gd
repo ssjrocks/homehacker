@@ -1,7 +1,7 @@
 class_name Builds
 ## Finished boards that can be laid out in one go, to learn from or take apart.
 
-const LARGE := ["Running lights"]  ## these need the large protoboard
+const LARGE := ["Running lights", "Altitude display"]  ## these need the large protoboard
 const LIST := {
 	"Blink": "An LED on GPIO 4 through a resistor. Sketches: blink, web_switch, bluetooth_lamp.",
 	"Blink on a battery": "The same, running without the laptop from a LiPo cell: plus on 5V, minus on GND. Sketch: blink.",
@@ -27,6 +27,8 @@ const LIST := {
 	"Radio doorbell, button": "A button with an nRF24 radio and a battery. Sketch: doorbell_button.",
 	"Radio doorbell, bell": "The buzzer that belongs to it, with an nRF24 radio. Sketch: doorbell_bell.",
 	"Nano with Bluetooth": "An Arduino Nano that talks to the laptop through an HC-05 module. Sketch: bluetooth_module.",
+	"Flight computer": "The logger with parachute, GPS and buzzer, and an nRF24 radio that sends its height down live. The red light says that somebody hears it. Sketch: flight_computer.",
+	"Altitude display": "Four digits that show live how high the rocket with the flight computer is, and a web page with the same. Needs the large protoboard and two shift registers. It runs on the USB cable, or on a battery between 5V and GND. Sketch: altitude_display.",
 	"Ground station": "An LCD and a battery. Shows the height that a rocket with rocket_radio sends straight down, without any Wi-Fi network. Sketch: ground_station.",
 }
 
@@ -293,7 +295,68 @@ static func plan(which: String) -> Array:
 					[17, 4, 17, 0, "red"], [18, 4, 18, 1, "black"], [19, 4, 6, 4, "yellow"], [20, 4, 7, 4, "green"],
 					[21, 4, 4, 4, "blue"], [22, 4, 0, 13, "white"], [23, 4, 5, 13, "purple"],
 				])
+		"Flight computer":
+			parts = [
+				{"kind": "esp32c3", "c": 0, "y": 6, "rot": 0},
+				{"kind": "bmp280", "c": 10, "y": 10, "rot": 0},
+				{"kind": "mpu6050", "c": 18, "y": 10, "rot": 0},
+				{"kind": "lipo", "c": 0, "y": 3, "c2": 1, "y2": 3, "value": 500.0},
+				{"kind": "nrf24", "c": 8, "y": 3, "rot": 0},
+				{"kind": "gps", "c": 20, "y": 3, "rot": 0},
+				{"kind": "servo", "c": 26, "y": 6, "rot": 0},
+				{"kind": "buzzer", "c": 7, "y": 14, "rot": 1},
+				{"kind": "resistor", "c": 26, "y": 12, "c2": 28, "y2": 12, "value": 220.0},
+				{"kind": "led", "c": 28, "y": 13, "c2": 28, "y2": 17, "color": "red"},
+			]
+			wires = [
+				[2, 3, 12, 16, "red"], [1, 4, 12, 17, "black"], [2, 4, 2, 0, "red"], [1, 5, 1, 1, "black"],
+				[10, 13, 10, 16, "red"], [11, 13, 11, 17, "black"], [14, 13, 14, 16, "red"], [15, 13, 15, 17, "black"],
+				[2, 13, 12, 12, "yellow"], [1, 13, 13, 12, "blue"],
+				[18, 13, 18, 16, "red"], [19, 13, 19, 17, "black"], [20, 12, 12, 14, "yellow"], [21, 12, 13, 14, "blue"], [24, 13, 24, 17, "black"],
+				[8, 4, 8, 0, "red"], [9, 4, 9, 1, "black"], [5, 13, 10, 5, "purple"], [0, 13, 11, 5, "white"],
+				[6, 4, 12, 4, "yellow"], [4, 4, 13, 4, "blue"], [7, 4, 14, 4, "green"],
+				[20, 5, 20, 0, "red"], [23, 5, 23, 1, "black"], [5, 5, 22, 5, "green"],
+				[26, 5, 26, 1, "black"], [27, 5, 0, 5, "red"], [28, 5, 3, 5, "orange"], [6, 14, 26, 13, "white"],
+			]
+		"Altitude display":
+			parts = [
+				{"kind": "esp32c3", "c": 0, "y": 6, "rot": 0},
+				{"kind": "nrf24", "c": 35, "y": 3, "rot": 0},
+			]
+			wires = [
+				[1, 4, 1, 1, "black"], [2, 4, 2, 0, "red"], [35, 4, 33, 0, "red"], [36, 4, 32, 1, "black"], [5, 13, 37, 4, "purple"], [0, 13, 38, 4, "white"],
+				[6, 5, 39, 4, "yellow"], [4, 5, 40, 4, "blue"], [7, 5, 41, 4, "green"],
+			]
+			_digits(parts, wires)
 	return [parts, wires]
+
+
+## Four digits on two shift registers. The first one makes the segments, which all digits share. The
+## second one picks the digit: it holds one COM at a time low.
+static func _digits(parts: Array, wires: Array) -> void:
+	for c in [10, 19]:
+		parts.append({"kind": "hc595", "c": c, "y": 7, "rot": 0})
+		wires.append_array([[c, 3, c, 0, "red"], [c + 3, 3, c + 3, 1, "black"], [c + 6, 3, c + 6, 0, "red"], [c + 7, 14, c + 7, 17, "black"]])
+	wires.append_array([
+		[8, 1, 8, 17, "black"],
+		[3, 4, 12, 4, "yellow"], [1, 13, 15, 4, "blue"], [5, 4, 14, 4, "orange"],
+		[17, 4, 21, 4, "yellow"], [15, 5, 24, 5, "blue"], [14, 5, 23, 5, "orange"],
+		[20, 4, 45, 3, "black"], [19, 13, 50, 14, "black"], [20, 13, 55, 14, "black"], [21, 13, 60, 14, "black"],
+	])
+	# For each segment: where the chip has it, its resistor, and its hole at a digit.
+	for s in [
+		[11, 4, 27, 5, 3, 3, "red"], [10, 13, 28, 7, 4, 3, "orange"], [11, 13, 27, 10, 3, 14, "yellow"], [12, 13, 28, 12, 1, 14, "green"],
+		[13, 13, 31, 10, 0, 14, "blue"], [14, 13, 31, 5, 1, 3, "purple"], [15, 13, 32, 7, 0, 3, "white"], [16, 13, 32, 12, 4, 14, "white"],
+	]:
+		var top: bool = s[5] == 3
+		parts.append({"kind": "resistor", "c": s[2], "y": s[3], "c2": s[2] + 2, "y2": s[3], "value": 330.0})
+		wires.append([s[0], s[1], s[2], 4 if top else 13, s[6]])
+		var from := [s[2] + 2, s[5]]
+		for d in 4:  # and on from digit to digit
+			wires.append(from + [43 + d * 5 + s[4], s[5], s[6]])
+			from = [43 + d * 5 + s[4], 4 if top else 13]
+	for d in 4:
+		parts.append({"kind": "seg7", "c": 43 + d * 5, "y": 6, "rot": 0})
 
 
 static func lay(board: ProtoBoard, which: String) -> void:

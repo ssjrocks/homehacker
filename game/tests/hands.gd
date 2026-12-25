@@ -13,12 +13,12 @@ func steps() -> void:
 	await frames(3)
 	check(not main._cross.visible, "no crosshair in the view that follows the rocket")
 	main._toggle_chase()
+	await zoom_in(p)
 	# With a board in the nose, from several places, looking at different heights of the pad.
 	var b: ProtoBoard = main.boards[0]
 	Builds.lay(b, "Blink on a battery")
-	await wait(0.4)
 	var chip: int = b.chips()[0].id
-	check(b.looks[chip].powered, "the ready-made battery board runs by itself")
+	check(await until(func(): return b.looks.get(chip, {}).get("powered", false), 5), "the ready-made battery board runs by itself")
 	r.load_board(b)
 	r.position = Vector3(1.0, 0.02, 20.5)
 	var stuck := 0
@@ -160,3 +160,44 @@ func _click(ed: BoardEditor, b: ProtoBoard, h: Vector2i) -> void:
 		e.button_index = MOUSE_BUTTON_LEFT
 		e.pressed = down
 		await _event(ed, b, h, e)
+
+
+## Shift and the right mouse button bring things closer, and the wheel says how much.
+func zoom_in(p: Player) -> void:
+	var mid := Vector2(800, 450)
+	mouse(mid, MOUSE_BUTTON_RIGHT)
+	await wait(0.2)
+	check(not p.zooming and p.cam.fov == Player.FOV, "the right button alone does nothing")
+	mouse(mid, MOUSE_BUTTON_RIGHT, false)
+	press(KEY_SHIFT)
+	await frames(2)
+	mouse(mid, MOUSE_BUTTON_RIGHT)
+	await wait(0.6)
+	check(p.zoom == 4.0 and main._zoom.visible and p.cam.fov < 21.0, "with Shift things are 4 times closer: %s" % main._zoom.text)
+	press(KEY_SHIFT, false)
+	for i in 12:
+		mouse(mid, MOUSE_BUTTON_WHEEL_UP)
+		await frames(1)
+	await wait(0.6)
+	check(p.zoom == 24.0, "the wheel goes up to %d times" % roundi(p.zoom))
+	for i in 12:
+		mouse(mid, MOUSE_BUTTON_WHEEL_DOWN)
+		await frames(1)
+	await wait(0.6)
+	check(p.zoom == 2.0, "and down to %d" % roundi(p.zoom))
+	mouse(mid, MOUSE_BUTTON_RIGHT, false)
+	await wait(0.6)
+	check(p.zoom == 1.0 and is_equal_approx(p.cam.fov, Player.FOV) and not main._zoom.visible, "letting go ends it")
+	press(KEY_SHIFT)
+	await frames(2)
+	mouse(mid, MOUSE_BUTTON_RIGHT)
+	await wait(0.6)
+	check(p.zoom == 2.0, "next time it is as strong as it was: %d times" % roundi(p.zoom))
+	main.open_laptop(main.laptop)
+	await wait(0.6)
+	check(p.zoom == 1.0, "and a computer takes over from it")
+	main.close_laptop()
+	mouse(mid, MOUSE_BUTTON_RIGHT, false)
+	press(KEY_SHIFT, false)
+	await frames(2)
+	p._zoom_step = 2

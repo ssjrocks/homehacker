@@ -15,6 +15,9 @@ use std::sync::{Arc, Mutex};
 
 pub const STEP: f64 = 1e-3;
 const STEP_NS: u64 = 1_000_000;
+/// An eye sees the average of about this many steps, 20 ms. Digits that take turns faster than that
+/// look as if they were all lit.
+const EYE: usize = 20;
 
 /// Holes on each of the boards that are joined into one circuit: board N starts at N * HOLES.
 pub const HOLES: u16 = 4096;
@@ -536,9 +539,16 @@ struct Part {
     led_amps: f64,
     /// Current through each LED of a part that has several.
     glow: Vec<f64>,
+    /// The same for the last steps, one after the other. A part with one LED has it here too.
+    past: std::collections::VecDeque<Vec<f64>>,
 }
 
 impl Part {
+    /// The current through one of its LEDs, as an eye sees it.
+    fn seen(&self, i: usize) -> f64 {
+        self.past.iter().filter_map(|p| p.get(i)).sum::<f64>() / self.past.len().max(1) as f64
+    }
+
     fn env(&self, envs: &[Env]) -> Env {
         envs.get(self.def.place).or(envs.first()).copied().unwrap_or_default()
     }
@@ -733,6 +743,7 @@ impl Board {
                 amps: 0.0,
                 led_amps: 0.0,
                 glow: Vec::new(),
+                past: Default::default(),
                 def: pd.clone(),
             };
             if let Some(cb) = chip_board(&pd.kind) {
@@ -1435,6 +1446,16 @@ impl Board {
             }
         }
         self.after_solve(envs);
+        for p in &mut self.parts {
+            let mut now = if p.past.len() < EYE { Vec::new() } else { p.past.pop_front().unwrap() };
+            now.clear();
+            if p.glow.is_empty() {
+                now.push(if p.def.kind == "led" { p.amps } else { p.led_amps });
+            } else {
+                now.extend_from_slice(&p.glow);
+            }
+            p.past.push_back(now);
+        }
         self.upload_on();
         for p in &mut self.parts {
             if let Some(chip) = &mut p.mem.chip
@@ -1589,6 +1610,7 @@ impl Board {
             p.amps = 0.0;
             p.led_amps = 0.0;
             p.glow.fill(0.0);
+            p.past.clear();
             if p.def.kind == "motor" {
                 p.mem.angle *= 0.995;
             }
@@ -2489,11 +2511,13 @@ impl Board {
                     self.circuit.v(p.nodes[a]) - self.circuit.v(p.nodes[b])
                 };
                 match p.def.kind.as_str() {
-                    "led" if !p.mem.broken => l.level = glow(p.amps, 0.02),
+                    "led" if !p.mem.broken => l.level = glow(p.seen(0), 0.02),
                     "servo" | "buzzer" | "motor" | "relay" => l.level = p.mem.angle,
                     "encoder" => l.level = p.mem.angle / 4.0,
                     "rgbled" | "seg7" => {
-                        l.frame = Some(p.glow.iter().map(|&a| (glow(a, 0.02) * 255.0).min(255.0) as u8).collect());
+                        // Digits are made to be read at a few milliamps.
+                        let full = if p.def.kind == "seg7" { 0.008 } else { 0.02 };
+                        l.frame = Some((0..p.glow.len()).map(|i| (glow(p.seen(i), full) * 255.0).min(255.0) as u8).collect());
                     }
                     "pir" => l.level = (p.mem.heat > 0.0) as u8 as f64,
                     // Turns of the shaft: 32 steps and a gear of 63.7, or 200 steps.
@@ -2555,7 +2579,7 @@ impl Board {
                             l.frame = if s.alive { s.dev.pixels() } else { None };
                         }
                         if let Some(cb) = chip_board(kind) {
-                            l.level = glow(p.led_amps, 0.002);
+                            l.level = glow(p.seen(0), 0.002);
                             l.volts = across(cb.supply_pin, "GND");
                             l.web = p.mem.chip.as_ref().and_then(|c| c.web());
                             l.updates = p.mem.chip.as_ref().is_some_and(|c| c.updatable());

@@ -561,6 +561,10 @@ pub fn route(l: &Layout, width: &BTreeMap<i32, f64>) -> Routed {
         let (a, b) = (&l.pads[i], &l.pads[j]);
         *length.entry(a.net).or_default() += dist((a.x, a.y), (b.x, b.y));
     }
+    // The fill may join all of its pads now, and a new track can still cut one of them off.
+    if let Some(net) = l.fill {
+        length.entry(net).or_default();
+    }
     let mut nets: Vec<i32> = length.keys().copied().collect();
     nets.sort_by(|a, b| (l.fill == Some(*a)).cmp(&(l.fill == Some(*b))).then(length[a].total_cmp(&length[b])));
     let mut fights = 60 + nets.len() * 12;

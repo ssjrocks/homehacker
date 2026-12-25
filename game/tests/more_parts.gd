@@ -63,11 +63,14 @@ func try_data_logger(b: ProtoBoard, chip: int) -> void:
 func try_running_lights(b: ProtoBoard, _chip: int) -> void:
 	var leds := b.parts.filter(func(d): return d.kind == "led")
 	var seen := {}
+	var before := []
 	var most := 0
 	var t := 0.0
 	while t < 6.0 and (seen.size() < 8 or most < 4):
 		var lit := leds.filter(func(d): return b.looks.get(d.id, {}).get("level", 0.0) > 0.1)
-		most = maxi(most, lit.size())
+		if lit == before:  # and not the moment in which one pattern follows another
+			most = maxi(most, lit.size())
+		before = lit
 		for d in lit:
 			seen[d.id] = true
 		await wait(0.05)

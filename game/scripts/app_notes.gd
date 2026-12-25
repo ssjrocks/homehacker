@@ -88,6 +88,7 @@ The garage's Wi-Fi comes from the router on the shelf above the bench. Walls, di
      [b]No cable?[/b] A [b]repeater[/b] sends on what it hears. Put it where it still hears the router well
      [b]Which one does it use?[/b] A board stays with the access point it joined first, even when a stronger one is near. After a sketch upload in the garage, switch the board off and on again at the launch pad, so that it picks the mast
      [b]Without any network:[/b] with [b]rocket_radio[/b] on the rocket and [b]ground_station[/b] on a second board, the two talk directly. Pick Ground station under Ready-made boards
+     [b]Watch it climb:[/b] lay out [b]Flight computer[/b] for the rocket and [b]Altitude display[/b] for the bench, each with the sketch of the same name. The digits follow the rocket live, far beyond the reach of the Wi-Fi. The display also passes everything on to a page of its own: open it in the [b]Browser[/b], under Devices
 A board can also make a network of its own, with WiFi.softAP in its sketch. It shows up in the laptop's list, and the board is at http://192.168.4.1/ there.
 
 [font_size=20][b]Radio without Wi-Fi[/b][/font_size]

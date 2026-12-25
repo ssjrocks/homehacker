@@ -1,13 +1,16 @@
 extends "res://tests/kit.gd"
 ## Radio without Wi-Fi: a doorbell with nRF24 modules, a rocket that reports over LoRa from beyond
-## any Wi-Fi, and the laptop's Bluetooth with an ESP32 and with an HC-05 on a Nano.
-## HH_PART picks parts, doorbell, lora, lamp, module or values.
+## any Wi-Fi, one that shows its height live on four digits, and the laptop's Bluetooth with an ESP32 and with an HC-05 on a Nano.
+## HH_PART picks parts, doorbell, lora, altitude, lamp, module or values.
+
+var _before := ""  ## what the digits showed when last looked at
+var _same := 0  ## for how many pictures since
 
 
 func steps() -> void:
 	main.player.global_position = Vector3(0, 0.02, 2.0)
 	var part := OS.get_environment("HH_PART")
-	for p in ["parts", "doorbell", "lora", "lamp", "module", "values"]:
+	for p in ["parts", "doorbell", "lora", "altitude", "lamp", "module", "values"]:
 		if part in ["", p]:
 			print("  -- " + p)
 			await call(p)
@@ -15,7 +18,7 @@ func steps() -> void:
 
 ## A ready-made board with its sketch in it.
 func made(name_: String, sketch: String, at: Vector3, from := "../build/examples/") -> ProtoBoard:
-	var b: ProtoBoard = main.add_board("half")
+	var b: ProtoBoard = main.add_board("full" if name_ in Builds.LARGE else "half")
 	b.put_down(at, 0.0)
 	Builds.lay(b, name_)
 	for d in b.parts + b.wires:
@@ -150,6 +153,152 @@ func lora() -> void:
 	var way := Network.loss({"at": far, "gain": 1.0}, {"at": down.global_position, "gain": 1.0}, Network.LONG_WAVE)
 	var wifi := Network.reach({"at": far, "gain": 0.0}, {"at": down.global_position, "gain": 0.0})
 	check(way < 115.0 and wifi < Network.LOST, "3 km up LoRa loses %.0f dB, and Wi-Fi is at %.0f dBm" % [way, wifi])
+
+
+## What the four digits show, as a player reads them: "?" for what is no digit.
+func digits(b: ProtoBoard) -> String:
+	const SHAPES := {"ABCDEF": "0", "BC": "1", "ABDEG": "2", "ABCDG": "3", "BCFG": "4", "ACDFG": "5", "ACDEFG": "6", "ABC": "7", "ABCDEFG": "8", "ABCDFG": "9", "G": "-", "": " "}
+	var out := ""
+	var all := b.parts.filter(func(d): return d.kind == "seg7")
+	all.sort_custom(func(x, y): return x.c < y.c)
+	var frames := all.map(func(d): return b.looks.get(d.id, {}).get("frame", PackedByteArray()))
+	var most: int = frames.reduce(func(m, f): return maxi(m, Array(f).max() if f else 0), 0)
+	for f: PackedByteArray in frames:
+		var on := ""
+		for i in f.size():
+			if f[i] > maxi(24, most / 2):  # what fades away next to brighter ones doesn't count
+				on += "ABCDEFG."[i]
+		out += SHAPES.get(on.trim_suffix("."), "?") + ("." if on.ends_with(".") else "")
+	return out
+
+
+## The number on them, or NAN. For a moment after a change the eye still sees a bit of the old digit
+## in the new one. So it only counts when the last pictures all said the same.
+func number(b: ProtoBoard) -> float:
+	var t := digits(b).strip_edges()
+	_same = _same + 1 if t == _before else 0
+	_before = t
+	return t.to_float() if _same >= 2 and t.is_valid_float() else NAN
+
+
+func altitude() -> void:
+	var twice := ["rocket_logger", "flight_computer"].map(func(n): return FileAccess.get_file_as_string("res://examples/%s/rocket_tools.h" % n))
+	check(twice[0] == twice[1] and twice[0] != "", "the logger and the flight computer share the same rocket_tools.h")
+	var up := await made("Flight computer", "flight_computer", Vector3(-0.6, World.BENCH_TOP + 0.003, -2.4))
+	var down := await made("Altitude display", "altitude_display", Vector3(0.1, World.BENCH_TOP + 0.003, -2.4))
+	await need(await until(func(): return said(down).contains("Radio ready") and said(up).contains("radio ok"), 15), "both radios answer: %s %s" % [said(up).right(60).c_escape(), said(down).right(60).c_escape()])
+	check(said(up).contains("barometer ok, motion sensor ok"), "and the sensors")
+	check(await until(func(): return number(down) < 1.0, 15), "on the ground it shows about 0: '%s'" % digits(down))
+	check(look(up, "led").level > 0.2, "the red light says that somebody hears it: %.2f" % look(up, "led").level)
+	# It passes on what it hears, on a page of its own.
+	var browser: AppBrowser = main.laptop.desk.browser
+	var its := func() -> String:
+		var where := browser.devices()
+		for a in where:
+			if where[a].id == chip_of(down):
+				return a
+		return ""
+	await need(await until(func(): return its.call() != "", 20), "the display is on the Wi-Fi")
+	main.laptop.desk.show_app("Browser")
+	browser.go("http://%s/" % its.call())
+	check(await until(func(): return browser._page.text.contains("ready"), 10), "its page: " + browser._page.get_parsed_text().c_escape())
+	# The digits take turns, and still no picture may catch one of them dark, or show one's segments on another.
+	var odd := {}
+	var least := 255
+	for i in 90:
+		await process_frame
+		var t := digits(down).strip_edges()
+		if not (t.is_valid_float() and t.to_float() < 1.0):
+			odd[t] = true
+		least = mini(least, Array(down.looks[down.parts.filter(func(d): return d.kind == "seg7" and d.c == 53)[0].id].frame).max())
+	check(odd.is_empty(), "and doesn't flicker: %s in 90 pictures, at least %d of 255 bright" % [odd.keys(), least])
+	main.open_bench(down)
+	main._editor._dist = 0.24
+	main._editor._place_cam()
+	await wait(0.3)
+	await shot("radios_6_display")
+	main._editor.close()
+	down.unplug(chip_of(down))
+	up.unplug(chip_of(up))
+	check(await until(func(): return digits(down).strip_edges() == "", 3), "it has no battery: pulling the cable makes it dark")
+	var cell := down.add_part({"kind": "lipo", "c": 0, "y": 3, "c2": 1, "y2": 3, "value": 500.0})
+	down.solder(cell)
+	check(cell > 0 and await until(func(): return number(down) < 1.0, 10), "with a battery it can be carried around: '%s'" % digits(down))
+	var warm := look(down, "lipo")
+	down.remove(cell)
+	await wait(1.0)
+	down.plug(chip_of(down), main.laptop)
+	check(await until(func(): return number(down) < 1.0, 10), "and plugged in it shows its height again: '%s', the battery said %s" % [digits(down), warm])
+	# A real flight, with the board in the rocket.
+	main.player.pick_up(up)
+	main.load_board(main.rocket)
+	main._panel.close()
+	var r: RocketNode = main.rocket
+	await need(r.board == up, "the flight computer fits in the nose")
+	r.design.chute = "chute_bag"
+	r.fill(0.6)
+	r.restyle()
+	r.put_down(World.PAD_AT, 0.0)
+	await need(r.on_pad, "the rocket stands on the pad")
+	for i in 30:
+		main.pump()
+	await wait(2.0)
+	check(number(down) < 2.0, "on the pad it still shows about 0: '%s'" % digits(down))
+	main.launch()
+	var start: Vector3 = r.global_position
+	var top := 0.0
+	var shown := []
+	var blank := 0
+	var longest := 0
+	var worst := 0.0
+	var late := []
+	var pages := {}
+	var page_off := 0.0
+	var began := Time.get_ticks_msec()
+	while r.flying:
+		var real: float = r.global_position.y - start.y
+		var paper := browser._page.get_parsed_text()
+		if paper.contains("Height ") and not pages.has(paper) and Time.get_ticks_msec() - began > 2500:
+			var h := paper.get_slice("Height ", 1).to_float()
+			page_off = maxf(page_off, late.slice(-90).map(func(x): return absf(x - h)).min())
+			pages[paper] = h
+		top = maxf(top, real)
+		late.append(real)
+		var n := number(down)
+		blank = blank + 1 if is_nan(n) else 0
+		longest = maxi(longest, blank)
+		if is_nan(n):
+			pass
+		elif Time.get_ticks_msec() - began > 1500:
+			if shown.is_empty() or shown[-1] != n:
+				shown.append(n)
+			# A little old when it arrives: compare with the last half second.
+			worst = maxf(worst, late.slice(-30).map(func(h): return absf(h - n)).min())
+		await process_frame
+	print("  it showed ", shown)
+	check(shown.size() > 30 and longest < 20, "in flight the number climbs and falls: %d different ones, never more than %d pictures without one" % [shown.size(), longest])
+	check(worst < 3.0, "never more than %.1f m off" % worst)
+	check(absf(shown.max() - top) < 3.0, "up to %.1f, and it really was %.1f m" % [shown.max(), top])
+	check(r.last_flight.chute, "the parachute opened")
+	print("  the page showed ", pages.values())
+	var words := pages.keys().map(func(t): return t.get_slice("says: ", 1).get_slice("\n", 0))
+	check(pages.size() > 5 and page_off < 4.0 and words.has("up") and words.has("parachute"), "the page follows the flight too: %d times something new, never more than %.1f m off" % [pages.size(), page_off])
+	check(await until(func(): return browser._page.get_parsed_text().contains("landed"), 6), "and tells that it landed: " + browser._page.get_parsed_text().c_escape())
+	check(absf(browser._page.get_parsed_text().get_slice("Highest: ", 1).to_float() - top) < 3.0, "with the right top height")
+	var seen := {}
+	var end := Time.get_ticks_msec() + 8000
+	while Time.get_ticks_msec() < end:
+		seen[digits(down).strip_edges()] = true
+		await process_frame
+	check(seen.has("") and seen.keys().any(func(k): return absf(k.to_float() - top) < 3.0), "after landing the top height blinks: %s" % [seen.keys()])
+	# When the rocket falls silent, the page says so.
+	r.board.sim.set_usb(chip_of(up), false)
+	for d in up.parts:
+		if d.kind == "nrf24":
+			up.remove(d.id)
+			break
+	check(await until(func(): return browser._page.text.contains("No signal!"), 8), "without the rocket's radio: " + browser._page.get_parsed_text().c_escape())
+	down.unplug(chip_of(down))
 
 
 func app() -> AppBluetooth:

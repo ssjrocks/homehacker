@@ -6,6 +6,8 @@ const WALK := 2.6
 const RUN := 6.5
 const REACH := 2.6
 const EYE := 1.66
+const FOV := 72.0  ## degrees from the bottom of the picture to the top
+const ZOOMS := [2.0, 3.0, 4.0, 6.0, 8.0, 12.0, 16.0, 24.0]  ## how many times larger
 const SITTING := 0.78  ## the eyes above the seat
 ## The player's own body is on a layer of its own, which only webcams and the flying camera draw.
 const BODY_LAYER := 1 << 18
@@ -16,9 +18,12 @@ var held: Carryable
 var target: Node3D  ## what the player is looking at within reach
 var active := true
 var sensitivity := 0.0022
+var zooming := false  ## Shift and the right mouse button
+var zoom := 1.0  ## how many times larger things look now
 var chair: Furniture  ## what the player sits on, or null
 
 var _pitch := 0.0
+var _zoom_step := 2  ## of ZOOMS
 var _bob := 0.0
 var _step := 0.0
 var _seat := []  ## of Furniture.seats()
@@ -35,7 +40,7 @@ func _ready() -> void:
 	collision_layer = 0
 	collision_mask = 1
 	cam.position.y = EYE
-	cam.fov = 72.0
+	cam.fov = FOV
 	cam.near = 0.02
 	cam.far = 1500.0
 	cam.cull_mask = SELF_HIDDEN
@@ -96,7 +101,26 @@ func look(yaw: float, pitch: float) -> void:
 
 func _unhandled_input(e: InputEvent) -> void:
 	if active and e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		look(rotation.y - e.relative.x * sensitivity, clampf(_pitch - e.relative.y * sensitivity, -1.5, 1.5))
+		var turn := sensitivity / zoom  # what is seen moves with the hand just as before
+		look(rotation.y - e.relative.x * turn, clampf(_pitch - e.relative.y * turn, -1.5, 1.5))
+	elif active and e is InputEventMouseButton and e.pressed:
+		if e.button_index == MOUSE_BUTTON_RIGHT and Input.is_physical_key_pressed(KEY_SHIFT):
+			zooming = true
+		elif zooming and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+			_zoom_step = clampi(_zoom_step + (1 if e.button_index == MOUSE_BUTTON_WHEEL_UP else -1), 0, ZOOMS.size() - 1)
+			get_viewport().set_input_as_handled()  # the wheel also turns furniture
+
+
+## Goes on until the mouse button comes up, so Shift only starts it.
+func _look_closer(delta: float) -> void:
+	zooming = zooming and active and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
+	var want: float = ZOOMS[_zoom_step] if zooming else 1.0
+	if zoom == want:
+		return
+	zoom = exp(lerpf(log(zoom), log(want), 1.0 - exp(-delta * 14.0)))
+	if absf(zoom / want - 1.0) < 0.002:
+		zoom = want
+	cam.fov = rad_to_deg(2.0 * atan(tan(deg_to_rad(FOV / 2.0)) / zoom))
 
 
 func _physics_process(delta: float) -> void:
@@ -118,7 +142,7 @@ func _physics_process(delta: float) -> void:
 			return
 	if held is Furniture:
 		held.aim(cam.global_position, -cam.global_basis.z, rotation.y)
-	var speed := RUN if Input.is_physical_key_pressed(KEY_SHIFT) else WALK
+	var speed := WALK / 2.0 if zooming else RUN if Input.is_physical_key_pressed(KEY_SHIFT) else WALK
 	var want := basis * Vector3(go.x, 0, go.y) * speed
 	var grip := 12.0 if is_on_floor() else 2.0
 	velocity.x = lerpf(velocity.x, want.x, 1.0 - exp(-delta * grip))
@@ -141,6 +165,7 @@ func _physics_process(delta: float) -> void:
 
 
 func _process(delta: float) -> void:
+	_look_closer(delta)
 	var speed := Vector2(velocity.x, velocity.z).length() if is_on_floor() else 0.0
 	_bob += speed * delta * 4.6
 	cam.position.y = EYE + sin(_bob) * minf(speed, 4.0) * 0.0045

@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Everything there is to test: all game tests without graphics, eight at a time, and the simulator's own.
+# Takes 2.5 to 3.5 minutes and 5 GB. Results: build/logs/all.txt, and one log per test in build/logs/.
+# Needs the compiled sketches once: tools/build_examples.sh, tools/build_kinds.sh, tools/build_test_sketches.sh.
+cd "$(dirname "$0")/.." || exit 1
+export PATH="$HOME/.cargo/bin:$HOME/.local/bin:$PATH" HH_HEADLESS=1
+out=build/logs/all; rm -rf "$out" "$out.txt"; mkdir -p "$out"
+all="flight rocketry:at_bench rocketry:bottles rocketry:stages rocketry:nozzles rocketry:motors rocketry:roofs telemetry network server
+libraries shop_parts more_parts devkits radios:altitude radios:parts radios:doorbell radios:lora radios:lamp radios:module radios:values
+pcb:plans pcb:editor pcb:keep pcb:mistakes pcb:logger pcb:packs pcb:drawn pcb:plugs bare:adapter bare:module bare:buttons bare:gerber
+bench extras hands ears look shop yard yard_look joined scope updates"
+start=$SECONDS
+{ tools/test_native.sh > "$out/simulator.txt" 2>&1; echo "code $?" >> "$out/simulator.txt"; } &
+printf '%s\n' $all | xargs -P 8 -I{} bash -c 't={}; f="$0/${t//:/-}.txt"; tools/test_game.sh "$t" > "$f" 2>&1; echo "code $?" >> "$f"' "$out"
+wait
+# With this much going on a few that watch the clock can fail. Those get another try, one at a time.
+again=()
+for t in $all; do
+  f="$out/${t//:/-}.txt"
+  grep -q '^code 0' "$f" && continue
+  again+=("$t: $(grep -m1 -E "FAIL|SCRIPT ERROR|STOPPED" "$f" | cut -c1-150)")
+  tools/test_game.sh "$t" > "$f" 2>&1; echo "code $?" >> "$f"
+done
+bad=$(grep -L '^code 0' "$out"/*.txt)
+{
+  echo "$(grep -l '^code 0' "$out"/*.txt | wc -l) of $(ls "$out" | wc -l) passed in $((SECONDS - start)) s, with $(cat "$out"/*.txt | grep -c '^ok') checks in the game"
+  for t in "${again[@]}"; do echo "needed a second try: $t"; done
+  for f in $bad; do echo "NOT PASSED: $f"; grep -E "FAIL|SCRIPT ERROR|STOPPED|panicked" "$f" | cut -c1-250 | head -5; done
+} | tee "$out.txt"
+[[ -z $bad ]]

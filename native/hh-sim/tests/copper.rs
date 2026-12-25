@@ -152,6 +152,17 @@ fn logger(fill: bool) -> Layout {
     Layout { w: 60.0, h: 40.0, pads, fill: fill.then_some(0), ..Default::default() }
 }
 
+/// The fill joins both pads of net 0 at first. Then net 1 has to go down the whole back, because
+/// walls on the front are in its way, and that cuts the fill in two.
+#[test]
+fn the_router_comes_back_to_what_it_cut_off_from_the_fill() {
+    let walls = [2.6, 4.1, 5.6, 7.1, 8.6, 11.4, 12.9, 14.4, 15.9, 17.4].map(|y| track(2, 0, (0.8, y), (29.2, y)));
+    let mut l = layout(vec![pin(0, 5.0, 10.0), pin(0, 25.0, 10.0), pin(1, 15.0, 1.2), pin(1, 15.0, 18.8)], walls.to_vec());
+    l.fill = Some(0);
+    assert_eq!(check(&l).open, [[2, 3]]);
+    routed(&l, &BTreeMap::new());
+}
+
 #[test]
 fn the_router_manages_a_whole_logger() {
     let wide = BTreeMap::from([(0, 0.5), (1, 0.5), (2, 0.5)]);
