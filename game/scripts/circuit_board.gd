@@ -340,12 +340,13 @@ func in_the_way_of(i: int) -> int:
 
 
 ## Puts the part on that belongs in a place. It isn't soldered yet.
-func fit_part(i: int) -> int:
+func fit_part(i: int, used := {}) -> int:
 	var d: Dictionary = pcb.parts[i]
 	var n := {"kind": d.kind, "ref": d.ref}
 	for k in ["pack", "value", "color"]:
 		if d.has(k):
 			n[k] = d[k]
+	n.merge(used)
 	return add_part(n)
 
 

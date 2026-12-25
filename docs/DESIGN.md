@@ -172,6 +172,29 @@ pushes on it, so a phone on one side makes a bottle rocket lean and takes half i
 survives. A rocket's landing speed becomes a push in g over 6 cm of give, which breaks a phone at 13 m/s and an action camera
 at 47 m/s.
 
+### Second-hand things (`scrap.gd`, `gadget*.gd`, `ads.gd`, `used_*.gd`, `wear.gd`, `worn.rs`)
+
+An old appliance is a circuit like one on a protoboard. `gadgets.gd` has a table for each model: which parts are in it, where
+they sit, what holds them, and to which nets their pins go. `Trial` (`worn.rs`) solves that circuit once, for a second of
+simulated time, when somebody switches the thing on or asks its seller a question. A radio is silent because its capacitor is
+shorted, not because a flag says so, and the same capacitor shorts a board of the player's.
+
+A used part is the same kind of part to the simulator as a new one. It may bring a fault along: `dead` (open inside), `short`,
+`weak` with an amount, or `stuck`. `board.rs` honours these in the part's own equations, so a weak motor draws less and turns
+slower, and a weak cell sags under load. `wear.gd` decides what years do to a part, and which readings a multimeter gives of
+it; those readings are solved as well. The game never says that a part is faulty. It shows the reading next to what a good
+part gives, and the player marks it.
+
+The drawers count new parts by kind. Used ones never go in there: each is one item in the crate (`used_box.gd`), with where it
+comes from, its age and the player's verdict. The workbench lists them above the drawers. On a board such a part has a `used`
+with the same facts, and taking it off, clearing the board and undo bring it back into the crate.
+
+An ad (`ads.gd`) holds the finished thing, with all its faults, before anybody buys it. Eight sellers each have a character:
+some have tried it, one measures, some don't know, some lie. Their answers come from switching that very thing on.
+
+A new model is an entry in `MODELS`, with its case in `gadget_look.gd`. `tools/test_game.sh scrap:models` checks that it
+works when whole, that each fault in `culprits` stops it, and that nothing in it overlaps.
+
 ### The laptop
 
 A real screen in the world: a viewport drawn on the lid, with the mouse mapped through the glass. **E** picks it up and
