@@ -122,10 +122,10 @@ part `logger`.)
 - [x] Cameras from the shop strap to anything and record what they really see, on their own storage and battery; a player for
   the films in the Camera program
 - ESP32-CAM streams to a page.
-- A simple editor on the laptop. Uploads take time over your internet connection.
-- Views and income follow what is in the film: height, speed, crashes, a first success, something nobody has shown yet.
+- [x] A simple editor on the laptop. Uploads take time over your internet connection.
+- [x] Views and income follow what is in the film: height, speed, crashes, a first success, something nobody has shown yet.
   Repeating the same video earns less.
-- Sponsors send parts to channels that fit them.
+- [x] Sponsors send parts to channels that fit them.
 
 **Done when** recovered on-board footage of a launch earns enough for the next build.
 

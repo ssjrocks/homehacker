@@ -134,14 +134,15 @@ func onboard() -> void:
 	await wait(1.0)
 	check(not c.broken and c.eye.recording, "the camera is still running")
 	check(c.global_position.distance_to(r.global_position) < 0.6, "and still on the rocket")
-	main.player.global_position = c.global_position + Vector3(0.9, 0.0, 0.5)
-	main.player.global_position.y = 0.05
+	var out: Vector3 = (c.global_position - r.to_global(Vector3(0, 0.2, 0))) * Vector3(1, 0, 1)
+	main.player.global_position = Vector3(c.global_position.x, 0.05, c.global_position.z) + out.normalized() * 0.9
 	face(c.global_position)
 	await wait(0.4)
 	await shot("cam_4_found")
-	await tap(KEY_F)
-	if c.eye.recording:  # it may lie under the rocket
-		print("  it lies under the rocket: ", main.player.target)
+	if main.player.target == c:
+		await tap(KEY_F)
+	else:  # it lies under the rocket: a player would pick the rocket up first
+		print("  it lies under the rocket")
 		c.stop()
 	check(c.films.size() == 1, "F stops it, one film is on its card")
 	var film := Film.find(c.films[0])
@@ -156,7 +157,7 @@ func onboard() -> void:
 	face(Vector3(main.laptop.global_position.x + 0.45, World.BENCH_TOP, main.laptop.global_position.z + 0.1))
 	await wait(0.4)
 	await tap(KEY_E)
-	check(await until(func(): return c.plugged == main.laptop, 2), "put down beside the laptop, its cable goes in (%.2f m, in hand: %s, rocket at %s)" % [main.laptop.usb_point().distance_to(c.global_position), main.player.held, r.global_position.snappedf(0.01)])
+	check(await until(func(): return c.plugged == main.laptop, 2), "put down beside the laptop, its cable goes in")
 	await shot("cam_5_cable")
 	check(await until(func(): return bank.videos.size() == 1, 20), "and the film comes across")
 	await need(bank.videos.size() == 1, "one video: " + main._toast.text)
