@@ -78,6 +78,8 @@ func _place(c: FilmCam) -> Dictionary:
 	var hit: Dictionary = main.get_world_3d().direct_space_state.intersect_ray(q)
 	if hit.is_empty() or not c.facts().strap or hit.collider is FilmCam:
 		return {}
+	if hit.collider is Scooter.Grip:
+		return hit.merged({"thing": hit.collider, "name": "scooter"})
 	var flat: bool = hit.normal.y > 0.7
 	if hit.collider is Furniture and not flat or hit.collider is Carryable and not hit.collider is Furniture:
 		return hit.merged({"thing": hit.collider, "name": hit.collider.title})

@@ -13,6 +13,7 @@ const LIST := {
 	"Burglar alarm": "A motion sensor, a siren and a light. Sketch: burglar_alarm.",
 	"Weather station": "Temperature and humidity on an LCD. Sketches: weather_station, mqtt_weather.",
 	"Greenhouse keeper": "Climate sensor, soil sensor and a switch box for a fan, a heater and a pump, on a battery. Sketch: greenhouse.",
+	"Thermostat": "Climate sensor and a switch box, on a battery. In the garage it runs the fan in the wall. Sketch: thermostat.",
 	"Rainbow strip": "Eight color LEDs and a knob. Sketch: strip_rainbow.",
 	"Fan": "A knob that sets the speed of a motor, through a MOSFET. Sketch: fan_speed.",
 	"Code lock": "A keypad and a servo that opens the lock. Sketch: code_lock.",
@@ -152,6 +153,17 @@ static func plan(which: String) -> Array:
 				[1, 4, 1, 1, "black"], [0, 4, 12, 4, "red"], [13, 4, 13, 1, "black"],
 				[0, 13, 14, 4, "blue"], [1, 13, 15, 4, "orange"], [2, 13, 16, 4, "purple"],
 				[2, 4, 13, 12, "red"], [14, 12, 13, 5, "black"], [6, 4, 12, 12, "green"],
+				[2, 5, 28, 12, "red"], [5, 13, 27, 12, "yellow"], [26, 12, 26, 1, "black"],
+			]
+		"Thermostat":
+			parts = [
+				{"kind": "esp32c3", "c": 0, "y": 6, "rot": 0},
+				{"kind": "lipo", "c": 0, "y": 3, "c2": 1, "y2": 3, "value": 500.0},
+				{"kind": "switchbox", "c": 12, "y": 3, "rot": 0},
+				{"kind": "dht22", "c": 28, "y": 14, "rot": 2},
+			]
+			wires = [
+				[1, 4, 1, 1, "black"], [0, 4, 12, 4, "red"], [13, 4, 13, 1, "black"], [0, 13, 14, 4, "blue"],
 				[2, 5, 28, 12, "red"], [5, 13, 27, 12, "yellow"], [26, 12, 26, 1, "black"],
 			]
 		"Rainbow strip":

@@ -54,13 +54,16 @@ missing if it can't.
 | F | use: open the laptop, the protoboard, the rocket, the launch box; unpack a parcel; sit down |
 | R or mouse wheel | turn the furniture you carry; turn and tilt a camera |
 | C | fly along with the rocket |
+| on the scooter: W, Shift, S | ride, ride faster, brake and then go backwards |
+| on the scooter: A and D, F | steer, get off. The mouse looks around without steering |
 | Esc | leave, menu |
 | 1 to 9, R, Del | on a board: tools, rotate, remove |
 | Ctrl+Z, Ctrl+Y | on the protoboard: undo and redo |
 
 A new garage offers you its first steps: a small card leads you from an LED to your first launch, checks what you did, and says
-in plain words what is wrong. You can skip steps or leave at any time. The Notes app on the laptop starts them again, and has the
-rest: the flight logger, circuit boards, radio, earning money.
+in plain words what is wrong. You can skip steps or leave at any time. The Manual on the laptop starts them again, and has
+the rest in short pages with pictures and a search: the flight logger, circuit boards, radio, earning money. Every part has a page
+of its own there, with what it does, how to wire it and which example uses it.
 
 ### Money
 
@@ -71,11 +74,24 @@ stick) go anywhere: strap one to a rocket, a board, a table or a wall. They film
 battery, and film from a flying rocket earns the most. The camera has to come back first: a hard landing breaks an old phone,
 but its card survives. In the Camera program you cut out what is boring, and it tells you what a video would earn and why:
 new things, more height, less waiting. Uploads take a moment, less with good Wi-Fi. Companies that like your channel write to
-you and send parts. Computers and miners turn electricity into garagecoins, which only exist in
-this game. A switch in the menu makes all parts free.
+you and send parts. A switch in the menu makes all parts free.
+
+Computers and miners turn electricity into garagecoins, which only exist in this game. Their price moves, and it falls when you
+sell many at once. A meter on the garage wall counts what the machines draw, and a power bill comes every five minutes of mining.
+Everything they draw ends up as heat: in a hot garage they get slower and louder, until Mo next door can't sleep. There is a fan
+in the wall that only needs something to switch it on, such as a thermostat you build yourself.
 
 The shop also has furniture for the yard and the garage: tables, benches, chairs, shelves, a parasol and a work light. Work
 on them, sit at them, and move a table with everything on it.
+
+### The scooter
+
+A rocket with a motor can come down 500 metres away. The Parts Bin sells an electric scooter, up to 45 km/h fast. Point at it
+with the rocket or a stage it dropped in your hands, and F or E straps it on the rack: one rocket on top, a stage on either
+side. One charge is good for about 3 km. Park it in the garage and it charges by itself, in two and a half minutes. If the
+battery runs out you push with one foot. The display on the handlebar is a compass, and it listens to rockets: when a flight
+computer sends its GPS position, an arrow points there, and when it only hears the radio it shows how strong the signal is.
+A camera strapped to the scooter films the ride.
 
 ### Neighbours
 

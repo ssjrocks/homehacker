@@ -137,6 +137,19 @@ a narrower nozzle lets the same push out over a longer time,
 stages push and drop off one after another, and hobby motors follow a measured thrust curve. The parachute opens when the servo in the nose turns
 past 120 degrees, so releasing it is up to your code.
 
+### The scooter (`scooter*.gd`)
+
+`scooters.gd` is the addon: parcel, charger, radio, saving. `scooter.gd` rides by a simple model of its own, not by forces on
+wheels: a motor that pulls up to a set speed, bends no tighter than 5.5 m/s2 to the side, and a low lying capsule that slides
+along what it hits. The battery holds 110 Wh and pays for rolling (0.05 of the weight on grass, 0.02 on concrete), the wind
+and every start. While `Player.ride` is set the player's own steps are off, and the scooter moves the player and the camera.
+It draws itself in between two steps of the physics, so the picture runs smoothly at any frame rate.
+
+`scooter_rack.gd` holds a rocket and two stages. They stay the same things as before, just not solid, and whoever picks one up
+takes it off. `scooter_dash.gd` is the display. Its receiver is a real one: `BoardSim.radio_listen` puts an nRF24 without a
+board into the ether, set like `MakerNrf.h`. It never answers, so a sketch can't take it for the board it is looking for. The
+flight computer's sketch sends metres from the launch pad after the height, and that is all the scooter knows.
+
 ### Neighbours and their jobs (`jobs/`)
 
 `neighbourhood.gd` is an addon: three people, each with a mood from 0 to 1 and a short memory of what the player did to them.
@@ -155,6 +168,21 @@ what FAN, HEAT and PUMP say is what the machines do. Every five seconds it notes
 minutes of those notes are the result that is paid for. The simulator knows a `soil` sensor (2.5 V dry, 1 V in water) and a
 `switchbox` (three inputs that pull in at 2 V and let go below 1); both are ordinary parts that work anywhere.
 
+### Mining (`mint.gd`, `power.gd`)
+
+`mint.gd` has the coins and their price, `power.gd` what it costs. Each machine that mines has a speed from 40 to 100 %, which
+follows from the air around it: full speed up to 33 degrees, a crawl from 50. A slower machine draws less. What all of them in
+the garage draw warms it, by 8.5 degrees for each kilowatt, or 3.6 while the fan in the wall runs. The fan is on when a board in
+the garage has a switch box whose FAN is high, and nothing else can switch it. A motor with a propeller within 80 cm of a machine
+takes up to 6 degrees off it.
+
+The meter adds up dollars. After 300 seconds with something running, or when the sum gets near to what the player could pay with
+all money and coins, it becomes a bill. If there isn't enough money, nothing is taken, mining stops, and the bill pays itself as
+soon as there is. It never grows. A garage saved before there were bills starts with an empty meter.
+
+Noise is worked out in dB at each neighbour's window, from distance, the garage wall and how hard the fans of the machines work.
+After a minute above what somebody bears they say so, and it is one of their memories like any other. A quiet minute mends it.
+
 ### Shapes (`shape.gd`, `shape_kit.gd`, `solid.gd`, `shape.rs`)
 
 A design is a shape to start from with its numbers, and a list of steps: an outline seen from above, the front or the side, pulled
@@ -162,6 +190,25 @@ through a depth and added or cut. The solid is worked out from that list each ti
 comes with Godot (CSG), in a few milliseconds. From there on a shape is only its triangles, in millimetres with z up, as in an STL
 file; `shape.rs` measures them: volume, centre of mass, whether the skin is closed, slices through it. Everything that needs to know
 a shape asks for one of those and not for how it was drawn, so an STL file from elsewhere is as good as a design of the game's.
+
+### The 3D printer (`print.rs`, `prints.gd`, `printer_3d.gd`, `print_page.gd`, `printer_panel.gd`)
+
+`print.rs` slices a shape as it lies on the bed: for each layer the plastic it takes (walls, floors, the pattern inside, supports,
+rim), a path for the nozzle, and what it stands on. It works on a grid of squares of 0.4 mm or more and at most 170 layers, which
+takes under 60 ms for all shapes of the game. Every square remembers how far it hangs over: it starts with its distance to
+the nearest plastic below, and each further layer straight above takes a little of that away. A gentle slope never builds
+anything up, a steep one adds to it layer by layer until it sags. Bridges of up to 20 mm between two sides hold, and a piece that
+starts in the air never does. How tall a part may get before the nozzle knocks it off follows from the area and the width of its foot.
+
+A second in the game is a minute of a real printer (`FASTER`). The printer (`printer_3d.gd`) works through its job by itself and
+decides at each height whether something goes wrong: the bed's four corners at the first layer, then the grip, then the
+overhang. It goes on after that, as real ones do, and makes spaghetti until it is stopped. Its panel gives the reason. The growing
+part is the finished mesh cut off at the height of the nozzle by a shader (`printed.gdshader`), which also draws the pattern inside
+on the cut and the lines between the layers.
+
+A finished part is a kind of goods called `print:` and a hash, with its entry in `Prints.made`: name, plastic, weight, colours, holes,
+the design's numbers, and the name of an STL file in `prints/` that has its shape. Changing or deleting the design doesn't change
+parts that are printed. Kinds that are nowhere any more are forgotten when a garage is loaded.
 
 ### Cameras, films and the channel (`film*.gd`, `cameras.gd`, `channel.gd`, `uploads.gd`, `sponsors.gd`)
 
@@ -250,7 +297,36 @@ one that names what to point at. None of them asks for a certain click. They loo
 from pin 4 through a resistor and an LED (`wiring.gd`), whether the LED was seen to change, which sketch is in the chip. So a step
 that is done already is skipped, and every way there counts. `first_steps.gd` shows the card, asks these functions eight times a
 second, and waits 1.4 s before it calls something wrong, because half a wire is no mistake. A new garage asks first (`fresh()` of an
-addon). One that was saved before is never asked, but its notes can start the steps, on a protoboard that is still empty.
+addon). One that was saved before is never asked, but the manual can start the steps, on a protoboard that is still empty.
+
+### The manual (`manual.gd`, `app_manual.gd`, `game/manual/`)
+
+**To add a page**, put one Markdown file into `game/manual/`. Nothing else has to know about it:
+
+```
+---
+title: Sails
+chapter: Vehicles
+order: 30
+find: wind boat cloth
+---
+What it is, in a sentence or two.
+
+![A ready-made board](board:Blink)
+
+- One thing to do in each line, with **the words on its button**
+- Links look like this: [the first LED](page:first_led), [an LED](part:led), [blink](sketch:blink)
+```
+
+A new `chapter` makes a new chapter, `order` sorts within it, and `find` has words that somebody might search for but that aren't
+in the text. A link with nothing else on its line becomes a button when it starts something (`shop:led`, `start:0`). Pictures are
+taken by the game when the page is opened, by `photo.gd`: `part:`, `shop:`, `board:`, `pcb:` (that board as a circuit board),
+`rocket:`, or `strips:half` for how a protoboard is joined.
+
+Every part on the shelves and every ready-made board has a page without anybody writing it: what it does, a table of its wiring
+worked out from the ready-made boards that use it, their sketches, and its price. `game/manual/parts/<kind>.md` adds to a part's
+page what the game can't know, such as a first sketch. `manual:pages` checks that every link and picture leads somewhere, and
+`manual:code` compiles every sketch in the pages.
 
 ## Files
 
@@ -259,6 +335,7 @@ addon). One that was saved before is never asked, but its notes can start the st
 | `game/scripts/` | the game: `main.gd` ties it together, `proto_board.gd` and `board_editor.gd` are the bench, `pcb*.gd`, `layout_view.gd` and `circuit_board.gd` the player's own circuit boards, `shape*.gd` and `solid.gd` the player's own parts, `app_*.gd` the laptop's programs |
 | `game/scripts/parts.gd` | the part catalogue: pins, sizes, limits, looks |
 | `native/hh-sim/` | the simulation; `native/hh-gdext/` binds it to Godot |
+| `game/manual/` | the pages of the manual on the laptop |
 | `game/tests/`, `tools/test_game.sh` | the game, played by script |
 | `tools/check_gerber.py` | reads factory files without the game's help; `tests/bare.gd` runs it on every ready-made board |
 | `third_party/` | the emulator's protocol file and one register header |
@@ -269,7 +346,7 @@ flash image per chip in `chips/`. Circuit board designs are JSON files in `circu
 ## Adding a feature
 
 A script that extends `Addon` (`addon.gd`) and one line in `ADDONS` of `main.gd`. It starts with the garage, keeps its own data in the
-save under its own key, can hand programs to the laptop and pages to the Browser (`sites`), and what the player carries of it is back in their hands after loading.
+save under its own key, can hand programs to the laptop and pages to the Browser (`sites`), unpack goods of its own (`unpack` for what one carries, `set_up` for what is too large), put radio modules on the air (`antennas`), and what the player carries of it is back in their hands after loading.
 
 ## Adding a job
 

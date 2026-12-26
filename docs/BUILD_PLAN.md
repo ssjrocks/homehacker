@@ -98,7 +98,9 @@ part `logger`.)
 - [x] Simple solid modelling on the laptop: eight shapes to start from (fin, nose cone, electronics bay, box, bracket and others) that change
   with a few numbers; boxes, rounds and outlines drawn on any side to add or cut; holes that fit real screws, plugs, a servo, a display.
   STL in and out.
-- A printer that takes time, filament and power, and can fail for reasons you can fix.
+- [x] A printer that takes time, filament and power, and can fail for reasons you can fix: a bed that isn't level, a part that hangs
+  in the air or stands on too little, an empty spool. Seven filaments of three kinds. What is printed can be carried, put down and
+  kept in the drawers.
 - Printed parts have true weight, strength and drag: nose cones, fins, brackets, cases, wheels, propellers.
 
 **Done when** a rocket with printed fins and a printed electronics bay beats the stock one, and a badly designed fin snaps off.
@@ -111,8 +113,8 @@ part `logger`.)
 - Motors, speed controllers, propellers, wheels, control surfaces and flight batteries, driven by real PWM signals.
 - RC transmitter and receiver that a sketch reads as it would a real one.
 - Aerodynamics for wings and propellers, tyres on grass and gravel.
-- A scooter to fetch rockets that came down far away: from the Parts Bin, charged in the garage, with a rack for the rocket and
-  the stages it dropped. It needs nothing else from this version, so it can come sooner.
+- [x] A scooter to fetch rockets that came down far away: from the Parts Bin, charged in the garage, with a rack for the rocket
+  and the stages it dropped. Its display points to a rocket that sends its position.
 
 **Done when** a drone built from parts hovers on a flight controller sketch written in the game.
 **Watch out for** control loops: sensors must reach the chip within a millisecond of physics. The simulator already steps at 1 ms.
@@ -152,6 +154,8 @@ part `logger`.)
   - [x] Four gadgets to mend, with thirteen different faults, and a greenhouse to automate with a board and a sketch
 - **Crypto mining** with the computers you own: heat, noise, power bills and a price that moves. It is a game economy
   with an invented coin and no link to real money.
+  - [x] A meter and power bills, heat that slows machines down, noise the neighbours hear, a market that gives way when much
+    is sold, and a fan in the garage wall for the player's own thermostat
 - **Battle bots**: weight classes, an arena, opponents with their own designs, prize money, and damage that you repair on
   the bench afterwards.
 - **Contraptions**: conveyor belts, catapults, marble runs, home automation, whatever the parts allow.
@@ -161,7 +165,7 @@ part `logger`.)
 ## 1.0 The whole garage
 
 - **Done:** a gentle start for people who have never seen an LED's long leg.
-- A manual on the laptop, in short pages with pictures and a search.
+- **Done:** a manual on the laptop, in short pages with pictures and a search.
 - Workshop upgrades: more benches, a shed, a bigger field.
 - Sharing builds and sketches as files. Windows version. Controller support. Translations.
 

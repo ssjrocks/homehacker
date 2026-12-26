@@ -2,6 +2,7 @@
 //! flies one bottle rocket, `Copper` checks and routes circuit boards.
 
 mod shapes;
+mod slicer;
 
 use godot::prelude::*;
 use hh_sim::air::{LAPTOPS, air, forward};
@@ -268,6 +269,15 @@ impl BoardSim {
         let read = |l: PackedFloat64Array| l.as_slice().chunks_exact(3).map(|p| ((p[0] as u32, p[1] as u32), p[2])).collect();
         radio::ether().tell(read(near), read(far));
         bluetooth().tick(dt);
+    }
+
+    /// What a receiver that belongs to no board has heard since the last call, see `Ether::listen`:
+    /// {said: the messages as text, signal: of the last one, in dBm}.
+    #[func]
+    fn radio_listen(id: i64) -> VarDictionary {
+        let (said, signal) = radio::ether().listen(id as u32);
+        let said: PackedStringArray = said.iter().map(|m| GString::from(&*String::from_utf8_lossy(m))).collect();
+        vdict! { "said" => &said, "signal" => signal }
     }
 
     /// What a computer sees over Bluetooth, the strongest first: {addr, name, rssi, le, open}. Its

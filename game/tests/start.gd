@@ -503,10 +503,10 @@ func keep() -> void:
 	Builds.lay(used, "Weather station")
 	fs.lessons._mine = null
 	main.open_laptop()
-	main.laptop.desk.show_app("Notes")
+	main.laptop.desk.show_app("Manual")
 	await wait(0.3)
-	await desk_click(button(main.laptop.desk.notes, "Show me the first steps"))
-	check(fs.on and step() == "bench" and main.mode == "walk", "the notes start the first steps")
+	await desk_click(button(main.laptop.desk.manual, "Show me the first steps"))
+	check(fs.on and step() == "bench" and main.mode == "walk", "the manual starts the first steps")
 	await complains("All your boards are in use")
 	main.open_bench(used)
 	await wait(0.5)

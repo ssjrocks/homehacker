@@ -25,12 +25,16 @@ var _cuts: Button
 var _fits := OptionButton.new()
 var _hint: Label
 var _facts: Label
+var printer := PrintPage.new()  ## the page that sends it to a printer
+var _prints: Button
+var _bar: Control
 var _begin := ScrollContainer.new()  ## the page to start a new design on
 var _cards := GridContainer.new()
 var _values := VBoxContainer.new()  ## the numbers of the shape it started from
 var _steps := ItemList.new()
 var _step := VBoxContainer.new()  ## the numbers of the selected step
 var _side := VBoxContainer.new()
+var _scroll := ScrollContainer.new()
 var _busy := false
 var _before := ""  ## the design as it was before a number was changed
 var _store_in := -1.0
@@ -44,6 +48,8 @@ func _ready() -> void:
 	_build_top(mid)
 	view.size_flags_vertical = SIZE_EXPAND_FILL
 	mid.add_child(view)
+	printer.desk = desk
+	mid.add_child(printer)
 	_build_begin(mid)
 	_hint = Ui.label(mid, "", 13, Ui.DIM)
 	_build_side()
@@ -251,7 +257,9 @@ func _build_top(mid: Node) -> void:
 	_title.focus_exited.connect(_rename)
 	row.add_child(_title)
 	_facts = Ui.label(row, "", 14, Ui.DIM)
+	_prints = _toggle(row, "Print", func(): show_printer(_prints.button_pressed), "How it goes onto the printer")
 	var bar := HBoxContainer.new()
+	_bar = bar
 	mid.add_child(bar)
 	for v in ShapeView.VIEWS:
 		_views[v] = _toggle(bar, ShapeView.VIEWS[v], look.bind(v), {"3d": "From any side: drag to turn it", "top": "From above", "front": "From the front", "side": "From the right"}[v])
@@ -284,6 +292,20 @@ func _toggle(parent: Node, text: String, action: Callable, tip: String) -> Butto
 	return b
 
 
+## Goes to the page for printing, or back to the drawing.
+func show_printer(on: bool) -> void:
+	on = on and shape != null and not shape.faces().is_empty()
+	_prints.set_pressed_no_signal(on)
+	_prints.text = "Back to the drawing" if on else "Print"
+	if on:
+		printer.open(shape)
+	printer.visible = on
+	view.visible = shape != null and not on
+	_bar.visible = not on
+	_scroll.visible = not on
+	_show_hint()
+
+
 func _set_cut(on: bool) -> void:
 	view.cut = on
 	_adds.set_pressed_no_signal(not on)
@@ -310,14 +332,14 @@ func pick_tool(t: String) -> void:
 
 
 func _show_hint() -> void:
-	_hint.visible = shape != null
+	_hint.visible = shape != null and not printer.visible
 	_hint.text = "Drag to turn it, wheel to zoom. Click a step to pick it. Del: delete, Ctrl+Z: take back." if view.view == "3d" else HINTS[view.tool]
 
 
 # ---- beside it: numbers and steps
 
 func _build_side() -> void:
-	var scroll := ScrollContainer.new()
+	var scroll := _scroll
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.custom_minimum_size.x = 330
 	add_child(scroll)
@@ -335,8 +357,8 @@ func _build_side() -> void:
 
 func _show_all() -> void:
 	_begin.visible = shape == null
-	view.visible = shape != null
 	_side.visible = shape != null
+	_prints.disabled = shape == null
 	for k in _views:
 		_views[k].disabled = shape == null
 	for k in _tools:
@@ -347,7 +369,7 @@ func _show_all() -> void:
 	_title.text = shape.name if shape else ""
 	if shape == null:
 		_fill_begin()
-	_show_hint()
+	show_printer(false)
 	_show_values()
 	_show_steps()
 	_show_facts()

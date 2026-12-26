@@ -3,6 +3,7 @@ render_mode cull_disabled, shadows_disabled;
 #include "res://shaders/noise.gdshaderinc"
 // Grass that is only ever drawn around the camera: each tuft wraps to the nearest copy of itself.
 uniform float reach = 17.0;
+uniform vec4 pressed = vec4(1e6, 1e6, 0.0, 1.0); // the scooter: where it is, and the sine and cosine of its turn
 // Places where something else grows or lies: each matrix turns its place into a square from -0.5 to 0.5.
 uniform mat4 plots[12];
 uniform int plot_count = 0;
@@ -31,6 +32,9 @@ void vertex() {
 	float lawn = 1.0 - smoothstep(24.0, 27.0, max(abs(at.x), abs(at.y - 10.0)));
 	float size = mix(0.12 + 0.24 * fbm(at * 0.4), 0.05, lawn) * (1.0 - smoothstep(reach * 0.55, reach, d));
 	if (bare(at)) size = 0.0;
+	vec2 to = at - pressed.xy;
+	to = vec2(to.x * pressed.w - to.y * pressed.z, to.x * pressed.z + to.y * pressed.w);
+	if (abs(to.x) < 0.17 && abs(to.y) < 0.72) size = min(size, 0.07);
 	up = VERTEX.y;
 	tone = hash21(floor(at * 7.0));
 	vec3 v = VERTEX;
