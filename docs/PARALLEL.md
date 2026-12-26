@@ -33,6 +33,8 @@ own, with nothing around it changed. Need more than that there? Tell the session
 
 **2026-12-27:** all three have landed and are finished.
 
+All of it came out as release 0.6.0.
+
 Left for later: contraptions, a robot entirely from scrap, the cat watched by a camera, controller support, a bigger field, translations, a Windows
 version. Leave those alone for now, and say in your pull request what would make them easier.
 

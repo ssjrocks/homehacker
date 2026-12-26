@@ -19,9 +19,9 @@ storage and Wi-Fi connect to a simulated circuit and a simulated world.
 | ![The router's settings: name, password, cables and who is connected](docs/images/router.jpg) | ![A mast with an access point next to the launch pad](docs/images/mast.jpg) |
 | ![Laying out a circuit board on the in-game laptop](docs/images/circuit_design.jpg) | ![The finished rocket logger on its own circuit board](docs/images/circuit_board.jpg) |
 
-**Status: 0.5.** From the bench to a rocket flight, with money, a shop, videos, mining, rockets of your own design, radio
-that has a range, circuit boards you lay out yourself, a 3D printer, cars, robots, drones and planes, cameras, neighbours with jobs,
-and old electronics to mend or take apart. The plan is in
+**Status: 0.6.** From the bench to a rocket flight, with money, a shop, videos, mining, rockets of your own design, radio
+that has a range, circuit boards you lay out yourself, a 3D printer, cars, robots, drones and planes, robot fights, cameras,
+neighbours with jobs, a mower that does one of them for you, and old electronics to mend or take apart. The plan is in
 [docs/BUILD_PLAN.md](docs/BUILD_PLAN.md), and how it all works is in [docs/DESIGN.md](docs/DESIGN.md).
 
 ## Play
@@ -68,8 +68,8 @@ in plain words what is wrong. You can skip steps or leave at any time. The Manua
 the rest in short pages with pictures and a search: the flight logger, circuit boards, radio, earning money. Every part has a page
 of its own there, with what it does, how to wire it and which example uses it.
 
-What you built fits into a file: **Share** at the workbench or the rocket workbench saves a board with its sketch, or a rocket.
-Somebody else drops the file on their game, sees what is in it and what it takes, and builds the same thing.
+What you built fits into a file: **Share** saves a board with its sketch, a rocket or a whole vehicle, together
+with the design of its printed parts. Somebody else drops the file on their game, sees what is in it and what it takes, and builds the same thing.
 
 ### Money
 
@@ -103,6 +103,15 @@ stalls. Fly it by hand, or take the one with an ESP32-C3 on board, whose sketch 
 your own, and the frame editor tells you whether it is balanced. Cars go round that track, too, with the right tyres: smooth
 ones slide on grass and gravel, off-road ones dig in.
 
+Wheels, propellers, motor mounts and brackets can also come out of your 3D printer. Draw them with a few sliders, or from
+nothing. How they grip, push and break comes from their shape, the plastic and how they were printed.
+
+### Robot fights
+
+The Bent Axle, a club of robot builders, has a ring in the field. Buy a kit, or build a robot of your own with a wedge, a fork,
+a disc, a bar or a hammer, and take on eight opponents in three weight classes for prize money. Robots push, lift and throw each other by
+their weight and speed, and what breaks off is really off: the referee hands you the pieces, and you repair the rest at home.
+
 The shop also has furniture for the yard and the garage: tables, benches, chairs, shelves, a parasol and a work light. Work
 on them, sit at them, and move a table with everything on it.
 
@@ -120,6 +129,10 @@ A camera strapped to the scooter films the ride.
 Three people live around the garage, and their page in the laptop's Browser says what they would pay somebody for. Greta and Mo
 have lawns: take the push mower next to the door and walk, and the grass is cut exactly where you went. They pay by how well
 it is done. Mow down the roses, and Greta remembers it, until you do better or send flowers.
+
+A robot mower does it for you. Drive it once around the lawn and once around every flower bed, press G, and its sketch mows the
+lawn lane by lane while you do something else. A satellite receiver with a base station tells it its place to a centimetre. What
+the sketch says is what happens: it drives over a bed that nobody showed it.
 
 Both also have a gadget now and then that has stopped working: a reading lamp, a night light, a pocket fan, a cellar light. Take
 it to the bench, find the one thing that is wrong with it, and bring it back. Priya grows chillies in a greenhouse that is an oven
@@ -167,7 +180,7 @@ same boards; no board has been made from them yet.
 - **Dev boards:** ESP32-C3 SuperMini, XIAO ESP32-C3, ESP32 DevKit V1, ESP32-C6 DevKitC-1, ESP32-S3 DevKitC-1, XIAO
   ESP32-S3, XIAO ESP32-S3 Sense with a camera that streams to a web page, Arduino Nano, Arduino Uno
 - **Sensors:** BMP280, MPU-6050, DHT22, SHT31, DS18B20, BH1750, QMC5883L, MLX90614, HC-SR04, PIR, MQ-2, soil moisture, TMP36, light
-  resistor, thermistor, NEO-6M GPS
+  resistor, thermistor, NEO-6M GPS, an RTK receiver with a base station
 - **Input:** push button, slide switch, touch button, potentiometer, joystick, rotary encoder, 4x4 keypad
 - **Output:** LEDs, RGB LED, WS2812 strip, 7-segment digit, 16x2 LCD, SSD1306 OLED, ST7735 color display, piezo buzzer,
   servo, motor, 28BYJ-48 and NEMA 17 stepper motors, A4988 driver, relay, a switch box for mains machines

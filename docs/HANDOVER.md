@@ -6,13 +6,12 @@ stand, what is left, and what is good to know before the first change.
 
 ## Where it stands
 
-The last release is **0.5.0**. It holds steps 0.5 to 0.7 of the plan, nearly all of 0.8, and parts of 0.9 and 1.0, built by seven sessions side
-by side ([PARALLEL.md](PARALLEL.md)). All seven are finished.
+The last release is **0.6.0**. It holds steps 0.5 to 0.7 of the plan, nearly all of 0.8, 0.9 but for contraptions, and part of 1.0, built
+side by side in two rounds ([PARALLEL.md](PARALLEL.md)). Both rounds are finished, and nothing on `main` waits for a release.
 
-**On `main` and not released yet:** frames that hit each other honestly ([26](https://github.com/ssjrocks/homehacker/pull/26)), robot fights ([30](https://github.com/ssjrocks/homehacker/pull/30)), printed wheels, propellers,
-motor mounts, brackets and own shapes on vehicles ([27](https://github.com/ssjrocks/homehacker/pull/27)), and sharing whole vehicles together with their
-printed parts ([28](https://github.com/ssjrocks/homehacker/pull/28)). Also a robot mower
-([31](https://github.com/ssjrocks/homehacker/pull/31)). That was the second round in PARALLEL.md, and all of it is in.
+New since 0.5.0: frames that hit each other honestly ([26](https://github.com/ssjrocks/homehacker/pull/26)), robot fights ([30](https://github.com/ssjrocks/homehacker/pull/30)), a robot mower
+([31](https://github.com/ssjrocks/homehacker/pull/31)), printed wheels, propellers, motor mounts, brackets and own shapes on vehicles
+([27](https://github.com/ssjrocks/homehacker/pull/27)), and sharing whole vehicles together with their printed parts ([28](https://github.com/ssjrocks/homehacker/pull/28)).
 
 | | |
 |---|---|

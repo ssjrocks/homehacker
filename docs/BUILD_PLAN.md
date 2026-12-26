@@ -1,7 +1,7 @@
 # Build plan
 
-The numbers in this plan name its steps. Release 0.5.0 holds steps 0.5 to 0.7, nearly all of 0.8, and parts of 0.9 and 1.0, because
-they were built side by side.
+The numbers in this plan name its steps, not releases: the steps are built side by side. Release 0.6.0 holds steps 0.5 to 0.7, nearly all
+of 0.8, 0.9 but for contraptions, and part of 1.0.
 
 Every step ends in a release that is fun by itself and is tested the way 0.1 is: real sketches on emulated chips, and the
 game played by script. The order puts what other steps need first. It can change; nothing here has a date.
