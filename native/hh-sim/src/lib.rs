@@ -19,6 +19,7 @@ pub mod pb;
 pub mod rocket;
 pub mod sandbox;
 pub mod print;
+pub mod printed;
 pub mod scope;
 pub mod shape;
 pub mod wifi;

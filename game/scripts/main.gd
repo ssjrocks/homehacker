@@ -480,8 +480,9 @@ func pack_up(s: SpentStage) -> void:
 	var back := {"coupler": 1}
 	if not Rocketry.is_free(s.stage.body):
 		back[s.stage.body] = 1
+	RocketPrints.count({"stages": [s.stage]}, back)
 	for k in back:
-		bank.give(k)
+		bank.give(k, back[k])
 	Sounds.play("rip", s.global_position, -10.0)
 	toast("Back in your drawers: %s." % Goods.amounts(back))
 	if player.held == s:
@@ -518,10 +519,14 @@ func load_board(r: RocketNode) -> void:
 	if not Rocketry.has_bay(r.design):
 		toast("This tube is too narrow for a board.")
 		return
-	if b.which == "full":
+	var own := RocketPrints.has_front(r.design)
+	if own and RocketPrints.no_room(r.design, b):
+		toast(RocketPrints.no_room(r.design, b), 8.0)
+		return
+	if b.which == "full" and not own:
 		toast("The large protoboard is too long for the nose. Use a smaller one.")
 		return
-	if b is CircuitBoard and (maxf(b.size.x, b.size.z) > Rocketry.BOARD.x or minf(b.size.x, b.size.z) > Rocketry.BOARD.y):
+	if b is CircuitBoard and not own and (maxf(b.size.x, b.size.z) > Rocketry.BOARD.x or minf(b.size.x, b.size.z) > Rocketry.BOARD.y):
 		toast("This board is too large for the nose: %d by %d mm is the most." % [roundi(Rocketry.BOARD.x * 1000), roundi(Rocketry.BOARD.y * 1000)])
 		return
 	for d in b.parts:
@@ -1078,6 +1083,7 @@ func _load() -> bool:
 		DirAccess.rename_absolute(Paths.save_file(), Paths.save_file() + ".broken")
 		return false
 	Game.clock = d.clock
+	Prints.made = d.get("addons", {}).get("printing", {}).get("made", {})  # rockets are made of them
 	laptop.global_transform = _to_xf(d.laptop)
 	rocket.from_save(d.rocket)
 	rocket.global_transform = _in_reach(_to_xf(d.rocket_at))

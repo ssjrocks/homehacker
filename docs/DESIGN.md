@@ -207,6 +207,24 @@ A finished part is a kind of goods called `print:` and a hash, with its entry in
 the design's numbers, and the name of an STL file in `prints/` that has its shape. Changing or deleting the design doesn't change
 parts that are printed. Kinds that are nowhere any more are forgotten when a garage is loaded.
 
+### Printed parts on rockets (`printed.rs`, `rocket_prints.gd`)
+
+What a part is worth is worked out from its mesh, never from the design's numbers, so an STL file from elsewhere counts as well.
+
+- **Fins** are cut into 40 strips from root to tip. That gives span, area, sweep and centre of pressure for the lift; thickness and edges for
+  the drag; and the speed at which it starts to flutter, after the rule from NACA TN 4197 that hobby rocketeers use. Thickness counts
+  most. Plastic with a pattern inside is counted as a sandwich: stiff skins, a soft middle. A fin is lost when it has fluttered for 30 ms, or
+  when lift bends its root harder than the plastic holds; printed upright, the layers lie across the bend and hold about half.
+  Each fin differs by up to 4 % so that they don't all go at once.
+- **Noses and bays** stand on a seam 25 mm above their lower end. What is below slides over the bottle or into the tube and has to fit; what is
+  above makes the length, the drag (how blunt it is), and the room for a board, found by cutting the shape every few millimetres.
+- A stage has `fin_part` (goods, or "" for foam board) and `lost`, a design `nose_part` and `bay_part`. `Rocketry.flight` turns them into the
+  `fin` and `front` of the flight model. Without them everything is computed as before.
+- Rockets are loaded before the add-ons, so `main._load` hands `Prints.made` over first.
+
+A printed box is hollow for the player as well: its collision shape is the mesh, except while it falls. Boards in it are found by where they
+lie, and come along when it is carried.
+
 ### Cameras, films and the channel (`film*.gd`, `cameras.gd`, `channel.gd`, `uploads.gd`, `sponsors.gd`)
 
 The laptop's webcam and the cameras from the shop share one eye (`film_eye.gd`). It draws the world a second time from where
@@ -344,7 +362,7 @@ others can't open. **A new setting of a part has to be added to `_settings`**, o
 
 | | |
 |---|---|
-| `game/scripts/` | the game: `main.gd` ties it together, `proto_board.gd` and `board_editor.gd` are the bench, `pcb*.gd`, `layout_view.gd` and `circuit_board.gd` the player's own circuit boards, `shape*.gd` and `solid.gd` the player's own parts, `app_*.gd` the laptop's programs |
+| `game/scripts/` | the game: `main.gd` ties it together, `proto_board.gd` and `board_editor.gd` are the bench, `pcb*.gd`, `layout_view.gd` and `circuit_board.gd` the player's own circuit boards, `shape*.gd` and `solid.gd` the player's own parts, `print*.gd` the printer and what comes out of it, `app_*.gd` the laptop's programs |
 | `game/scripts/parts.gd` | the part catalogue: pins, sizes, limits, looks |
 | `native/hh-sim/` | the simulation; `native/hh-gdext/` binds it to Godot |
 | `game/manual/` | the pages of the manual on the laptop |
