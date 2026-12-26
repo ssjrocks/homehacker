@@ -13,6 +13,7 @@ The robot club **The Bent Axle** has its ring in the field, behind the launch pa
 - Unpack a **battle bot** from the shelf Battle bots of the shop, or build one of [your own](page:frames)
 - Try it outside with the transmitter: W and S drive, A and D turn, Shift gives full power, Space is the weapon
 - Carry it to the ring. The scale on the small table says in which class it fights
+- Did you wire its board yourself? Then go over it with the Solder tool of the bench first. What is only plugged in shakes out at the first hard blow, and the robot stands still
 - Look over the wall and put it onto the floor of the ring with E
 - F at the board shows who is here, and what beating them pays. The club lends you a transmitter
 

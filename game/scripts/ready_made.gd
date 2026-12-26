@@ -209,6 +209,9 @@ static func build(f: Frame, b: ProtoBoard, which: String) -> void:
 	for w in p.wires:
 		var id := b.add_wire(Vector2i(w[0], w[1]), Vector2i(w[2], w[3]), w[4])
 		assert(id > 0, "wire %s doesn't fit" % [w])
+	if BotPlans.has(which):  # the first blow would shake everything out that is only plugged in
+		for d in b.parts + b.wires:
+			d.soldered = true
 	var made := []
 	for q in p.pieces:
 		var d := {"kind": q[0], "at": Transform3D(Basis.from_euler(q[2] * PI / 180.0), q[1] * MM)}

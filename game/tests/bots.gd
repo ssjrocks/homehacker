@@ -105,6 +105,7 @@ func ring() -> void:
 	await tap(KEY_E)
 	await wait(0.8)
 	check(a.entered() == f, "over the wall into the ring: %s" % a.ring.to_local(f.global_position))
+	check((f.board.parts + f.board.wires).all(func(d): return d.soldered), "a robot out of a kit is soldered: nothing shakes out")
 	# The board.
 	await at_ring(Vector3(-1.75, 1.1, -1.7), Vector3(-1.4, 0.05, -2.6))
 	check(main.player.target is Usable, "the board of the club")
