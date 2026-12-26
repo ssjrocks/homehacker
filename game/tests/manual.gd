@@ -55,7 +55,7 @@ func texts() -> void:
 	w = Manual.wiring("Blink", Builds.plan("Blink")[0][2])
 	check(w == [["long leg", "resistor, 220 ohm, and from there to GPIO 4"], ["short leg", "GND"]], "and goes through a resistor: %s" % [w])
 
-	for s in [["long leg", "part:led"], ["parachute", "page:flight_logger"], ["wifi password", "page:wifi"], ["bmp280", "part:bmp280"], ["mqtt", "page:server"], ["money", "page:money"], ["smd", "page:small_parts"], ["LED", "part:led"], ["burnt", "page:trouble"]]:
+	for s in [["long leg", "part:led"], ["parachute", "page:flight_logger"], ["wifi password", "page:wifi"], ["bmp280", "part:bmp280"], ["mqtt", "page:server"], ["money", "page:money"], ["smd", "page:small_parts"], ["LED", "part:led"], ["burnt", "page:trouble"], ["battle bot", "page:battle_bots"]]:
 		var found := Manual.search(s[0])
 		check(s[1] in found.slice(0, 4), "\"%s\" finds %s%s" % [s[0], s[1], "" if s[1] in found.slice(0, 4) else ", but %s" % [found.slice(0, 5)]])
 	check(Manual.search("xyzzy").is_empty(), "and nonsense finds nothing")

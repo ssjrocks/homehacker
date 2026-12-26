@@ -115,6 +115,8 @@ func begin(name_: String) -> void:
 	_rival = _bring(name_)
 	ring.place(mine, 0)
 	ring.place(_rival, 1)
+	ring.mark(mine, 0)
+	ring.mark(_rival, 1)
 	_pays = prize(name_)
 	fight = Fight.new(ring, mine, _rival, about)
 	fight.over.connect(_done)
@@ -189,6 +191,7 @@ func _clear() -> void:
 		fight.queue_free()
 		fight = null
 		if is_instance_valid(mine):
+			ring.unmark(mine)
 			var n := vehicles().gather_up(mine, ring.near)
 			if n:
 				main.toast("The referee has put %s of your robot into a bag that hangs on it. Look at it and press F to repair it." % Ui.count(n, "piece"), 8.0)

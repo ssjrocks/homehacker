@@ -14,10 +14,12 @@ const CLASSES := [
 const KITS := {
 	"Battle bot": {"front": "lifter", "roof": "lid_160"},
 	"Battle bot with a disc": {"front": "disc", "roof": "lid_160"},
+	"Battle bot with a chip": {"front": "chip"},
 }
 const LIST := {
 	"Battle bot": "A beetle with a fork that a strong servo lifts. No chip and no sketch needed. Up to 1361 g.",
 	"Battle bot with a disc": "A beetle with a steel disc that throws others into the air. No chip and no sketch needed. Up to 1361 g.",
+	"Battle bot with a chip": "The fork, an ESP32-C3 and a distance sensor: you drive, and the sketch lifts the fork in time. Sketch: battle_bot.",
 }
 
 
@@ -38,7 +40,7 @@ static func plan(which: String) -> Dictionary:
 
 
 static func build(o: Dictionary) -> Dictionary:
-	return _ant(o) if o.get("small", false) else _four(o) if o.front == "hammer" else _large(o)
+	return _ant(o) if o.get("small", false) else _four(o) if o.front == "hammer" else _clever(o) if o.front == "chip" else _large(o)
 
 
 ## Two motors with their wheels, at `z`. The right one is wired the other way round, so that both go ahead together.
@@ -124,6 +126,33 @@ static func _large(o: Dictionary) -> Dictionary:
 	if o.has("roof"):
 		pieces += _roof(o.roof, -40)
 	return {"size": "mini", "at": Vector3(0, 1.5, 71 if bar else 55), "turn": 180.0, "pieces": pieces, "parts": parts, "wires": wires}
+
+
+## A lifter whose fork listens to a chip. The board needs its place in the middle, so the wheels are at the back, and
+## there is no room for a lid.
+static func _clever(o: Dictionary) -> Dictionary:
+	return {"size": "half", "at": Vector3(0, 1.5, -17), "turn": 180.0, "pieces": [["base_160", Vector3.ZERO, Vector3.ZERO, {}]] + _drive(60, "wheel_rc") + [
+		["lipo3s", Vector3(0, 13.5, 29), Vector3(0, 90, 0), {"on": 0, "straps": 3}],
+		["esc_bot", Vector3(-25, 30, 60), Vector3.ZERO, {"on": 1}],
+		["esc_bot", Vector3(25, 30, 60), Vector3.ZERO, {"on": 2}],
+		["servo_big", Vector3(5, 1.5, -55), Vector3.ZERO, {}],
+		["hinge_steel", Vector3(0, -2.5, -80), Vector3(0, 180, 0), {"servo": 8, "back": false, "much": 0.8, "straight": 44.2}],
+		["fork", BotParts.fork_at() + Vector3(0, -2.5, -90), Vector3(-BotParts.FORK_LEAN, 0, 0), {}],
+	], "parts": [
+		{"kind": "esp32c3", "c": 0, "y": 6, "rot": 0},
+		{"kind": "rc_rx", "c": 9, "y": 3, "rot": 0},
+		{"kind": "esc_bot", "c": 18, "y": 3, "rot": 0},
+		{"kind": "esc_bot", "c": 22, "y": 3, "rot": 0, "swap": true},
+		{"kind": "servo_big", "c": 11, "y": 12, "rot": 0},
+		{"kind": "hcsr04", "c": 25, "y": 14, "rot": 0},
+		{"kind": "botmotor", "c": 0, "y": 3},
+		{"kind": "botmotor", "c": 0, "y": 3},
+		{"kind": "lipo3s", "c": 0, "y": 3, "value": 2200.0},
+	], "wires": [
+		[0, 4, 0, 0, "red"], [1, 4, 1, 1, "black"], [10, 4, 10, 0, "red"], [9, 4, 9, 1, "black"], [19, 4, 19, 0, "red"], [18, 4, 18, 1, "black"], [22, 4, 22, 1, "black"],
+		[12, 11, 12, 0, "red"], [11, 11, 11, 1, "black"], [25, 13, 25, 0, "red"], [28, 13, 28, 1, "black"],
+		[11, 5, 20, 5, "yellow"], [12, 6, 24, 6, "white"], [0, 13, 13, 11, "blue"], [3, 4, 16, 5, "orange"], [1, 13, 26, 13, "green"], [2, 14, 27, 13, "purple"],
+	]}
 
 
 ## A plate on four spacers, the front ones at `z`. Low enough for the wheels to reach the floor upside down.

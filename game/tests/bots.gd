@@ -260,6 +260,85 @@ func kits() -> void:
 	await built(BotPlans.KITS.keys())
 
 
+func upload(b: ProtoBoard, sketch: String) -> void:
+	var c: int = b.chips()[0].id
+	b.sim.set_usb(c, true)
+	await wait(0.5)
+	b.sim.flash(c, ProjectSettings.globalize_path("res://../build/examples/" + sketch), sketch, Paths.boot_app0())
+	await b.flashed
+	b.unplug(c)
+	await wait(1.0)
+
+
+## The sketch lifts the fork by itself when another robot is in front of it, and lets it down again.
+func chip() -> void:
+	main.player.global_position = Vector3(1.5, 0.02, 13.5)
+	var f := v.make("Battle bot with a chip")
+	f.put_down(Vector3(0, 0, 13), 0.0)
+	await wait(0.4)
+	var t := steer(f)
+	await upload(f.board, "battle_bot")
+	var up := func(seconds: float) -> float:
+		var most := 0.0
+		for i in int(seconds * 20):
+			await wait(0.05)
+			most = maxf(most, absf(rad_to_deg(f.sim.arms()[0])))
+		return most
+	var alone: float = await up.call(1.5)
+	check(alone < 4.0, "with nothing in front the fork stays down: %.0f degrees" % alone)
+	var other := v.make("Doorstop")
+	other.put_down(Vector3(0, 0, 12.3), 0.0)  # its back to us
+	await wait(0.6)
+	check((await up.call(1.0)) < 4.0, "also with another robot 50 cm ahead")
+	press(KEY_W)
+	var lifts := 0.0
+	var up_by := 0.0
+	var stood := other.global_position.y
+	for i in 30:
+		await wait(0.04)
+		lifts = maxf(lifts, absf(rad_to_deg(f.sim.arms()[0])))
+		up_by = maxf(up_by, other.global_position.y - stood)
+	press(KEY_W, false)
+	check(lifts > 45.0, "it drives under it, and the sketch lifts the fork: %.0f degrees" % lifts)
+	check(up_by > 0.015, "which lifts a robot of 822 g by %.0f mm" % (up_by * 1000))
+	await shot("bot_chip_lifts")
+	press(KEY_S)
+	await wait(1.2)
+	press(KEY_S, false)
+	await wait(1.4)
+	check((await up.call(0.5)) < 6.0, "back off, and it lies on the floor again")
+	press(KEY_SPACE)
+	var by_hand: float = await up.call(0.6)
+	press(KEY_SPACE, false)
+	check(by_hand > 45.0, "Space lifts it too: %.0f degrees" % by_hand)
+	t.switch_off()
+
+
+## A camera next to the ring makes a film of a fight, which is something new for the channel.
+func film() -> void:
+	var a := arena()
+	var f := v.make("Battle bot")
+	a.ring.place(f, 0)
+	var cam: FilmCam = main.addons.filter(func(x): return x is Cameras)[0].add_cam("cam_action")
+	cam.freeze = true
+	cam.global_position = a.ring.to_global(Vector3(-1.0, 0.95, -1.0))
+	cam.look_at(a.ring.to_global(Vector3(0, 0.55, 0)))
+	cam.record()
+	await wait(1.0)
+	a.begin("Doorstop")
+	await wait(1.0)
+	check(not cam.eye.film.spans.has("fight"), "before the start there is nothing to see yet")
+	await wait(4.0)
+	cam.stop()
+	var made := Film.find(cam.films[0])
+	check(made.spans.has("fight"), "the film shows a fight: %s" % made.spans)
+	var bank: Bank = main.bank
+	var video := Channel.add_video(bank, made, 1.6)
+	check(video.subject == "fight" and video.title == "Robots that fight", "and is called %s" % video.title)
+	check(bank.worth(video) > 6.0, "it earns %s: %s" % [Bank.dollars(bank.worth(video)), Channel.appraise(bank, video)])
+	a.give_up()
+
+
 func ants() -> void:
 	await built(["Crumb", "Pushpin"])
 
@@ -294,6 +373,8 @@ func built(them: Array) -> void:
 		await wait(0.5)
 		var t := steer(f)
 		await wait(0.7)
+		if which == "Battle bot with a chip":
+			await upload(f.board, "battle_bot")
 		var level := f.global_basis.y.y
 		check(level > 0.985 and f.sim.velocity().length() < 0.05, "  stands on its wheels: %.1f degrees off level, %.0f mm up" % [rad_to_deg(acos(clampf(level, -1, 1))), f.global_position.y * 1000])
 		check(t.flies() == "bot", "  is steered as a robot")

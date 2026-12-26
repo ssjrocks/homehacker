@@ -164,6 +164,9 @@ func _watch() -> void:
 			_note_flight(r)
 	if sees(main.player.global_position + Vector3(0, 1.45, 0), 9.0, main.player):
 		note("me")
+	for a in main.addons:
+		if a is Arena and a.fight and a.fight.going() and a.fight.them.any(func(f): return is_instance_valid(f) and (f == host or sees(f.global_position + Vector3(0, 0.03, 0), 9.0, f))):
+			note("fight")
 	for m in main.miners:
 		if m.mining and sees(m.global_position + Vector3(0, 0.1, 0), 6.0, m):
 			note("mining")

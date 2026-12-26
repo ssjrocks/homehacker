@@ -177,6 +177,7 @@ const LIST := {
 	"Self-driving car": "The RC car with an ESP32-C3 in place of the receiver. Sketch: self_driving_car.",
 	"Battle bot": BotPlans.LIST["Battle bot"],
 	"Battle bot with a disc": BotPlans.LIST["Battle bot with a disc"],
+	"Battle bot with a chip": BotPlans.LIST["Battle bot with a chip"],
 }
 
 

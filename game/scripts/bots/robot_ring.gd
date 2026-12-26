@@ -53,6 +53,23 @@ func place(f: Frame, which: int, as_it_is := false) -> void:
 	f._start(Vector3.ZERO)
 
 
+## Two small lamps at the back of a robot, red or blue, so that everybody sees whose it is.
+func mark(f: Frame, which: int) -> void:
+	var c: Color = [Color(1.0, 0.1, 0.05), Color(0.1, 0.35, 1.0)][which]
+	var n := Node3D.new()
+	n.name = "lamps"
+	f.add_child(n)
+	for x in [-0.035, 0.035]:
+		MeshKit.ball(n, 0.009, MeshKit.mat(c, 0.4, 0.0, 3.0), Vector3(x, 0.004, 0.084 if f.bounds().size.z > 0.18 else 0.055))
+
+
+func unmark(f: Frame) -> void:
+	if f.has_node("lamps"):
+		var n := f.get_node("lamps")
+		f.remove_child(n)
+		n.queue_free()
+
+
 ## Two that are caught in each other go back to their squares.
 func part(them: Array) -> void:
 	for i in 2:
@@ -147,7 +164,7 @@ static func _glass() -> Material:
 
 ## Four posts with a beam all round, lamps, and the name of the club.
 func _roof() -> void:
-	var alu := MeshKit.mat(Color(0.7, 0.71, 0.73), 0.35, 0.85)
+	var alu := MeshKit.mat(Color(0.55, 0.56, 0.58), 0.65, 0.5)
 	const R := 1.45
 	const TOP := 2.75
 	for x in [-1, 1]:

@@ -194,7 +194,7 @@ static func _screws(n: Node3D, xs: Array, at: Vector3) -> void:
 
 static func _plate(size: Vector3, color := Color(0.72, 0.73, 0.76)) -> Node3D:
 	var n := Node3D.new()
-	MeshKit.slab(n, size * MM, 3 * MM, MeshKit.mat(color, 0.38, 0.85), Vector3(0, -size.y / 2, 0) * MM)
+	MeshKit.slab(n, size * MM, 3 * MM, MeshKit.mat(color.darkened(0.15), 0.55, 0.7), Vector3(0, -size.y / 2, 0) * MM)
 	FrameLook._dots(n, Framing._plate(int(size.x / 10) - 1, int(size.z / 10) - 1), 1.6)
 	return n
 
