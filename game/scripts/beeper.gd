@@ -5,7 +5,7 @@ extends AudioStreamPlayer3D
 ##
 ## Don't use an AudioStreamGenerator for this: Godot 4.7 still asks one for its speed after it was
 ## freed, and what it finds there can hang the sound of the whole game, so that it doesn't even close
-## (https://github.com/godotengine/godot/issues/126568).
+## (https://github.com/godotengine/godot/pull/124816, mended in 4.8).
 
 const RATE := 44100
 const TURN := 256  ## samples in one turn of the wave
