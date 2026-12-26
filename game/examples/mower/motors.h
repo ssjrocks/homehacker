@@ -6,13 +6,16 @@
 #pragma once
 #include <Arduino.h>
 
+const int WEAKEST = 60;                       // with less power than this a wheel doesn't turn on grass
+
 int motorPins[4];
 
-// One pin gets the speed and the other stays LOW. Swapping them turns the motor round.
+// One pin gets the power and the other stays LOW. Swapping them turns the motor round.
 void turnMotor(int pin1, int pin2, int speed) {
-  speed = constrain(speed, -255, 255);
-  analogWrite(pin1, speed > 0 ? speed : 0);
-  analogWrite(pin2, speed < 0 ? -speed : 0);
+  int power = map(min(abs(speed), 255), 0, 255, WEAKEST, 255);
+  if (abs(speed) < 5) power = 0;
+  analogWrite(pin1, speed > 0 ? power : 0);
+  analogWrite(pin2, speed < 0 ? power : 0);
 }
 
 void drive(int left, int right) {

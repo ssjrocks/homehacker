@@ -18,7 +18,7 @@ var _wheels: Array[Node3D] = []
 var _last := Vector3.INF
 var _speed := 0.0
 var _noise: AudioStreamPlayer3D
-var _bits := CPUParticles3D.new()
+var _bits: CPUParticles3D
 var _cutting := 0.0  ## 1 while grass flies
 
 static var _clatter: AudioStreamWAV
@@ -71,27 +71,34 @@ func _ready() -> void:
 	MeshKit.cyl(self, 0.014, 0.42, wood, Vector3(0, 0.98, -0.7), Vector3(0, 0, 90))
 	for s in [-1, 1]:
 		MeshKit.cyl(self, 0.017, 0.11, rubber, Vector3(s * 0.17, 0.98, -0.7), Vector3(0, 0, 90))
-	_bits.amount = 46
-	_bits.lifetime = 0.55
-	_bits.emitting = false
-	_bits.local_coords = false
-	_bits.direction = Vector3(0, 0.9, -1)
-	_bits.spread = 34.0
-	_bits.initial_velocity_min = 0.9
-	_bits.initial_velocity_max = 2.0
-	_bits.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	_bits.emission_box_extents = Vector3(WIDE / 2, 0.02, 0.03)
+	_bits = flying(WIDE / 2)
+	_bits.position = Vector3(0, 0.1, -0.08)
+	add_child(_bits)
+
+
+## Cut grass that flies backwards, from a place `half` metres to either side.
+static func flying(half: float) -> CPUParticles3D:
+	var bits := CPUParticles3D.new()
+	bits.amount = 46
+	bits.lifetime = 0.55
+	bits.emitting = false
+	bits.local_coords = false
+	bits.direction = Vector3(0, 0.9, -1)
+	bits.spread = 34.0
+	bits.initial_velocity_min = 0.9
+	bits.initial_velocity_max = 2.0
+	bits.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	bits.emission_box_extents = Vector3(half, 0.02, 0.03)
 	var blade := QuadMesh.new()
 	blade.size = Vector2(0.006, 0.034)
-	_bits.mesh = blade
+	bits.mesh = blade
 	var green := StandardMaterial3D.new()
 	green.albedo_color = Color(0.22, 0.36, 0.08)
 	green.cull_mode = BaseMaterial3D.CULL_DISABLED
 	green.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	_bits.material_override = green
-	_bits.angle_max = 360.0
-	_bits.position = Vector3(0, 0.1, -0.08)
-	add_child(_bits)
+	bits.material_override = green
+	bits.angle_max = 360.0
+	return bits
 
 
 func use_hint() -> String:

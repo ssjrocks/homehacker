@@ -45,7 +45,7 @@ fn frame() -> Craft {
     // Seen from the end of its shaft a motor turns to the left, so the one on the right has its wires swapped.
     let wheel = |i: usize, side: f64| WheelDef { shaft: i, piece: 3 + i, at: [side * 0.197, 0.035, 0.0], r: 0.035, w: 0.013, tyre: tyre() };
     // Three points stand on any ground. The one at the back only keeps it from tipping over.
-    let mut balls: Vec<BallDef> = [(-0.19, 0.0085), (0.19, 0.018)].iter().map(|(z, y)| BallDef { piece: 0, at: [0.0, *y, *z], r: 0.006, grip: 0.08, arm: None }).collect();
+    let mut balls: Vec<BallDef> = vec![BallDef { piece: 0, at: [0.0, 0.0085, -0.19], r: 0.006, grip: 0.08, arm: None }];
     balls.extend((0..16).map(|i| {
         let a = i as f64 * std::f64::consts::PI / 8.0;
         BallDef { piece: 0, at: [HOOP * a.cos(), 0.065, HOOP * a.sin()], r: 0.002, grip: 1.0, arm: None }
@@ -53,18 +53,18 @@ fn frame() -> Craft {
     let mut c = Craft::new(CraftDef {
         pieces: vec![
             piece(0.60, [0.0, 0.034, 0.0], [0.30, 0.028, 0.30]),
-            piece(0.122, [0.0, 0.06, -0.11], [0.034, 0.016, 0.105]),
-            piece(0.09, [0.0, 0.085, 0.0], [0.083, 0.014, 0.055]),
+            piece(0.122, [0.0, 0.06, -0.15], [0.105, 0.016, 0.034]),
+            piece(0.17, [0.0, 0.085, 0.0], [0.15, 0.014, 0.20]),
             piece(0.046, [-0.197, 0.035, 0.0], [0.026, 0.07, 0.07]),
             piece(0.046, [0.197, 0.035, 0.0], [0.026, 0.07, 0.07]),
-            piece(0.029, [-0.17, 0.035, 0.02], [0.019, 0.022, 0.07]),
-            piece(0.029, [0.17, 0.035, 0.02], [0.019, 0.022, 0.07]),
+            piece(0.029, [-0.17, 0.035, -0.02], [0.019, 0.022, 0.07]),
+            piece(0.029, [0.17, 0.035, -0.02], [0.019, 0.022, 0.07]),
         ],
         shafts: [(LEFT, -1.0), (RIGHT, 1.0)].iter().enumerate()
             .map(|(i, (part, side))| ShaftDef { piece: 5 + i, part: Some(*part), axis: [*side, 0.0, 0.0], inertia: 2e-6 + 0.6 * 0.046 * 0.035 * 0.035, drag: 0.0004, arm: None }).collect(),
         wheels: vec![wheel(0, -1.0), wheel(1, 1.0)],
         balls,
-        board: Some(SeatDef { at: [0.0, 0.085, 0.0], turn: straight }),
+        board: Some(SeatDef { at: [0.0, 0.092, 0.0], turn: straight }),
         ..Default::default()
     });
     c.solids.push(Solid { key: 1, shape: Shape::Plane, at: [0.0; 3], turn: Quat(straight), vel: [0.0; 3], ground: Ground::Grass });
@@ -155,11 +155,7 @@ struct Yard {
 impl Yard {
     fn step(&mut self) {
         self.c.step(&mut self.b);
-        let (_, yaw) = (0, heading(&self.c));
-        let s = yaw.to_radians();
-        // North is at -z. The board's columns run to the mower's right, so its x axis looks 90 degrees further.
-        let mag = [-20.0 * s.sin(), 20.0 * s.cos(), -43.0];
-        let e = self.c.env(&Env { mag, heading: yaw, ..Env::default() });
+        let e = self.c.env(&Env::default());
         self.b.step(&e);
         self.time += 1e-3;
         let ms = (self.time * 1e3).round() as u64;

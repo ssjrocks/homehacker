@@ -30,6 +30,7 @@ var mower: Mower
 var _had := 0  ## flowers when the work began
 var _cut := 0.0  ## how much is mown, looked up now and then
 var _wait := 0.0
+var _where := Vector3.ZERO  ## that something mows
 
 
 static func people() -> Array:
@@ -58,7 +59,7 @@ func ask() -> String:
 func how() -> String:
 	if mower.held:
 		return "Walk with it: %s." % _so_far()
-	return "Pick up the push mower with E and walk. %s Then tell %s at the door that you are done." % [_so_far() + ".", me().short]
+	return "Pick up the push mower with E and walk, or bring a robot that does it. %s Then tell %s at the door that you are done." % [_so_far() + ".", me().short]
 
 
 func _so_far() -> String:
@@ -101,14 +102,28 @@ func begin() -> void:
 	_had = lawn.alive()
 
 
-## Whoever takes the mower has said yes.
+## Whoever takes the mower has said yes, or lets a machine begin.
 func _picked() -> void:
 	if not on and offered():
 		hood.take(self)
 		hood.say(who, "Oh, are you mowing? %s for a good job. %s" % [Bank.dollars(hood.price(self)), "Mind the roses." if who == "greta" else "Mind the sunflowers."])
 
 
+## A machine goes over the lawn with its blades running. Gives the litres of grass that they cut.
+func robot(from: Vector3, to: Vector3) -> float:
+	var a := lawn.to_local(from)
+	var b := lawn.to_local(to)
+	if maxf(absf(b.x) - l().size.x / 2, absf(b.z) - l().size.y / 2) > 0.3:
+		return 0.0
+	_where = to
+	var off := lawn.cut(Vector2(a.x, a.z), Vector2(b.x, b.z), MowParts.WIDE)
+	if off > 0.0 and not on and Engine.get_physics_frames() % 15 == 0:
+		_picked()
+	return off * Lawn.CELL * Lawn.CELL * 1000.0
+
+
 func _mow(from: Vector3, to: Vector3, down_to: float) -> void:
+	_where = to
 	var a := lawn.to_local(from)
 	var b := lawn.to_local(to)
 	if maxf(absf(a.x) - l().size.x / 2, absf(a.z) - l().size.y / 2) > 1.0:
@@ -118,7 +133,7 @@ func _mow(from: Vector3, to: Vector3, down_to: float) -> void:
 
 
 func _flowers_gone(count: int) -> void:
-	Sounds.play("rip", mower.global_position, -10.0, 1.3)
+	Sounds.play("rip", _where, -10.0, 1.3)
 	hood.main.toast("There %s. %s has seen it." % ["goes a " + l().flower if count == 1 else "go %d %ss" % [count, l().flower], me().short], 4.0)
 
 
