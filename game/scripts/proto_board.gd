@@ -833,14 +833,10 @@ func _show_screen(quad: MeshInstance3D, frame: PackedByteArray) -> void:
 
 
 func _buzz(id: int, at: Node3D, hz: float, db := -14.0) -> void:
-	if not _tones.has(id):
+	if not is_instance_valid(_tones.get(id)):
 		if hz <= 0.0:
 			return
-		var p := AudioStreamPlayer3D.new()
-		var g := AudioStreamGenerator.new()
-		g.mix_rate = 22050.0
-		g.buffer_length = 0.08
-		p.stream = g
+		var p := Beeper.new()
 		# Shrill and small: no louder than this up close, yet heard across the field, and clearly
 		# more in one ear than the other, so a lost rocket can be found by its beeping.
 		p.volume_db = db
@@ -850,19 +846,8 @@ func _buzz(id: int, at: Node3D, hz: float, db := -14.0) -> void:
 		p.attenuation_filter_db = 0.0
 		p.panning_strength = 1.5
 		at.add_child(p)
-		p.play()
-		_tones[id] = {"player": p, "phase": 0.0}
-	var t: Dictionary = _tones[id]
-	if not is_instance_valid(t.player):
-		_tones.erase(id)
-		return
-	var pb: AudioStreamGeneratorPlayback = t.player.get_stream_playback()
-	if pb == null:
-		return
-	for i in pb.get_frames_available():
-		t.phase = fmod(t.phase + hz / 22050.0, 1.0)
-		var s := (0.5 if t.phase < 0.5 else -0.5) if hz > 0.0 else 0.0
-		pb.push_frame(Vector2(s, s))
+		_tones[id] = p
+	_tones[id].note(hz)
 
 
 # ---- drawing

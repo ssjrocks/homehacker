@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Plays the game by script, each test in a garage of its own: tools/test_game.sh [bench] [flight] [extras] [hands] [ears] [look] [shop_parts] [more_parts] [shop] [devkits] [yard] [yard_look] [joined] [scope] [libraries] [network] [telemetry] [rocketry] [updates] [server] [radios] [pcb] [bare] [start] [manual] [share] [cameras] [shapes] [jobs] [scrap] [printer] [mining] [scooter] [printed] [frame] [vehicles] [drone] [plane] [track] [vehicles_look]
+# Plays the game by script, each test in a garage of its own: tools/test_game.sh [bench] [flight] [extras] [hands] [ears] [beeps] [look] [shop_parts] [more_parts] [shop] [devkits] [yard] [yard_look] [joined] [scope] [libraries] [network] [telemetry] [rocketry] [updates] [server] [radios] [pcb] [bare] [start] [manual] [share] [cameras] [shapes] [jobs] [scrap] [printer] [mining] [scooter] [printed] [frame] [vehicles] [drone] [plane] [track] [vehicles_look]
 # A test in parts can run them side by side: rocketry:at_bench rocketry:bottles rocketry:stages rocketry:nozzles rocketry:motors rocketry:roofs, radios:parts radios:doorbell radios:lora radios:altitude radios:lamp radios:module radios:values, pcb:plans pcb:editor pcb:keep pcb:mistakes pcb:logger pcb:packs pcb:drawn pcb:plugs, bare:adapter bare:module bare:buttons bare:gerber, start:play start:keep start:light start:sensor start:rocket, manual:pages manual:code manual:look, share:board share:circuit share:rocket share:bad share:look, cameras:onboard cameras:crash cameras:hands cameras:keep cameras:cut cameras:upload cameras:income cameras:board cameras:live cameras:cost, shapes:starts shapes:drawing shapes:files shapes:look, jobs:mishap, jobs:mow, scrap:models scrap:strip scrap:used scrap:keep scrap:radio scrap:laptop scrap:pc scrap:street, jobs:gadgets, jobs:repair, jobs:greenhouse jobs:cat, printer:first printer:fails printer:keep printer:look, scooter:trip scooter:bumps scooter:finder scooter:keep scooter:look, printed:bench printed:contest printed:cases printed:own printed:look, frame:build frame:arm frame:crash frame:save frame:table, vehicles:rc vehicles:robot vehicles:auto vehicles:sketches, drone:laptop drone:hover drone:lost drone:crash, plane:fly plane:auto plane:crash plane:look
-# bench, extras, hands, look, shop, devkits, shop_parts and more_parts draw off-screen (no window, needs the GPU); flight and ears run without graphics.
+# bench, extras, hands, look, shop, devkits, shop_parts and more_parts draw off-screen (no window, needs the GPU); flight, ears and beeps run without graphics.
 # Set HH_HEADLESS=1 to run everything without graphics or pictures, while the graphics card is busy.
 # Set HH_SOFTWARE=1 to draw on the processor instead of the graphics card (slow: for pictures).
 # Set HH_DRAW=1 to draw flight as well and save its pictures in build/shots.
@@ -38,7 +38,7 @@ run() {
     tools/make_test_libraries.py "$home/arduino"
     set+=(ARDUINO_DIRECTORIES_DATA="$home/arduino/data" ARDUINO_DIRECTORIES_DOWNLOADS="$home/arduino/downloads" ARDUINO_NETWORK_PROXY=http://127.0.0.1:9)  # arduino-cli ignores HTTP_PROXY
   fi
-  if [[ -n ${HH_HEADLESS:-} || $1 == ears || ( $1 == flight && -z ${HH_DRAW:-} ) ]]; then
+  if [[ -n ${HH_HEADLESS:-} || $1 == ears || $1 == beeps || ( $1 == flight && -z ${HH_DRAW:-} ) ]]; then
     "${set[@]}" nice -n 10 godot --headless --max-fps 60 --path game -s "tests/$1.gd" > "$log" 2>&1 {place}>&-
   elif [[ -n ${HH_SOFTWARE:-} ]]; then
     heavy -m 8G -- tools/offscreen.sh --software -- "${set[@]}" godot --audio-driver Dummy --max-fps 10 --path game -s "tests/$1.gd" > "$log" 2>&1 {place}>&-

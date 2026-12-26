@@ -15,7 +15,7 @@ cameras:onboard cameras:crash cameras:hands cameras:keep cameras:cut cameras:upl
 frame:build frame:arm frame:crash frame:save frame:table vehicles:rc vehicles:robot vehicles:auto vehicles:sketches drone:laptop drone:hover drone:lost drone:crash plane:fly plane:auto plane:crash track
 scooter:trip scooter:bumps scooter:finder scooter:keep scooter:look
 scrap:models scrap:strip scrap:used scrap:keep scrap:radio scrap:laptop scrap:pc scrap:street
-bench extras hands ears look shop yard yard_look joined scope updates"
+bench extras hands ears beeps:notes beeps:freed beeps:tune look shop yard yard_look joined scope updates"
 start=$SECONDS
 heavy -m 16G -- tools/build_examples.sh --changed || exit 1  # an old one fails in misleading ways
 { tools/test_native.sh > "$out/simulator.txt" 2>&1; echo "code $?" >> "$out/simulator.txt"; } &

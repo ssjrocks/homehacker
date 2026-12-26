@@ -363,3 +363,8 @@ launch pad, where nothing else stands. It has no fence and no lap timer: that is
 
 **2026-12-26, the frame editor tells whether a plane is balanced.** With the weight 3 cm too far back it can't be flown, and nobody could
 see why. Real builders lift the plane at its wing tips with two fingers. A line of text does the same.
+
+**2026-12-26, beeps and motor hums are one looped wave, not a sound made sample by sample.** Godot 4.7.2 still asks an `AudioStreamGenerator`
+for its speed after it was freed (godot#126568). When other numbers have taken its place, the sound thread runs in circles for years and the game
+freezes at its next sound. Every change to a board with a buzzer or a motor on it was such a chance. `Beeper` plays one square wave faster or
+slower, and falls silent when nobody asks for a note. The test `beeps:freed` hangs at once with the old way.
