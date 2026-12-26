@@ -220,3 +220,10 @@ the player wants to order parts now. What takes time is the upload, and that dep
 
 **2026-12-26, sponsors ask once.** One letter at a time, two deals at most, no deadline, and "No, thank you" is final. Their gifts
 point at the next thing to build: a rocket film brings a barometer, the first smoke brings a new chip.
+
+**2026-12-26, the manual writes the pages of parts itself.** Wiring that stands in a text goes wrong the first time a ready-made
+board changes. So the table on a part's page is read from the boards that use it, and only what the game can't know is written by
+hand.
+
+**2026-12-26, pages are Markdown files, not code.** Anybody can add one or mend one without knowing the game's code, and several
+people can at the same time. Only a small part of Markdown is understood, and a test says when a link leads nowhere.
