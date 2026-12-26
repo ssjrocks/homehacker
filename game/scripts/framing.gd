@@ -104,6 +104,61 @@ static var KINDS := {
 		"prop": {"d": 0.254, "pitch": 0.114, "hand": -1.0},
 		"about": "10 x 4.5 inches. Blows down when it turns to the right, seen from above. Its motor needs two of its wires swapped.",
 	},
+	"tube_700": {
+		"name": "Square tube, 700 mm", "price": 6.0, "pack": 1, "mass": 0.066, "size": Vector3(10, 10, 700) * MM, "holes": _tube(69),
+		"about": "Aluminium, 10 x 10 mm, with holes on all four sides. The back of a plane.",
+	},
+	"wing": {
+		"name": "Foam wing, 1.2 m", "price": 14.0, "pack": 1, "mass": 0.130, "size": Vector3(1200, 22, 200) * MM, "middle": Vector3(0, 11, 0) * MM,
+		"holes": _row(Vector3.ZERO, Vector3.DOWN, 9),
+		"wings": _half(-1) + _half(1), "horn": Vector3(24, 2, 72) * MM,
+		"feel": [Vector3(-595, 73, -90) * MM, Vector3(595, 73, -90) * MM, Vector3(-595, 73, 98) * MM, Vector3(595, 73, 98) * MM, Vector3(0, 21, -60) * MM],
+		"turns": {"pivot": Vector3(0, 0, 56) * MM, "axis": Vector3.RIGHT},
+		"about": "Both halves are bent up a little, which keeps a plane level by itself. A servo moves its two ailerons, one up and one down.",
+	},
+	"tailplane": {
+		"name": "Tailplane", "price": 5.0, "pack": 1, "mass": 0.016, "size": Vector3(400, 4, 110) * MM,
+		"holes": _row(Vector3(0, -2, 0), Vector3.DOWN, 7, 4) + _row(Vector3(0, 2, 0), Vector3.UP, 7, 4),
+		"wings": [{"at": Vector3(0, 0, -27.5) * MM, "span": Vector3.LEFT, "ahead": Vector3.FORWARD, "b": 0.4, "c": 0.11, "aspect": 3.6, "camber": -0.045, "share": 0.36, "way": 1.0}],
+		"horn": Vector3(12, 2, 24) * MM, "turns": {"pivot": Vector3(0, 0, 15) * MM, "axis": Vector3.RIGHT},
+		"about": "Holds the nose of a plane where it is. A servo moves the elevator at its back edge: up, and the plane climbs.",
+	},
+	"fin": {
+		"name": "Fin", "price": 4.0, "pack": 1, "mass": 0.009, "size": Vector3(4, 120, 110) * MM,
+		"holes": _row(Vector3(0, -60, 0), Vector3.DOWN, 7, 4),
+		"wings": [{"at": Vector3(0, 0, -27.5) * MM, "span": Vector3.UP, "ahead": Vector3.FORWARD, "b": 0.12, "c": 0.11, "aspect": 1.4, "camber": 0.0, "share": 0.36, "way": 1.0}],
+		"horn": Vector3(2, -44, 24) * MM, "turns": {"pivot": Vector3(0, 0, 15) * MM, "axis": Vector3.UP},
+		"about": "Keeps a plane from flying sideways. A servo moves the rudder at its back edge.",
+	},
+	"mount": {
+		"name": "Motor mount", "price": 1.5, "pack": 1, "mass": 0.006, "size": Vector3(30, 30, 3.5) * MM, "middle": Vector3(0, -5, -2.25) * MM,
+		"holes": [_hole(Vector3(0, 0, 10), Vector3.DOWN, 2), _hole(Vector3(0, 0, 20), Vector3.DOWN, 2)] + _pair(Vector3(0, -5, -4), Vector3.FORWARD.rotated(Vector3.RIGHT, deg_to_rad(-3.0)).rotated(Vector3.UP, deg_to_rad(-0.5)), 3.5),
+		"about": "Goes on the end of a tube and holds a motor in front of it. It points 3 degrees down, so that a plane doesn't rear up with full power.",
+	},
+	"gear": {
+		"name": "Landing gear", "price": 5.0, "pack": 1, "mass": 0.030, "size": Vector3(40, 2, 26) * MM, "middle": Vector3(0, -1, 0) * MM,
+		"holes": _row(Vector3.ZERO, Vector3.UP, 3, 2) + [
+			{"at": Vector3(100, -122, 0) * MM, "out": Vector3.RIGHT, "wide": AXLE, "deep": 0.0, "shaft": true},
+			{"at": Vector3(-100, -122, 0) * MM, "out": Vector3.LEFT, "wide": AXLE, "deep": 0.0, "shaft": true}],
+		"about": "Two springy legs of aluminium with an axle at each end. A little behind the point where the plane balances.",
+	},
+	"nose_leg": {
+		"name": "Nose leg", "price": 4.0, "pack": 1, "mass": 0.014, "size": Vector3(16, 16, 26) * MM, "middle": Vector3(0, -8, 0) * MM,
+		"holes": _row(Vector3.ZERO, Vector3.UP, 3, 2),
+		"moving": [{"at": Vector3(-10, -132, 0) * MM, "out": Vector3.RIGHT, "wide": AXLE, "deep": 0.0, "shaft": true}],
+		"horn": Vector3(-12, -14, 0) * MM, "turns": {"pivot": Vector3.ZERO, "axis": Vector3.UP},
+		"about": "The front leg of a plane. The servo of the rudder can turn it as well, to steer on the ground.",
+	},
+	"wheel_air": {
+		"name": "Foam wheel, 60 mm", "price": 3.0, "pack": 3, "mass": 0.008, "size": Vector3(16, 60, 60) * MM, "holes": _bore(8),
+		"wheel": {"r": 30.0 * MM, "w": 8.0 * MM, "tyre": {"grip": [0.8, 0.5, 0.5, 0.7, 0.2], "roll": [0.02, 0.05, 0.04, 0.02, 0.02], "bite": 7.0, "spring": 22.0}},
+		"about": "Weighs next to nothing. For landing gear.",
+	},
+	"wheel_off": {
+		"name": "Off-road wheel, 70 mm", "price": 8.0, "pack": 2, "mass": 0.046, "size": Vector3(26, 70, 70) * MM, "holes": _bore(13),
+		"wheel": {"r": 35.0 * MM, "w": 13.0 * MM, "tyre": {"grip": [0.7, 0.85, 0.8, 0.65, 0.2], "roll": [0.04, 0.05, 0.045, 0.04, 0.03], "bite": 7.0, "spring": 18.0}},
+		"about": "Knobs that dig into grass and gravel. On tarmac they squirm, and the smooth car wheel is quicker.",
+	},
 
 	# What is on the circuit's side of things: see DriveParts.
 	"gearmotor": {
@@ -187,6 +242,24 @@ static func _tube(n: int) -> Array:
 	for i in n:
 		for d in [Vector3.UP, Vector3.DOWN, Vector3.LEFT, Vector3.RIGHT]:
 			out.append(_hole(Vector3(0, 0, (i - (n - 1) / 2) * 10) + d * 5.0, d, 10))
+	return out
+
+
+## `n` holes one behind the other.
+static func _row(at: Vector3, out: Vector3, n: int, deep := 3.0) -> Array:
+	return range(n).map(func(i): return _hole(at + Vector3(0, 0, (i - (n - 1) / 2) * 10), out, deep))
+
+
+## One half of the wing: the inner part, and the outer one with its aileron. Bent up by 7 degrees.
+static func _half(side: int) -> Array:
+	var along := Vector3(side, 0, 0).rotated(Vector3.BACK, side * deg_to_rad(7.0))
+	var out := []
+	for part in [[0.0, 0.25], [0.25, 0.6]]:
+		var w := {"at": along * (part[0] + part[1]) / 2 + Vector3(0, 11, -50) * MM, "span": along * -side, "ahead": Vector3.FORWARD,
+			"b": part[1] - part[0], "c": 0.2, "aspect": 6.0, "camber": 0.06}
+		if part[0] > 0.0:
+			w.merge({"share": 0.22, "way": float(side)})
+		out.append(w)
 	return out
 
 
@@ -304,7 +377,11 @@ static func joints_of(piece: Dictionary, others: Array) -> Array:
 	for m in mine:
 		box = box.expand(m.at)
 	for o in others:
-		if o.id == piece.id or not ((o.at as Transform3D) * AABB(middle(o) - of(o).size / 2, of(o).size)).grow(0.045).intersects(box):
+		var its := AABB(middle(o) - of(o).size / 2, of(o).size)
+		if of(o).holes.size() < 9:  # a leg has its axle far from its box
+			for h in holes(o):
+				its = its.expand(h.at)
+		if o.id == piece.id or not ((o.at as Transform3D) * its).grow(0.045).intersects(box):
 			continue
 		for h in holes(o):
 			var there := moved(h, o.at)

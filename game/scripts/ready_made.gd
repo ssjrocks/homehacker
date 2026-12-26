@@ -21,7 +21,63 @@ static func plan(which: String) -> Dictionary:
 		["lipo2s", Vector3(-12, 9.5, 35), Vector3.ZERO, {"on": 0}],
 		["esc_car", Vector3(21, 8.5, 10), Vector3.ZERO, {"on": 0}],
 	]
+	var ahead := Vector3.UP.rotated(Vector3.RIGHT, deg_to_rad(-93)).rotated(Vector3.UP, deg_to_rad(-0.5))  # where the plane's motor points
+	var plane := [
+		["plate_60", Vector3(0, 6.5, 100), Vector3.ZERO, {}],
+		["tube_700", Vector3.ZERO, Vector3.ZERO, {}],
+		["mount", Vector3(0, 5, -350), Vector3.ZERO, {}],
+		["motor2212", Vector3(0, 0, -354), Vector3(-93, -0.5, 0), {}],
+		["prop_10l", Vector3(0, 0, -354) + ahead * 38, Vector3(-93, -0.5, 0), {}],
+		["servo", Vector3(0, -5, 10), Vector3(0, 90, 180), {}],  # ailerons, elevator, rudder
+		["servo", Vector3(0, 5, 190), Vector3(0, 90, 0), {}],
+		["servo", Vector3(0, 5, 240), Vector3(0, 90, 0), {}],
+		["wing", Vector3(0, 5, -40), Vector3.ZERO, {"servo": 5, "back": true, "much": 0.32}],
+		["tailplane", Vector3(0, 7, 310), Vector3.ZERO, {"servo": 6, "back": false, "much": 0.32}],
+		["fin", Vector3(0, 69, 310), Vector3.ZERO, {"servo": 7, "back": true, "much": 0.45}],
+		["gear", Vector3(0, -5, -50), Vector3.ZERO, {}],
+		["wheel_air", Vector3(110, -127, -50), Vector3.ZERO, {}],
+		["wheel_air", Vector3(-110, -127, -50), Vector3(0, 180, 0), {}],
+		["nose_leg", Vector3(0, -5, -300), Vector3.ZERO, {"servo": 7, "back": true, "much": 0.4}],
+		["wheel_air", Vector3(0, -137, -300), Vector3.ZERO, {}],
+		["lipo2s", Vector3(0, -13, -180), Vector3.ZERO, {"on": 1}],
+		["esc", Vector3(0, 9.5, -180), Vector3(0, 180, 0), {"on": 1}],
+	]
 	match which:
+		"Plane":
+			return {"size": "half", "at": Vector3(0, 8, 100), "turn": 0.0, "pieces": plane, "parts": [
+				{"kind": "rc_rx", "c": 0, "y": 3, "rot": 0},
+				{"kind": "esc", "c": 9, "y": 3, "rot": 0},
+				{"kind": "servo", "c": 13, "y": 3, "rot": 0},
+				{"kind": "servo", "c": 17, "y": 3, "rot": 0},
+				{"kind": "servo", "c": 21, "y": 3, "rot": 0},
+				{"kind": "motor2212", "c": 0, "y": 3},
+				{"kind": "lipo2s", "c": 0, "y": 3, "value": 2200.0},
+			], "wires": [
+				[0, 4, 0, 1, "black"], [1, 4, 1, 0, "red"], [9, 4, 9, 1, "black"], [10, 4, 10, 0, "red"],
+				[13, 4, 13, 1, "black"], [14, 4, 14, 0, "red"], [17, 4, 17, 1, "black"], [18, 4, 18, 0, "red"], [21, 4, 21, 1, "black"], [22, 4, 22, 0, "red"],
+				[2, 5, 15, 5, "yellow"], [3, 6, 19, 6, "green"], [4, 7, 11, 7, "white"], [5, 5, 23, 5, "blue"],
+			]}
+		"Plane with an autopilot":
+			return {"size": "half", "at": Vector3(0, 8, 100), "turn": 0.0, "pieces": plane, "parts": [
+				{"kind": "esp32c3", "c": 0, "y": 6, "rot": 0},
+				{"kind": "esc", "c": 9, "y": 4, "rot": 0},
+				{"kind": "servo", "c": 13, "y": 4, "rot": 0},
+				{"kind": "servo", "c": 17, "y": 4, "rot": 0},
+				{"kind": "servo", "c": 21, "y": 4, "rot": 0},
+				{"kind": "rc_ibus", "c": 25, "y": 4, "rot": 0},
+				{"kind": "mpu6050", "c": 9, "y": 14, "rot": 0},
+				{"kind": "bmp280", "c": 18, "y": 14, "rot": 0},
+				{"kind": "motor2212", "c": 0, "y": 3},
+				{"kind": "lipo2s", "c": 0, "y": 3, "value": 2200.0},
+			], "wires": [
+				[0, 4, 0, 0, "red"], [1, 4, 1, 1, "black"], [2, 4, 2, 16, "orange"], [28, 1, 28, 17, "black"],
+				[9, 5, 9, 1, "black"], [10, 5, 10, 0, "red"], [13, 5, 13, 1, "black"], [14, 5, 14, 0, "red"],
+				[17, 5, 17, 1, "black"], [18, 5, 18, 0, "red"], [21, 5, 21, 1, "black"], [22, 5, 22, 0, "red"],
+				[3, 4, 11, 5, "white"], [4, 3, 15, 5, "yellow"], [6, 4, 19, 5, "green"], [7, 3, 23, 5, "blue"],
+				[25, 5, 25, 1, "black"], [26, 5, 26, 0, "red"], [5, 13, 27, 5, "yellow"],
+				[9, 13, 8, 16, "orange"], [10, 13, 8, 17, "black"], [2, 13, 11, 13, "blue"], [1, 14, 12, 13, "green"],
+				[18, 13, 17, 16, "orange"], [19, 13, 17, 17, "black"], [11, 12, 20, 13, "blue"], [12, 12, 21, 13, "green"],
+			]}
 		"RC car":
 			return {"size": "mini", "at": Vector3(0, 1.5, -55), "turn": 0.0, "pieces": chassis, "parts": [
 				{"kind": "rc_rx", "c": 0, "y": 3, "rot": 0},
@@ -114,6 +170,8 @@ const LIST := {
 	"RC car": "Steering, a strong motor and a receiver. No chip and no sketch needed: switch the transmitter on and drive.",
 	"Robot": "Two gear motors, an ESP32-C3 and a distance sensor. Finds its own way round obstacles. Sketch: robot.",
 	"Drone": "Four motors, an ESP32-C3 that keeps it level, and a receiver. Sketch: drone.",
+	"Plane": "A motor, three servos and a receiver. No chip and no sketch needed: switch the transmitter on and fly.",
+	"Plane with an autopilot": "The plane with an ESP32-C3 that keeps it level and can circle by itself. Sketch: plane.",
 	"Self-driving car": "The RC car with an ESP32-C3 in place of the receiver. Sketch: self_driving_car.",
 }
 
@@ -152,7 +210,7 @@ static func build(f: Frame, b: ProtoBoard, which: String) -> void:
 		if Framing.KINDS[q[0]].get("part", false):
 			d.part = ids[q[0]].pop_front()
 		if q[3].has("servo"):
-			d.link = {"servo": made[q[3].servo], "back": true, "much": 0.42, "straight": 92.7}  # 1.5 ms on its wire
+			d.link = {"servo": made[q[3].servo], "back": q[3].get("back", true), "much": q[3].get("much", 0.42), "straight": 92.7}  # 1.5 ms on its wire
 		var id := f.add_piece(d)
 		if q[3].has("on"):
 			f.hold(made[q[3].on], id, "strap", d.at.origin, Vector3.UP)

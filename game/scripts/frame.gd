@@ -32,6 +32,7 @@ var bumped := 0.0  ## metres a second of the last blow
 var _models := {}  ## by piece
 var _arms := []  ## nodes that a servo turns, in the order of the simulation
 var _wheels := []  ## and propellers, of [node, shaft, 1 or -1, its axis]
+var _flaps := []  ## of [node, its piece, 1 or -1]
 var _shapes := []
 var _on_table := false  ## that somebody carries
 var _shown := 0.0  ## milliseconds of the simulation that the picture shows
@@ -204,7 +205,7 @@ static func _q(b: Basis) -> Array:
 
 ## It as the simulation wants it, see CraftDef in craft.rs.
 func definition() -> Dictionary:
-	var out := {"pieces": [], "joints": [], "balls": [], "shafts": [], "wheels": [], "props": [], "arms": []}
+	var out := {"pieces": [], "joints": [], "balls": [], "shafts": [], "wheels": [], "props": [], "wings": [], "arms": []}
 	_index.clear()
 	_numbers.clear()
 	for p in pieces:
@@ -256,6 +257,15 @@ func definition() -> Dictionary:
 			on_axle[w.id] = [out.shafts.size(), signf((p.at.basis * ends[0].out).dot(w.at.basis.x)), Vector3.RIGHT]
 			out.wheels.append({"shaft": out.shafts.size(), "piece": _index[w.id], "at": _v(w.at.origin), "r": i.r, "w": i.w, "tyre": i.tyre})
 		out.shafts.append(shaft)
+	for p in pieces:
+		for w in Framing.of(p).get("wings", []):
+			var wing := {"piece": _index[p.id], "at": _v(p.at * w.at), "span": _v(p.at.basis * w.span), "ahead": _v(p.at.basis * w.ahead)}
+			wing.merge({"b": w.b, "c": w.c, "aspect": w.aspect, "camber": w.camber})
+			if w.has("way") and p.has("arm"):
+				wing.merge({"flap": p.arm, "share": w.share, "way": w.way})
+			if arm_of.has(p.id):
+				wing.arm = arm_of[p.id]
+			out.wings.append(wing)
 	_wheel_of = on_axle
 	_arm_of = arm_of
 	out.balls = _feelers(on_axle, arm_of)
@@ -269,7 +279,7 @@ func _drag() -> Vector3:
 	var box := bounds().size * 0.6
 	var most := Vector3(box.y * box.z, box.x * box.z, box.x * box.y)
 	var sum := Vector3.ZERO
-	for p in pieces.filter(func(q): return not Framing.of(q).has("prop")):
+	for p in pieces.filter(func(q): return not Framing.of(q).has("prop") and not Framing.of(q).has("wings")):
 		var s: Vector3 = Framing.of(p).size
 		var b: Basis = p.at.basis
 		sum += (b.x.abs() * s.y * s.z + b.y.abs() * s.x * s.z + b.z.abs() * s.x * s.y) * 1.1
@@ -290,6 +300,9 @@ func _feelers(wheels: Dictionary, arms: Dictionary) -> Array:
 		if i.has("slides"):
 			out.append({"piece": _index[p.id], "at": _v(p.at * i.slides), "r": 0.006, "grip": 0.08})
 		if wheels.has(p.id) or arms.has(p.id):
+			continue
+		if i.has("feel"):  # it knows better than its box
+			points.append_array(i.feel.map(func(at): return [p.id, p.at * at]))
 			continue
 		for k in 8:
 			var corner := Vector3(1 if k & 1 else -1, 1 if k & 2 else -1, 1 if k & 4 else -1)
@@ -354,6 +367,7 @@ func _draw() -> void:
 	_arms.clear()
 	_shapes.clear()
 	_wheels.clear()
+	_flaps.clear()
 	var turns := {}
 	for p in pieces:
 		if p.has("arm"):
@@ -385,7 +399,10 @@ func _draw() -> void:
 				DriveParts.body(n, p.kind)  # otherwise the board draws it, with its wires
 			continue
 		FrameLook.piece(n, p)
-		if i.has("turns"):
+		for w in i.get("wings", []):
+			if w.has("way"):
+				_flaps.append([FrameLook.flap(n, w), p, w.way])
+		if i.has("turns") and not i.has("wings"):
 			var half := Node3D.new()
 			(_arms[p.arm] if p.has("arm") else self).add_child(half)
 			half.transform = p.at
@@ -417,12 +434,28 @@ func _show_moves(delta: float) -> void:
 				var pivot: Vector3 = p.at * t.pivot
 				var turn := Basis((p.at.basis * t.axis).normalized(), angles[i])
 				_arms[i].transform = Transform3D(turn, pivot - turn * pivot)
+	for f in _flaps:
+		var arm: int = f[1].get("arm", -1)
+		f[0].rotation.x = -angles[arm] * f[2] if arm >= 0 and arm < angles.size() else 0.0
 	var speeds := sim.shafts()
 	for w in _wheels:
 		if w[1] < speeds.size():
-			w[0].rotate_object_local(w[3], fposmod(speeds[w[1]] * w[2] * delta, TAU))
+			var speed := 0.0 if held or editing or _on_table else speeds[w[1]]
+			w[0].rotate_object_local(w[3], fposmod(speed * w[2] * delta, TAU))
 			if w[3] == Vector3.UP:
-				FrameLook.blur(w[0], absf(speeds[w[1]]))
+				FrameLook.blur(w[0], absf(speed))
+
+
+## Millimetres that its weight sits too far forward for its wing to carry it, NAN without a wing. A wing lifts
+## at a quarter of its depth.
+func balance() -> float:
+	var sum := 0.0
+	var n := 0
+	for p in pieces.filter(func(q): return q.kind == "wing"):
+		for w in Framing.of(p).wings:
+			sum += (sim.middle() - p.at * w.at).dot(p.at.basis * w.ahead) * 1000.0
+			n += 1
+	return sum / n if n else NAN
 
 
 # ---- moving
@@ -563,6 +596,7 @@ func _look_around(delta: float) -> void:
 	var zones: Array[Dictionary] = []
 	for p in PAVED:
 		zones.append({"at": p[0], "size": p[1], "ground": 0})
+	zones.append(Track.ZONE)
 	sim.surround(solids, zones, Game.wind if Game.open_sky(here.origin) else Vector3.ZERO)
 
 
