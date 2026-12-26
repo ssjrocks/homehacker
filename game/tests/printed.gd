@@ -3,6 +3,7 @@ extends "res://tests/kit.gd"
 ##   HH_PART=bench    fitting them at the workbench, what doesn't fit, a board in a bay, saving
 ##   HH_PART=contest  the same bottle, water and pressure: stock against printed, and a fin that is too thin
 ##   HH_PART=cases    a board in a printed box, carried around in it
+##   HH_PART=own      a plate drawn in Shapes becomes a fin: used as, printed, fitted
 ##   HH_PART=look     only pictures, for looking at
 
 var printing: Printing
@@ -17,7 +18,7 @@ func steps() -> void:
 	bank.free_parts = false
 	panel = main._panel
 	var part := OS.get_environment("HH_PART")
-	for p in ["bench", "contest", "cases", "look"]:
+	for p in ["bench", "contest", "cases", "own", "look"]:
 		if part == p or part == "" and p != "look":
 			await call({"bench": "at_bench"}.get(p, p))
 
@@ -209,14 +210,15 @@ func cases() -> void:
 	check(main.player.held == null and p.boards() == [b], "E puts the board in")
 	var inside := p.to_local(b.global_position)
 	check(inside.y > 0.001 and inside.y < 0.01, "it lies on the floor of the box, %.1f mm up" % (inside.y * 1000))
-	var stood: Vector3 = main.player.global_position
-	main.player.global_position = p.global_position + Vector3(0.12, -1.38, 0.2)
-	face(p.global_position)
-	await shot("printed_box")
-	main.player.global_position = stood
 	face(b.global_position + Vector3(0, b.size.y, 0))
 	await frames(4)
 	check(main.player.target == b, "one can still get at the board: %s" % main._prompt.text)
+	await tap(KEY_F)
+	await wait(0.8)
+	check(main.mode == "bench", "and work on it")
+	await shot("printed_box")
+	await tap(KEY_ESCAPE)
+	await frames(4)
 	face(p.global_position + p.global_basis * Vector3(0, 0.02, 0.0296))
 	await frames(4)
 	await tap(KEY_F)
@@ -240,6 +242,34 @@ func cases() -> void:
 	main.player.pick_up(big)
 	check(printing.grab(big, p) and main.player.held == big and main._toast.text.contains("too large"), "a large protoboard doesn't fit: " + main._toast.text)
 	main.player.put_down(Vector3(0.0, 0.0, 6.6))
+
+
+func own() -> void:
+	main.add_furniture("printer").put_down(Vector3(-1.0, 0.0, 6.5), 0.0)
+	main.open_laptop()
+	await frames(30)
+	await desk_click(main.laptop.desk._buttons["Shapes"])
+	var app: AppShapes = main.laptop.desk._apps["Shapes"].get_child(0)
+	(app._cards.get_node("Plate") as Button).pressed.emit()
+	await frames(4)
+	var pick: OptionButton = app._values.get_node("Use it as").find_children("*", "OptionButton", true, false)[0]
+	pick.select(1)
+	pick.item_selected.emit(1)
+	await frames(4)
+	check(app.shape.role == "fin", "a plate can be used as a fin")
+	await shot("printed_own")
+	app.show_printer(true)
+	await frames(4)
+	check(app.printer._facts.text.contains("As a rocket fin it is steady"), "the Print page says how fast it may go: " + app.printer._facts.text.get_slice("\n", app.printer._facts.text.count("\n")))
+	await shot("printed_promise")
+	check(await until(func(): return Shape.open(app.shape.name) != null and Shape.open(app.shape.name).role == "fin", 4.0), "and that is kept with the design")
+	var plan := Slicer.plan(app.shape.faces(), {"infill": 0.15})
+	var goods := Prints.add({"name": app.shape.name, "mesh": Prints.keep(app.shape.faces()), "role": "fin", "start": "plate", "values": app.shape.values, "holes": [], "down": [0.0, 0.0, -1.0], "infill": 0.15, "stuff": "pla", "bands": [[0.0, "2255dd"]], "grams": plan.part / 1000.0 * 1.24})
+	printing.stash(goods, 3)
+	main.rocket.design = Rocketry.read({"stages": [{"body": "bottle_2", "fill": 0.6, "fin_part": goods}], "clay": 60})
+	main.rocket.restyle()
+	var c: Dictionary = main.rocket.check(5.0)
+	check(c.height > 20.0, "a rocket on three plates: stability %.2f, %.0f m, %s" % [c.stability, c.height, RocketPrints.warning(main.rocket.design, c.speed)])
 
 
 func look() -> void:

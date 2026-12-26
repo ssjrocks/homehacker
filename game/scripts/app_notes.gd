@@ -83,6 +83,9 @@ The Parts Bin sells a [b]3D printer[/b], with a sample of filament on it. Stand 
      [b]Tall and thin?[/b] The nozzle pushes it over. A [b]rim[/b] around the foot holds it down
      [b]Out of filament?[/b] The printer waits until you put on another spool. A second colour looks good, too
 When a print goes wrong, the printer says why. The parts you like go into your drawers with F.
+     [b]On a rocket:[/b] fins, a nose cone and an electronics bay from your drawers show up at the rocket's workbench. Thin fins are light, but from some speed on they flutter like a flag and tear off. The Print page says from which. Their edges matter, too: round or sharp ones make less wind
+     [b]Around a board:[/b] with the board in your hands, press E at a printed box. It comes along when you carry the box
+     [b]Something of your own:[/b] draw it from a plate or a block, or bring an STL file, and pick [b]Use it as[/b] in Shapes: a fin, a nose, a bay or a box
 
 [font_size=20][b]Money[/b][/font_size]
 You start with $100 and a few parts in the drawers. The [b]Parts Bin[/b] in the Browser sells everything else. An order arrives at the front door of the house, next to the garage, in under a minute. Press F at the parcel: the parts go to your drawers, a computer or a miner stands where the box stood.

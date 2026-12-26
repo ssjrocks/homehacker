@@ -4,6 +4,7 @@ class_name RocketPrints
 ## `bay_part`. What such a part does in the air is worked out from its shape alone, see printed.rs.
 
 const OVER := ShapeKit.OVER  ## mm that a nose or a bay reaches over what is below it
+const FAST := 250.0  ## m/s, more than any rocket here gets to
 const HALF := 0.461  ## how blunt the usual nose cone is
 
 static var _facts := {}  ## what has been worked out already: goods to its numbers
@@ -249,6 +250,18 @@ static func warning(d: Dictionary, speed: float) -> String:
 	return ""
 
 
+## For the Print page: what a fin will be good for once it is printed, or "".
+static func promise(shape: Shape, grams: float, stuff: String, infill: float, down: Vector3) -> String:
+	if shape.role != "fin":
+		return ""
+	var f: Dictionary = Printed.fin(shape.faces(), grams / 1000.0, Prints.STUFF[stuff].merged({"infill": infill, "down": down}))
+	if f.is_empty():
+		return "\nThis is no use as a rocket fin: it has to lie flat, with a straight edge on the left."
+	if f.flutter > FAST:
+		return "\nAs a rocket fin it is steady at any speed that a rocket gets to here."
+	return "\nAs a rocket fin it is steady up to %d m/s. Faster than that it flutters, and tears off." % f.flutter
+
+
 # ---- in the rocket's panel
 
 static func fin_rows(p: RocketPanel, s: Dictionary) -> void:
@@ -265,7 +278,7 @@ static func fin_rows(p: RocketPanel, s: Dictionary) -> void:
 		x.stages[p._at].lost = []))
 	for g in some:
 		var f := fin(g)
-		_button(p, row, g, s.fin_part == g, "%s g each. They flutter from %d m/s on." % [Ui.num(f.mass * 1000), f.flutter], func(x):
+		_button(p, row, g, s.fin_part == g, "%s g each. %s" % [Ui.num(f.mass * 1000), "They flutter from %d m/s on." % f.flutter if f.flutter < FAST else "Steady at any speed."], func(x):
 			x.stages[p._at].fin_part = g
 			x.stages[p._at].lost = []
 			x.stages[p._at].fins = maxi(x.stages[p._at].fins, 3))
