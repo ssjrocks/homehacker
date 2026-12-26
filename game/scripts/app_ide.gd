@@ -3,9 +3,9 @@ extends VBoxContainer
 ## Sketchbook: edits real Arduino sketches on disk, compiles them with arduino-cli and flashes
 ## the result into whichever board is on the USB cable.
 
-const EXAMPLES := ["blink", "beeper", "web_switch", "night_light", "parking_sensor", "burglar_alarm", "weather_station", "greenhouse", "thermostat", "cat_watch", "strip_rainbow", "fan_speed", "code_lock", "color_thermometer", "data_logger", "running_lights", "second_hand", "strong_motor", "robot", "self_driving_car", "rocket_logger", "rocket_live", "rocket_radio", "ground_station", "flight_computer", "altitude_display", "rocket_lora", "ground_lora", "doorbell_button", "doorbell_bell", "bluetooth_lamp", "bluetooth_module", "mqtt_weather"]
+const EXAMPLES := ["blink", "beeper", "web_switch", "night_light", "parking_sensor", "burglar_alarm", "weather_station", "greenhouse", "thermostat", "cat_watch", "strip_rainbow", "fan_speed", "code_lock", "color_thermometer", "data_logger", "running_lights", "second_hand", "strong_motor", "robot", "self_driving_car", "rocket_logger", "rocket_live", "rocket_radio", "ground_station", "flight_computer", "altitude_display", "rocket_lora", "ground_lora", "doorbell_button", "doorbell_bell", "bluetooth_lamp", "bluetooth_module", "mqtt_weather", "live_camera"]
 const EXTRA_FILES := {"rocket_logger": ["rocket_tools.h"], "flight_computer": ["rocket_tools.h", "telemetry.h"], "altitude_display": ["digits.h"]}  # besides the sketch itself
-const LIBRARY := ["library.properties", "src/MakerParts.h", "src/MakerParts.cpp", "src/MakerRadio.h", "src/MakerNrf.h", "src/MakerLora.h", "src/MakerBluetooth.h", "src/MakerUpdates.h", "src/MakerMqtt.h"]
+const LIBRARY := ["library.properties", "src/MakerParts.h", "src/MakerParts.cpp", "src/MakerRadio.h", "src/MakerNrf.h", "src/MakerLora.h", "src/MakerBluetooth.h", "src/MakerUpdates.h", "src/MakerCamera.h", "src/MakerMqtt.h"]
 ## Why a serial adapter or a USB socket has no chip, by what the simulation calls it.
 const PORTS := {
 	"no_chip": "The adapter's TXD goes to the chip's RXD, its RXD to the chip's TXD, and GND to GND.",
@@ -13,7 +13,7 @@ const PORTS := {
 	"one_line": "Only one of the two lines arrives at the chip. It takes both, and GND.",
 	"no_ground": "The two lines are right, but the adapter and the chip don't share a GND.",
 }
-const KINDS := ["esp32c3", "xiao_c3", "esp32", "esp32c6", "esp32s3", "xiao_s3", "nano", "uno", "atmega", "c3wroom", "wroom32"]
+const KINDS := ["esp32c3", "xiao_c3", "esp32", "esp32c6", "esp32s3", "xiao_s3", "xiao_sense", "nano", "uno", "atmega", "c3wroom", "wroom32"]
 
 var desk: Desk
 var busy := false

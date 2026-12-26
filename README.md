@@ -152,7 +152,7 @@ same boards; no board has been made from them yet.
 ### What is on the bench
 
 - **Dev boards:** ESP32-C3 SuperMini, XIAO ESP32-C3, ESP32 DevKit V1, ESP32-C6 DevKitC-1, ESP32-S3 DevKitC-1, XIAO
-  ESP32-S3, Arduino Nano, Arduino Uno
+  ESP32-S3, XIAO ESP32-S3 Sense with a camera that streams to a web page, Arduino Nano, Arduino Uno
 - **Sensors:** BMP280, MPU-6050, DHT22, SHT31, DS18B20, BH1750, QMC5883L, MLX90614, HC-SR04, PIR, MQ-2, soil moisture, TMP36, light
   resistor, thermistor, NEO-6M GPS
 - **Input:** push button, slide switch, touch button, potentiometer, joystick, rotary encoder, 4x4 keypad

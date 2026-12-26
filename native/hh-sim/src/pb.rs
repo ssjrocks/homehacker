@@ -22,6 +22,13 @@ impl Out {
         self
     }
 
+    /// Four bytes, for the fields that always have so many.
+    pub fn fixed(mut self, field: u32, v: u32) -> Self {
+        self.varint((field << 3 | 5) as u64);
+        self.0.extend_from_slice(&v.to_le_bytes());
+        self
+    }
+
     /// One entry of a packed list.
     pub fn raw(mut self, v: u64) -> Self {
         self.varint(v);

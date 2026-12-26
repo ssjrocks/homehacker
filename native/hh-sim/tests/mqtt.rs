@@ -40,6 +40,7 @@ impl Chip {
             password: "solderfumes".into(),
             own_usb: matches!(model, Model::Esp32C3 | Model::Esp32C6),
             flash_mb: 4,
+            camera: false,
         };
         let boot = std::env::home_dir().unwrap().join(".arduino15/packages/esp32/hardware/esp32/3.3.12/tools/partitions/boot_app0.bin");
         let parts = upload_parts(model, &root.join("build/proof").join(dir), "mqtt_proof", &boot).unwrap();

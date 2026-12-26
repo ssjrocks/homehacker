@@ -15,7 +15,7 @@ const LONG_WAVE := 0.345  ## at 868 MHz, where LoRa is
 ## Radio modules on boards and how good their antennas are, in dB.
 const MODULES := {"nrf24": -4.0, "hc05": -3.0, "lora": 1.0}
 ## How good the antennas are, in dB. The SuperMini's is known to be poor.
-const ANTENNAS := {"esp32c3": -10.0, "xiao_c3": 0.0, "xiao_s3": 0.0, "esp32": 0.0, "esp32s3": 1.0, "esp32c6": 1.0, "c3wroom": 1.0, "wroom32": 1.0}
+const ANTENNAS := {"esp32c3": -10.0, "xiao_c3": 0.0, "xiao_s3": 0.0, "xiao_sense": 0.0, "esp32": 0.0, "esp32s3": 1.0, "esp32c6": 1.0, "c3wroom": 1.0, "wroom32": 1.0}
 const MUFFLED := -14.0  ## a module's antenna with copper under it
 const NOSE := -5.0  ## the battery, the wires and the wet bottle around a board in the rocket
 const FLOOR := 0.012  ## where cables lie

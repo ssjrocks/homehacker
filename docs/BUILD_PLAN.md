@@ -129,7 +129,7 @@ checked by `printed:contest`: 61 to 63 m against 53 to 56 m with the same bottle
 
 - [x] Cameras from the shop strap to anything and record what they really see, on their own storage and battery; a player for
   the films in the Camera program
-- ESP32-CAM streams to a page.
+- [x] A board with a camera (XIAO ESP32-S3 Sense, not the ESP32-CAM, see the decisions) streams to a page.
 - [x] A simple editor on the laptop. Uploads take time over your internet connection.
 - [x] Views and income follow what is in the film: height, speed, crashes, a first success, something nobody has shown yet.
   Repeating the same video earns less.

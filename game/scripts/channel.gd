@@ -47,7 +47,7 @@ static func add_video(bank: Bank, f: Film, lens: float) -> Dictionary:
 	v.title = title(bank, v.subject)
 	bank.videos.append(v)
 	bank.changed.emit()
-	keep_picture(v)
+	_keep_picture_then_tell(bank, v)
 	return v
 
 
@@ -184,7 +184,7 @@ static func _changed(bank: Bank, v: Dictionary) -> void:
 	measure(v)
 	if v.subject != was and v.title.begins_with(TITLES[was]):
 		v.title = title(bank, v.subject, v)
-	keep_picture(v)
+	_keep_picture_then_tell(bank, v)
 	bank.changed.emit()
 
 
@@ -327,6 +327,13 @@ static func keep_picture(v: Dictionary) -> void:
 	if img:
 		img.save_jpg(picture_file(v), 0.85)
 		_pictures.erase(v.id)
+
+
+## Pages that are open show it as soon as it is there.
+static func _keep_picture_then_tell(bank: Bank, v: Dictionary) -> void:
+	await keep_picture(v)
+	if is_instance_valid(bank):
+		bank.changed.emit()
 
 
 static func picture_file(v: Dictionary) -> String:
