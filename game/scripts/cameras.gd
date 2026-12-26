@@ -10,6 +10,7 @@ const CHARGE := 45.0  ## seconds from flat to full
 var cams: Array[FilmCam] = []
 var uploads := Uploads.new()
 var sponsors := Sponsors.new()
+var on_boards := BoardCams.new()
 
 var _wait := 0.0
 var _cables := {}  ## of the cameras that are plugged in
@@ -31,6 +32,8 @@ func _ready() -> void:
 	uploads.main = main
 	add_child(uploads)
 	sponsors.main = main
+	on_boards.main = main
+	add_child(on_boards)
 	uploads.online.connect(func(v):
 		sponsors.online(v)
 		tidy())
@@ -120,6 +123,10 @@ func _unhandled_input(e: InputEvent) -> void:
 		c.turn()
 	elif e is InputEventMouseButton and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 		c.nod(1.0 if e.button_index == MOUSE_BUTTON_WHEEL_UP else -1.0)
+
+
+func _exit_tree() -> void:
+	Film.settle()
 
 
 # ---- at the computer

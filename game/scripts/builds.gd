@@ -33,6 +33,7 @@ const LIST := {
 	"Flight computer": "The logger with parachute, GPS and buzzer, and an nRF24 radio that sends its height down live. The red light says that somebody hears it. Sketch: flight_computer.",
 	"Altitude display": "Four digits that show live how high the rocket with the flight computer is, and a web page with the same. Needs the large protoboard and two shift registers. It runs on the USB cable, or on a battery between 5V and GND. Sketch: altitude_display.",
 	"Ground station": "An LCD and a battery. Shows the height that a rocket with rocket_radio sends straight down, without any Wi-Fi network. Sketch: ground_station.",
+	"Live camera": "A board with a camera, on a battery. A web page shows what it sees, wherever you put it. Sketch: live_camera.",
 }
 
 
@@ -118,6 +119,11 @@ static func plan(which: String) -> Array:
 			wires = [
 				[1, 4, 1, 1, "black"], [2, 4, 2, 0, "red"], [11, 4, 11, 1, "black"],
 				[15, 3, 15, 0, "red"], [16, 3, 6, 4, "yellow"], [17, 3, 17, 1, "black"], [21, 4, 4, 3, "blue"], [24, 4, 24, 1, "black"],
+			]
+		"Live camera":
+			parts = [
+				{"kind": "xiao_sense", "c": 0, "y": 6, "rot": 0},
+				{"kind": "lipo", "c": 0, "y": 3, "c2": 1, "y2": 3, "value": 500.0},
 			]
 		"Ground station":
 			parts = [
