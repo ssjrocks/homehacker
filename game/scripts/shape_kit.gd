@@ -201,7 +201,7 @@ static func build(kind: String, v: Dictionary) -> Dictionary:
 static func lay(kind: String, v: Dictionary) -> Vector3:
 	match kind:
 		"bay": return Vector3(0, 0, 1)
-		"bracket": return Vector3(-1, 0, 0)
+		"bracket": return Vector3(0, 0, -1) if v.ribs else Vector3(-1, 0, 0)
 	return Vector3(0, 0, -1)
 
 

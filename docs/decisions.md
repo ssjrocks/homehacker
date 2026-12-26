@@ -188,6 +188,16 @@ stability of 1. Larger fins do it too, but weight in front is easier to understa
 **2026-12-26, a card in the corner instead of a voice or a locked screen.** Everything stays usable while it is there. At the
 laptop the view steps back a little, so that the card covers nothing of the screen.
 
+**2026-12-26, a second is a minute.** Three fins take a minute, a nose cone two. Long enough to do something else meanwhile, and to
+be glad of a small part, but nobody waits an evening as with a real printer. The Print page shows the real time as well.
+
+**2026-12-26, a print fails for reasons, never by chance.** No dice: the same part on the same bed always comes out the same. The Print
+page marks in red what hangs in the air and says how small the foot is, but it doesn't forbid anything: a pile of spaghetti teaches
+more than a grey button, and costs a few cents.
+
+**2026-12-26, no temperatures, no speeds, no drying.** A real slicer has two hundred settings. Four stay: which side is down, how solid,
+supports, rim. Those are the ones that change what one builds.
+
 **2026-12-26, a part that was just taken out isn't put back by itself.** An empty place takes a new part from the drawers first,
 and a used one when the player has picked it in the list. The first version took whatever was shown, which was the broken part
 that had just come out.
@@ -219,3 +229,10 @@ gives what it can, and the multimeter shows 12 V going down. It is the first thi
 
 **2026-12-26, collection day and flea market come by minutes played.** Real days would mean waiting, and a game that wants to be
 opened on a Tuesday. The page with the small ads says what comes next, and when.
+
+**2026-12-26, the manual writes the pages of parts itself.** Wiring that stands in a text goes wrong the first time a ready-made
+board changes. So the table on a part's page is read from the boards that use it, and only what the game can't know is written by
+hand.
+
+**2026-12-26, pages are Markdown files, not code.** Anybody can add one or mend one without knowing the game's code, and several
+people can at the same time. Only a small part of Markdown is understood, and a test says when a link leads nowhere.

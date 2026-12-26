@@ -21,7 +21,7 @@ func steps() -> void:
 	main.player.global_position = Vector3(-0.2, 0.02, -1.7)
 	main.open_laptop()
 	await wait(0.5)
-	await shot("5_laptop_notes")
+	await shot("5_laptop_manual")
 	main.laptop.desk.show_app("Sketchbook")
 	await wait(0.3)
 	await shot("6_laptop_ide")
