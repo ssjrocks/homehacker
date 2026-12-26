@@ -1383,8 +1383,8 @@ func _show_inspector() -> void:
 		"pot":
 			Ui.slider(_inspect, 0, 1, 0.01, d.get("input", 0.5), func(v): board.set_input(d.id, v))
 		"xiao_sense":
-			Ui.label(_inspect, "Tilt of the camera", 14, Ui.DIM)
-			Ui.slider(_inspect, 0, 1, 0.01, d.get("input", BoardCams.TILT), func(v): board.set_input(d.id, v))
+			Ui.label(_inspect, "Tilt of the camera: ahead, up, back", 14, Ui.DIM)
+			Ui.slider(_inspect, 0, BoardCams.MOST, 0.01, d.get("input", BoardCams.TILT), func(v): board.set_input(d.id, v))
 		"joystick":
 			var pad := StickPad.new()
 			pad.moved.connect(func(at: Vector2):

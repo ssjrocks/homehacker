@@ -433,6 +433,17 @@ func keep() -> void:
 	check(c.cams[1].broken and absf(c.cams[1].battery - 0.4) < 0.01 and c.cams[1].films == [film.id] and c.cams[1].global_transform.is_equal_approx(p.global_transform), "one in the grass, broken, with its film")
 	check(again.player.held == c.cams[2], "and one in your hands")
 	check(FileAccess.file_exists(Film.log_file(film.id)) and not FileAccess.file_exists(Film.log_file(stray.id)), "films that nobody has are deleted")
+	var late := Film.make()
+	var big := PackedByteArray()
+	big.resize(1280 * 720 * 4)
+	for i in 6:
+		late.add_picture(big, Vector2i(1280, 720), i * 0.1)
+	late.finish(0.6)
+	Film.settle()  # as when the game closes in the middle of it: without this it hangs
+	check(Film._busy.is_empty() and late._tasks.is_empty(), "closing the game waits for pictures that are still being packed")
+	await frames(3)
+	check(late.ready() and late.pictures() == 6, "and they are all in the film")
+	Film.throw_away(late.id)
 	await gone(again)
 	a.stop()
 
@@ -736,6 +747,20 @@ func board() -> void:
 	face(b.global_position)
 	await wait(0.3)
 	await shot("board_4_part")
+	main.open_bench(b)
+	var ed: BoardEditor = main._editor
+	ed._pick_tool("select")
+	ed.click(b.hole_pos(b.find(chip).c + 3, b.find(chip).y + 3))
+	await wait(0.5)
+	check(ed.selected == chip, "the board with the camera is picked at the bench")
+	var sliders := ed._inspect.find_children("*", "HSlider", true, false)
+	check(sliders.size() == 1 and is_equal_approx(sliders[0].value, 0.1), "with a slider for the tilt")
+	sliders[0].value = 1.5
+	await wait(0.3)
+	check(-lens.global_basis.z.normalized().dot(b.global_basis.x) < -0.6 and lens.global_basis.y.y > 0.6, "which goes on to look back over the board, the right way up")
+	await shot("board_5_bench")
+	sliders[0].value = 0.1
+	ed.close()
 	main.save()
 	b.set_input(part_of(b, "lipo"), 0.0)
 	b.unplug(chip)
@@ -753,7 +778,7 @@ func live() -> void:
 	for d in b.parts + b.wires:
 		b.solder(d.id)
 	var chip: int = b.chips()[0].id
-	b.set_input(chip, 0.0)
+	b.set_input(chip, 1.2)  # in the nose that is outwards and a little down
 	b.plug(chip, main.laptop)
 	b.sim.set_usb(chip, true)
 	b.logs[chip] = ""
@@ -781,6 +806,7 @@ func live() -> void:
 	var pics: PagePictures = web._pictures
 	await need(await until(func(): return pics.all and pics.all.values()[0].count > 5, 20), "its page shows the pad")
 	var p: PagePictures.Picture = pics.all.values()[0]
+	check(cameras.on_boards.eyes[chip]._cam.near > 0.04, "the lens looks out through a hole in the nose")
 	await shot("live_1_pad")
 	main.launch()
 	await need(r.flying, "launched")
@@ -801,9 +827,14 @@ func live() -> void:
 	await wait(1.5)
 	await shot("live_3_down")
 	await until(func(): return not r.flying, 60)
+	r.put_down(Vector3(95, 0, 30), 0.0)
 	var n := p.count
-	check(await until(func(): return p.count > n + 3, 20), "and after landing it goes on")
-	await shot("live_4_landed")
+	check(await until(func(): return web._live_text.text.begins_with("No signal"), 15), "far out in the field the page says that nothing comes any more")
+	await shot("live_4_far")
+	n = p.count
+	r.put_down(World.PAD_AT, 0.0)
+	check(await until(func(): return p.count > n + 5 and web._live_text.text == "Live", 40), "and carried back into reach it goes on by itself")
+	await shot("live_5_back")
 
 
 func part_of(b: ProtoBoard, kind: String) -> int:

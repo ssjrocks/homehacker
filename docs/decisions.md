@@ -220,4 +220,11 @@ The Sense is a real board of the same size as the XIAO the game already had, and
 ones work, up to what the sensor can do, but the game draws at most 800 by 600 and enlarges the rest.
 
 **2026-12-26, the camera of a board has a slider for its tilt.** A real one hangs on a ribbon and is bent by hand. Without that a board on the bench would
-film the ceiling, and one in a rocket's nose the sky.
+film the ceiling, and one in a rocket's nose the sky. It bends past straight up and back over its own board, because that is what looks
+outwards and down from a nose.
+
+**2026-12-26, a board camera in a rocket looks through a hole in the clear nose.** Its picture starts just outside the wall. Drawn through the plastic,
+every view towards the sun was covered in fine dots, which is the sun's shadow on a wall three centimetres from the lens.
+
+**2026-12-26, closing the game waits for pictures that are still being packed.** Without that the engine hung or crashed when somebody closed the game
+while a camera recorded (found by starting and quitting it dozens of times). It takes a few hundredths of a second.

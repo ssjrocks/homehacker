@@ -123,6 +123,10 @@ func _unhandled_input(e: InputEvent) -> void:
 		c.nod(1.0 if e.button_index == MOUSE_BUTTON_WHEEL_UP else -1.0)
 
 
+func _exit_tree() -> void:
+	Film.settle()
+
+
 # ---- at the computer
 
 func _process(delta: float) -> void:

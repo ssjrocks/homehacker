@@ -38,6 +38,10 @@ func _process(delta: float) -> void:
 	_due = maxf(_due + 1.0 / RATE, 0.0)
 	_packing = true
 	_cam.global_transform = lens.global_transform.orthonormalized().translated_local(Vector3(0, 0, -0.005))
+	# In a rocket it looks through a hole in the clear nose: sunlight on plastic this close is only a pattern of dots.
+	var r: RocketNode = main.rocket
+	var inside: bool = r != null and r.board != null and r.board == board
+	_cam.near = Rocketry.BODIES[r.design.stages[-1].body].wide / 2 + 0.012 if inside else 0.01
 	if DisplayServer.get_name() == "headless":  # nothing can be drawn: a plain picture
 		var plain := Image.create_empty(_view.size.x, _view.size.y, false, Image.FORMAT_RGBA8)
 		plain.fill(Color(0.35, 0.55, 0.8))
@@ -55,7 +59,20 @@ func _process(delta: float) -> void:
 
 ## Turning it into a file takes a moment, so that happens on the side.
 func _pack(raw: PackedByteArray) -> void:
-	_task = WorkerThreadPool.add_task(func(): _done.call_deferred(make(raw, _size(wish), wish)), false, "board camera")
+	if not is_inside_tree():
+		return
+	_task = WorkerThreadPool.add_task(_work.bind(raw, wish), false, "board camera")
+
+
+func _work(raw: PackedByteArray, want: PackedInt32Array) -> void:
+	_done.call_deferred(make(raw, _size(want), want))
+
+
+## The job on the side must not outlive what it works for: that ends in a crash when the game closes.
+func _exit_tree() -> void:
+	if _task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_task)
+		_task = -1
 
 
 static func _size(want: PackedInt32Array) -> Vector2i:
@@ -84,7 +101,9 @@ static func make(raw: PackedByteArray, size: Vector2i, want: PackedInt32Array) -
 
 
 func _done(data: PackedByteArray) -> void:
-	WorkerThreadPool.wait_for_task_completion(_task)
+	if _task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_task)
+	_task = -1
 	_packing = false
 	pictures += 1
 	last = data
