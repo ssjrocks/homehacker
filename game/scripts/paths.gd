@@ -48,6 +48,11 @@ static func stl() -> String:
 	return _dir("shapes/stl")
 
 
+## The shapes of what the player has printed.
+static func prints() -> String:
+	return _dir("prints")
+
+
 static func videos() -> String:
 	return _dir("videos")
 
