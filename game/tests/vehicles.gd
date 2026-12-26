@@ -202,7 +202,7 @@ func clash() -> void:
 
 	# Taken away, the other one goes on at once.
 	main.player.pick_up(hit)
-	await frames(2)
+	await until(func(): return hit.sim.company() == 1 and car.sim.company() == 1, 0.5)  # who is close is looked up every few steps
 	check(hit.sim.company() == 1 and car.sim.company() == 1, "picked up, it is out of it")
 	var clock := car.sim.clock()
 	await wait(0.5)

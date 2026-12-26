@@ -4,6 +4,7 @@ extends Addon
 ## and SharedPage, in the laptop's Data program, opens it.
 
 const WIDE := 520.0
+const PRINTED := "The designs of what you printed for it go along. Others print the parts themselves."
 
 var _layer := CanvasLayer.new()
 var _box: VBoxContainer
@@ -37,6 +38,17 @@ func share_board(b: ProtoBoard) -> void:
 		main.toast("There is nothing on it yet.")
 		return
 	_ask("Share this board", func(): main.open_bench(b))
+	var called := _pick_sketches(b)
+	_name.text = b.pcb.name if b is CircuitBoard else called.capitalize()
+	if b is CircuitBoard:
+		_say("What goes along is the design, as you ordered it. Tracks you cut and wires you added since are not in it.")
+	elif b.parts.any(func(d): return not b.ribbon_of(d.id).is_empty()):
+		_say("Only this board goes along, not the one at the other end of its ribbon cable.")
+	_buttons(func(): return Shared.from_board(b, _called(), _note.text, _picked()))
+
+
+## A list to pick from for every chip on a board. Returns the last sketch that is on one now.
+func _pick_sketches(b: ProtoBoard) -> String:
 	_runs = {}
 	var called := ""
 	for d in b.chips():
@@ -55,27 +67,35 @@ func share_board(b: ProtoBoard) -> void:
 				pick.select(pick.item_count - 1)
 				called = s
 		_runs[d.id] = pick
-	_name.text = b.pcb.name if b is CircuitBoard else called.capitalize()
 	if _runs:
 		_say("The sketch goes along as it is in Sketchbook, with any password that stands in it.")
-	if b is CircuitBoard:
-		_say("What goes along is the design, as you ordered it. Tracks you cut and wires you added since are not in it.")
-	elif b.parts.any(func(d): return not b.ribbon_of(d.id).is_empty()):
-		_say("Only this board goes along, not the one at the other end of its ribbon cable.")
-	_buttons(func():
-		var runs := {}
-		for id in _runs:
-			if _runs[id].selected > 0:
-				runs[id] = _runs[id].get_item_text(_runs[id].selected)
-		return Shared.from_board(b, _called(), _note.text, runs))
+	return called
+
+
+func _picked() -> Dictionary:
+	var runs := {}
+	for id in _runs:
+		if _runs[id].selected > 0:
+			runs[id] = _runs[id].get_item_text(_runs[id].selected)
+	return runs
+
+
+func share_frame(f: Frame, back: Callable) -> void:
+	_ask("Share this vehicle", back)
+	_name.text = f.title.capitalize()
+	if f.board:
+		_pick_sketches(f.board)
+	if f.pieces.any(func(p): return Prints.is_print(p.kind)):
+		_say(PRINTED)
+	_buttons(func(): return Shared.from_frame(f, _called(), _note.text, _picked() if f.board else {}))
 
 
 func share_rocket(design: Dictionary, name_: String, back: Callable) -> void:
 	_ask("Share this rocket", back)
 	_name.text = name_
 	_say("A board in its nose isn't part of it. Share that one at the workbench.")
-	if Shared.has_prints(design):
-		_say("What you printed for it stays here, and the usual fins and nose go along instead. Send the STL files of your shapes, too: others can print them.")
+	if Shared.printed_in(design):
+		_say(PRINTED)
 	_buttons(func(): return Shared.from_rocket(design, _called(), _note.text))
 
 

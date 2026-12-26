@@ -303,6 +303,7 @@ func _about_frame() -> void:
 			_remember()
 			var n := vehicles.repair(frame)
 			main.toast("%s back in place." % Ui.count(n, "piece")), "Puts back what broke off and lies nearby")
+	Ui.button(_inspect, "Share this vehicle", share, "Saves it as a file, with its board and sketch, for somebody else who has the game")
 	Ui.button(_inspect, "Take it all apart", take_apart, "Everything goes back into your drawers, the board into your hands")
 
 
@@ -846,6 +847,19 @@ func take_apart() -> void:
 	close()
 	if b:
 		_hand_back(b)
+
+
+func share() -> void:
+	var why := Shared.not_yet(frame)
+	if why:
+		main.toast(why, 8.0)
+		return
+	var f := frame
+	close()
+	if main.player.held == f:  # a new one is in the player's hands now
+		Sharing.of(main).share_frame(f, func(): main._set_mode("walk"))
+	else:
+		Sharing.of(main).share_frame(f, func(): open(f))
 
 
 ## Builds one of ReadyMade out of what is in the drawers.

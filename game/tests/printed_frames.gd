@@ -373,12 +373,14 @@ func burst() -> void:
 		had[g] = bank.count(g)
 		bank.take(g, had[g])
 	check(v.lacks(f) == broken, "without a new one there is no repair: %s" % v.lacks(f))
-	for g in broken:
-		printing.stash(g, broken[g])
-	check(v.lacks(f).is_empty(), "with new ones there is")
+	var white := {}
+	for g in broken:  # printed again in another color
+		white[g] = Prints.add(Prints.made[g].merged({"bands": [[0.0, "ededea"]]}, true))
+		printing.stash(white[g], broken[g])
+	check(v.lacks(f).is_empty(), "with new ones there is, in any color")
 	var all: int = f.whole.pieces.size()
 	v.repair(f)
-	check(f.pieces.size() == all and not f.pieces.any(func(p): return p.get("cut")) and broken.keys().all(func(g): return bank.count(g) == 0), "they come out of the drawers, and all is whole again: %d of %d" % [f.pieces.size(), all])
+	check(f.pieces.size() == all and not f.pieces.any(func(p): return p.get("cut")) and broken.keys().all(func(g): return bank.count(g) == 0 and bank.count(white[g]) == 0 and f.pieces.any(func(p): return p.kind == white[g])), "they come out of the drawers, and all is whole again: %d of %d" % [f.pieces.size(), all])
 
 
 # ---- breaking
@@ -483,13 +485,15 @@ func look() -> void:
 	await shot("pf_editor")
 	ed.close()
 	# How it looks when a propeller has flown apart.
+	var had := drone.pieces.size()
 	FramePrints.burst(drone, drone.pieces.filter(func(q): return Framing.of(q).has("prop"))[0].id, 600.0)
-	await wait(0.02)
+	await wait(0.2)
 	cam.make_current()
 	cam.global_position = drone.global_position + Vector3(0.3, 0.35, 0.5)
 	cam.look_at(drone.global_position)
 	await wait(1.0)
 	await shot("pf_broken")
+	check(drone.pieces.size() == had and not drone.board.parts.any(func(d): return d.loose), "a propeller that flies apart leaves the drone whole, and nothing on its board is shaken loose: %d of %d pieces" % [drone.pieces.size(), had])
 	main.player.cam.make_current()
 	main.open_laptop()
 	await frames(20)

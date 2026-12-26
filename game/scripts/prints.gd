@@ -63,18 +63,46 @@ static func add(r: Dictionary) -> String:
 
 ## Keeps a shape in a file of its own, as the design may change or go. Returns its name.
 static func keep(faces: PackedVector3Array) -> String:
-	var bytes := Triangles.write_stl(faces)
-	var hash_ := HashingContext.new()
-	hash_.start(HashingContext.HASH_MD5)
-	hash_.update(bytes)
-	var name_ := hash_.finish().hex_encode()
+	var name_ := lend(faces)
 	var at := Paths.prints().path_join(name_ + ".stl")
 	if not FileAccess.file_exists(at):
 		var f := FileAccess.open(at, FileAccess.WRITE)
 		if f:
-			f.store_buffer(bytes)
+			f.store_buffer(Triangles.write_stl(faces))
+	return name_
+
+
+## The same without a file, for a part that is only looked at. It is gone when the game ends.
+static func lend(faces: PackedVector3Array) -> String:
+	var name_ := name_of(faces)
 	_faces[name_] = faces
 	return name_
+
+
+static func name_of(faces: PackedVector3Array) -> String:
+	return hash_of(Triangles.write_stl(faces))
+
+
+static func hash_of(bytes: PackedByteArray) -> String:
+	var hash_ := HashingContext.new()
+	hash_.start(HashingContext.HASH_MD5)
+	hash_.update(bytes)
+	return hash_.finish().hex_encode()
+
+
+## What is in the drawers of the same shape, in another color or plastic: the most alike. "" when there is none.
+## Two prints of one design are different goods, and a plan is happy with either.
+static func like(goods: String, bank: Bank, least := 1) -> String:
+	var best := ""
+	var most := -1
+	var r: Dictionary = made.get(goods, {})
+	for g in made:
+		if g != goods and r and made[g].mesh == r.mesh and made[g].role == r.role and bank.count(g) >= least:
+			var alike := int(made[g].stuff == r.stuff) * 4 + int(made[g].infill == r.infill) * 2 + int(made[g].down == r.down)
+			if alike > most:
+				most = alike
+				best = g
+	return best
 
 
 static func faces(mesh_: String) -> PackedVector3Array:
