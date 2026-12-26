@@ -29,7 +29,7 @@ const GOODS := {
 		"about": "Charges 2S and 3S packs in less than a minute. Click a pack at the bench and put it on. The small cells charge from a USB cable and need none.",
 	},
 }
-const SHELF := "Cars and robots"
+const SHELF := "Cars, robots, drones"
 const CRATE_AT := Vector3(1.72, 0, -2.72)
 
 var frames: Array[Frame] = []
