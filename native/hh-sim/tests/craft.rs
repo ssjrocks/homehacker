@@ -31,7 +31,7 @@ fn ground(kind: Ground) -> Solid {
 }
 
 fn piece(mass: f64, at: V3, size: V3) -> PieceDef {
-    PieceDef { mass, at, size, turn: [0.0, 0.0, 0.0, 1.0] }
+    PieceDef { mass, at, size, ..Default::default() }
 }
 
 fn ball(piece: usize, at: V3) -> BallDef {
@@ -67,8 +67,8 @@ fn car() -> CraftDef {
         ],
         wheels: vec![wheel(0, hub(-0.08, 0.09)), wheel(0, hub(0.08, 0.09)), wheel(1, hub(-0.08, -0.09)), wheel(2, hub(0.08, -0.09))],
         arms: vec![
-            ArmDef { part: 2, pivot: hub(-0.07, -0.09), axis: [0.0, 1.0, 0.0], ratio: 1.0, centre: 90.0, arm: None },
-            ArmDef { part: 2, pivot: hub(0.07, -0.09), axis: [0.0, 1.0, 0.0], ratio: 1.0, centre: 90.0, arm: None },
+            ArmDef { part: 2, pivot: hub(-0.07, -0.09), axis: [0.0, 1.0, 0.0], ..Default::default() },
+            ArmDef { part: 2, pivot: hub(0.07, -0.09), axis: [0.0, 1.0, 0.0], ..Default::default() },
         ],
         drag: [0.01, 0.02, 0.01],
         ..Default::default()

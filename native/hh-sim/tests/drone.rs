@@ -38,7 +38,7 @@ fn electronics(rx: PartDef, n: &mut Nets) -> BoardDef {
 
 fn airframe(off: f64) -> Craft {
     let corner = |i: usize| [if i % 2 == 0 { -0.12 } else { 0.12 }, 0.06, if i < 2 { -0.12 } else { 0.12 }];
-    let piece = |mass, at, size| PieceDef { mass, at, size, turn: [0.0, 0.0, 0.0, 1.0] };
+    let piece = |mass, at, size| PieceDef { mass, at, size, ..Default::default() };
     let mut c = Craft::new(CraftDef {
         pieces: std::iter::once(piece(0.55, [off, 0.05, 0.0], [0.08, 0.05, 0.12]))
             .chain((0..4).map(|i| piece(0.08, corner(i), [0.03, 0.03, 0.03]))).collect(),
