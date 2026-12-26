@@ -171,6 +171,8 @@ checked by `printed:contest`: 61 to 63 m against 53 to 56 m with the same bottle
     is sold, and a fan in the garage wall for the player's own thermostat
 - **Battle bots**: weight classes, an arena, opponents with their own designs, prize money, and damage that you repair on
   the bench afterwards.
+  - [x] Three classes, a ring in the field, eight opponents built from the same parts as the player's, wedges, forks, discs, bars
+    and hammers, prizes, repairs with new parts for what is bent, and a sketch that helps to fight
 - **Contraptions**: conveyor belts, catapults, marble runs, home automation, whatever the parts allow.
 
 **Done when** a GPS mower earns money while you are at a tournament.

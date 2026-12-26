@@ -21,7 +21,7 @@ printed parts ([28](https://github.com/ssjrocks/homehacker/pull/28)). The mower 
 | 0.6 | An electric scooter; frames from parts, an RC car, a robot, a self-driving car; a drone that a sketch flies; planes, a gravel track, tyres ([9](https://github.com/ssjrocks/homehacker/pull/9), [15](https://github.com/ssjrocks/homehacker/pull/15), [20](https://github.com/ssjrocks/homehacker/pull/20), [21](https://github.com/ssjrocks/homehacker/pull/21)) |
 | 0.7 | Cameras that strap on, cutting, income and sponsors, a board with a live camera ([2](https://github.com/ssjrocks/homehacker/pull/2), [8](https://github.com/ssjrocks/homehacker/pull/8), [19](https://github.com/ssjrocks/homehacker/pull/19)) |
 | 0.8 | Small ads, things that open up, repairing, PCs from parts, flea market, collection day ([6](https://github.com/ssjrocks/homehacker/pull/6), [11](https://github.com/ssjrocks/homehacker/pull/11), [17](https://github.com/ssjrocks/homehacker/pull/17)) |
-| 0.9 | Neighbours, lawns, repairs, a greenhouse, a cat, mining with bills, heat and noise ([4](https://github.com/ssjrocks/homehacker/pull/4), [7](https://github.com/ssjrocks/homehacker/pull/7), [13](https://github.com/ssjrocks/homehacker/pull/13), [18](https://github.com/ssjrocks/homehacker/pull/18)) |
+| 0.9 | Neighbours, lawns, repairs, a greenhouse, a cat, mining with bills, heat and noise, robot fights ([4](https://github.com/ssjrocks/homehacker/pull/4), [7](https://github.com/ssjrocks/homehacker/pull/7), [13](https://github.com/ssjrocks/homehacker/pull/13), [18](https://github.com/ssjrocks/homehacker/pull/18), [26](https://github.com/ssjrocks/homehacker/pull/26)) |
 | 1.0 | First steps, the manual, sharing builds as files ([5](https://github.com/ssjrocks/homehacker/pull/5), [10](https://github.com/ssjrocks/homehacker/pull/10), [16](https://github.com/ssjrocks/homehacker/pull/16)) |
 
 Each pull request says what a player gets, what was checked, what wasn't, and which matters of taste are the owner's to overrule.
@@ -34,8 +34,9 @@ The first two are being built, the others can start now:
 
 - **A mower that follows GPS.** `job_mow.gd` has the lawns. Missing is a mowing deck as a piece of a frame that tells `Lawn.cut(from, to, ...)`
   each physics step where its blades went. Flower beds, pay and the grudge follow by themselves.
-- **Battle bots.** Frames that are close move through each millisecond together and share their momentum. Missing are weapons, the arena,
-  opponents and prizes.
+- **More for robot fights.** The ring, eight opponents and three kits are there (`bots/`, "Robot fights" in DESIGN.md). Open: a tournament day with
+  a table, a sketch that fights alone, opponents whose own sketches run on chips, spectators. Nobody has fought by hand yet: how it steers, and
+  whether prizes and repairs balance, was only judged from fights between the opponents.
 - **A robot entirely from scrap**, contraptions, the cat watched by a camera, an electricity price that moves.
 - **1.0**: controller support, a bigger field, translations, a Windows version.
 
