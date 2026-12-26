@@ -368,3 +368,6 @@ see why. Real builders lift the plane at its wing tips with two fingers. A line 
 for its speed after it was freed (godot#124816, mended in 4.8). When other numbers have taken its place, the sound thread runs in circles for years and the game
 freezes at its next sound. Every change to a board with a buzzer or a motor on it was such a chance. `Beeper` plays one square wave faster or
 slower, and falls silent when nobody asks for a note. The test `beeps:freed` hangs at once with the old way.
+
+**2026-12-26, a buzzer sounds only while its pin goes up and down.** When a `tone()` with a length ends, the ESP32 leaves its PWM running with
+nothing in it. The simulated buzzer looked only at how fast it runs, so the parking sensor's short beep and the doorbell never ended.

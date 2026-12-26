@@ -135,23 +135,36 @@ func tune() -> void:
 	main.player.global_position = b.global_position + Vector3(0, -0.5, 1.5)
 	var buzzer: int = b.parts.filter(func(p): return p.kind == "buzzer")[0].id
 	await until(func(): return b.looks[buzzer].level > 0.0, 10)
-	var heard := PackedInt32Array()
-	var before := 0
-	var end := Time.get_ticks_msec() + 9000
-	while Time.get_ticks_msec() < end and heard.size() < 11:
-		await wait(0.08)
-		var f := _cap.get_buffer(_cap.get_frames_available())
-		var hz := 0 if loud(f) < 0.05 else roundi(pitch(f))
-		# A note counts when two looks in a row agree; the ones between two notes don't.
-		if absi(hz - before) <= maxi(3, before / 80) and (heard.is_empty() or absi(heard[-1] - hz) > 8):
-			heard.append(hz)
-		before = hz
-	var played := Array(heard).filter(func(hz): return hz > 0)
-	var from := played.find(played.filter(func(hz): return absi(hz - 523) < 8).front()) if played.any(func(hz): return absi(hz - 523) < 8) else 0
-	var five := played.slice(from, from + 5)
-	var right := five.size() == 5 and range(5).all(func(i): return absf(five[i] / [523.0, 659.0, 784.0, 1047.0, 262.0][i] - 1.0) < 0.015)
-	check(right, "the tune is heard as written, 523 659 784 1047 262: %s" % [heard])
-	check(heard.has(0), "with silence between the notes")
+	_cap.clear_buffer()
+	var all := PackedVector2Array()
+	for i in 65:  # six and a half seconds, which hold the five notes at least once from start to end
+		await wait(0.1)
+		all.append_array(_cap.get_buffer(_cap.get_frames_available()))
+	# Cut where it gets loud or quiet, looked at in slices of 5 ms.
+	var rate := AudioServer.get_mix_rate()
+	var slice := int(rate * 0.005)
+	var runs := []  # [loud, first slice, how many]
+	for i in all.size() / slice:
+		var on := loud(all.slice(i * slice, (i + 1) * slice)) > 0.05
+		if runs.is_empty() or runs[-1][0] != on:
+			runs.append([on, i, 0])
+		runs[-1][2] += 1
+	var hz := []
+	var notes_ := []
+	var gaps := []
+	for r in runs.slice(1, -1):  # the first and the last may be cut off
+		if r[0]:
+			hz.append(roundi(pitch(all.slice((r[1] + 4) * slice, (r[1] + r[2]) * slice))))  # after it has faded in
+			notes_.append(r[2] * 5)
+		else:
+			gaps.append(r[2] * 5)
+	var want := [523, 659, 784, 1047, 262]
+	var from := range(hz.size()).filter(func(i): return absi(hz[i] - 523) < 8)
+	var five: Array = hz.slice(from[0], from[0] + 5) if from else []
+	check(five.size() == 5 and range(5).all(func(i): return absf(five[i] / float(want[i]) - 1.0) < 0.015), "the tune is heard as written, %s: %s" % [want, hz])
+	# Without a sound card the engine mixes 93 ms at a time, so a note can come out one of those longer or shorter.
+	check(notes_.all(func(ms): return absi(ms - 300) < 120), "each note lasts 300 ms: %s" % [notes_])
+	check(gaps.size() >= 5 and gaps.all(func(ms): return absi(ms - 200) < 120 or absi(ms - 900) < 120), "with silence between them, 200 ms and 900 ms after the last: %s" % [gaps])
 
 
 ## How often a second the wave comes round, counted where it crosses the middle upwards.

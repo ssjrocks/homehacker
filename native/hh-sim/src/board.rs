@@ -2172,7 +2172,8 @@ impl Board {
                 }
                 "buzzer" => {
                     let pin = signals.get(&p.nodes["+"]).or_else(|| signals.get(&p.nodes["-"]));
-                    let hz = pin.filter(|x| x.period_us > 0.0).map_or(0.0, |x| 1e6 / x.period_us);
+                    // After a tone with an end the ESP32's PWM runs on with nothing in it, and that is silence.
+                    let hz = pin.filter(|x| x.pulse_us > 0.0 && x.pulse_us < x.period_us).map_or(0.0, |x| 1e6 / x.period_us);
                     p.mem.angle = if (20.0..20_000.0).contains(&hz) { hz } else { 0.0 };
                 }
                 "gps" => {
