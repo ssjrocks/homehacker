@@ -8,6 +8,7 @@ const REACH := 400.0
 const EASE := {"steer": 0.10, "gas": 0.22, "fly": 0.12}  ## seconds a stick takes to follow a key
 const KEYS := {
 	"car": "W S  gas      A D  steer      Shift  full power      C  camera      Tab  next receiver      F  switch off",
+	"plane": "W S  power, it stays      Arrows  roll, Down pulls the nose up      A D  rudder      Space  autopilot      C  camera      Tab  next      F  switch off",
 	"drone": "Space  motors      W S  up and down      A D  turn      Arrows  lean and fly      Shift  faster      C  camera      Tab  next      F  switch off",
 }
 
@@ -23,6 +24,7 @@ var _said: Label
 var _keys_are: Label
 var _layer: CanvasLayer
 var _full := false
+var _waits := 0.0  ## seconds that a speed controller has to see "off" first, before it starts
 var _seen := Vector3.INF
 
 
@@ -136,19 +138,24 @@ func _next() -> void:
 	_seen = Vector3.INF
 
 
-## All sticks in the middle, and the switch off.
+## All sticks in the middle, the switch off, and a plane's motor too.
 func _rest() -> void:
 	sticks.fill(0.0)
 	sticks[4] = -1.0
+	if flies() == "plane":
+		sticks[2] = -1.0
+		_waits = 1.2
 
 
-## "drone" when a propeller pushes it up, otherwise "car".
+## "drone" when a propeller pushes it up, "plane" when it has wings, otherwise "car".
 func flies() -> String:
 	var it := rides()
 	if it is Frame:
 		for p in it.pieces:
 			if Framing.of(p).has("prop") and absf(p.at.basis.y.y) > 0.7:
 				return "drone"
+		if it.pieces.any(func(p): return p.kind == "wing"):
+			return "plane"
 	return "car"
 
 
@@ -182,6 +189,14 @@ func _process(delta: float) -> void:
 		var want := [_keys([KEY_LEFT], [KEY_RIGHT]) * much, _keys([KEY_DOWN], [KEY_UP]) * much, _keys([KEY_S], [KEY_W]), _keys([KEY_A], [KEY_D]) * much]
 		for i in 4:
 			sticks[i] = move_toward(sticks[i], want[i], delta / EASE.fly)
+	elif kind == "plane":
+		var much := 1.0 if _full else 0.6
+		var want := [_keys([KEY_LEFT], [KEY_RIGHT]) * much, _keys([KEY_DOWN], [KEY_UP]) * much, 0.0, _keys([KEY_A], [KEY_D])]
+		for i in [0, 1, 3]:
+			sticks[i] = move_toward(sticks[i], want[i], delta / EASE.fly)
+		_waits -= delta
+		if _waits < 0.0:
+			sticks[2] = clampf(sticks[2] + _keys([KEY_S], [KEY_W]) * delta * 1.4, -1.0, 1.0)
 	else:
 		var steer := _keys([KEY_A, KEY_LEFT], [KEY_D, KEY_RIGHT])
 		var gas := _keys([KEY_S, KEY_DOWN], [KEY_W, KEY_UP]) * (1.0 if _full else 0.55)
@@ -254,7 +269,8 @@ func state() -> String:
 	if it is Frame:
 		out += "   %.1f km/h" % (it.sim.velocity().length() * 3.6)
 		if flies() != "car":
-			out += "   %.1f m up   motors %s" % [maxf(it.global_position.y - it.stand, 0.0), "on" if sticks[4] > 0.0 else "off"]
+			out += "   %.1f m up" % maxf(it.global_position.y - it.stand, 0.0)
+			out += "   motors %s" % ("on" if sticks[4] > 0.0 else "off") if flies() == "drone" else "   power %d %%" % roundi(sticks[2] * 50.0 + 50.0)
 	for d in board.parts:
 		if d.kind in DriveParts.BATTERIES and board.looks.has(d.id):
 			out += "   battery %d %%" % roundi(board.looks[d.id].level * 100)

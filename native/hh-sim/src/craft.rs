@@ -176,6 +176,9 @@ pub struct WingDef {
     pub flap: Option<usize>,
     #[serde(default)]
     pub share: f64,
+    /// -1 for the one of two flaps that goes up when the other goes down.
+    #[serde(default = "one")]
+    pub way: f64,
     #[serde(default)]
     pub arm: Option<usize>,
 }
@@ -794,19 +797,24 @@ impl Craft {
         for i in 0..self.def.wings.len() {
             let w = self.def.wings[i].clone();
             let (at, span, ahead) = (self.moved(w.arm, w.at), self.pointed(w.arm, w.span), self.pointed(w.arm, w.ahead));
-            let flap = w.flap.map_or(0.0, |a| self.arms[a].angle);
+            let flap = w.flap.map_or(0.0, |a| self.arms[a].angle * w.way);
             let mut air = self.breeze(at);
             // The propeller in front blows on it.
             for (p, s) in self.def.props.iter().map(|p| (p, &self.shafts[p.shaft])) {
                 let axis = self.def.shafts[p.shaft].axis;
                 let r = sub(at, p.at);
                 let behind = -dot(r, axis);
-                if behind > 0.0 && len(add(r, mul(axis, behind))) < p.d * 0.5 + w.b * 0.1 {
+                // The stream gets narrower as it gets faster.
+                let wide = 0.36 * p.d;
+                let aside = add(r, mul(axis, behind));
+                let along = dot(aside, span);
+                let covers = ((along + w.b / 2.0).min(wide) - (along - w.b / 2.0).max(-wide)) / w.b;
+                if behind > 0.0 && covers > 0.0 && len(sub(aside, mul(span, along))) < wide {
                     let (t, _) = blow(p, s.speed, dot(air, axis));
                     let v = dot(air, axis).max(0.0);
-                    let wash = (v * v + 2.0 * t.max(0.0) / (AIR * std::f64::consts::PI * p.d * p.d / 4.0)).sqrt() - v;
-                    // Only the part of it that lies in the stream.
-                    air = add(air, mul(axis, wash * (p.d / w.b).min(1.0)));
+                    let wash = v * v + 2.0 * t.max(0.0) / (AIR * std::f64::consts::PI * p.d * p.d / 4.0);
+                    // Only that part of the wing lies in it.
+                    air = add(air, mul(axis, (covers * wash + (1.0 - covers) * v * v).sqrt() - v));
                 }
             }
             let (f, lift) = push(&w, air, span, ahead, flap);

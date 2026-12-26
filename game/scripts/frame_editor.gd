@@ -757,7 +757,8 @@ func _link_up() -> void:
 	var servos := frame.pieces.filter(func(q): return q.kind == "servo" and q.has("part"))
 	for p in frame.pieces:
 		if servos and Framing.of(p).has("turns") and not p.has("link") and not p.get("still", false):
-			p.link = {"servo": servos[0].id, "back": p.kind == "steer", "much": 0.42 if p.kind == "steer" else 0.6, "straight": 90.0}
+			var free := servos.filter(func(s): return not frame.pieces.any(func(q): return q.get("link", {}).get("servo", 0) == s.id))
+			p.link = {"servo": free[0].id if free and Framing.of(p).has("wings") else servos[0].id, "back": p.kind == "steer", "much": 0.42 if p.kind == "steer" else 0.6, "straight": 90.0}
 
 
 func remove_picked() -> void:
@@ -837,7 +838,7 @@ func build_ready(which: String) -> void:
 		main.bank.take(k, need[k])
 	ReadyMade.build(frame, main.add_board(ReadyMade.plan(which).size), which)
 	_past.clear()
-	_dist = 0.7
+	_dist = maxf(0.7, frame.bounds().size.length() * 1.1)
 	_place_cam()
 	Sounds.play("click", frame.global_position)
 

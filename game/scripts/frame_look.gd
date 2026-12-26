@@ -55,10 +55,78 @@ static func piece(n: Node3D, p: Dictionary) -> void:
 		MeshKit.ball(n, 6 * MM, MeshKit.mat(Color(0.85, 0.86, 0.88), 0.12, 1.0), Vector3(0, -7.5, 0) * MM)
 	elif i.has("wheel"):
 		_wheel(n, i.wheel, kind)
+	elif i.has("wings"):
+		for w in i.wings:
+			_foil(n, w, 0.0, 1.0 - w.get("share", 0.0), 0.11 if kind == "wing" else 0.036, _foam(kind))
+		if kind == "wing":  # a strip of plywood where the screws go
+			MeshKit.box(n, Vector3(26, 1.5, 100) * MM, _wood(), Vector3(0, 0.75, 0) * MM)
+			MeshKit.box(n, Vector3(26, 1.0, 120) * MM, _wood(), Vector3(0, 22, -8) * MM)
+	elif kind == "mount":
+		MeshKit.box(n, Vector3(30, 30, 3.5) * MM, _wood(), Framing.middle(p))
+		MeshKit.box(n, Vector3(12, 2, 30) * MM, _alu(), Vector3(0, 1, 14.5) * MM)
+	elif kind == "gear":
+		MeshKit.box(n, Vector3(40, 2, 26) * MM, _alu(), Vector3(0, -1, 0) * MM)
+		for s in [-1, 1]:
+			var leg := Vector3(80, -120, 0) * MM
+			MeshKit.box(n, Vector3(leg.length(), 0.002, 0.02), _alu(), Vector3(s * 60, -61, 0) * MM, Vector3(0, 0, -s * rad_to_deg(atan2(120, 80))))
+			MeshKit.cyl(n, 2.4 * MM, 28 * MM, _alu(), Vector3(s * 108, -122, 0) * MM, Vector3(0, 0, 90))
+	elif kind == "nose_leg":
+		MeshKit.box(n, Vector3(16, 14, 26) * MM, _dark(), Vector3(0, -7, 0) * MM)
 	elif i.has("prop"):
 		_prop(n, i.prop)
 	else:
 		MeshKit.box(n, i.size, _dark(), Framing.middle(p))
+
+
+static func _foam(kind: String) -> Material:
+	return MeshKit.mat(Color(0.93, 0.93, 0.9) if kind == "wing" else Color(0.88, 0.3, 0.12), 0.85)
+
+
+## A piece of wing, from one share of its depth to another, `thick` as a share of its depth: round in front,
+## sharp at the back.
+static func _foil(n: Node3D, w: Dictionary, from: float, to: float, thick: float, m: Material) -> void:
+	const STEPS := 9
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var ring := PackedVector2Array()
+	var half := func(f: float) -> float:
+		return thick * w.c * (1.48 * sqrt(f) - 0.63 * f - 1.758 * f * f + 1.42 * f * f * f - 0.508 * f * f * f * f) if thick > 0.05 else thick * w.c / 2
+	for k in STEPS + 1:
+		var f := lerpf(from, to, pow(float(k) / STEPS, 1.7 if from == 0.0 else 1.0))
+		ring.append(Vector2(f, half.call(f) * (1.35 if thick > 0.05 else 1.0)))
+	for k in range(STEPS, -1, -1):
+		ring.append(Vector2(ring[k].x, -half.call(ring[k].x) * (0.65 if thick > 0.05 else 1.0)))
+	var up: Vector3 = w.ahead.cross(w.span)
+	var place := func(q: Vector2, s: float) -> Vector3:
+		return w.at + w.span * s * w.b / 2 + w.ahead * (0.25 - q.x) * w.c + up * q.y
+	for k in ring.size():
+		var a := ring[k]
+		var b := ring[(k + 1) % ring.size()]
+		for v in [place.call(a, -1.0), place.call(a, 1.0), place.call(b, 1.0), place.call(a, -1.0), place.call(b, 1.0), place.call(b, -1.0)]:
+			st.add_vertex(v)
+	for s in [-1.0, 1.0]:  # its ends
+		for k in range(1, ring.size() - 1):
+			var three := [place.call(ring[0], s), place.call(ring[k], s), place.call(ring[k + 1], s)]
+			if s > 0:
+				three.reverse()
+			for v in three:
+				st.add_vertex(v)
+	st.generate_normals()
+	var mesh := MeshKit.add(n, st.commit(), m.duplicate())
+	(mesh.material_override as StandardMaterial3D).cull_mode = BaseMaterial3D.CULL_DISABLED
+
+
+## The flap at the back edge of a wing. Turns around its own x, which goes along the wing; y is up and z ahead.
+static func flap(n: Node3D, w: Dictionary) -> Node3D:
+	var hinge := Node3D.new()
+	hinge.transform = Transform3D(Basis(w.span, w.ahead.cross(w.span), w.ahead), w.at + w.ahead * (w.share - 0.75) * w.c)
+	n.add_child(hinge)
+	var own := Node3D.new()
+	hinge.add_child(own)
+	var flat: bool = w.camber <= 0.0
+	var panel := {"at": Vector3(0, 0, (0.75 - w.share) * w.c), "span": Vector3.RIGHT, "ahead": Vector3.BACK, "b": w.b - 0.006, "c": w.c}
+	_foil(own, panel, 1.005 - w.share, 1.0, 0.036 if flat else 0.11, MeshKit.mat(Color(0.95, 0.93, 0.88) if flat else Color(0.88, 0.3, 0.12), 0.85))
+	return own
 
 
 static func _stub(n: Node3D) -> void:
@@ -70,6 +138,10 @@ static func moving(n: Node3D, p: Dictionary) -> void:
 	if p.kind == "hinge":
 		MeshKit.box(n, Vector3(20, 2, 19) * MM, _dark(), Vector3(0, 0, 10.5) * MM)
 		_dots(n, Framing.of(p).moving, 1.5)
+	elif p.kind == "nose_leg":
+		MeshKit.add(n, MeshKit.tube(PackedVector3Array([Vector3(0, -8, 0) * MM, Vector3(0, -60, 0) * MM, Vector3(0, -88, 0) * MM, Vector3(-13, -100, 0) * MM, Vector3(-13, -132, 0) * MM]), 1.8 * MM, 8), _alu())
+		MeshKit.box(n, Vector3(22, 2, 7) * MM, _dark(), Vector3(-5, -16, 0) * MM)
+		MeshKit.cyl(n, 2.4 * MM, 26 * MM, _alu(), Vector3(0, -132, 0) * MM, Vector3(0, 0, 90))
 	else:
 		MeshKit.cyl(n, 3.5 * MM, 14 * MM, MeshKit.mat(Color(0.75, 0.12, 0.1), 0.5))
 		MeshKit.box(n, Vector3(9, 9, 9) * MM, MeshKit.mat(Color(0.75, 0.12, 0.1), 0.5), Vector3(4, 2.5, 0) * MM)
@@ -220,7 +292,7 @@ static func joint(n: Node3D, j: Dictionary, a: Dictionary, b: Dictionary) -> Nod
 ## The rod from a servo's horn to what it moves.
 static func rod(n: Node3D, p: Dictionary, servo: Dictionary) -> Node3D:
 	var from: Vector3 = servo.at * (Vector3(5.5, 29, -12) * MM)
-	var to: Vector3 = p.at * (Vector3(0, -4, 16) * MM if p.kind == "steer" else Vector3(0, 4, 12) * MM)
+	var to: Vector3 = p.at * (Framing.of(p).horn if Framing.of(p).has("horn") else Vector3(0, -4, 16) * MM if p.kind == "steer" else Vector3(0, 4, 12) * MM)
 	var r := Node3D.new()
 	n.add_child(r)
 	MeshKit.add(r, MeshKit.tube(PackedVector3Array([from, from.lerp(to, 0.5), to]), 0.9 * MM, 6), _alu())
@@ -245,9 +317,18 @@ static func goods(n: Node3D, what: String) -> void:
 	elif Vehicles.GOODS.has(what):
 		_vehicle(n, Vehicles.GOODS[what].plan)
 	else:
-		piece(n, {"kind": what})
-		if Framing.KINDS[what].has("turns"):
-			moving(n, {"kind": what})
+		_whole(n, what)
+
+
+## A piece with all that moves on it.
+static func _whole(n: Node3D, kind: String) -> void:
+	piece(n, {"kind": kind})
+	var i: Dictionary = Framing.KINDS[kind]
+	for w in i.get("wings", []):
+		if w.has("way"):
+			flap(n, w)
+	if i.has("turns") and not i.has("wings"):
+		moving(n, {"kind": kind})
 
 
 static func _vehicle(n: Node3D, which: String) -> void:
@@ -260,9 +341,7 @@ static func _vehicle(n: Node3D, which: String) -> void:
 		if Framing.KINDS[q[0]].get("part", false):
 			DriveParts.body(m, q[0])
 		else:
-			piece(m, {"kind": q[0]})
-			if Framing.KINDS[q[0]].has("turns"):
-				moving(m, {"kind": q[0]})
+			_whole(m, q[0])
 	var b := Node3D.new()
 	b.position = p.at * MM
 	b.rotation_degrees.y = p.turn
