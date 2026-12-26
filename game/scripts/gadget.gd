@@ -12,8 +12,15 @@ var size: Vector3
 var opened := false  ## someone works on it: the side with the screws is up
 var things: Array[Dictionary] = []  ## what can be clicked: {what: "lid", "screw", "bit" or "plug", ref, i, node, box}
 
+var on := false  ## switched on, and `now` is what happens in it: see Gadgets.power
+var now := {}
+
 var _outer := Node3D.new()
 var _inner := Node3D.new()
+var _lights := Node3D.new()  ## what glows while it is on
+var _wheels: Array[Node3D] = []  ## what turns
+var _sound := AudioStreamPlayer3D.new()
+var _driven := 0.0  ## metres since it was switched on
 
 
 func _init(g := {}) -> void:
@@ -31,6 +38,10 @@ func _init(g := {}) -> void:
 func _ready() -> void:
 	add_child(_outer)
 	add_child(_inner)
+	add_child(_lights)
+	_sound.unit_size = 1.6
+	_sound.max_distance = 30.0
+	add_child(_sound)
 	if _flips():
 		GadgetLook.outer(_outer, state.model)
 	rebuild()
@@ -41,7 +52,7 @@ func _flips() -> bool:
 
 
 func use_hint() -> String:
-	return "open it up" if state.lid else "work on it"
+	return "work on it" if on or not state.lid else "open it up"
 
 
 func use(_main: Node) -> void:
@@ -63,6 +74,7 @@ func rebuild() -> void:
 	_outer.visible = not inside
 	_inner.visible = inside
 	if not inside:
+		_glow()
 		return
 	GadgetLook.tray(_inner, state.model)
 	if state.lid:
@@ -71,6 +83,9 @@ func rebuild() -> void:
 		for ref in Gadgets.MODELS[state.model].bits:
 			if state.bits[ref].in:
 				_bit(ref)
+			elif Gadgets.MODELS[state.model].bits[ref].by != "fixed":
+				_place(ref)
+	_glow()
 	changed.emit()
 
 
@@ -99,16 +114,52 @@ func _screw(ref: String, i: int, at: Vector3, r: float) -> void:
 	_thing("screw", ref, i, s, r * 0.5 * MM)
 
 
+func _on_board(ref: String) -> bool:
+	var spec: Dictionary = Gadgets.MODELS[state.model]
+	return spec.board.any(func(r): return r.has_point(spec.bits[ref].at))
+
+
+## An empty node where a bit belongs.
+func _spot(ref: String) -> Node3D:
+	var b: Dictionary = Gadgets.MODELS[state.model].bits[ref]
+	var n := Node3D.new()
+	n.position = Vector3(b.at.x, (GadgetLook.floor_of(state.model) if _on_board(ref) else GadgetLook.WALL) + b.get("up", 0.0), b.at.y) * MM
+	n.rotation_degrees.y = b.get("turn", 0)
+	_inner.add_child(n)
+	return n
+
+
+## The empty place of a bit: a frame around where it stood, and its two pads.
+func _place(ref: String) -> void:
+	var b: Dictionary = Gadgets.MODELS[state.model].bits[ref]
+	var n := _spot(ref)
+	GadgetLook.bit(n, Gadgets.item(state, ref), b.get("look", ""), b.get("lay", false))
+	var box := Photo.bounds(n, n.transform)
+	_inner.remove_child(n)
+	n.free()
+	var y := (GadgetLook.floor_of(state.model) if _on_board(ref) else GadgetLook.WALL) * MM + 0.0002
+	var frame := Node3D.new()
+	frame.position = Vector3(box.get_center().x, y, box.get_center().z)
+	_inner.add_child(frame)
+	var w := maxf(box.size.x, 0.005)
+	var h := maxf(box.size.z, 0.005)
+	var white := MeshKit.mat(Color(0.92, 0.92, 0.86), 0.7)
+	for s in [-1, 1]:
+		MeshKit.box(frame, Vector3(w, 0.0002, 0.0005), white, Vector3(0, 0, s * h / 2))
+		MeshKit.box(frame, Vector3(0.0005, 0.0002, h), white, Vector3(s * w / 2, 0, 0))
+		if b.by == "solder":
+			MeshKit.cyl(frame, 0.0011, 0.0003, MeshKit.mat(Color(0.8, 0.8, 0.83), 0.25, 0.9), Vector3(s * minf(w * 0.3, 0.004), 0, 0))
+	_thing("place", ref, 0, frame, 0.0008)
+	if _on_board(ref):
+		_name(ref, box, GadgetLook.floor_of(state.model))
+
+
 func _bit(ref: String) -> void:
 	var spec: Dictionary = Gadgets.MODELS[state.model]
 	var b: Dictionary = spec.bits[ref]
-	var on_board: bool = spec.board.any(func(r): return r.has_point(b.at))
-	var up := GadgetLook.floor_of(state.model) if on_board else GadgetLook.WALL
-	up += b.get("up", 0.0)
-	var n := Node3D.new()
-	n.position = Vector3(b.at.x, up, b.at.y) * MM
-	n.rotation_degrees.y = b.get("turn", 0)
-	_inner.add_child(n)
+	var on_board := _on_board(ref)
+	var up := (GadgetLook.floor_of(state.model) if on_board else GadgetLook.WALL) + float(b.get("up", 0.0))
+	var n := _spot(ref)
 	GadgetLook.bit(n, Gadgets.item(state, ref), b.get("look", ""), b.get("lay", false))
 	_thing("bit", ref, 0, n, 0.0006)
 	var box: AABB = things[-1].box
@@ -234,6 +285,100 @@ func take_out(ref: String) -> Dictionary:
 	state.bits[ref].in = false
 	rebuild()
 	return item
+
+
+## Puts a part into an empty place.
+func put_in(ref: String, item: Dictionary) -> void:
+	Repair.put_in(state, ref, item)
+	rebuild()
+
+
+func close_lid() -> void:
+	state.lid = true
+	state.screws = state.screws.map(func(_s): return 1)
+	rebuild()
+
+
+# ---- switched on
+
+func switch(yes: bool) -> void:
+	on = yes
+	_driven = 0.0
+	_glow()
+
+
+## Shows what the current does in it now: lights, screens, whatever turns, and sound.
+func _glow() -> void:
+	for c in _lights.get_children():
+		_lights.remove_child(c)
+		c.queue_free()
+	_wheels.clear()
+	now = Gadgets.power(state) if on else {}
+	var sound: AudioStream = null
+	if on and _inner.visible:
+		for ref in now.looks:
+			var t := thing("bit", ref)
+			if t:
+				_shine(ref, t, now.looks[ref])
+	if on and now.runs:
+		sound = Tunes.of(state.model)
+	elif on and _wheels:
+		sound = Sounds.fan()
+	if _sound.stream != sound or not _sound.playing:
+		_sound.stream = sound
+		_sound.volume_db = -14.0
+		if sound:
+			_sound.play()
+
+
+func _shine(ref: String, t: Dictionary, look: Dictionary) -> void:
+	var b: Dictionary = Gadgets.MODELS[state.model].bits[ref]
+	var top: Vector3 = t.box.get_center() + Vector3(0, t.box.size.y / 2, 0)
+	if b.kind == "led" and look.level > 0.05:
+		var color: Color = Parts.LED_COLORS[state.bits[ref].get("color", b.color)]
+		MeshKit.ball(_lights, 0.0032, MeshKit.mat(color, 0.4, 0.0, 3.0 * look.level), top - Vector3(0, 0.003, 0))
+		var l := OmniLight3D.new()
+		l.light_color = color
+		l.light_energy = 0.12 * look.level
+		l.omni_range = 0.09
+		l.position = top + Vector3(0, 0.006, 0)
+		_lights.add_child(l)
+	elif b.kind in ["lcd1602", "tft"] and look.powered:
+		var blue: bool = b.kind == "lcd1602"
+		MeshKit.box(_lights, Vector3(t.box.size.x * 0.78, 0.0004, t.box.size.z * (0.4 if blue else 0.6)), MeshKit.mat(Color(0.12, 0.3, 0.9) if blue else Color(0.5, 0.75, 0.95), 0.3, 0.0, 1.0), top + Vector3(0, 0.0004, 0))
+		MeshKit.label(_lights, "READY" if blue else "Pebblo\nHello!", top + Vector3(0, 0.0009, 0), t.box.size.z * (180.0 if blue else 110.0), Color(1, 1, 1) if blue else Color(0.05, 0.1, 0.3))
+	elif b.kind == "motor" and absf(look.level) > 1.0:
+		var w: Node3D = t.node.find_child("wheel", true, false)
+		if w:
+			_wheels.append(w)
+
+
+func _process(delta: float) -> void:
+	for w in _wheels:
+		if is_instance_valid(w):
+			w.rotate_y(delta * 23.0)
+
+
+## A toy car that is on, whole and on its wheels drives forwards until it meets something, or an edge.
+func _physics_process(delta: float) -> void:
+	if not on or held or opened or not state.lid or state.model != "buggy" or not now.get("runs", false):
+		return
+	var ahead := -global_basis.z
+	var nose := global_position + ahead * (size.z / 2 + 0.02) + Vector3(0, 0.03, 0)
+	var space := get_world_3d().direct_space_state
+	for side in [-0.04, 0.0, 0.04]:
+		var ray := PhysicsRayQueryParameters3D.create(nose - ahead * 0.06 + global_basis.x * side, nose + ahead * 0.05 + global_basis.x * side, 1, [get_rid()])
+		if space.intersect_ray(ray):
+			return
+	var ground := space.intersect_ray(PhysicsRayQueryParameters3D.create(nose, nose - Vector3(0, 0.07, 0), 1, [get_rid()]))
+	if ground.is_empty() or ground.normal.y < 0.9:
+		return
+	_driven += 0.7 * delta
+	if _driven > 20.0:  # saves its battery, like all of them
+		switch(false)
+		return
+	global_position += ahead * 0.7 * delta
+	global_position.y = lerpf(global_position.y, ground.position.y, 0.3)
 
 
 ## How many bits can still be taken out.
