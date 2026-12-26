@@ -1,0 +1,547 @@
+extends "res://tests/kit.gd"
+## Builds given away as files, and taken in on another computer. Parts: board, circuit, rocket (each made and
+## shared in one garage, opened and used in a new one that has nothing of it), bad (files that are broken or mean
+## harm: none of them may be opened, or leave anything behind), look (pictures).
+
+const HELLO := "// A lamp from another garage.\nconst int LAMP = 4;\n\nvoid setup() {\n  Serial.begin(115200);\n  pinMode(LAMP, OUTPUT);\n  digitalWrite(LAMP, HIGH);\n}\n\nvoid loop() {\n  Serial.println(\"hello from garage A\");\n  delay(200);\n}\n"
+
+var away := ""  ## a folder that isn't the game's, like the player's desktop
+
+
+func steps() -> void:
+	away = ProjectSettings.globalize_path("res://").path_join("../build/shared_away_%s" % OS.get_environment("HH_PART")).simplify_path()
+	DirAccess.make_dir_recursive_absolute(away)
+	for f in DirAccess.get_files_at(away):
+		DirAccess.remove_absolute(away.path_join(f))
+	match OS.get_environment("HH_PART"):
+		"board": await board()
+		"circuit": await circuit()
+		"rocket": await rocket()
+		"bad": await bad()
+		"look": await look()
+		_:
+			await board()
+			await circuit()
+			await rocket()
+			await bad()
+
+
+func sharing() -> Sharing:
+	return Sharing.of(main)
+
+
+func page() -> SharedPage:
+	return main.laptop.desk.data.shared
+
+
+func texts_of(n: Node) -> String:
+	return "\n".join(n.find_children("*", "Label", true, false).filter(func(l): return l.is_visible_in_tree()).map(func(l): return l.text))
+
+
+func write(path: String, text: String) -> void:
+	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	f.store_string(text)
+
+
+## A click on a button of the garage's own screen.
+func press_button(text: String, within: Node = null) -> void:
+	var b := button(within if within else sharing()._layer, text)
+	if not check_there(b, text):
+		return
+	await click_at(b.get_global_rect().get_center())
+
+
+func check_there(b: Button, text: String) -> bool:
+	if b == null or b.disabled:
+		check(false, "there is a button \"%s\" to press" % text)
+		return false
+	return true
+
+
+## The file leaves this computer, and everything else stays behind: from here on it is somebody else's garage.
+func other_computer(file: String) -> String:
+	var out := away.path_join(file)
+	DirAccess.copy_absolute(Paths.downloads().path_join(file), out)
+	var old := main
+	for sub in ["sketches", "circuits", "downloads"]:
+		DirAccess.rename_absolute(OS.get_user_data_dir().path_join(sub), OS.get_user_data_dir().path_join("%s_of_garage_a_%d" % [sub, Time.get_ticks_msec()]))
+	DirAccess.remove_absolute(Paths.save_file())
+	main = load("res://scenes/main.tscn").instantiate()
+	root.add_child(main)
+	await frames(5)
+	await gone(old)
+	for a in main.addons:
+		if a is FirstSteps:
+			a.leave()
+	await wait(0.5)
+	return out
+
+
+func drop(path: String) -> void:
+	root.files_dropped.emit(PackedStringArray([path]))
+	await wait(0.4)
+
+
+## Name and note, typed with real keys, and the file saved. Returns its name.
+func give_away(name_: String, note_: String) -> String:
+	var s := sharing()
+	await click_at(s._name.get_global_rect().get_center())
+	s._name.select_all()
+	type_text(name_)
+	await frames(4)
+	await click_at(s._note.get_global_rect().get_center())
+	type_text(note_)
+	await frames(4)
+	check(s._name.text == name_ and s._note.text == note_, "a name and a note can be typed: \"%s\", \"%s\"" % [s._name.text, s._note.text])
+	await press_button("Save the file")
+	await frames(3)
+	var files := Array(DirAccess.get_files_at(Paths.downloads())).filter(func(f): return f.get_extension() == Shared.END)
+	return files[0] if files else ""
+
+
+func as_text(b: ProtoBoard) -> String:
+	var out := []
+	for d in b.parts:
+		out.append("%s %s %s %s" % [d.kind, b.pins_of(d), d.get("value", ""), d.get("color", "")])
+	for w in b.wires:
+		out.append("wire %s" % [[w.c, w.y, w.c2, w.y2, w.color]])
+	return "\n".join(out)
+
+
+func upload(b: ProtoBoard, sketch: String) -> String:
+	var chip: int = b.chips()[0].id
+	b.plug(chip, main.laptop)
+	b.logs[chip] = ""
+	main.open_laptop()
+	main.laptop.desk.show_app("Sketchbook")
+	var ide: AppIde = main.laptop.desk.ide
+	ide.refresh_ports()
+	ide.open(sketch)
+	await frames(5)
+	await desk_click(ide._upload)
+	await until(func(): return not ide.busy and ide._out.get_parsed_text() != "", 200)
+	return ide._out.get_parsed_text()
+
+
+# ---- a protoboard and its sketch
+
+func board() -> void:
+	var b: ProtoBoard = main.boards[0]
+	write(Paths.sketches().path_join("hello_lamp/hello_lamp.ino"), HELLO)
+	Builds.lay(b, "Blink")
+	b.chips()[0]["sketch"] = "hello_lamp"
+	var was := as_text(b)
+	main.open_bench(b)
+	await wait(0.4)
+	await press_button("Share this board", main._editor)
+	check(main.mode == "sharing" and sharing()._runs.values()[0].text == "hello_lamp", "the window knows which sketch is in the chip")
+	check(texts_of(sharing()._layer).contains("password"), "and says that passwords in it go along")
+	var file := await give_away("my lamp", "press nothing, it just glows")
+	check(file == "my lamp.homehack", "a file lies in the downloads: " + file)
+	check(texts_of(sharing()._layer).contains(file), "and the window says so")
+	await press_button("Done")
+	check(main.mode == "bench" and main._editor.board == b, "back at the board")
+
+	var path := await other_computer(file)
+	check(not DirAccess.dir_exists_absolute(Paths.sketches().path_join("hello_lamp")) and main.bank.count("led") == 10, "a new garage on another computer, without that sketch")
+	main.bank.stock.led = 0
+	var before := everything()
+	await drop(path)
+	check(main.mode == "laptop" and page().is_visible_in_tree() and page().build.trouble == "", "dropped on the window, it opens on the laptop")
+	var said := texts_of(page())
+	check(said.contains("my lamp") and said.contains("press nothing, it just glows") and said.contains("A protoboard with a sketch"), "with its name, its note and what it is")
+	check(said.contains("It takes:") and said.contains("You don't have:"), "what it takes, and what is missing")
+	check(page().find_children("*", "TextEdit", true, false)[0].text == HELLO.strip_edges(false, false), "and the sketch to read")
+	check(everything().filter(func(f): return not f in before).size() == 1, "nothing but the file itself was written until now")
+	check(button(page(), "Lay it out").disabled, "it can't be laid out without the parts")
+	await desk_click(button(page(), "Put what is missing in the basket"))
+	await frames(3)
+	check(main.bank.basket == {"led": 1}, "the missing part goes into the basket: %s" % [main.bank.basket])
+	main.bank.give("led", 1)
+	var had: int = main.bank.count("resistor")
+	page()._fill()
+	await frames(3)
+	await desk_click(button(page(), "Lay it out"))
+	await wait(0.4)
+	b = main.boards[0]
+	check(main.mode == "bench" and as_text(b) == was, "the same board lies on the bench")
+	check(main.bank.count("led") == 0 and main.bank.count("resistor") == had - 1 and main.bank.count("esp32c3") == 0, "its parts came out of the drawers")
+	check(FileAccess.get_file_as_string(Paths.sketches().path_join("hello_lamp/hello_lamp.ino")) == HELLO, "the sketch is in Sketchbook")
+	var out := await upload(b, "hello_lamp")
+	check(out.contains("Uploaded"), "it compiles and goes into the chip" + ("" if out.contains("Uploaded") else ": " + out.right(500)))
+	var led: Dictionary = b.parts.filter(func(d): return d.kind == "led")[0]
+	check(await until(func(): return str(b.logs.get(b.chips()[0].id, "")).contains("hello from garage A"), 15), "the chip says what garage A wrote")
+	check(await until(func(): return b.looks.get(led.id, {}).get("level", 0.0) > 0.2, 5), "and the lamp is lit")
+	main.close_laptop()
+
+	# A second time: the same sketch doesn't come twice, another one of that name gets a name of its own.
+	var s := Shared.open(path)
+	check(s.keep_sketches() == {"hello_lamp": "hello_lamp"}, "the same sketch isn't kept twice")
+	write(Paths.sketches().path_join("hello_lamp/hello_lamp.ino"), "// mine\n")
+	check(s.keep_sketches() == {"hello_lamp": "hello_lamp_2"} and FileAccess.get_file_as_string(Paths.sketches().path_join("hello_lamp/hello_lamp.ino")) == "// mine\n" \
+		and FileAccess.get_file_as_string(Paths.sketches().path_join("hello_lamp_2/hello_lamp_2.ino")) == HELLO, "and never written over one of the player's")
+	await drop(path)
+	check(button(page(), "Lay it out").disabled and texts_of(page()).contains("You don't have"), "a second one needs its parts again")
+	main.bank.free_parts = true
+	page()._fill()
+	check(button(page(), "Lay it out").disabled and texts_of(page()).contains("needs an empty protoboard"), "and an empty board")
+	main.close_laptop()
+
+	# Every ready-made board goes there and back without a change.
+	var odd := []
+	for n in Builds.LIST:
+		var one := ProtoBoard.new("full" if n in Builds.LARGE else "half")
+		Builds.lay(one, n)
+		var back := Shared.read(Shared.from_board(one, n, "", {}).to_text())
+		var two := ProtoBoard.new(one.which)
+		if back.trouble or not back.lay(two) or as_text(one) != as_text(two):
+			odd.append(n + ": " + back.trouble)
+		one.free()
+		two.free()
+	check(odd.is_empty(), "all %d ready-made boards come through whole %s" % [Builds.LIST.size(), odd if odd else ""])
+
+
+# ---- a circuit board
+
+func circuit() -> void:
+	write(Paths.sketches().path_join("hello_lamp/hello_lamp.ino"), HELLO)
+	var on := ProtoBoard.new("half")
+	Builds.lay(on, "Blink")
+	var c := Pcb.from_board(on, "Lamp board")
+	on.free()
+	c.shrink()
+	c.route()
+	c.color = "purple"
+	c.thick = 0.8
+	var b: CircuitBoard = main.add_pcb(JSON.parse_string(JSON.stringify(c.to_save())))
+	b.put_down(World.BENCH_AT + Vector3(0.3, World.BENCH_TOP + 0.003, 0.1), 0.0)
+	for i in c.parts.size():
+		b.solder(b.fit_part(i))
+	b.chips()[0]["sketch"] = "hello_lamp"
+	main.open_bench(b)
+	await wait(0.4)
+	await press_button("Share this board", main._editor)
+	check(sharing()._name.text == "Lamp board" and texts_of(sharing()._layer).contains("the design, as you ordered it"), "a circuit board is shared as its design")
+	var file := await give_away("violet lamp", "small")
+	await press_button("Done")
+	var path := await other_computer(file)
+	await drop(path)
+	var said := texts_of(page())
+	check(said.contains("The design of a circuit board") and said.contains("nothing wrong with it"), "the other garage sees what it is, and that it is in order")
+	await desk_click(button(page(), "Keep the design"))
+	await wait(0.4)
+	var circuits: AppCircuits = main.laptop.desk.circuits
+	check(circuits.is_visible_in_tree() and circuits.pcb.name == "violet lamp", "it is one of the player's designs now, and open")
+	var got := Pcb.open("violet lamp")
+	var want := c.to_save()
+	want.name = "violet lamp"
+	check(JSON.stringify(got.to_save(), "", true) == JSON.stringify(JSON.parse_string(JSON.stringify(want)), "", true) or same(got.to_save(), want), "the same in every track")
+	main.close_laptop()
+
+	b = main.add_pcb(got.to_save())
+	b.put_down(World.BENCH_AT + Vector3(0.3, World.BENCH_TOP + 0.003, 0.1), 0.0)
+	for i in got.parts.size():
+		b.solder(b.fit_part(i))
+	var out := await upload(b, "hello_lamp")
+	check(out.contains("Uploaded"), "made and soldered, it takes the sketch that came with it")
+	var led: Dictionary = b.parts.filter(func(d): return d.kind == "led")[0]
+	check(await until(func(): return b.looks.get(led.id, {}).get("level", 0.0) > 0.2, 15), "and the lamp is lit")
+	main.close_laptop()
+	await drop(path)
+	await desk_click(button(page(), "Keep the design"))
+	await wait(0.3)
+	check(circuits.pcb.name == "violet lamp 2" and Pcb.open("violet lamp") != null, "a second one gets a name of its own")
+	main.close_laptop()
+
+
+## The same up to the last digit that a file keeps.
+func same(a: Variant, b: Variant) -> bool:
+	if a is Dictionary and b is Dictionary:
+		return a.size() == b.size() and a.keys().all(func(k): return b.has(k) and same(a[k], b[k]))
+	if a is Array and b is Array:
+		return a.size() == b.size() and range(a.size()).all(func(i): return same(a[i], b[i]))
+	if (a is float or a is int) and (b is float or b is int):
+		return absf(a - b) < 1e-6
+	return a == b
+
+
+# ---- a rocket
+
+func rocket() -> void:
+	var made := Rocketry.ready_made("Two stages")
+	made.stages[1].color = 3
+	made.clay = 50
+	main.bank.designs["Skyhook"] = made
+	main.bank.free_parts = true
+	main.open_workshop(rocket_bench())
+	await wait(0.4)
+	await press_button("Skyhook", main._panel)
+	await frames(3)
+	await press_button("Share", main._panel)
+	check(main.mode == "sharing" and sharing()._name.text == "Skyhook", "a design of one's own can be shared at the rocket workbench")
+	var file := await give_away("skyhook", "pump to five")
+	await press_button("Done")
+	check(main.mode == "rocket", "back at the rocket")
+	var path := await other_computer(file)
+	await drop(path)
+	var said := texts_of(page())
+	check(said.contains("A rocket: ") and said.contains("You don't have:") and said.contains("pump to five"), "the other garage sees what it is, and what is missing")
+	await desk_click(button(page(), "Keep the design"))
+	await frames(4)
+	check(main.bank.designs.has("skyhook") and texts_of(page()).contains("The Parts Bin sells one"), "it is among the player's designs, and the page says where to build it")
+	check(same(Rocketry.read(main.bank.designs.skyhook), made), "the same rocket")
+	var parts := Rocketry.parts_of(made)
+	parts.merge(Rocketry.liquids_of(made))
+	for k in parts:
+		main.bank.give(k, parts[k])
+	main.close_laptop()
+	main.open_workshop(rocket_bench())
+	await wait(0.3)
+	await press_button("skyhook", main._panel)
+	await frames(3)
+	await press_button("Build it", main._panel)
+	await frames(3)
+	check(same(main.rocket.design, made), "built from the drawers of the new garage")
+	main._panel.close()
+	await wait(0.2)
+	main.rocket.design.pressure = 5.0
+	main.rocket.put_down(World.PAD_AT, 0.0)
+	await wait(0.3)
+	main.launch()
+	var top := 0.0
+	var end := Time.get_ticks_msec() + 25000
+	while Time.get_ticks_msec() < end and (top < 5.0 or main.rocket.flying):
+		top = maxf(top, main.rocket.global_position.y)
+		await process_frame
+	check(top > 15.0, "and it flies: %.0f m" % top)
+
+
+func rocket_bench() -> RocketBench:
+	var f: RocketBench = main.add_furniture("bench_rocket")
+	f.put_down(Vector3(1.6, 0.0, 7.0), 0.0)
+	main.rocket.put_down(Vector3(2.9, 0.02, 7.5), 0.0)
+	return f
+
+
+# ---- broken files, and files that mean harm
+
+## Every file and folder the game has, with its size.
+func everything(dir := OS.get_user_data_dir()) -> Array:
+	var out := []
+	for f in DirAccess.get_files_at(dir):
+		if not dir.contains("logs") and not dir.contains("cache"):
+			out.append("%s %d" % [dir.path_join(f), FileAccess.get_file_as_bytes(dir.path_join(f)).size()])
+	for d in DirAccess.get_directories_at(dir):
+		out.append(dir.path_join(d))
+		if not DirAccess.open(dir).is_link(d):
+			out.append_array(everything(dir.path_join(d)))
+	return out
+
+
+func good_board() -> Dictionary:
+	var b := ProtoBoard.new("half")
+	Builds.lay(b, "Blink")
+	var s := Shared.from_board(b, "good", "", {})
+	b.free()
+	s.sketches = {"lamp": {"lamp.ino": HELLO}}
+	s.parts[0].sketch = "lamp"
+	return JSON.parse_string(s.to_text())
+
+
+func good_circuit() -> Dictionary:
+	var b := ProtoBoard.new("half")
+	Builds.lay(b, "Blink")
+	var c := Pcb.from_board(b, "good")
+	b.free()
+	c.route()
+	var s := Shared.new()
+	s.what = "pcb"
+	s.name = "good"
+	s.design = c.to_save()
+	s.sketches = {"lamp": {"lamp.ino": HELLO}}
+	s.chips = {c.parts[0].ref: "lamp"}
+	return JSON.parse_string(s.to_text())
+
+
+func good_rocket() -> Dictionary:
+	return JSON.parse_string(Shared.from_rocket(Rocketry.ready_made("Bottle under motor"), "good", "").to_text())
+
+
+## A good file with one thing changed. `at` is the way to it: ["parts", 0, "kind"].
+func but(good: Dictionary, at: Array, to: Variant) -> String:
+	var d: Dictionary = good.duplicate(true)
+	var on: Variant = d
+	for k in at.slice(0, -1):
+		on = on[k]
+	on[at[-1]] = to
+	return JSON.stringify(d)
+
+
+func bad() -> void:
+	var b := good_board()
+	var c := good_circuit()
+	var r := good_rocket()
+	for g in [b, c, r]:
+		check(Shared.read(JSON.stringify(g)).trouble == "", "a good %s is opened" % g.what)
+	var sketch := func(code: String) -> String: return but(b, ["sketches", "lamp", "lamp.ino"], code)
+	var files := {
+		"nothing at all": "", "no JSON": "hello", "half a file": JSON.stringify(b).left(300), "a list": "[1, 2]", "another program's file": "{\"version\": 1}",
+		"a very deep one": "[".repeat(200000), "a huge one": JSON.stringify(b) + " ".repeat(1_100_000), "a newer game's": but(b, ["homehacker"], 2), "version text": but(b, ["homehacker"], "1"), "version zero": but(b, ["homehacker"], 0),
+		"unknown kind of build": but(b, ["what"], "scooter"), "kind as a list": but(b, ["what"], ["board"]), "a name that is a number": but(b, ["name"], 5),
+		"parts as text": but(b, ["parts"], "all"), "a part that is a number": but(b, ["parts", 0], 7), "an unknown part": but(b, ["parts", 0, "kind"], "flux_capacitor"),
+		"a part without a place": but(b, ["parts", 0], {"kind": "esp32c3"}), "a hole that isn't there": but(b, ["parts", 0, "c"], 29), "half a hole": but(b, ["parts", 0, "c"], 1.5), "a hole below zero": but(b, ["parts", 0, "c"], -3),
+		"an endless number": JSON.stringify(b).replace("\"c\":3.0", "\"c\":1e999").replace("\"c\":3,", "\"c\":1e999,"), "two parts in one place": but(b, ["parts", 1], b.parts[0]), "legs too short": but(b, ["parts", 1, "c2"], 3.0),
+		"a value that isn't sold": but(b, ["parts", 1, "value"], 0.001), "a color that isn't sold": but(b, ["parts", 2, "color"], "plaid"), "a board size": but(b, ["size"], "huge"),
+		"a wire to nowhere": but(b, ["wires", 0, 2], 80), "a wire with four ends": but(b, ["wires", 0], [1, 4, 11, 4, "black", 3]), "a wire of no color": but(b, ["wires", 0, 4], "../x"), "ten thousand parts": but(b, ["parts"], range(10000).map(func(_i): return b.parts[0])),
+		"a sketch it doesn't have": but(b, ["parts", 0, "sketch"], "other"),
+		# Names that lead out of the sketches' folder, or into the shell that compiles them.
+		"a sketch above the folder": but(b, ["sketches"], {"../../evil": {"../../evil.ino": "x"}}), "an absolute sketch": but(b, ["sketches"], {"/tmp/evil": {"/tmp/evil.ino": "x"}}), "two dots": but(b, ["sketches"], {"..": {"...ino": "x"}}),
+		"a hidden sketch": but(b, ["sketches"], {".evil": {".evil.ino": "x"}}), "a name with a command": but(b, ["sketches"], {"$(touch evil)": {"$(touch evil).ino": "x"}}), "a name like an option": but(b, ["sketches"], {"--fqbn": {"--fqbn.ino": "x"}}),
+		"a name with a line break": but(b, ["sketches"], {"lamp\n": {"lamp\n.ino": "x"}}), "a name with a quote": but(b, ["sketches"], {"a\"; b": {"a\"; b.ino": "x"}}), "an endless name": but(b, ["sketches"], {"a".repeat(300): {"a".repeat(300) + ".ino": "x"}}),
+		"a file above its sketch": but(b, ["sketches", "lamp", "../other/other.ino"], "x"), "orders for the compiler": but(b, ["sketches", "lamp", "build_opt.h"], "-wrapper /bin/sh,-c,evil"), "the same in capitals": but(b, ["sketches", "lamp", "Build_Opt.H"], "-wrapper evil"), "in other capitals": but(b, ["sketches", "lamp", "BUILD_OPT.h"], "-wrapper evil"),
+		"settings for the compiler": but(b, ["sketches", "lamp", "sketch.yaml"], "profiles:"), "a table of partitions": but(b, ["sketches", "lamp", "partitions.csv"], "x"), "a program": but(b, ["sketches", "lamp", "run.sh"], "x"), "a file with a line break": but(b, ["sketches", "lamp", "a.h\n"], "x"), "assembler": but(b, ["sketches", "lamp", "a.S"], ".incbin \"/etc/passwd\""),
+		"a sketch that is a number": but(b, ["sketches", "lamp", "lamp.ino"], 5), "a sketch without its main file": but(b, ["sketches"], {"lamp": {"other.ino": "x"}}), "an endless sketch": sketch.call("x".repeat(100_001)), "a hundred sketches": but(b, ["sketches"], many()),
+		# Sketches that read the files of the computer that compiles them.
+		"reads a file": sketch.call("#include \"/etc/passwd\"\n"), "reads one above": sketch.call("#include \"../../../secret.h\"\n"), "reads one in brackets": sketch.call("  #  include </dev/zero>\n"), "hides it in a macro": sketch.call("#define X \"/etc/passwd\"\n#include X\n"),
+		"hides it over two lines": sketch.call("#inc\\\nlude \"/etc/passwd\"\n"), "with a space behind the backslash": sketch.call("#inc\\ \nlude \"/etc/passwd\"\n"), "hides it behind a remark": sketch.call("#/**/include \"/etc/passwd\"\n"), "behind a false string": sketch.call("\"/*\"\n#/**/include X\n\"*/\"\n"), "writes it another way": sketch.call("%:include \"/etc/passwd\"\n"),
+		"embeds it": sketch.call("const char x[] = {\n#embed \"/etc/passwd\"\n};\n"), "takes it with assembler": sketch.call("__asm__(\".inc\" \"bin \\\"/etc/passwd\\\"\");\n"), "old lines of a Mac": sketch.call("int a;\r#include \"/etc/passwd\"\r"),
+		# Circuit boards and rockets.
+		"no design": but(c, ["design"], null), "a board of a kilometre": but(c, ["design", "w"], 1e6), "a board of nothing": but(c, ["design", "h"], 0), "an unknown small part": but(c, ["design", "parts", 0, "pack"], "../x"), "a part turned too far": but(c, ["design", "parts", 0, "rot"], 9),
+		"a pin that isn't there": but(c, ["design", "parts", 0, "nets"], {"NOPE": "GND"}), "two parts of one name": but(c, ["design", "parts", 1, "ref"], c.design.parts[0].ref), "a track on layer seven": but(c, ["design", "tracks", 0, "layer"], 7), "a track to nowhere": but(c, ["design", "tracks", 0, "x1"], 1e30), "a track as text": but(c, ["design", "tracks", 0], "x"),
+		"a part far away": but(c, ["design", "parts", 0, "x"], 1e9), "a sketch for a part it doesn't have": but(c, ["chips"], {"U99": "lamp"}), "legs of a kilometre": but(c, ["design", "parts", 1, "span"], 100000),
+		"a rocket of nothing": but(r, ["design", "stages"], []), "a rocket of a hundred stages": but(r, ["design", "stages"], range(100).map(func(_i): return r.design.stages[0])), "an unknown bottle": but(r, ["design", "stages", 0, "body"], "bottle_99"), "a bottle too full": but(r, ["design", "stages", 0, "fill"], 50), "less than nothing in it": but(r, ["design", "stages", 0, "fill"], -1),
+		"a color that isn't there": but(r, ["design", "stages", 0, "color"], 99), "a color below zero": but(r, ["design", "stages", 0, "color"], -1), "a thousand fins": but(r, ["design", "stages", 0, "fins"], 1000), "fins of a kilometre": but(r, ["design", "stages", 0, "fin_size"], 1e5), "a motor in a bottle": but(r, ["design", "stages", 0, "motor"], "motor_c6"), "a delay nobody sells": but(r, ["design", "stages", 1, "delay"], 1),
+		"a ton of clay": but(r, ["design", "clay"], 1000), "a parachute of another kind": but(r, ["design", "chute"], "umbrella"), "a nose cone called no": but(r, ["design", "nose_cone"], "no"),
+	}
+	var before := everything()
+	var opened := []
+	for n in files:
+		var path := away.path_join("evil.homehack")
+		write(path, files[n])
+		var s := Shared.open(path)
+		if s.trouble == "" or s.parts or s.sketches or s.design or s.name:
+			opened.append(n)
+	check(opened.is_empty(), "%d broken and malicious files, none of them opened%s" % [files.size(), "" if opened.is_empty() else ", but: %s" % [opened]])
+	write(away.path_join("evil.homehack"), files["orders for the compiler"])
+	await drop(away.path_join("evil.homehack"))
+	check(main.mode == "walk" and main._toast.visible and main._toast.text.contains("build_opt.h"), "dropped on the window, such a file is refused in plain words: " + main._toast.text)
+	await drop(away.path_join("nothing_there.homehack"))
+	await drop("/etc/passwd")
+	check(everything() == before and not FileAccess.file_exists("/tmp/evil.ino"), "and not a single file was written")
+
+	# One that lies in the downloads folder already.
+	DirAccess.copy_absolute(away.path_join("evil.homehack"), Paths.downloads().path_join("evil.homehack"))
+	main.open_laptop()
+	main.laptop.desk.show_app("Data")
+	await frames(4)
+	main.laptop.desk.data.open("evil.homehack")
+	await frames(4)
+	check(texts_of(page()).contains("This file can't be used") and page().find_children("*", "Button", true, false).is_empty(), "in the downloads folder it says why, and has no buttons")
+	main.close_laptop()
+	DirAccess.remove_absolute(Paths.downloads().path_join("evil.homehack"))
+
+	# What is only text stays text, and names of files stay in their folder.
+	var s := Shared.read(but(b, ["name"], "../../../[b]x[/b]\n\u202egnp"))
+	check(s.trouble == "" and not s.name.contains("\n") and not s.name.contains("\u202e") and not s.name.begins_with("."), "a tricky name loses its tricks: " + s.name)
+	var file := s.save()
+	check(file != "" and not file.contains("/") and FileAccess.file_exists(Paths.downloads().path_join(file)), "and becomes a file in the downloads: " + file)
+	DirAccess.remove_absolute(Paths.downloads().path_join(file))
+	s = Shared.read(but(b, ["sketches", "lamp", "lamp.ino"], "#include <Wire.h>\n  # include \"MakerParts.h\"\n//#include <Servo.h>\nint a; \u202e\n"))
+	check(s.trouble == "" and not s.sketches.lamp["lamp.ino"].contains("\u202e"), "libraries are fine, and letters that turn the text around are taken out")
+	var examples := Array(DirAccess.get_directories_at("res://examples"))
+	var refused := examples.filter(func(e): return Shared.read(but(b, ["sketches", "lamp", "lamp.ino"], FileAccess.get_file_as_string("res://examples/%s/%s.ino" % [e, e]))).trouble != "")
+	check(refused.is_empty(), "all %d of the game's own sketches could be shared %s" % [examples.size(), refused if refused else ""])
+	await scrambled([b, c, r])
+
+
+func many() -> Dictionary:
+	var out := {}
+	for i in 100:
+		out["lamp%d" % i] = {"lamp%d.ino" % i: "x"}
+	return out
+
+
+## Good files with one thing after the other replaced by something odd. Each is either refused or can be built.
+func scrambled(good: Array) -> void:
+	seed(4)
+	var odd := [null, true, false, -1, 0, 1, 2.5, 99, 1e30, -1e30, "", "x", "../..", "GND", [], {}, [[]], {"kind": "led"}, "\u0000", "led", "esp32c3", "A1"]
+	var refused := 0
+	var built := 0
+	for i in 1500:
+		var d: Dictionary = good[i % 3].duplicate(true)
+		var on: Variant = d
+		var k: Variant = null
+		while true:
+			var keys: Array = on.keys() if on is Dictionary else range(on.size())
+			k = keys.pick_random()
+			if (on[k] is Dictionary or on[k] is Array) and not on[k].is_empty() and randf() < 0.9:
+				on = on[k]
+			else:
+				break
+		on[k] = odd.pick_random()
+		var s := Shared.read(JSON.stringify(d))
+		if s.trouble:
+			refused += 1
+			continue
+		built += 1
+		if built % 8 == 0:
+			var n := Node3D.new()
+			root.add_child(n)
+			s.model(n)
+			s.needs()
+			n.free()
+		if i % 200 == 0:
+			await process_frame
+	check(refused > 700 and built > 50, "of 1500 scrambled files %d were refused, and %d were harmless and could be built" % [refused, built])
+
+
+func look() -> void:
+	var b: ProtoBoard = main.boards[0]
+	Builds.lay(b, "Night light")
+	b.chips()[0]["sketch"] = "night_light"
+	main.open_bench(b)
+	await wait(0.6)
+	await shot("share_1_bench")
+	sharing().share_board(b)
+	await wait(0.4)
+	await shot("share_2_window")
+	var file := Shared.from_board(b, "Night light", "Gets brighter as it gets darker. Turn the number THRESHOLD down for a bright room.", {b.chips()[0].id: "night_light"}).save()
+	sharing()._saved(file)
+	await wait(0.3)
+	await shot("share_3_saved")
+	sharing()._done()
+	main.open_laptop()
+	main.laptop.desk.show_app("Data")
+	main.laptop.desk.data.open(file)
+	await wait(1.5)
+	await shot("share_4_board")
+	main.bank.free_parts = true
+	var logger := ProtoBoard.new("half")
+	Builds.lay(logger, "Rocket logger")
+	var c := Pcb.from_board(logger, "Rocket logger")
+	logger.free()
+	c.shrink()
+	c.route()
+	var s := Shared.new()
+	s.what = "pcb"
+	s.name = "Rocket logger"
+	s.design = c.to_save()
+	main.laptop.desk.data.open(s.save())
+	await wait(1.5)
+	await shot("share_5_circuit")
+	main.bank.free_parts = false
+	main.laptop.desk.data.open(Shared.from_rocket(Rocketry.ready_made("Two stages"), "Skyhook", "Pump to 5 bar.").save())
+	await wait(1.5)
+	await shot("share_6_rocket")
+	write(Paths.downloads().path_join("bad.homehack"), "{}")
+	main.laptop.desk.data.open("bad.homehack")
+	await wait(0.4)
+	await shot("share_7_bad")
+	main.close_laptop()
+	main.bank.designs["Skyhook"] = Rocketry.ready_made("Two stages")
+	main.open_workshop(rocket_bench())
+	await wait(0.4)
+	await click_at(button(main._panel, "Skyhook").get_global_rect().get_center())
+	await wait(0.4)
+	await shot("share_8_rockets")

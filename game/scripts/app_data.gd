@@ -1,12 +1,15 @@
 class_name AppData
 extends HBoxContainer
-## Opens CSV files: one chart per column over the first column, and the numbers themselves.
+## The downloads folder. Opens CSV files: one chart per column over the first column, and the numbers themselves.
+## Builds that somebody has shared open in SharedPage.
 
 var desk: Desk
 var names := PackedStringArray()
 var columns: Array[PackedFloat64Array] = []
+var shared := SharedPage.new()
 
 var _files := ItemList.new()
+var _right := VBoxContainer.new()
 var _title: Label
 var _facts: Label
 var _charts := VBoxContainer.new()
@@ -24,11 +27,15 @@ func _ready() -> void:
 	_files.item_selected.connect(func(i): open(_files.get_item_text(i)))
 	left.add_child(_files)
 	Ui.button(left, "Open folder", func(): OS.shell_open(Paths.downloads()), "Show these files on your real computer")
-	var right := VBoxContainer.new()
+	var right := _right
 	right.size_flags_horizontal = SIZE_EXPAND_FILL
 	add_child(right)
+	shared.desk = desk
+	shared.visible = false
+	add_child(shared)
+	visibility_changed.connect(look_again)
 	_title = Ui.label(right, "No file open", 20)
-	_facts = Ui.label(right, "Download a CSV file in the browser, or save one from the serial monitor.", 15, Ui.DIM)
+	_facts = Ui.label(right, "Download a CSV file in the browser, or save one from the serial monitor.\nBuilds that somebody has shared with you show up here too, once their file is in this folder.", 15, Ui.DIM)
 	_tabs.size_flags_vertical = SIZE_EXPAND_FILL
 	_tabs.tab_focus_mode = FOCUS_NONE
 	right.add_child(_tabs)
@@ -41,9 +48,20 @@ func _ready() -> void:
 	_list("")
 
 
+## The player may have put something into the folder while the game was in the background.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_IN and is_node_ready():
+		look_again()
+
+
+func look_again() -> void:
+	if is_visible_in_tree():
+		_list(_files.get_item_text(_files.get_selected_items()[0]) if _files.is_anything_selected() else "")
+
+
 func _list(current: String) -> void:
 	_files.clear()
-	var all := Array(DirAccess.get_files_at(Paths.downloads())).filter(func(f): return f.get_extension() == "csv")
+	var all := Array(DirAccess.get_files_at(Paths.downloads())).filter(func(f): return f.get_extension() in ["csv", Shared.END])
 	all.sort_custom(func(a, b): return FileAccess.get_modified_time(Paths.downloads().path_join(a)) > FileAccess.get_modified_time(Paths.downloads().path_join(b)))
 	for f in all:
 		_files.add_item(f)
@@ -53,6 +71,11 @@ func _list(current: String) -> void:
 
 func open(file: String) -> void:
 	_list(file)
+	shared.visible = file.get_extension() == Shared.END
+	_right.visible = not shared.visible
+	if shared.visible:
+		shared.open(file)
+		return
 	names = PackedStringArray()
 	columns.clear()
 	var rows := FileAccess.get_file_as_string(Paths.downloads().path_join(file)).split("\n", false)

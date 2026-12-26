@@ -214,13 +214,17 @@ func _path(name_: String) -> String:
 	return Paths.sketches().path_join(name_).path_join(name_ + ".ino")
 
 
+## The names of the player's sketches.
+static func sketches() -> Array:
+	return Array(DirAccess.get_directories_at(Paths.sketches())).filter(func(d): return FileAccess.file_exists(Paths.sketches().path_join(d).path_join(d + ".ino")))
+
+
 func _list() -> void:
 	_files.clear()
-	for d in DirAccess.get_directories_at(Paths.sketches()):
-		if FileAccess.file_exists(_path(d)):
-			_files.add_item(d)
-			if d == sketch:
-				_files.select(_files.item_count - 1)
+	for d in sketches():
+		_files.add_item(d)
+		if d == sketch:
+			_files.select(_files.item_count - 1)
 
 
 func open(name_: String) -> void:

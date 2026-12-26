@@ -6,6 +6,7 @@ const FLY_ALONG := "Press C to fly along."
 const ADDONS := [
 	preload("res://scripts/scrap.gd"),
 	preload("res://scripts/first_steps.gd"),
+	preload("res://scripts/sharing.gd"),
 	preload("res://scripts/jobs/neighbourhood.gd"),
 	preload("res://scripts/printing.gd"),
 	preload("res://scripts/cameras.gd"),
