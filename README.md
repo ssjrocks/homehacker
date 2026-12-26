@@ -54,6 +54,8 @@ missing if it can't.
 | F | use: open the laptop, the protoboard, the rocket, the launch box; unpack a parcel; sit down |
 | R or mouse wheel | turn the furniture you carry; turn and tilt a camera |
 | C | fly along with the rocket |
+| WASD or arrows, Shift, Tab | with the transmitter switched on (F): steer, full power, the next receiver. C looks from behind |
+| R, T, G, Del | building a frame: turn the piece, use another of its holes, glue instead of screws, take it off |
 | on the scooter: W, Shift, S | ride, ride faster, brake and then go backwards |
 | on the scooter: A and D, F | steer, get off. The mouse looks around without steering |
 | Esc | leave, menu |
@@ -83,6 +85,13 @@ Computers and miners turn electricity into garagecoins, which only exist in this
 sell many at once. A meter on the garage wall counts what the machines draw, and a power bill comes every five minutes of mining.
 Everything they draw ends up as heat: in a hot garage they get slower and louder, until Mo next door can't sleep. There is a fan
 in the wall that only needs something to switch it on, such as a thermostat you build yourself.
+
+### Cars and robots
+
+The Parts Bin sells an RC car that is ready to drive, a robot on two wheels and a self-driving car. Or start from nothing: F at
+the crate of frame parts next to the bench opens an empty stand, and plates, tubes, brackets, wheels, motors and batteries snap
+together hole by hole. A board from the bench goes on it with F, and its motors and servos hang on that board, driven by the
+pulses your sketch or a receiver sends. Crash it hard enough and pieces break off. Look at it, press F, and **Repair it** puts them back.
 
 The shop also has furniture for the yard and the garage: tables, benches, chairs, shelves, a parasol and a work light. Work
 on them, sit at them, and move a table with everything on it.
