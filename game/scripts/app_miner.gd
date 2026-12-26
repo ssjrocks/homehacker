@@ -102,7 +102,7 @@ func _process(delta: float) -> void:
 		var fast := mint().speed(l[0])
 		var draws := mint().watts(l[0])
 		l[2].text = "%.1f MH/s,  %d W,  makes %s and costs %s a minute%s" % [s.hash * fast, draws, Bank.dollars(s.hash * fast * Mint.PER_HASH * 60.0 * mint().price), Bank.dollars(draws * Mint.POWER * 60.0),
-			",  slowed down to %d %% by the heat" % roundi(fast * 100) if fast < 0.995 else ""]
+			",  slowed down to %d %% by the heat" % roundi(fast * 100) if l[0].mining and fast < 0.995 else ""]
 	var t := mint().totals()
 	var income := t.x * Mint.PER_HASH * 60.0 * mint().price
 	_sums.text = "Nothing is mining." if t.y == 0.0 else "Together: %.0f MH/s and %d W. That makes %s and costs %s a minute." % [t.x, t.y, Bank.dollars(income), Bank.dollars(t.y * Mint.POWER * 60.0)]
@@ -135,6 +135,6 @@ func _tell(busy: bool) -> void:
 			worst = who
 	var db := p.heard(worst)
 	_noise.visible = busy
-	_noise.text = "At %s's window it is %.0f dB loud. %s" % [Neighbourhood.PEOPLE[worst].short, db,
-		"That is too much for a neighbour. Cool machines are quiet ones, and in the garage they are quieter than outside." if db > Power.bears(worst) else "Nobody minds up to %.0f." % Power.bears(worst)]
+	_noise.text = "At %s's window it is %.0f dB loud. %s" % [Neighbourhood.PEOPLE[worst].short, ceilf(db),
+		"That is too much for a neighbour, who minds more than %.0f. Cool machines are quiet ones, and in the garage they are quieter than outside." % Power.bears(worst) if db > Power.bears(worst) else "Nobody minds up to %.0f." % Power.bears(worst)]
 	_noise.modulate = BAD if db > Power.bears(worst) else FINE

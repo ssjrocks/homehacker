@@ -10,7 +10,7 @@ const STEP := 4.0  ## seconds between two prices
 const WARM := 33.0  ## degrees around a machine up to which it runs at full speed
 const HOT := 50.0  ## and from here on it only crawls, to save itself
 const CRAWL := 0.4
-const DEPTH := 200.0  ## coins sold at once that push the price down to a third
+const DEPTH := 300.0  ## coins sold at once that push the price down to a third
 
 var main: Node
 var price := FAIR

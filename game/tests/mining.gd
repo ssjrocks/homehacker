@@ -79,7 +79,7 @@ func bill() -> void:
 	had = bank.money
 	mint.price = 5.0
 	await desk_click(app._sell)
-	check(bank.coins < 0.2 and bank.money - had > 500.0 and bank.money - had < 900.0 and mint.price < 3.0, "all the others %s, and the price falls to %s" % [Bank.dollars(bank.money - had), Bank.dollars(mint.price)])
+	check(bank.coins < 0.2 and bank.money - had > 500.0 and bank.money - had < 950.0 and mint.price < 3.0, "all the others %s, and the price falls to %s" % [Bank.dollars(bank.money - had), Bank.dollars(mint.price)])
 
 	# A bill nobody can pay.
 	bank.money = 1.0
