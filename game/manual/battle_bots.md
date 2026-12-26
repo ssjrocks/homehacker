@@ -27,7 +27,7 @@ You may fight in a class above yours, but not below.
 
 You lose when your robot can't move for ten seconds, falls into the pit, or gets thrown out of the ring. After two minutes the points decide: 3 for every piece you knock off, 3 for turning the other one over, and 1 for every two seconds that you push it.
 
-F at the board gives up and saves what is left. Coming and losing still pays $5. After a fight the others need four minutes to repair, and beating them again pays half.
+F at the board gives up and saves what is left. The first time you lose to somebody still pays $5. After a fight the others need four minutes to repair, and beating them again pays half as much each time.
 
 ## Weapons
 

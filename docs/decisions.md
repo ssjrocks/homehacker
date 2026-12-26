@@ -425,7 +425,8 @@ need machines that the shop doesn't have, and a room with thicker walls than a g
 driver stands, and nobody would have carried one to a hall that is only a menu.
 
 **2026-12-27, what is bent needs a new one.** Pieces that just came off go back on. Otherwise a fight would cost nothing, and the prize would be a
-present. Losing pays $5, about a wheel, so nobody gets stuck.
+present. Losing pays $5, about a wheel, but only the
+first time to each opponent, and every further win pays half of the last. Otherwise giving up again and again would be a job.
 
 **2026-12-27, fighting robots come soldered.** At first they stood still after a few seconds, with nothing broken: blows shook plugs out of their
 breadboards, just as launches do with rockets. That is right, and real builders solder. Making breadboards hold better would have been the

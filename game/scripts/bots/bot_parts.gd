@@ -15,7 +15,7 @@ const SHELF := "Battle bots"
 const STEEL := Color(0.62, 0.63, 0.66)
 const FLOOR := -18.8  ## millimetres from the middle of a base plate down to the floor, with motors on top of it and wheels of 66 mm
 const LEAN := 25.0  ## degrees that a wedge slopes
-const FORK_LEAN := 13.0
+const FORK_LEAN := 15.0
 
 
 static func pieces() -> Dictionary:
@@ -171,9 +171,9 @@ static func wedge_at(which: String) -> Vector3:
 ## The same for a fork, seen from the middle of the holes on the hinge's second half.
 static func fork_at() -> Vector3:
 	var a := deg_to_rad(FORK_LEAN)
-	# The hinge lies under the plate: its upper side is at -1.5, 1 above its middle.
+	# The hinge lies under the plate, and its upper side is 1 above its middle. The fork passes over its front edge.
 	var low := FLOOR + 2.5 + 0.8
-	var tip := Vector3(0, low, -(2.0 - low) / tan(a))
+	var tip := Vector3(0, low, -(4.75 - low) / tan(a))
 	return tip + Vector3(0, sin(a), cos(a)) * 42.0
 
 

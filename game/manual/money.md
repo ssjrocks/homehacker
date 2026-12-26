@@ -12,7 +12,7 @@ An order arrives at the front door of the house, next to the garage, in under a 
 
 - [Neighbours](page:neighbours) pay for their lawns to be mown
 - [Videos](page:videos) of what you build. A rocket launch earns the most
-- [Robot fights](page:battle_bots): the club pays whoever wins, and even a little to who loses
+- [Robot fights](page:battle_bots): the club pays whoever wins
 - [Old things](page:scrap) are cheap and full of parts that you then don't have to buy
 - [Mining](page:mining), which is slow, warm and needs no attention
 

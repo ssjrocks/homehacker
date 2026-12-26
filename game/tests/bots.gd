@@ -159,7 +159,18 @@ func ring() -> void:
 	await tap(KEY_F)
 	check(a.fight.result.get("won", -1) == 1 and a.lost == {"Pancake Day": 1}, "F at the board gives up: %s" % a.fight.result.get("why", "no"))
 	var said: String = a.fight.result.why
-	check(is_equal_approx(main.bank.money, money + 35.0), "and pays $5 for coming: %s" % said)
+	check(is_equal_approx(main.bank.money, money + 35.0), "and pays $5, for the first time: %s" % said)
+	a.won.Doorstop = 9
+	check(a.prize("Doorstop") == 4.0, "nobody lives off beating the same one: $4 after nine times")
+	a._gone_in = 0.01
+	await wait(0.6)
+	a.rests.clear()
+	a.ring.place(f, 0)
+	await wait(0.3)
+	a.begin("Pancake Day")
+	a.give_up()
+	await wait(0.2)
+	check(is_equal_approx(main.bank.money, money + 35.0) and a.lost == {"Pancake Day": 2}, "nor off giving up again and again")
 	await tap(KEY_E)
 	check(main.player.held == null, "nobody takes the other one home")
 

@@ -33,7 +33,7 @@ func _process(_delta: float) -> void:
 	if f.result:
 		var r := f.result
 		_top.text = "You win!" if r.won == 0 else "%s wins" % f.names[1] if r.won == 1 else "A draw"
-		_line.text = "%s.   %s from the club." % [r.why[0].to_upper() + r.why.substr(1), Bank.dollars(r.get("pays", 0.0))]
+		_line.text = r.why[0].to_upper() + r.why.substr(1) + "." + ("   %s from the club." % Bank.dollars(r.pays) if r.get("pays", 0.0) > 0.0 else "")
 	elif f.ready_in > 0.0:
 		_top.text = points
 		_line.text = "%s, driven by %s.   %d" % [f.names[1], Rivals.LIST[f.names[1]].who, ceili(f.ready_in)]

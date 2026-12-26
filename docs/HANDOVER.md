@@ -11,7 +11,7 @@ by side ([PARALLEL.md](PARALLEL.md)). All seven are finished.
 
 **On `main` and not released yet:** frames that hit each other honestly ([26](https://github.com/ssjrocks/homehacker/pull/26)), robot fights ([30](https://github.com/ssjrocks/homehacker/pull/30)), printed wheels, propellers,
 motor mounts, brackets and own shapes on vehicles ([27](https://github.com/ssjrocks/homehacker/pull/27)), and sharing whole vehicles together with their
-printed parts ([28](https://github.com/ssjrocks/homehacker/pull/28)). The mower and the battle bots are being built (second round in PARALLEL.md).
+printed parts ([28](https://github.com/ssjrocks/homehacker/pull/28)). The mower is being built (second round in PARALLEL.md).
 
 | | |
 |---|---|

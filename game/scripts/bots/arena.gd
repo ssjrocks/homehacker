@@ -4,8 +4,8 @@ extends Addon
 ## pays, and what became of all that so far. The ring itself is in robot_ring.gd, the referee in fight.gd.
 
 const AT := Vector3(-10.0, 0, 27.0)
-const LOSER := 5.0  ## what the club pays for coming and losing
-const AGAIN := 0.5  ## of the prize for beating somebody a second time
+const LOSER := 5.0  ## what the club pays for losing to somebody for the first time
+const AGAIN := 0.5  ## of the last prize for beating somebody once more, down to an eighth of the first
 const REST := 240.0  ## seconds that the others need to repair theirs
 
 var ring := RobotRing.new()
@@ -101,7 +101,7 @@ func why_not(f: Frame, name_: String) -> String:
 
 
 func prize(name_: String) -> float:
-	return Rivals.LIST[name_].pays * (AGAIN if won.get(name_, 0) > 0 else 1.0)
+	return roundf(Rivals.LIST[name_].pays * pow(AGAIN, mini(won.get(name_, 0), 3)))
 
 
 # ---- a fight
@@ -154,7 +154,7 @@ func _bring(name_: String) -> Frame:
 func _done(r: Dictionary) -> void:
 	var name_: String = fight.names[1]
 	var who: String = Rivals.LIST[name_].who
-	var pays := LOSER
+	var pays := LOSER if lost.get(name_, 0) == 0 else 0.0
 	if r.won == 0:
 		pays = _pays
 		won[name_] = won.get(name_, 0) + 1
@@ -165,8 +165,9 @@ func _done(r: Dictionary) -> void:
 	r.pays = pays
 	r.who = who
 	rests[name_] = REST
-	main.bank.earn(pays, "Robot club")
-	Sounds.tell("coin")
+	if pays > 0.0:
+		main.bank.earn(pays, "Robot club")
+		Sounds.tell("coin")
 	if _driver:
 		_driver.mood = 0.2 if r.won == 0 else 0.9
 	_gone_in = 7.0
@@ -299,7 +300,7 @@ func interact(held: Carryable, _at: Node3D) -> bool:
 
 func prompt(held: Carryable, at: Node3D, text: String) -> String:
 	if fight:
-		return "F  give up" if at is Usable and at.get_parent() == ring else text
+		return ("F  give up" if fight.result.is_empty() else "") if at is Usable and at.get_parent() == ring else text
 	if held is Frame and _aim().is_finite():
 		return "E  put it into the ring"
 	if held == null and _lies():
