@@ -32,7 +32,7 @@ func key() -> String:
 func start() -> void:
 	ring.position = AT
 	main.world.add_child(ring)
-	var board := Usable.make(ring, "board of the robot club", "see who is here", Vector3(0.9, 1.5, 0.08), Vector3(-1.95, 0.0, -1.85), open_panel)
+	var board := Usable.make(ring, "board of the robot club", "see who is here", Vector3(0.9, 1.5, 0.08), Vector3(-1.75, 0.0, -1.7), open_panel)
 	_notice(board)
 	ring.add_child(sender)
 	sender.position = Vector3(RobotRing.SCALE_AT.x, RobotRing.SCALE_AT.y - 0.04, RobotRing.SCALE_AT.z - 0.4)
@@ -120,7 +120,7 @@ func begin(name_: String) -> void:
 	fight.over.connect(_done)
 	add_child(fight)
 	_driver = Person.new(Rivals.looks(name_))
-	_driver.position = Vector3(-0.85, 0, 2.35)
+	_driver.position = Vector3(-0.62, 0, 2.0)
 	_driver.rotation.y = PI
 	ring.add_child(_driver)
 	var p: Player = main.player
@@ -176,7 +176,7 @@ func _both() -> Array:
 		return []
 	var a: Vector3 = fight.them[0].global_position
 	var b: Vector3 = fight.them[1].global_position
-	return [a.lerp(b, 0.4), clampf(a.distance_to(b) + 0.7, 1.1, 2.4)]
+	return [a.lerp(b, 0.4), clampf(a.distance_to(b) + 0.45, 0.75, 1.9)]
 
 
 ## Takes the other robot away with all its pieces, and puts those of the player's into a bag on it.
@@ -243,6 +243,66 @@ func _weigh() -> void:
 
 
 # ---- the player
+
+## Where the player's eyes meet the floor of the ring, in its own measures, or Vector3.INF. Hands reach over the wall
+## and around the screen, so neither is in the way.
+func _aim() -> Vector3:
+	var eye: Camera3D = main.player.cam
+	var from := ring.to_local(eye.global_position)
+	var way := ring.global_basis.inverse() * -eye.global_basis.z
+	if way.y > -0.05 or from.y < RobotRing.HIGH:
+		return Vector3.INF
+	var p := from + way * ((RobotRing.HIGH - from.y) / way.y)
+	return p if maxf(absf(p.x), absf(p.z)) < RobotRing.HALF and p.distance_to(from) < Player.REACH + 0.5 else Vector3.INF
+
+
+## One of the player's frames that lies in the ring where they look.
+func _lies() -> Frame:
+	var p := _aim()
+	var best: Frame = null
+	if p.is_finite():
+		for f in vehicles().own():
+			var d: float = ring.to_local(f.global_position).distance_to(p) if f.loose() else INF
+			if d < 0.3 and (best == null or d < ring.to_local(best.global_position).distance_to(p)):
+				best = f
+	return best
+
+
+func grab(held: Carryable, _at: Node3D) -> bool:
+	if held is Frame:
+		var p := _aim()
+		if not p.is_finite() or fight:
+			return false
+		const FREE := RobotRing.HALF - 0.16
+		p = Vector3(clampf(p.x, -FREE, FREE), RobotRing.HIGH, clampf(p.z, -FREE, FREE))
+		if Rect2(RobotRing.PIT.x, RobotRing.PIT.z, 0, 0).grow(RobotRing.PIT_WIDE / 2 + 0.12).has_point(Vector2(p.x, p.z)):
+			p.z = RobotRing.PIT.z - RobotRing.PIT_WIDE / 2 - 0.2
+		main.player.put_down(ring.to_global(p))
+		return true
+	if held == null and _lies():
+		if fight:
+			main.toast("Not while they fight.")
+		else:
+			main.player.pick_up(_lies())
+		return true
+	return false
+
+
+func interact(held: Carryable, _at: Node3D) -> bool:
+	if held == null and not fight and _lies():
+		return vehicles().interact(null, _lies())
+	return false
+
+
+func prompt(held: Carryable, at: Node3D, text: String) -> String:
+	if fight:
+		return "F  give up" if at is Usable and at.get_parent() == ring else text
+	if held is Frame and _aim().is_finite():
+		return "E  put it into the ring"
+	if held == null and _lies():
+		return "%s:   E  pick up      F  work on it" % _lies().title
+	return text
+
 
 func open_panel() -> void:
 	if fight:

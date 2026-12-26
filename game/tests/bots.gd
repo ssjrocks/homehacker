@@ -1,6 +1,7 @@
 extends "res://tests/kit.gd"
 ## Fighting robots. Parts: kits (default), ants, beetles, spinners and mantises build every one there is, weigh it and
-## drive it a little, with its weapon on.
+## drive it a little, with its weapon on. look and view draw them and the ring. ring carries a robot there, weighs it, fights, wins and gives up; repair puts one
+## together again that has lost pieces, and keeps all that in the save file. duel lets two of them fight by themselves.
 var v: Vehicles
 
 
@@ -41,20 +42,192 @@ func look() -> void:
 		await frames(2)
 
 
+## Pictures of the ring, from where a player comes and from close by, and of a fight.
+func view() -> void:
+	var a := arena()
+	var eye := Camera3D.new()
+	main.add_child(eye)
+	eye.fov = 60.0
+	eye.near = 0.02
+	main.player.global_position = Vector3(-4, 0.02, 13.5)
+	var one := a._bring("Woodpecker")
+	var two := a._bring("Ceiling Fan")
+	a.ring.place(one, 0)
+	a.ring.place(two, 1)
+	a._driver = Person.new(Rivals.looks("Ceiling Fan"))
+	a._driver.position = Vector3(-0.62, 0, 2.0)
+	a._driver.rotation.y = PI
+	a.ring.add_child(a._driver)
+	for p in [["far", Vector3(9, 1.7, -13), Vector3(0, 1.2, 0)], ["front", Vector3(0.6, 1.7, -5.2), Vector3(0, 1.1, 0)], ["stand", Vector3(0, 1.64, -1.85), Vector3(0, 0.5, 0.1)], ["side", Vector3(-3.4, 1.7, 1.2), Vector3(0, 0.6, 0)], ["low", Vector3(0.95, 0.6, -0.6), Vector3(-0.5, 0.5, 0.2)], ["scale", Vector3(1.6, 1.5, -2.4), Vector3(1.75, 0.7, -1.7)], ["notice", Vector3(-1.75, 1.4, -2.8), Vector3(-1.75, 1.15, -1.7)]]:
+		eye.global_position = a.ring.to_global(p[1])
+		eye.look_at(a.ring.to_global(p[2]))
+		eye.make_current()
+		await wait(0.5)
+		await shot("ring_view_" + p[0])
+
+
+func arena() -> Arena:
+	return main.addons.filter(func(a): return a is Arena)[0]
+
+
+## Looks from the place of the drivers at a point of the ring.
+func at_ring(p: Vector3, from := Vector3(0, 0.05, -1.85)) -> void:
+	main.player.global_position = arena().ring.to_global(from)
+	await frames(3)
+	face(arena().ring.to_global(p))
+	await frames(4)
+
+
+func ring() -> void:
+	var a := arena()
+	var money: float = main.bank.money
+	main.player.global_position = Vector3(0, 0.02, 7.0)
+	main.deliver({"kit_bot": 1})
+	await wait(0.3)
+	main.player.pick_up(main.parcels[-1])
+	await tap(KEY_F)
+	var f: Frame = main.player.held as Frame
+	if not await need(f != null and f.title == "battle bot" and v.senders.size() == 1, "F opens the kit"):
+		return
+	# On the scale.
+	await at_ring(RobotRing.SCALE_AT + Vector3(0, 0, 0.02), Vector3(1.4, 0.05, -2.45))
+	await tap(KEY_E)
+	await wait(1.0)
+	check(main.player.held == null and f.global_position.distance_to(a.ring.to_global(RobotRing.SCALE_AT)) < 0.25, "E puts it on the scale: %s" % a.ring.to_local(f.global_position))
+	await wait(0.5)
+	check(a.ring.weighs == "747 g   Beetle", "which says %s" % a.ring.weighs)
+	await shot("ring_scale")
+	check(a.entered() == null and a.why_not(null, "Doorstop") != "", "it isn't in the ring yet")
+	await tap(KEY_E)
+	check(main.player.held == f, "E takes it again")
+	await at_ring(Vector3(0.3, RobotRing.HIGH, -0.6))
+	await tap(KEY_E)
+	await wait(0.8)
+	check(a.entered() == f, "over the wall into the ring: %s" % a.ring.to_local(f.global_position))
+	# The board.
+	await at_ring(Vector3(-1.75, 1.1, -1.7), Vector3(-1.4, 0.05, -2.6))
+	check(main.player.target is Usable, "the board of the club")
+	await tap(KEY_F)
+	await frames(5)
+	check(main.mode == "arena" and a.panel.visible, "F shows who is here")
+	await shot("ring_board")
+	var fight := button(a.panel, "Fight for $30")
+	check(fight != null and not fight.disabled and button(a.panel, "Fight for $15").disabled, "in its class or above, not below")
+	await click_at(fight.get_global_rect().get_center())
+	await wait(0.6)
+	if not await need(a.fight != null and main.mode == "pilot" and a.sender.on, "a click starts a fight, with a transmitter in hand"):
+		return
+	var its := a.fight.them[1]
+	check(its.club == "Doorstop" and not a.fight.going(), "the other one waits on its square")
+	press(KEY_W)
+	await wait(1.0)
+	check(f.sim.velocity().length() < 0.03, "nobody moves before the start")
+	await shot("ring_ready")
+	await until(func(): return a.fight.going(), 5.0)
+	press(KEY_W)
+	var from := f.global_position
+	await wait(0.7)
+	check(f.global_position.distance_to(from) > 0.25, "W drives at it: %.2f m" % f.global_position.distance_to(from))
+	await wait(0.6)
+	await shot("ring_fight")
+	press(KEY_W, false)
+	press(KEY_SPACE)
+	await wait(0.3)
+	check(f.sim.arms()[0] > 0.2, "Space lifts the fork: %.0f degrees" % rad_to_deg(f.sim.arms()[0]))
+	press(KEY_SPACE, false)
+	# It falls into the pit, with a little help.
+	its.global_position = a.ring.to_global(RobotRing.PIT + Vector3(0, 0.1, 0))
+	its._start(Vector3.ZERO)
+	await until(func(): return a.fight.result, 4.0)
+	check(a.fight.result.get("won", -1) == 0, "in the pit it has lost: %s" % a.fight.result.get("why", "no"))
+	check(is_equal_approx(main.bank.money, money + 30.0) and a.won == {"Doorstop": 1}, "a win pays $30")
+	await wait(1.0)
+	await shot("ring_won")
+	await until(func(): return a.fight == null, 9.0)
+	check(main.mode == "walk" and v.frames.all(func(x): return x.club == ""), "the other one goes home with all its pieces")
+	check(a.why_not(a.entered(), "Doorstop").begins_with("They are still repairing") and a.prize("Doorstop") == 15.0, "it needs time to repair, and pays half next time")
+	# Giving up.
+	a.ring.place(f, 0)
+	await wait(0.5)
+	a.begin("Pancake Day")
+	await until(func(): return a.fight.going(), 6.0)
+	await tap(KEY_F)
+	check(main.mode == "walk", "F puts the transmitter down")
+	await at_ring(Vector3(-1.75, 1.1, -1.7), Vector3(-1.4, 0.05, -2.6))
+	await tap(KEY_F)
+	check(a.fight.result.get("won", -1) == 1 and a.lost == {"Pancake Day": 1}, "F at the board gives up: %s" % a.fight.result.get("why", "no"))
+	var said: String = a.fight.result.why
+	check(is_equal_approx(main.bank.money, money + 35.0), "and pays $5 for coming: %s" % said)
+	await tap(KEY_E)
+	check(main.player.held == null, "nobody takes the other one home")
+
+
+## Loses a wheel and the lid, brings both home in the bag, and needs a new wheel.
+func repair() -> void:
+	var a := arena()
+	main.bank.free_parts = false
+	main.bank.stock.clear()
+	var f := v.make("Battle bot")
+	a.ring.place(f, 0)
+	await wait(0.4)
+	a.begin("Doorstop")
+	await until(func(): return a.fight.going(), 6.0)
+	var wheel: Dictionary = f.pieces.filter(func(p): return p.kind == "wheel_rc")[0]
+	var lid: Dictionary = f.pieces.filter(func(p): return p.kind == "lid_160")[0]
+	var cut := func(id: int) -> Array:
+		return range(f.joints.size()).filter(func(i): return id in [f.joints[i].a, f.joints[i].b])
+	f._break(cut.call(wheel.id), [wheel.id])
+	f._break(cut.call(lid.id))
+	await wait(0.8)
+	check(f.pieces.size() == 15 and v.debris(f).size() == 2, "a wheel and the lid lie in the ring")
+	check(a.fight.points[1] >= 6.0, "3 points for each: %.1f" % a.fight.points[1])
+	await shot("ring_pieces")
+	a.give_up()
+	await until(func(): return a.fight == null, 9.0)
+	check(v.debris(f).is_empty() and f.bag.size() == 2 and f.bag[wheel.id] and not f.bag[lid.id], "the referee puts them into a bag: %s" % f.bag)
+	# Home, and in the save file.
+	f.put_down(Vector3(0, 0.0, 9.0), 0.0)
+	await wait(0.5)
+	main.save()
+	var again: Node = await garage()
+	var w := Vehicles.of(again)
+	var g: Frame = w.frames[0]
+	check(w.frames.size() == 1 and g.pieces.size() == 15 and g.bag == f.bag, "the bag is in the save file, and nothing of the other one")
+	var b: Arena = again.addons.filter(func(x): return x is Arena)[0]
+	check(b.lost == {"Doorstop": 1} and b.rests.get("Doorstop", 0.0) > 200.0, "and so is what happened")
+	gone(again)
+	await frames(3)
+	# On the bench.
+	v.editor.open(f)
+	await wait(0.3)
+	var fix := button(v.editor, "Repair it")
+	if not await need(fix != null, "Repair it"):
+		return
+	fix.pressed.emit()
+	await wait(0.3)
+	check(f.pieces.size() == 16 and main._toast.text.contains("Car wheel"), "the lid is back, and a new wheel is missing: %s" % main._toast.text)
+	main.bank.give("wheel_rc", 2)
+	check(v.can_repair(f), "with a new one in the drawers it goes on")
+	v.repair(f)
+	await wait(0.2)
+	check(f.pieces.size() == 17 and f.whole.is_empty() and f.bag.is_empty() and main.bank.count("wheel_rc") == 1, "as good as new, for one wheel")
+	v.editor.close()
+
+
 ## Lets two of them fight by themselves, to see how it goes: HH_PART=duel HH_DUEL="Doorstop|Tin Opener".
 func duel() -> void:
-	var arena: Arena = main.addons.filter(func(a): return a is Arena)[0]
+	var here := arena()
 	var who := OS.get_environment("HH_DUEL").split("|")
-	main.player.global_position = arena.ring.global_position + Vector3(0, 0.1, -2.2)
-	var a := arena._bring(who[0])
-	var b := arena._bring(who[1])
-	arena.ring.place(a, 0)
-	arena.ring.place(b, 1)
-	var f := Fight.new(arena.ring, a, b, Rivals.LIST[who[1]])
+	main.player.global_position = here.ring.global_position + Vector3(0, 0.1, -2.2)
+	var a := here._bring(who[0])
+	var b := here._bring(who[1])
+	here.ring.place(a, 0)
+	here.ring.place(b, 1)
+	var f := Fight.new(here.ring, a, b, Rivals.LIST[who[1]])
 	var other := BotPilot.new(a, b, Rivals.LIST[who[0]])
 	other.pit = f.pilot.pit
 	other.middle = f.pilot.middle
-	arena.add_child(f)
+	here.add_child(f)
 	var at := Time.get_ticks_msec()
 	var next := 0.0
 	var late := 0.0
@@ -72,7 +245,7 @@ func duel() -> void:
 		var t := (Time.get_ticks_msec() - at) / 1000.0
 		if t > next and is_instance_valid(a) and is_instance_valid(b):
 			next += 6.0
-			print("  %3.0f s  %s %s %d pieces up %.1f | %s %s %d pieces up %.1f | %.1f : %.1f  %s %s  gap %.2f" % [t, who[0], arena.ring.to_local(a.global_position).snapped(Vector3.ONE * 0.01), a.pieces.size(), a.global_basis.y.y, who[1], arena.ring.to_local(b.global_position).snapped(Vector3.ONE * 0.01), b.pieces.size(), b.global_basis.y.y, f.points[0], f.points[1], other._way, f.pilot._way, a.global_position.distance_to(b.global_position)])
+			print("  %3.0f s  %s %s %d pieces up %.1f | %s %s %d pieces up %.1f | %.1f : %.1f  %s %s  gap %.2f" % [t, who[0], here.ring.to_local(a.global_position).snapped(Vector3.ONE * 0.01), a.pieces.size(), a.global_basis.y.y, who[1], here.ring.to_local(b.global_position).snapped(Vector3.ONE * 0.01), b.pieces.size(), b.global_basis.y.y, f.points[0], f.points[1], other._way, f.pilot._way, a.global_position.distance_to(b.global_position)])
 	print("  RESULT %s: %s after %.0f s, %.0f:%.0f, %d frames with hits, at most %.0f ms late" % ["draw" if f.result.get("won", -1) < 0 else who[f.result.won], f.result.get("why", "?"), Fight.LONG - f.left, f.points[0], f.points[1], hits, late])
 	for one in [a, b]:
 		if is_instance_valid(one) and one.whole:

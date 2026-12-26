@@ -4,14 +4,14 @@ extends Node3D
 ## pit, a place for the drivers behind a screen, a scale, and a board with what is on. Its middle is at the ground,
 ## and the drivers stand at -z.
 
-const HALF := 1.3  ## metres from the middle to the wall
+const HALF := 1.0  ## metres from the middle to the wall
 const HIGH := 0.5
 const WALL := 0.2
-const PIT := Vector3(0, HIGH, 1.03)  ## the middle of the hole
-const PIT_WIDE := 0.5
-const SQUARES := [Vector3(0.85, HIGH, -0.15), Vector3(-0.85, HIGH, -0.15)]  ## where the robots start: red, blue
-const SCALE_AT := Vector3(1.95, 0.75, -1.95)
-const DRIVER := Vector3(0, 0, -2.15)
+const PIT := Vector3(0, HIGH, 0.78)  ## the middle of the hole
+const PIT_WIDE := 0.42
+const SQUARES := [Vector3(0.62, HIGH, -0.12), Vector3(-0.62, HIGH, -0.12)]  ## where the robots start: red, blue
+const SCALE_AT := Vector3(1.75, 0.75, -1.7)
+const DRIVER := Vector3(0, 0, -1.85)
 const YELLOW := Color(0.95, 0.72, 0.06)
 
 var weighs := ""  ## what the scale shows
@@ -77,7 +77,7 @@ static func _paint(c: Color) -> Material:
 
 
 func _floor() -> void:
-	var steel := MeshKit.mat(Color(0.33, 0.34, 0.37), 0.42, 0.75)
+	var steel := MeshKit.mat(Color(0.25, 0.26, 0.285), 0.78, 0.1)
 	var under := MeshKit.mat(Color(0.12, 0.125, 0.14), 0.8)
 	var w := HALF * 2
 	var edge := PIT.z - PIT_WIDE / 2  # where the pit begins
@@ -103,7 +103,7 @@ func _floor() -> void:
 	# To robots it is one floor with a hole: see Frame._solid.
 	solid.set_meta("floor", {"shape": "floor", "size": Vector3(w, 0.04, w), "from": Vector3(0, HIGH - 0.02, 0), "hole": Vector3(PIT.x, 0, PIT.z), "hole_size": Vector3(PIT_WIDE, 0, PIT_WIDE), "ground": 0})
 	for x in range(-2, 3):  # the seams between its sheets
-		MeshKit.box(self, Vector3(0.003, 0.0008, w), under, Vector3(x * 0.52, HIGH + 0.0002, 0)) if absf(x * 0.52) > PIT_WIDE / 2 else MeshKit.box(self, Vector3(0.003, 0.0008, HALF + edge), under, Vector3(x * 0.52, HIGH + 0.0002, (edge - HALF) / 2))
+		MeshKit.box(self, Vector3(0.003, 0.0008, w), under, Vector3(x * 0.4, HIGH + 0.0002, 0)) if absf(x * 0.4) > PIT_WIDE / 2 else MeshKit.box(self, Vector3(0.003, 0.0008, HALF + edge), under, Vector3(x * 0.4, HIGH + 0.0002, (edge - HALF) / 2))
 	# The skirt, and the pit with its yellow rim.
 	for s in [-1, 1]:
 		for turned in [false, true]:
@@ -148,7 +148,7 @@ static func _glass() -> Material:
 ## Four posts with a beam all round, lamps, and the name of the club.
 func _roof() -> void:
 	var alu := MeshKit.mat(Color(0.7, 0.71, 0.73), 0.35, 0.85)
-	const R := 1.75
+	const R := 1.45
 	const TOP := 2.75
 	for x in [-1, 1]:
 		for z in [-1, 1]:
@@ -165,7 +165,7 @@ func _roof() -> void:
 			MeshKit.cyl(self, 0.01, 0.28, alu, Vector3(s * R, TOP - 0.09, a), Vector3(50.0 * (1 if k % 2 else -1), 0, 0))
 		for x in [-1, 1]:
 			var lamp := Node3D.new()
-			lamp.position = Vector3(x * 0.9, TOP - 0.24, s * R)
+			lamp.position = Vector3(x * 0.75, TOP - 0.24, s * R)
 			lamp.rotation.x = s * -0.75
 			add_child(lamp)
 			MeshKit.box(lamp, Vector3(0.24, 0.09, 0.16), MeshKit.mat(Color(0.08, 0.08, 0.09), 0.5))
@@ -185,12 +185,12 @@ func _stand() -> void:
 	# Boards to stand on, and the screen between the drivers and the ring.
 	MeshKit.box(self, Vector3(4.6, 0.03, 1.1), wood, Vector3(0, 0.015, DRIVER.z - 0.12))
 	MeshKit.solid(self, Vector3(4.6, 0.03, 1.1), Vector3(0, 0.015, DRIVER.z - 0.12))
-	for x in [-1.25, 1.25]:
-		MeshKit.box(self, Vector3(0.04, 1.95, 0.04), frame, Vector3(x, 0.975, -1.62))
+	for x in [-1.05, 1.05]:
+		MeshKit.box(self, Vector3(0.04, 1.95, 0.04), frame, Vector3(x, 0.975, -1.32))
 	for y in [0.8, 1.93]:
-		MeshKit.box(self, Vector3(2.5, 0.035, 0.03), frame, Vector3(0, y, -1.62))
-	MeshKit.box(self, Vector3(2.46, 1.1, 0.006), _glass(), Vector3(0, 1.365, -1.62))
-	MeshKit.solid(self, Vector3(2.54, 1.95, 0.04), Vector3(0, 0.975, -1.62)).collision_layer = 1  # hands reach round it
+		MeshKit.box(self, Vector3(2.1, 0.035, 0.03), frame, Vector3(0, y, -1.32))
+	MeshKit.box(self, Vector3(2.06, 1.1, 0.006), _glass(), Vector3(0, 1.365, -1.32))
+	MeshKit.solid(self, Vector3(2.14, 1.95, 0.04), Vector3(0, 0.975, -1.32)).collision_layer = 1  # hands reach round it
 	# A small table with the scale.
 	var at := SCALE_AT
 	MeshKit.box(self, Vector3(0.6, 0.03, 0.5), wood, Vector3(at.x, at.y - 0.055, at.z))
@@ -198,7 +198,7 @@ func _stand() -> void:
 		for z in [-0.21, 0.21]:
 			MeshKit.box(self, Vector3(0.04, at.y - 0.07, 0.04), wood, Vector3(at.x + x, (at.y - 0.07) / 2, at.z + z))
 	MeshKit.solid(self, Vector3(0.6, at.y - 0.04, 0.5), Vector3(at.x, (at.y - 0.04) / 2, at.z)).collision_layer = 3
-	MeshKit.slab(self, Vector3(0.36, 0.035, 0.36), 0.02, MeshKit.mat(Color(0.75, 0.76, 0.78), 0.3, 0.8), Vector3(at.x, at.y - 0.04, at.z + 0.03))
+	MeshKit.slab(self, Vector3(0.36, 0.035, 0.36), 0.02, MeshKit.mat(Color(0.5, 0.51, 0.53), 0.6, 0.3), Vector3(at.x, at.y - 0.04, at.z + 0.03))
 	MeshKit.solid(self, Vector3(0.36, 0.04, 0.36), Vector3(at.x, at.y - 0.02, at.z + 0.03)).collision_layer = 3
-	MeshKit.box(self, Vector3(0.24, 0.05, 0.05), MeshKit.mat(Color(0.08, 0.085, 0.1), 0.5), Vector3(at.x, at.y - 0.012, at.z - 0.2), Vector3(-30, 0, 0))
-	_shown = MeshKit.label(self, "0 g", Vector3(at.x, at.y + 0.003, at.z - 0.2275), 26.0, Color(0.4, 1.0, 0.5), Vector3(-30, 180, 0))
+	MeshKit.box(self, Vector3(0.3, 0.085, 0.02), MeshKit.mat(Color(0.05, 0.055, 0.065), 0.5), Vector3(at.x, at.y + 0.012, at.z - 0.19), Vector3(35, 0, 0))
+	_shown = MeshKit.label(self, "0 g", Vector3(at.x, at.y + 0.0185, at.z - 0.2), 34.0, Color(0.4, 1.0, 0.5), Vector3(-35, 180, 0))

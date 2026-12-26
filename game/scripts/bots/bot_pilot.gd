@@ -90,9 +90,9 @@ func _think(delta: float) -> Vector2:
 				_go("back", 1.1)
 		"patient":
 			# Keeps its front to the other one, and only comes when that is close or looks away.
-			if _way == "come" and far > 0.75 and _for < -2.5:
+			if _way == "come" and far > 0.65 and _for < -2.5:
 				_go("wait", randf_range(1.0, 2.2))
-			elif _way == "wait" and (far < 0.6 or not _looks_at_me()):
+			elif _way == "wait" and (far < 0.5 or not _looks_at_me()):
 				_go("come", 0.0)
 		"wild":
 			if far < 0.22 and _way == "come" and _for < -1.6:
@@ -107,7 +107,7 @@ func _think(delta: float) -> Vector2:
 	if pit.is_finite() and _brave <= 0.0:  # too close to the pit, and on the way into it
 		var to := pit - (here + me.sim.velocity() * 0.12)
 		to.y = 0.0
-		if to.length() < 0.44:
+		if to.length() < 0.37:
 			if _careful:
 				return Vector2(0.0, -signf(ahead.dot(to)) * up())
 			_brave = 0.6  # it didn't see it
@@ -146,7 +146,7 @@ func _around(here: Vector3, there: Vector3) -> Vector3:
 	var b := Vector2(there.x, there.z)
 	var p := Vector2(pit.x, pit.z)
 	var near := Geometry2D.get_closest_point_to_segment(p, a, b)
-	const WIDE := 0.42
+	const WIDE := 0.36
 	if near.distance_to(p) > WIDE:
 		return there
 	var out := near - p
