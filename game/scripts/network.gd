@@ -146,6 +146,10 @@ func _tell_modules() -> void:
 		for d in b.parts:
 			if MODULES.has(d.kind):
 				groups["bluetooth" if d.kind == "hc05" else d.kind][d.id] = {"at": b.global_position + Vector3(0, 0.02, 0), "gain": MODULES[d.kind] + nose}
+	for a in main.addons:
+		var own: Dictionary = a.antennas()
+		for g in own:
+			groups[g].merge(own[g])
 	groups.bluetooth.merge(chips)
 	for i in main.computers.size():
 		groups.bluetooth[LAPTOP + i] = {"at": main.computers[i].global_position + Vector3(0, 0.15, 0), "gain": 0.0}

@@ -76,6 +76,22 @@ impl Ether {
     }
 }
 
+impl Ether {
+    /// What an nRF24 receiver without a board has heard since the last call, and how strong the last
+    /// of it was, in dBm. It listens the way `MakerNrf.h` sets a module up, on channel 76, and is
+    /// there from the first call on. It never answers, so to the boards it is as if nobody were there.
+    pub fn listen(&mut self, id: u32) -> (Vec<Vec<u8>>, f64) {
+        let r = self.nrf.entry(id).or_insert_with(|| {
+            let mut r = Nrf { on: true, selected: false, ce: true, silent: true, ..Nrf::new() };
+            for (at, v) in [(0x00, 0x0F), (0x02, 0x01), (0x05, 76), (0x06, 0x26), (0x1C, 0x3F), (0x1D, 0x04)] {
+                r.reg[at] = v;
+            }
+            r
+        });
+        (r.inbox.drain(..).map(|m| m.1).collect(), r.heard)
+    }
+}
+
 /// A module's place on its board.
 pub struct RadioPort(u32);
 
@@ -185,6 +201,7 @@ struct Nrf {
     outbox: VecDeque<Payload>,
     /// Answers that go back with an acknowledgement, by pipe.
     answers: VecDeque<(u8, Vec<u8>)>,
+    silent: bool, // hears everything and never answers
     inbox: VecDeque<(u8, Vec<u8>)>,
     command: Option<u8>,
     given: Vec<u8>,
@@ -216,6 +233,7 @@ impl Nrf {
             flags: 0,
             outbox: VecDeque::new(),
             answers: VecDeque::new(),
+            silent: false,
             inbox: VecDeque::new(),
             command: None,
             given: Vec::new(),
@@ -379,7 +397,7 @@ impl Ether {
                     r.flags |= RX_DR;
                     (r.seen, r.heard) = (Some((id, count)), signal);
                 }
-                if wants && back.is_none() {
+                if wants && back.is_none() && !r.silent {
                     let answer = r.answers.iter().position(|a| a.0 == pipe).filter(|_| r.reg[0x1D] & 2 != 0);
                     let answer = answer.and_then(|i| r.answers.remove(i));
                     r.flags |= if answer.is_some() { TX_DS } else { 0 };
@@ -722,6 +740,27 @@ mod tests {
         assert!(talk(&mut a, &[0xFF])[0] & TX_DS != 0);
         let got: Vec<u8> = (0..3).map(|_| talk(&mut b, &[0x61, 0, 0, 0, 0])[1]).collect();
         assert_eq!(got, [1, 2, 3]);
+    }
+
+    #[test]
+    fn a_silent_receiver_hears_but_does_not_answer() {
+        let mut a = nrf(9050, false);
+        for (at, v) in [(0x02, 0x01), (0x04, 0x5F), (0x05, 76), (0x06, 0x26), (0x1D, 0x04), (0x1C, 0x3F)] {
+            talk(&mut a, &[0x20 | at, v]); // as MakerNrf.h does it
+        }
+        assert!(ether().listen(9051).0.is_empty());
+        edge(9050, 1, true);
+        for text in ["landed 0.2 123.9 210 -35", "landed 0.1 123.9 210 -35"] {
+            talk(&mut a, &[&[0xA0], text.as_bytes()].concat());
+            (0..60).for_each(|_| a.step(true, 1e-3));
+            assert_eq!(talk(&mut a, &[0xFF])[0] & (TX_DS | MAX_RT), MAX_RT, "nobody answers");
+            let (said, dbm) = ether().listen(9051);
+            assert_eq!(said, [text.as_bytes()], "and it is heard once, not once for every try");
+            assert!((-60.0..0.0).contains(&dbm), "{dbm}");
+            talk(&mut a, &[0xE1]);
+            talk(&mut a, &[0x27, 0x70]);
+        }
+        ether().nrf.remove(&9051);
     }
 
     fn lora(id: u32, hertz: f64) -> RadioPort {

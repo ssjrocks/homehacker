@@ -44,6 +44,13 @@ var _asked := ""  ## what a second F would say yes to: the job, and what for
 var _asked_until := 0.0
 
 
+static func of(main_: Node) -> Neighbourhood:
+	for a in main_.addons:
+		if a is Neighbourhood:
+			return a
+	return null
+
+
 func key() -> String:
 	return "neighbours"
 

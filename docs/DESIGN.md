@@ -134,6 +134,19 @@ a narrower nozzle lets the same push out over a longer time,
 stages push and drop off one after another, and hobby motors follow a measured thrust curve. The parachute opens when the servo in the nose turns
 past 120 degrees, so releasing it is up to your code.
 
+### The scooter (`scooter*.gd`)
+
+`scooters.gd` is the addon: parcel, charger, radio, saving. `scooter.gd` rides by a simple model of its own, not by forces on
+wheels: a motor that pulls up to a set speed, bends no tighter than 5.5 m/s2 to the side, and a low lying capsule that slides
+along what it hits. The battery holds 110 Wh and pays for rolling (0.05 of the weight on grass, 0.02 on concrete), the wind
+and every start. While `Player.ride` is set the player's own steps are off, and the scooter moves the player and the camera.
+It draws itself in between two steps of the physics, so the picture runs smoothly at any frame rate.
+
+`scooter_rack.gd` holds a rocket and two stages. They stay the same things as before, just not solid, and whoever picks one up
+takes it off. `scooter_dash.gd` is the display. Its receiver is a real one: `BoardSim.radio_listen` puts an nRF24 without a
+board into the ether, set like `MakerNrf.h`. It never answers, so a sketch can't take it for the board it is looking for. The
+flight computer's sketch sends metres from the launch pad after the height, and that is all the scooter knows.
+
 ### Neighbours and their jobs (`jobs/`)
 
 `neighbourhood.gd` is an addon: three people, each with a mood from 0 to 1 and a short memory of what the player did to them.
@@ -151,6 +164,21 @@ The greenhouse (`greenhouse.gd`) has warmth, damp air and earth of its own, with
 what FAN, HEAT and PUMP say is what the machines do. Every five seconds it notes whether the plants were well, and the last two
 minutes of those notes are the result that is paid for. The simulator knows a `soil` sensor (2.5 V dry, 1 V in water) and a
 `switchbox` (three inputs that pull in at 2 V and let go below 1); both are ordinary parts that work anywhere.
+
+### Mining (`mint.gd`, `power.gd`)
+
+`mint.gd` has the coins and their price, `power.gd` what it costs. Each machine that mines has a speed from 40 to 100 %, which
+follows from the air around it: full speed up to 33 degrees, a crawl from 50. A slower machine draws less. What all of them in
+the garage draw warms it, by 8.5 degrees for each kilowatt, or 3.6 while the fan in the wall runs. The fan is on when a board in
+the garage has a switch box whose FAN is high, and nothing else can switch it. A motor with a propeller within 80 cm of a machine
+takes up to 6 degrees off it.
+
+The meter adds up dollars. After 300 seconds with something running, or when the sum gets near to what the player could pay with
+all money and coins, it becomes a bill. If there isn't enough money, nothing is taken, mining stops, and the bill pays itself as
+soon as there is. It never grows. A garage saved before there were bills starts with an empty meter.
+
+Noise is worked out in dB at each neighbour's window, from distance, the garage wall and how hard the fans of the machines work.
+After a minute above what somebody bears they say so, and it is one of their memories like any other. A quiet minute mends it.
 
 ### Shapes (`shape.gd`, `shape_kit.gd`, `solid.gd`, `shape.rs`)
 
@@ -326,7 +354,7 @@ flash image per chip in `chips/`. Circuit board designs are JSON files in `circu
 ## Adding a feature
 
 A script that extends `Addon` (`addon.gd`) and one line in `ADDONS` of `main.gd`. It starts with the garage, keeps its own data in the
-save under its own key, can hand programs to the laptop and pages to the Browser (`sites`), and what the player carries of it is back in their hands after loading.
+save under its own key, can hand programs to the laptop and pages to the Browser (`sites`), unpack goods of its own (`unpack` for what one carries, `set_up` for what is too large), put radio modules on the air (`antennas`), and what the player carries of it is back in their hands after loading.
 
 ## Adding a job
 

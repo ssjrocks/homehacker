@@ -29,7 +29,7 @@ func prices() -> void:
 				check(false, "%s has a price, a name and a description" % g)
 			var m := Photo.model(g)
 			var size := Photo.bounds(m).size
-			if size.length() < 0.002 or size.length() > (4.5 if Goods.FURNITURE.has(g) else 2.0):
+			if size.length() < 0.002 or size.length() > (4.5 if Goods.FURNITURE.has(g) or Goods.VEHICLES.has(g) else 2.0):
 				check(false, "%s has a model of a sensible size (%s)" % [g, size])
 			m.free()
 	for k in Parts.ORDER:
@@ -244,9 +244,10 @@ func machines() -> void:
 	main.mint.toggle(rig)
 	var coins := bank.coins
 	var money := bank.money
+	var meter := Power.of(main).used
 	await wait(3.0)
 	check(bank.coins > coins, "mining makes coins: %.5f in 3 s" % (bank.coins - coins))
-	check(bank.money < money, "and costs electricity: %s a minute" % Bank.dollars((money - bank.money) * 20.0))
+	check(Power.of(main).used > meter, "and costs electricity: %s a minute" % Bank.dollars((Power.of(main).used - meter) * 20.0))
 	check(Game.garage_heat > 0.1, "and warms the garage: %.2f degrees already" % Game.garage_heat)
 	await shot("shop_12_miner")
 	bank.coins = 10.0
@@ -259,9 +260,13 @@ func machines() -> void:
 		var s: Dictionary = Goods.MACHINES[m]
 		var net: float = s.hash * Mint.PER_HASH * 60.0 * Mint.FAIR - s.watts * Mint.POWER * 60.0
 		check(s.price / net > 12.0 and s.price / net < 60.0, "%s has paid for itself after %.0f minutes (%s a minute)" % [s.name, s.price / net, Bank.dollars(net)])
-	bank.money = 0.0001
-	check(await until(func(): return not rig.mining and not main.laptop.mining, 3), "without money the power goes off")
-	check(bank.money == 0.0, "and there are no debts")
+	bank.money = 0.0
+	bank.coins = 0.0
+	Power.of(main).used = 5.0
+	Power.of(main).left = 0.1
+	check(await until(func(): return not rig.mining and not main.laptop.mining, 3), "without money for the bill the power goes off")
+	check(bank.money == 0.0, "and there are no debts beyond that bill")
+	Power.of(main).owed = 0.0
 	bank.money = 77.5
 	await tap(KEY_ESCAPE)
 

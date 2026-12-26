@@ -21,6 +21,7 @@ var sensitivity := 0.0022
 var zooming := false  ## Shift and the right mouse button
 var zoom := 1.0  ## how many times larger things look now
 var chair: Furniture  ## what the player sits on, or null
+var ride: Scooter  ## what the player rides, or null. It then moves the player.
 
 var _pitch := 0.0
 var _zoom_step := 2  ## of ZOOMS
@@ -124,6 +125,8 @@ func _look_closer(delta: float) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if ride:
+		return
 	var go := Vector2.ZERO
 	if active:
 		go = Vector2(
