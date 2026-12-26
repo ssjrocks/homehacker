@@ -7,6 +7,8 @@ uniform vec4 pressed = vec4(1e6, 1e6, 0.0, 1.0); // the scooter: where it is, an
 // Places where something else grows or lies: each matrix turns its place into a square from -0.5 to 0.5.
 uniform mat4 plots[12];
 uniform int plot_count = 0;
+uniform vec4 oval; // the gravel track: middle x and z, half length of its straights, radius of its bends
+uniform float oval_wide = 0.0;
 varying float up;
 varying float tone;
 
@@ -15,6 +17,8 @@ bool bare(vec2 p) {
 		vec2 q = (plots[i] * vec4(p.x, 0.0, p.y, 1.0)).xz;
 		if (max(abs(q.x), abs(q.y)) < 0.5) return true;
 	}
+	vec2 o = p - oval.xy;
+	if (abs(length(vec2(o.x - clamp(o.x, -oval.z, oval.z), o.y)) - oval.w) < oval_wide * 0.5 - 0.1 * hash21(floor(p * 9.0))) return true;
 	bool garage = abs(p.x) < 4.0 && p.y > -3.6 && p.y < 3.4;
 	bool drive = abs(p.x) < 1.95 && p.y > 0.0 && p.y < 15.2;
 	bool pad = length(p - vec2(0.0, 22.0)) < 0.75;

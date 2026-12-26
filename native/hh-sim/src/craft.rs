@@ -339,14 +339,21 @@ pub struct Zone {
     pub hx: f64,
     pub hz: f64,
     pub yaw: f64,
+    /// Zero for a rectangle. Otherwise it is an oval way around that rectangle's long middle line, this far
+    /// from it, and `hz` is half as wide as the way.
+    pub ring: f64,
     pub ground: Ground,
 }
 
 impl Zone {
-    fn holds(&self, p: V3) -> bool {
+    pub fn holds(&self, p: V3) -> bool {
         let (s, c) = self.yaw.sin_cos();
         let (x, z) = (p[0] - self.x, p[2] - self.z);
-        (x * c - z * s).abs() < self.hx && (x * s + z * c).abs() < self.hz
+        let (x, z) = (x * c - z * s, x * s + z * c);
+        if self.ring > 0.0 {
+            return ((x - x.clamp(-self.hx, self.hx)).hypot(z) - self.ring).abs() < self.hz;
+        }
+        x.abs() < self.hx && z.abs() < self.hz
     }
 }
 

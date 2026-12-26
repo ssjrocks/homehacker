@@ -22,7 +22,7 @@ const GOODS := {
 	},
 	"kit_plane": {
 		"name": "Plane, ready to fly", "price": 119.0, "mass": 1.6, "box": Vector3(0.62, 0.16, 0.26), "thing": true, "plan": "Plane",
-		"about": "A foam wing of 1.2 m, with battery and transmitter. Put it on the gravel strip in the field, give it full power, and pull up.",
+		"about": "A foam wing of 1.2 m, with battery and transmitter. Put it on the gravel track in the field, give it full power, and pull up.",
 	},
 	"kit_autopilot": {
 		"name": "Plane with an autopilot", "price": 129.0, "mass": 1.6, "box": Vector3(0.62, 0.16, 0.26), "thing": true, "plan": "Plane with an autopilot",
@@ -144,7 +144,7 @@ func unpack(goods: String) -> Carryable:
 		main.toast.call_deferred({
 			"kit_car": "RC car: E puts it on the floor. Then take the transmitter next to you and press F.",
 			"kit_drone": "Drone: put it on the floor with E, plug the USB cable in and upload the sketch drone. The transmitter lies next to you.",
-			"kit_plane": "Plane: carry it to the gravel strip behind the launch pad and put it down with E. Then come back for the transmitter.",
+			"kit_plane": "Plane: carry it to the gravel track behind the launch pad and put it down with E. Then come back for the transmitter.",
 			"kit_autopilot": "Plane: put it on the floor with E, plug the USB cable in and upload the sketch plane. The transmitter lies next to you.",
 		}[goods], 9.0)
 	else:

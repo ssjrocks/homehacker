@@ -169,7 +169,7 @@ fn ground_makes_a_difference() {
     // A strip of concrete in the grass counts as concrete.
     let mut c = Craft::new(car());
     c.solids.push(ground(Ground::Grass));
-    c.zones.push(Zone { x: 0.0, z: 0.0, hx: 1.0, hz: 20.0, yaw: 0.0, ground: Ground::Hard });
+    c.zones.push(Zone { x: 0.0, z: 0.0, hx: 1.0, hz: 20.0, yaw: 0.0, ring: 0.0, ground: Ground::Hard });
     let mut h = Hands { torque: vec![(1, 0.0)], servo: vec![(2, 90.0)], ..Default::default() };
     run(&mut c, &mut h, 300);
     h.torque[0].1 = 0.3;
@@ -229,4 +229,12 @@ fn propellers_push_like_real_ones() {
     assert!(blow(&p, -628.0, 0.0).0 < 0.0);
     let mirror = PropDef { hand: -1.0, ..p.clone() };
     assert!((blow(&mirror, -628.3, 0.0).0 - t).abs() < 0.01 && blow(&mirror, -628.3, 0.0).1 < 0.0);
+}
+
+#[test]
+fn an_oval_track_is_gravel_all_along_and_nothing_inside() {
+    let zone = Zone { x: 0.0, z: 48.0, hx: 22.0, hz: 2.0, yaw: 0.0, ring: 8.0, ground: Ground::Gravel };
+    for (p, on) in [([0.0, 40.0], true), ([-22.0, 41.5], true), ([10.0, 56.9], true), ([30.0, 48.0], true), ([-30.0, 50.0], true), ([0.0, 48.0], false), ([0.0, 37.5], false), ([33.0, 48.0], false), ([29.0, 41.0], true), ([31.0, 39.0], false)] {
+        assert_eq!(zone.holds([p[0], 0.0, p[1]]), on, "{p:?}");
+    }
 }

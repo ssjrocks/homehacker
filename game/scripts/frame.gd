@@ -583,6 +583,7 @@ func _look_around(delta: float) -> void:
 	var zones: Array[Dictionary] = []
 	for p in PAVED:
 		zones.append({"at": p[0], "size": p[1], "ground": 0})
+	zones.append(Track.ZONE)
 	sim.surround(solids, zones, Game.wind if Game.open_sky(here.origin) else Vector3.ZERO)
 
 
