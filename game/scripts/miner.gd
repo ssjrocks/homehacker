@@ -59,3 +59,7 @@ func _process(delta: float) -> void:
 	_lamp.material_override.emission_energy_multiplier = 3.0 if mining and blink else 0.0
 	if _noise and mining != _noise.playing:
 		_noise.playing = mining
+	if mining and _noise:  # the hotter it is, the harder its fans work
+		var sweat: float = get_parent().mint.sweat(self) if "mint" in get_parent() else 0.0
+		_noise.volume_db = (-22.0 if model == "miner_rig" else -18.0) + 7.0 * sweat
+		_noise.pitch_scale = (0.8 if model == "miner_rig" else 1.25) * (1.0 + 0.2 * sweat)

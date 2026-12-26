@@ -152,6 +152,21 @@ what FAN, HEAT and PUMP say is what the machines do. Every five seconds it notes
 minutes of those notes are the result that is paid for. The simulator knows a `soil` sensor (2.5 V dry, 1 V in water) and a
 `switchbox` (three inputs that pull in at 2 V and let go below 1); both are ordinary parts that work anywhere.
 
+### Mining (`mint.gd`, `power.gd`)
+
+`mint.gd` has the coins and their price, `power.gd` what it costs. Each machine that mines has a speed from 40 to 100 %, which
+follows from the air around it: full speed up to 33 degrees, a crawl from 50. A slower machine draws less. What all of them in
+the garage draw warms it, by 8.5 degrees for each kilowatt, or 3.6 while the fan in the wall runs. The fan is on when a board in
+the garage has a switch box whose FAN is high, and nothing else can switch it. A motor with a propeller within 80 cm of a machine
+takes up to 6 degrees off it.
+
+The meter adds up dollars. After 300 seconds with something running, or when the sum gets near to what the player could pay with
+all money and coins, it becomes a bill. If there isn't enough money, nothing is taken, mining stops, and the bill pays itself as
+soon as there is. It never grows. A garage saved before there were bills starts with an empty meter.
+
+Noise is worked out in dB at each neighbour's window, from distance, the garage wall and how hard the fans of the machines work.
+After a minute above what somebody bears they say so, and it is one of their memories like any other. A quiet minute mends it.
+
 ### Shapes (`shape.gd`, `shape_kit.gd`, `solid.gd`, `shape.rs`)
 
 A design is a shape to start from with its numbers, and a list of steps: an outline seen from above, the front or the side, pulled
