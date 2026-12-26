@@ -442,7 +442,10 @@ func bad() -> void:
 		# Sketches that read the files of the computer that compiles them.
 		"reads a file": sketch.call("#include \"/etc/passwd\"\n"), "reads one above": sketch.call("#include \"../../../secret.h\"\n"), "reads one in brackets": sketch.call("  #  include </dev/zero>\n"), "hides it in a macro": sketch.call("#define X \"/etc/passwd\"\n#include X\n"),
 		"hides it over two lines": sketch.call("#inc\\\nlude \"/etc/passwd\"\n"), "with a space behind the backslash": sketch.call("#inc\\ \nlude \"/etc/passwd\"\n"), "hides it behind a remark": sketch.call("#/**/include \"/etc/passwd\"\n"), "behind a false string": sketch.call("\"/*\"\n#/**/include X\n\"*/\"\n"), "writes it another way": sketch.call("%:include \"/etc/passwd\"\n"),
-		"embeds it": sketch.call("const char x[] = {\n#embed \"/etc/passwd\"\n};\n"), "takes it with assembler": sketch.call("__asm__(\".inc\" \"bin \\\"/etc/passwd\\\"\");\n"), "old lines of a Mac": sketch.call("int a;\r#include \"/etc/passwd\"\r"),
+		"embeds it": sketch.call("const char x[] = {\n#embed \"/etc/passwd\"\n};\n"), "takes it with assembler": sketch.call("__asm__(\".inc\" \"bin \\\"/etc/passwd\\\"\");\n"), "glues asm together": sketch.call("#define P(a,b) a##b\nP(as,m)(\".x\");\n"), "glues it another way": sketch.call("%:define P(a,b) a%:%:b\n"), "glues it with remarks": sketch.call("#define P(a,b) a/*\"*/##/*\"*/b\n"),
+		"a section that isn't one": sketch.call("int x __attribute__((section(\".foo\\n.x \\\"/etc/passwd\\\"\"))) = 1;\n"), "one with another name for it": sketch.call("#define A __attribute__\nint x A((packed));\n"), "a harmless word that isn't": sketch.call("#define packed section(\"x\")\nint x __attribute__((packed));\n"),
+		"a section of the new kind": sketch.call("[[gnu::section(\".foo\")]] int x;\n"), "one from the chip maker": sketch.call("_SECTION_ATTR_IMPL(\"x\", 1) int x;\n"), "a chip maker's assembler": sketch.call("int x = RV_READ_CSR(mstatus; .incbin \"/etc/passwd\");\n"), "a pragma that opens files": sketch.call("#pragma GCC dependency \"/etc/passwd\"\n"),
+		"old lines of a Mac": sketch.call("int a;\r#include \"/etc/passwd\"\r"),
 		# Circuit boards and rockets.
 		"no design": but(c, ["design"], null), "a board of a kilometre": but(c, ["design", "w"], 1e6), "a board of nothing": but(c, ["design", "h"], 0), "an unknown small part": but(c, ["design", "parts", 0, "pack"], "../x"), "a part turned too far": but(c, ["design", "parts", 0, "rot"], 9),
 		"a pin that isn't there": but(c, ["design", "parts", 0, "nets"], {"NOPE": "GND"}), "two parts of one name": but(c, ["design", "parts", 1, "ref"], c.design.parts[0].ref), "a track on layer seven": but(c, ["design", "tracks", 0, "layer"], 7), "a track to nowhere": but(c, ["design", "tracks", 0, "x1"], 1e30), "a track as text": but(c, ["design", "tracks", 0], "x"),
@@ -490,6 +493,8 @@ func bad() -> void:
 	DirAccess.remove_absolute(Paths.downloads().path_join(file))
 	s = Shared.read(but(b, ["sketches", "lamp", "lamp.ino"], "#include <Wire.h>\n  # include \"MakerParts.h\"\n//#include <Servo.h>\nint a; \u202e\n"))
 	check(s.trouble == "" and not s.sketches.lamp["lamp.ino"].contains("\u202e"), "libraries are fine, and letters that turn the text around are taken out")
+	var usual := "#pragma once\n#include <SPI.h>\n// http://www.gnu.org/licenses, GNU, an attribute\n#define LED 4\nstruct __attribute__((packed)) Packet { int a; } __attribute__((aligned(4)));\nvoid setup() { Serial.println(\"## Data ##\"); }\n"
+	check(Shared.read(but(b, ["sketches", "lamp", "lamp.ino"], usual)).trouble == "", "and so is what sketches off the internet usually have")
 	var examples := Array(DirAccess.get_directories_at("res://examples"))
 	var refused := examples.filter(func(e): return Shared.read(but(b, ["sketches", "lamp", "lamp.ino"], FileAccess.get_file_as_string("res://examples/%s/%s.ino" % [e, e]))).trouble != "")
 	check(refused.is_empty(), "all %d of the game's own sketches could be shared %s" % [examples.size(), refused if refused else ""])

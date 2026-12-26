@@ -339,11 +339,26 @@ func _read_sketches(d: Dictionary) -> void:
 
 
 ## A sketch runs on a chip that doesn't exist, but the compiler that reads it is real. So it may only ask for
-## libraries and for its own files, and has to do so in plain sight.
+## libraries and for its own files, and has to do so in plain sight. This is a hurdle, not a wall: somebody who
+## knows the compiler well will find another way to read a file into a sketch. It ends there, because the chip
+## has no way out of the game (native/hh-sim/src/sandbox.rs).
 static func _harmless(code: String) -> bool:
 	code = RegEx.create_from_string("\\\\[ \\t]*\\n").sub(code, "", true)  # lines that go on in the next one
-	if RegEx.create_from_string("(?:#|%:|\\?\\?=)[ \\t]*/\\*|\\?\\?/|\\b(?:asm|__asm|__asm__)\\b").search(code):
+	if RegEx.create_from_string("(?:#|%:|\\?\\?=)[ \\t]*/\\*|\\?\\?/|\\b(?:asm|__asm|__asm__|_Pragma|_SECTION\\w*)\\b|incbin|%:%:|\\b_*gnu_*\\b(?!\\.org)").search(code):
 		return false
+	# Words glued together from pieces, and pragmas that open files.
+	if RegEx.create_from_string("(?:#|%:|\\?\\?=)\\s*define\\b").search(code) and RegEx.create_from_string("(?<![#\"])##(?![#\"])").search(code):
+		return false
+	if RegEx.create_from_string("\\bpragma\\b[^\\n]*\\b(?:dependency|pch_preprocess)\\b").search(code):
+		return false
+	# The name of a section goes to the assembler as it is. Of all attributes only the everyday ones are left.
+	const PLAIN := "_*(?:packed|unused|used|always_inline|noinline|noreturn|weak|aligned)_*"
+	if RegEx.create_from_string("\\bdefine[ \\t]*(?:/|%s\\b)" % PLAIN).search(code):
+		return false
+	var plain := RegEx.create_from_string("^\\s*\\(\\(\\s*%s\\s*(?:\\(\\s*[0-9]+\\s*\\)\\s*)?\\)\\)" % PLAIN)
+	for m in RegEx.create_from_string("\\b_*attribute_*\\b").search_all(code):
+		if m.get_string().begins_with("_") and plain.search(code.substr(m.get_end())) == null:
+			return false
 	for m in RegEx.create_from_string("(?:#|%:|\\?\\?=)\\s*(?:include_next|include|import|embed)\\b[ \\t]*([^\\n]*)").search_all(code):
 		var of := RegEx.create_from_string("^(?:<([A-Za-z0-9_./+-]+)>|\"([A-Za-z0-9_./+-]+)\")").search(m.get_string(1))
 		if of == null or (of.get_string(1) + of.get_string(2)).begins_with("/") or (of.get_string(1) + of.get_string(2)).contains(".."):
