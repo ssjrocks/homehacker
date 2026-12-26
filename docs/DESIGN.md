@@ -139,6 +139,37 @@ a narrower nozzle lets the same push out over a longer time,
 stages push and drop off one after another, and hobby motors follow a measured thrust curve. The parachute opens when the servo in the nose turns
 past 120 degrees, so releasing it is up to your code.
 
+### Things that drive (`craft.rs`, `strain.rs`, `drive.rs`, `framing.gd`, `frame.gd`)
+
+**A frame is a list of pieces and a list of joints.** `framing.gd` is the catalogue: every piece says how big and heavy it is and
+where its holes are, `{"at", "out", "wide", "deep"}` in metres around its own middle. Holes that meet face to face are screwed
+together by themselves; an axle (`"shaft"`) takes what has a `"bore"`; and what has `strap` is tied on anywhere. `frame.gd` keeps
+the two lists, draws them and saves them, `frame_editor.gd` changes them, and `ready_made.gd` has the vehicles of the kits as
+plain data.
+
+**To put something of your own on frames** (a printed part, a cutter, a gripper) add a piece that brings its catalogue entry
+along: `frame.add_piece({"kind": "print", "at": Transform3D, "info": {"name", "mass", "size", "holes", "model": Callable}})`. With `"wheel": {"r", "w",
+"tyre"}` in it, it rolls. A `Callable` isn't saved, so whoever adds such pieces gives them their model again after loading.
+`frame.holes()` returns every hole of the whole frame in its own space. `Vehicles.of(main).frames` are all there are.
+
+**The physics is ours, not Godot's.** `Craft` (`craft.rs`) is one rigid body with its wheels, at 1 kHz, on the thread of the board that
+rides on it: each millisecond first moves the body, then feeds the sensors of the board, then runs circuit and chip. So a control
+loop in a sketch sees the motion it causes without waiting for a frame of the game. Godot tells it every few frames what
+is solid nearby (`frame.gd`, `_look_around`), and shows it 25 ms late, evenly.
+
+A wheel's grip follows its slip: it rises, peaks and falls again, forwards and sideways out of the same budget, so a car that
+brakes hard doesn't steer. Every ground has its own grip and rolling resistance. Both rear wheels sit on one axle without a
+differential, which is why the car needs more gas in a tight turn.
+
+**Joints break** (`strain.rs`). For every joint the simulation works out what has to go through it to move everything behind it along:
+pull, shear and bending. What is too much for the kind of joint breaks it, and whatever then hangs on nothing falls off as a
+frame of its own. It remembers where it belongs, so **Repair it** can put it back.
+
+**Motors and batteries belong to the circuit** (`drive.rs`): a motor is a coil with the voltage it makes itself when it turns, so it draws
+most when it is held. A speed controller reads the length of the pulses at SIG like a real one, and only starts after half a second of
+"stop". Packs, strong motors and controllers have plugs of their own that never touch the board (`DriveParts.plugs`). Their bodies lie beside the board, or
+where they are mounted when the board rides on a frame (`ProtoBoard.bodies`).
+
 ### The scooter (`scooter*.gd`)
 
 `scooters.gd` is the addon: parcel, charger, radio, saving. `scooter.gd` rides by a simple model of its own, not by forces on
