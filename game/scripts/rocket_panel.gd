@@ -76,7 +76,8 @@ func bank() -> Bank:
 
 ## Swaps the parts of the old design for those of the new one. False when some are missing.
 func refit(to: Dictionary) -> bool:
-	if rocket.board and not Rocketry.has_bay(to):
+	RocketPrints.settle(to)
+	if rocket.board and (not Rocketry.has_bay(to) or RocketPrints.has_front(to) and RocketPrints.no_room(to, rocket.board)):
 		main.toast("Take the board out of the nose first.")
 		return false
 	var had := Rocketry.parts_of(rocket.design)
@@ -142,8 +143,9 @@ func _fill() -> void:
 		_motors(s, _at == d.stages.size() - 1)
 	else:
 		_liquids(s)
-	_choice("Fins", [["None", 0], ["2", 2], ["3", 3], ["4", 4]], s.fins, func(v): return func(x): x.stages[_at].fins = v)
-	if s.fins:
+	_choice("Fins", [["None", 0], ["2", 2], ["3", 3], ["4", 4]], s.fins, func(v): return func(x): x.stages[_at].merge({"fins": v, "lost": []}, true))
+	RocketPrints.fin_rows(self, s)
+	if s.fins and s.fin_part == "":
 		_choice("Fin size", [["Small", 0.75], ["Normal", 1.0], ["Large", 1.3]], s.fin_size, func(v): return func(x): x.stages[_at].fin_size = v)
 	if _at < d.stages.size() - 1:
 		_choice("Lets go", [["at once", 0.0], ["0.5 s", 0.5], ["1 s", 1.0], ["2 s", 2.0]], s.wait, func(v): return func(x): x.stages[_at].wait = v, "after its push")
@@ -151,6 +153,7 @@ func _fill() -> void:
 		_colors(s)
 	_box.add_child(HSeparator.new())
 	_choice("Nose", [["None", false], ["Nose cone", true]], d.nose_cone, func(v): return func(x): x.nose_cone = v)
+	RocketPrints.front_rows(self, d)
 	_choice("Clay in it", [["None", 0], ["15 g", 15], ["30 g", 30], ["50 g", 50], ["100 g", 100]], d.clay, func(v): return func(x): x.clay = v)
 	_chutes(d)
 	_board(d)
@@ -452,4 +455,5 @@ func _tell() -> void:
 				c.height, c.speed, c.peak_g, c.time, c.landing, " on the parachute" if d.chute else ""]
 			if c.exit < 9.0:
 				words += " It leaves the guide at only %.0f m/s, so wind will turn it." % c.exit
+			words += RocketPrints.warning(d, c.speed)
 		_forecast.text = words

@@ -107,6 +107,44 @@ impl Motor {
     }
 }
 
+/// A fin of the player's own printing, see `printed.rs`. In metres and kg.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Fin {
+    /// Of one of them.
+    pub mass: f64,
+    /// Where its middle is, above the lower end of its root.
+    pub centre: f64,
+    pub span: f64,
+    /// Of one side, m^2.
+    pub area: f64,
+    /// How far its tip leans back.
+    pub sweep: f64,
+    /// Where the wind pushes on it: above the lower end of its root, and how far out.
+    pub lift: f64,
+    pub reach: f64,
+    /// Drag area, m^2.
+    pub drag: f64,
+    /// The speed in m/s at which it starts to flutter, and the bending in N m that its root stands.
+    pub flutter: f64,
+    pub holds: f64,
+    /// Where the lower end of its root is glued on, above the nozzle of its stage.
+    pub foot: f64,
+}
+
+/// What the player has printed for the front of the rocket: a nose cone, a bay, or both.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Front {
+    pub mass: f64,
+    /// Above the stage below: its middle, where the wind pushes on it, and where the board sits.
+    pub centre: f64,
+    pub lift: f64,
+    pub board: f64,
+    /// How blunt it is, from 0 to 1.
+    pub blunt: f64,
+    /// What one sees of a straight bay from the side, m^2.
+    pub side: f64,
+}
+
 #[derive(Clone, Debug)]
 pub struct Stage {
     pub length: f64,
@@ -123,6 +161,8 @@ pub struct Stage {
     pub fins: u32,
     /// 1 is a fin of 9 by 10 cm.
     pub fin_scale: f64,
+    /// Printed ones instead.
+    pub fin: Option<Fin>,
     pub motor: Option<Motor>,
     /// Seconds from the end of its push until the stage above lets go of it.
     pub wait: f64,
@@ -142,6 +182,7 @@ impl Default for Stage {
             nozzle_mm: 21.5,
             fins: 3,
             fin_scale: 1.0,
+            fin: None,
             motor: None,
             wait: 0.0,
         }
@@ -166,6 +207,8 @@ pub struct Design {
     pub loads: Vec<Load>,
     /// Length of the nose cone; 0 for none.
     pub nose: f64,
+    /// Printed, instead of the usual cone.
+    pub front: Option<Front>,
     /// Electronics and ballast in the nose, kg.
     pub payload: f64,
     /// Diameter of the parachute in metres; 0 for none.
@@ -174,7 +217,7 @@ pub struct Design {
 
 impl Default for Design {
     fn default() -> Self {
-        Self { stages: vec![Stage::default()], loads: Vec::new(), nose: 0.16, payload: 0.0, chute: 0.0 }
+        Self { stages: vec![Stage::default()], loads: Vec::new(), nose: 0.16, front: None, payload: 0.0, chute: 0.0 }
     }
 }
 
@@ -231,6 +274,14 @@ pub struct Rocket {
     on_rail: bool,
     /// Stages that have dropped off, each now flying by itself. The caller takes them.
     pub dropped: Vec<Rocket>,
+    /// Printed fins that have broken off, as (stage from below, which of its fins). The caller takes them.
+    pub lost: Vec<(usize, usize)>,
+    /// For each stage, how strong each of its printed fins is against the average, and None where one is missing.
+    tough: Vec<Vec<Option<f64>>>,
+    /// Seconds that they have fluttered.
+    shaking: f64,
+    /// Nothing breaks, for a forecast.
+    sturdy: bool,
     /// What isn't quite the same in any two flights, in radians: how straight the nozzle lets go,
     /// and how straight the fins stand after the last landing.
     skew: V3,
@@ -289,8 +340,14 @@ impl Rocket {
                 Tank { liquid: fill * 1e-3 * s.liquid.density, air: p * air / (R_AIR * temp), temp, ..Default::default() }
             })
             .collect();
+        let mut own = Noise::new(seed ^ 0xF175);
+        let tough = d.stages.iter().map(|s| (0..if s.fin.is_some() { s.fins } else { 0 }).map(|_| Some(1.0 + 0.04 * own.normal().clamp(-2.0, 2.0))).collect()).collect();
         let mut r = Self {
             tanks,
+            tough,
+            lost: Vec::new(),
+            shaking: 0.0,
+            sturdy: false,
             gust: [0.0; 3],
             phase: Phase::Pad,
             pos: at,
@@ -359,7 +416,10 @@ impl Rocket {
                 out.push((t.liquid, y + high / 2.0, high));
                 out.push((t.air, y + s.length / 2.0, s.length));
             }
-            out.push((s.fins as f64 * 0.009 * s.fin_scale.powi(2), y + 0.05 * s.fin_scale, 0.1 * s.fin_scale));
+            out.push(match &s.fin {
+                Some(f) => (s.fins as f64 * f.mass, y + f.foot + f.centre, f.area / f.span),
+                None => (s.fins as f64 * 0.009 * s.fin_scale.powi(2), y + 0.05 * s.fin_scale, 0.1 * s.fin_scale),
+            });
             if let Some(m) = &s.motor {
                 let left = 1.0 - (t.given / m.impulse().max(1e-9)).min(1.0);
                 out.push((m.case + m.propellant * left, y + m.length / 2.0, m.length));
@@ -370,10 +430,12 @@ impl Rocket {
             y += s.length;
         }
         let wide = self.d.stages.last().map_or(0.1, |s| s.diameter);
-        if self.d.nose > 0.0 {
+        if let Some(f) = &self.d.front {
+            out.push((f.mass, y + f.centre, self.d.nose));
+        } else if self.d.nose > 0.0 {
             out.push((0.035 * wide * self.d.nose / (0.11 * 0.16), y + self.d.nose * 0.4, self.d.nose));
         }
-        out.push((self.d.payload + 0.03 * (self.d.chute / 0.6).powi(2), y + self.d.nose * 0.31, 0.08));
+        out.push((self.d.payload + 0.03 * (self.d.chute / 0.6).powi(2), y + self.d.front.map_or(self.d.nose * 0.31, |f| f.board), 0.08));
         out.extend(self.d.loads.iter().map(|l| (l.mass, l.at[1], 0.04)));
         out
     }
@@ -399,7 +461,7 @@ impl Rocket {
     /// Where the centre of mass is once the lowest stage has given its push: a tenth of a second
     /// into the flight of a bottle, and what it turns about from then on.
     fn centre_when_empty(&self) -> f64 {
-        let mut t = Self { tanks: self.tanks.clone(), d: self.d.clone(), dropped: Vec::new(), noise: Noise::new(1), ..*self };
+        let mut t = Self { tanks: self.tanks.clone(), d: self.d.clone(), dropped: Vec::new(), noise: Noise::new(1), lost: Vec::new(), tough: Vec::new(), ..*self };
         t.empty();
         t.balance().1
     }
@@ -412,12 +474,22 @@ impl Rocket {
         }
     }
 
+    /// Force slope of one printed fin on a body of radius `r`.
+    fn fin_slope(f: &Fin, r: f64, wide: f64) -> f64 {
+        let slant = f.span.hypot(f.sweep) * f.span / f.area;
+        (1.0 + r / (f.span + r)) * 4.0 * (f.span / wide).powi(2) / (1.0 + (1.0 + slant * slant).sqrt())
+    }
+
     /// Barrowman's sums as single lifting places: force slope, and how far above the nozzle. The
     /// fins come first, one entry for each stage.
     fn lifting(&self) -> Vec<(f64, f64)> {
         let wide = self.width();
         let mut out = Vec::with_capacity(self.d.stages.len() * 2 + 2);
         for (s, y) in self.d.stages.iter().zip(self.bases()) {
+            if let Some(f) = &s.fin {
+                out.push((s.fins as f64 * Self::fin_slope(f, s.diameter / 2.0, wide) * if s.fins < 3 { 0.6 } else { 1.0 }, y + f.foot + f.lift));
+                continue;
+            }
             let (span, chord, n) = (0.09 * s.fin_scale, 0.10 * s.fin_scale, s.fins as f64);
             let r = s.diameter / 2.0;
             let slope = if s.fins < 3 {
@@ -438,7 +510,10 @@ impl Rocket {
             if let Some(up) = self.d.stages.get(i + 1) {
                 out.push((2.0 * (s.diameter.powi(2) - up.diameter.powi(2)) / wide.powi(2), y - 0.02));
             } else {
-                let at = if self.d.nose > 0.0 { y + self.d.nose * 0.45 } else { y - 0.03 };
+                let at = if let Some(f) = &self.d.front {
+                    side += f.side;
+                    y + f.lift
+                } else if self.d.nose > 0.0 { y + self.d.nose * 0.45 } else { y - 0.03 };
                 out.push((2.0 * (s.diameter / wide).powi(2), at));
             }
         }
@@ -479,6 +554,7 @@ impl Rocket {
         (r.skew, r.trim, r.cant, r.calm) = ([0.0; 3], [0.0; 3], 0.0, true);
         // The parachute stays in, so that the height is the one it could reach.
         r.ejected = true;
+        r.sturdy = true;
         let delay = d.stages.last().and_then(|s| s.motor.as_ref()).map(|m| m.delay);
         for (t, s) in r.tanks.iter_mut().zip(&d.stages) {
             t.liquid = s.fill.min(s.volume) * 1e-3 * s.liquid.density;
@@ -641,7 +717,8 @@ impl Rocket {
         let up = self.rot.rotate([0.0, 1.0, 0.0]);
         let (below, seam) = (self.nozzle(), self.d.stages[0].length);
         let loads = self.d.loads.iter().filter(|l| l.at[1] < seam).copied().collect();
-        let old = Design { stages: vec![self.d.stages.remove(0)], loads, nose: 0.0, payload: 0.0, chute: 0.0 };
+        let old = Design { stages: vec![self.d.stages.remove(0)], loads, nose: 0.0, front: None, payload: 0.0, chute: 0.0 };
+        self.tough.remove(0);
         self.d.loads = above(&self.d.loads, seam);
         let left = self.tanks.remove(0);
         let mut spent = Self::new(old, below, self.rot, self.wind, self.noise.uniform().to_bits());
@@ -680,10 +757,19 @@ impl Rocket {
     /// Drag coefficient on the widest section, for the sine of the angle to the wind.
     fn drag(&self, sin: f64, speed: f64) -> f64 {
         let wide = self.width();
-        let mut cd = if self.d.nose > 0.0 { 0.34 } else { 0.75 };
+        // Half of what a rocket with the usual cone has comes from the cone.
+        let mut cd = match &self.d.front {
+            Some(f) => 0.17 + 0.8 * f.blunt * f.blunt,
+            None if self.d.nose > 0.0 => 0.34,
+            None => 0.75,
+        };
         let mut side = 0.0;
         for (i, s) in self.d.stages.iter().enumerate() {
-            cd += 0.02 * s.fins as f64 * (s.fin_scale * 0.11 / wide).powi(2);
+            cd += s.fins as f64
+                * match &s.fin {
+                    Some(f) => f.drag / (std::f64::consts::PI / 4.0 * wide * wide),
+                    None => 0.02 * (s.fin_scale * 0.11 / wide).powi(2),
+                };
             side += s.length * s.diameter;
             if self.d.stages.get(i + 1).is_some() {
                 cd += 0.05;
@@ -693,6 +779,35 @@ impl Rocket {
         let mach = speed / 340.0;
         cd *= 1.0 + 1.1 * ((mach - 0.8) / 0.3).clamp(0.0, 1.0);
         cd + 0.42 * side / wide.powi(2) * sin * sin
+    }
+
+    /// Printed fins flutter when they are too thin for the speed, and break when the wind bends them too far.
+    /// None is quite as strong as the next one, so they don't all go at once.
+    fn strain(&mut self, q: f64, sin: f64, speed: f64) {
+        if self.sturdy {
+            return;
+        }
+        let mut shaken = false;
+        let wide = self.width();
+        for i in 0..self.d.stages.len() {
+            let Some(f) = self.d.stages[i].fin else { continue };
+            let slope = Self::fin_slope(&f, self.d.stages[i].diameter / 2.0, wide);
+            let bent = q * std::f64::consts::PI / 4.0 * wide * wide * slope * (sin + 0.01).min(0.4) * f.reach;
+            for j in 0..self.tough[i].len() {
+                let Some(k) = self.tough[i][j] else { continue };
+                shaken |= speed > f.flutter * k;
+                if bent > f.holds * k || speed > f.flutter * k && self.shaking > 0.03 {
+                    self.tough[i][j] = None;
+                    self.d.stages[i].fins -= 1;
+                    self.lost.push((i, j));
+                    self.shaking = 0.0;
+                    // What is left of it stands askew in the wind.
+                    let way = std::f64::consts::TAU * j as f64 / self.tough[i].len() as f64;
+                    self.trim = add(self.trim, [0.02 * way.cos(), 0.0, -0.02 * way.sin()]);
+                }
+            }
+        }
+        self.shaking = if shaken { self.shaking + DT } else { 0.0 };
     }
 
     /// Drag area of a parachute that has filled.
@@ -734,6 +849,7 @@ impl Rocket {
                 force = add(force, pull);
                 torque = add(torque, cross(self.rot.rotate(sub(l.at, [0.0, cg, 0.0])), pull));
             }
+            self.strain(q, len(side), speed);
             let places = self.lifting();
             let spin_world = self.rot.rotate(self.spin);
             let roll = mul(up, dot(spin_world, up));
@@ -751,7 +867,7 @@ impl Rocket {
                     let push = mul(self.rot.rotate(self.trim), q * area * slope);
                     force = add(force, push);
                     torque = add(torque, cross(mul(up, arm), push));
-                    let out = s.diameter / 2.0 + 0.045 * s.fin_scale;
+                    let out = s.diameter / 2.0 + s.fin.map_or(0.045 * s.fin_scale, |f| f.reach);
                     torque = add(torque, mul(up, q * area * slope * self.cant * out));
                     torque = sub(torque, mul(roll, 0.5 * rho * speed * area * slope * out * out));
                 }
@@ -810,6 +926,44 @@ mod tests {
         change(&mut s, &mut d);
         d.stages = vec![s];
         d
+    }
+
+    /// A plate of 85 by 85 mm, leaning back, as printed, with a cone that is long and slim.
+    fn printed(thick: f64) -> Design {
+        let made = crate::printed::Made { strong: 50.0, between: 0.55, stiff: 1.28, infill: 0.15, down: [0.0, 0.0, -1.0] };
+        let plate = crate::shape::tests::block([0.0; 3], [85.0, 85.0, thick]);
+        let fin = crate::printed::fin(&plate, 85.0 * 85.0 * thick * 1.24e-6, &made).unwrap();
+        let mut d = with(|s, d| {
+            s.fin = Some(Fin { foot: 0.035, sweep: 0.06, lift: fin.lift - 0.03, centre: fin.centre - 0.03, ..fin });
+            d.payload = 0.1;
+            d.chute = 0.6;
+        });
+        d.nose = 0.17;
+        d.front = Some(Front { mass: 0.05, centre: 0.06, lift: 0.08, board: 0.06, blunt: 0.12, side: 0.0 });
+        d
+    }
+
+    /// Printed fins that are thick enough stay on, and thin ones flutter and go, one after the other.
+    #[test]
+    fn printed_fins() {
+        let stock = with(|_, d| (d.payload, d.chute) = (0.1, 0.6));
+        let (a, b) = (Rocket::forecast(&stock), Rocket::forecast(&printed(1.6)));
+        assert!(b.height > a.height * 1.05, "{} m printed, {} m as it comes", b.height, a.height);
+        assert!(Rocket::stabilities(&printed(1.6))[0] > 1.0, "{:?}", Rocket::stabilities(&printed(1.6)));
+        let fly = |thick: f64, seed: u64| {
+            let mut r = Rocket::new(printed(thick), [0.0, 0.05, 0.0], UP, [1.0, 0.0, 0.0], seed);
+            r.launch();
+            while r.vel[1] > -1.0 && r.time < 20.0 {
+                r.step();
+            }
+            (r.lost.len(), r.max_height, r.d.stages[0].fins)
+        };
+        for seed in 1..20 {
+            assert_eq!(fly(1.6, seed).0, 0);
+            let (lost, height, left) = fly(0.4, seed);
+            assert!(lost > 0 && left as usize == 3 - lost && height < b.height * 0.8, "{lost} lost, {height} m");
+        }
+        assert!(fly(0.4, 3).1 != fly(0.4, 4).1);
     }
 
     /// A camera on the side costs height and pulls the rocket over, a heavy one more, and it goes
@@ -1046,7 +1200,7 @@ mod tests {
             ("B", motor(4.3, 0.86, 0.0056, 0.0125, 4.0), 110.0, 260.0),
             ("C", motor(8.8, 1.86, 0.0108, 0.013, 5.0), 220.0, 420.0),
         ] {
-            let d = Design { stages: vec![tube(m)], loads: vec![], nose: 0.065, payload: 0.0, chute: 0.3 };
+            let d = Design { stages: vec![tube(m)], loads: vec![], nose: 0.065, front: None, payload: 0.0, chute: 0.3 };
             let f = Rocket::forecast(&d);
             println!("{name}: {f:.1?} stability {:.2?}", Rocket::stabilities(&d));
             assert!((lo..hi).contains(&f.height), "{name} to {} m", f.height);
@@ -1060,7 +1214,7 @@ mod tests {
             assert!(r.chute_open && !r.chute_torn);
         }
         // One lights the next.
-        let two = Design { stages: vec![tube(motor(4.3, 0.86, 0.0056, 0.0125, 0.0)), tube(motor(4.3, 0.86, 0.0056, 0.0125, 6.0))], loads: vec![], nose: 0.065, payload: 0.0, chute: 0.3 };
+        let two = Design { stages: vec![tube(motor(4.3, 0.86, 0.0056, 0.0125, 0.0)), tube(motor(4.3, 0.86, 0.0056, 0.0125, 6.0))], loads: vec![], nose: 0.065, front: None, payload: 0.0, chute: 0.3 };
         let f = Rocket::forecast(&two);
         println!("B on B: {f:.1?} stability {:.2?}", Rocket::stabilities(&two));
         assert!(f.height > 220.0);
@@ -1068,7 +1222,7 @@ mod tests {
 
     #[test]
     fn too_heavy_stays_on_the_rail() {
-        let d = Design { stages: vec![tube(motor(2.3, 0.73, 0.0033, 0.013, 3.0))], loads: vec![], nose: 0.065, payload: 3.0, chute: 0.0 };
+        let d = Design { stages: vec![tube(motor(2.3, 0.73, 0.0033, 0.013, 3.0))], loads: vec![], nose: 0.065, front: None, payload: 3.0, chute: 0.0 };
         let mut r = Rocket::new(d, [0.0, 0.05, 0.0], UP, [2.0, 0.0, 0.0], 5);
         r.launch();
         (0..3000).for_each(|_| r.step());

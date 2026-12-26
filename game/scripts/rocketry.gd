@@ -2,7 +2,7 @@ class_name Rocketry
 ## What rockets are made of: bottles and tubes, liquids, motors, and the small things around them.
 ## A design is a dictionary: `stages` from the ground up, `pressure` from the pump, `nose_cone`,
 ## `chute`, and `clay`, the grams of modelling clay in the nose. A stage has a body, liquid, fill
-## (litres) and nozzle, motor and delay, fins, fin_size, color, and wait: the seconds until it lets go of the
+## (litres) and nozzle, motor and delay, fins, fin_size, color, what is printed (see RocketPrints), and wait: the seconds until it lets go of the
 ## stage above.
 
 ## volume in litres, length and wide in metres, mass in kg, bar is what it holds, fin the size of the
@@ -166,11 +166,11 @@ static func is_free(goods: String) -> bool:
 # ---- designs
 
 static func new_stage(body := "bottle_2") -> Dictionary:
-	return {"body": body, "liquid": "water", "fill": 0.0, "nozzle": "", "motor": "", "delay": 5, "fins": 3, "fin_size": 1.0, "wait": 0.0, "color": 0}
+	return {"body": body, "liquid": "water", "fill": 0.0, "nozzle": "", "motor": "", "delay": 5, "fins": 3, "fin_size": 1.0, "fin_part": "", "lost": [], "wait": 0.0, "color": 0}
 
 
 static func new_design() -> Dictionary:
-	return {"stages": [new_stage()], "pressure": 0.0, "nose_cone": true, "chute": "", "clay": 0}
+	return {"stages": [new_stage()], "pressure": 0.0, "nose_cone": true, "nose_part": "", "bay_part": "", "chute": "", "clay": 0}
 
 
 ## Reads a saved design, also one from before there were stages.
@@ -200,6 +200,7 @@ static func read(s: Dictionary) -> Dictionary:
 	d.clay = int(d.clay)
 	if not CHUTES.has(d.chute):
 		d.chute = ""
+	RocketPrints.settle(d)
 	return d
 
 
@@ -207,7 +208,13 @@ static func is_tube(stage: Dictionary) -> bool:
 	return BODIES[stage.body].has("tube")
 
 
+## From the top of the last stage to the tip.
 static func nose_length(design: Dictionary) -> float:
+	return RocketPrints.length(design) if RocketPrints.has_front(design) else stock_nose(design)
+
+
+## The same for the nose cone that every rocket comes with.
+static func stock_nose(design: Dictionary) -> float:
 	if not design.nose_cone:
 		return 0.0
 	var wide: float = BODIES[design.stages[-1].body].wide
@@ -216,6 +223,8 @@ static func nose_length(design: Dictionary) -> float:
 
 ## True when a protoboard fits into the nose.
 static func has_bay(design: Dictionary) -> bool:
+	if RocketPrints.has_front(design):
+		return RocketPrints.room(design).y > 0.0
 	return design.nose_cone and BODIES[design.stages[-1].body].wide > 0.06
 
 
@@ -242,7 +251,9 @@ static func flight(design: Dictionary, payload: float, seconds := 1e3) -> Dictio
 	for i in design.stages.size():
 		var s: Dictionary = design.stages[i]
 		var b: Dictionary = BODIES[s.body]
-		var t := {"length": b.length, "diameter": b.wide, "shell": b.mass, "volume": b.volume, "fins": s.fins, "fin_scale": b.fin * s.fin_size, "wait": s.wait}
+		var t := {"length": b.length, "diameter": b.wide, "shell": b.mass, "volume": b.volume, "fins": RocketPrints.standing(s).size(), "fin_scale": b.fin * s.fin_size, "wait": s.wait}
+		if s.fin_part:
+			t.fin = RocketPrints.fin(s.fin_part).merged({"foot": RocketPrints.foot(s.body)})
 		if is_tube(s):
 			if s.motor:
 				var m: Dictionary = MOTORS[s.motor]
@@ -253,6 +264,8 @@ static func flight(design: Dictionary, payload: float, seconds := 1e3) -> Dictio
 			t.shell += NOZZLES[s.nozzle].mass
 			t.merge({"nozzle": NOZZLES[s.nozzle].mm, "density": l.density, "flow": l.flow, "foam": l.get("foam", 0.0), "fill": s.fill, "pressure": design.pressure + fizz(s, seconds)})
 		out.stages.append(t)
+	if RocketPrints.has_front(design):
+		out.front = RocketPrints.front(design)
 	return out
 
 
@@ -287,6 +300,7 @@ static func parts_of(design: Dictionary) -> Dictionary:
 		out.coupler = design.stages.size() - 1
 	if design.chute and not is_free(design.chute):
 		out[design.chute] = 1
+	RocketPrints.count(design, out)
 	return out
 
 

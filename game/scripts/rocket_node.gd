@@ -34,6 +34,7 @@ var _shaken := false
 var _phase := ""
 var _torn := false
 var _air_time := 0.0
+var _fins := []  ## the numbers of the fins each stage started with
 
 
 func _init() -> void:
@@ -224,6 +225,9 @@ func launch() -> void:
 	flying = true
 	plan = design.duplicate(true)
 	plan.pressure = 0.0
+	_fins = design.stages.map(func(s): return RocketPrints.standing(s))
+	for s in plan.stages:
+		s.lost = []
 	_peak = 0.0
 	_shaken = false
 	_torn = false
@@ -258,9 +262,14 @@ func _physics_process(delta: float) -> void:
 		_peak = maxf(_peak, Vector3(felt[i * BoardSim.ENV + 2], felt[i * BoardSim.ENV + 3], felt[i * BoardSim.ENV + 4]).length())
 	if board:
 		board.sim.follow(felt)
+	var lost := sim.lost()
 	for s in sim.dropped():
 		_drop(s)
 	global_transform = Transform3D(Basis(sim.rotation()), sim.nozzle())
+	for l in lost:
+		if l.x < _fins.size():
+			message.emit(RocketPrints.why(design.stages[l.x].fin_part, sim.velocity().length()))
+			RocketPrints.tear(self, int(l.x), _fins[l.x][l.y])
 	_air_time += delta
 	if _smoke:
 		_smoke.add(global_position, 1.0 if sim.phase() == "motor" else clampf(sim.pressure() / _full, 0.0, 1.0))
@@ -287,6 +296,7 @@ func _physics_process(delta: float) -> void:
 func _drop(s: RocketSim) -> void:
 	var old := SpentStage.new(design.stages[0])
 	design.stages.remove_at(0)
+	_fins.pop_front()
 	get_parent().add_child(old)
 	old.fly(s)
 	restyle()
@@ -448,7 +458,7 @@ func restyle() -> void:
 	var tip := Rocketry.nose_length(design)
 	if tip > 0.0:
 		add_shape(Vector3(0.02, tip, 0.02), Vector3(0, y + tip / 2, 0))
-	_bay.position = Vector3(0, y + 0.055, 0)
+	_bay.position = Vector3(0, y + RocketPrints.board_at(design), 0)
 	_bay.visible = board != null
 	_chute = Node3D.new()
 	_chute.visible = false
