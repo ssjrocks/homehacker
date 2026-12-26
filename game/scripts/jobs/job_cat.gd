@@ -59,7 +59,7 @@ func build() -> void:
 	var frame := MeshKit.mat(Color(0.88, 0.88, 0.86), 0.5)
 	MeshKit.box(self, Vector3(0.3, 0.36, 0.05), frame, FLAP + Vector3(0, 0.2, 0.01))
 	MeshKit.box(self, Vector3(0.22, 0.27, 0.052), MeshKit.mat(Color(0.12, 0.14, 0.16), 0.2), FLAP + Vector3(0, 0.185, 0.011))
-	Lawn.keep_clear(hood.main.world, global_transform * Transform3D(Basis(), BOWL), Vector2(1.2, 1.0))
+	Lawn.keep_clear(hood.main.world, global_transform * Transform3D(Basis(), Vector3(-3.35, 0, 5.05)), Vector2(2.7, 2.1))
 	cat.way = PackedVector3Array([FLAP - Vector3(0, 0, 0.4), FLAP + Vector3(0, 0, 0.9), BOWL + Vector3(-0.27, 0.012, 0)])
 	add_child(cat)
 	# Her router and her server stand indoors. Their numbers are out of the way of the player's own.

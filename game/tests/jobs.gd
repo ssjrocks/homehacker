@@ -518,14 +518,17 @@ func cat() -> void:
 	check(j.visits == [true, true, true] and j.alarms == 0, "three visits, three messages: %s, %d for nothing" % [j.visits, j.alarms])
 	await shot("jobs_13_watch")
 	# Somebody else in front of the sensor is a false alarm. The pause of the sketch has to be over.
-	await wait(2.0)
 	stand(bowl + Vector3(0.5, 0, 3.0))
-	j._next = 60.0
-	face(bowl + Vector3(6, 1.6, 3))
-	press(KEY_W)
-	await wait(1.2)
-	press(KEY_W, false)
-	check(await until(func(): return j.alarms > 0, 14), "walking past it is a message for nothing: " + main._toast.text)
+	j._next = 90.0
+	for k in 12:
+		face(main.player.global_position + Vector3(6 if k % 2 else -6, 1.6, 0))
+		press(KEY_W)
+		await until(func(): return j.alarms > 0, 1.2)
+		press(KEY_W, false)
+		if j.alarms > 0:
+			break
+		await wait(0.6)
+	check(j.alarms > 0, "walking past it is a message for nothing: " + main._toast.text)
 	j.alarms = 0
 	var before: float = main.bank.money
 	var price := hood.price(j)

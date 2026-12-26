@@ -81,9 +81,7 @@ func _build() -> void:
 	var white := MeshKit.mat(Color(0.88, 0.86, 0.82), 0.95)
 	var eye := MeshKit.mat(Color(0.55, 0.8, 0.2), 0.15, 0.0, 0.4)
 	var black := MeshKit.mat(Color(0.02, 0.02, 0.02), 0.2)
-	MeshKit.add(self, MeshKit.tube(PackedVector3Array([Vector3(0, 0.205, -0.13), Vector3(0, 0.212, 0), Vector3(0, 0.205, 0.12)]), 0.062, 16), fur)
-	MeshKit.ball(self, 0.07, fur, Vector3(0, 0.2, -0.13))
-	MeshKit.ball(self, 0.064, fur, Vector3(0, 0.205, 0.12))
+	_limb(self, Vector3(0, 0.202, -0.13), Vector3(0, 0.205, 0.12), 0.066, fur)
 	MeshKit.ball(self, 0.045, white, Vector3(0, 0.19, 0.153))
 	for z in [0.12, -0.14]:
 		for x in [-0.035, 0.035]:
@@ -107,5 +105,14 @@ func _build() -> void:
 		MeshKit.cyl(_head, 0.02, 0.045, fur, h + Vector3(s * 0.03, 0.053, -0.004), Vector3(0, 0, -s * 14), 0.001, 10)
 	_tail.position = Vector3(0, 0.22, -0.18)
 	add_child(_tail)
-	MeshKit.add(_tail, MeshKit.tube(PackedVector3Array([Vector3.ZERO, Vector3(0, 0.03, -0.07), Vector3(0, 0.1, -0.11), Vector3(0, 0.18, -0.115), Vector3(0, 0.235, -0.09)]), 0.014, 10), fur)
-	MeshKit.ball(_tail, 0.0145, white, Vector3(0, 0.235, -0.09))
+	var bends := [Vector3(0, -0.01, 0.02), Vector3(0, 0.025, -0.06), Vector3(0, 0.07, -0.1), Vector3(0, 0.13, -0.12), Vector3(0, 0.19, -0.115), Vector3(0, 0.235, -0.09)]
+	for i in 5:
+		_limb(_tail, bends[i], bends[i + 1], 0.0135, fur if i < 4 else white)
+
+
+## A piece with round ends, from one place to another.
+static func _limb(on: Node3D, a: Vector3, b: Vector3, r: float, m: Material) -> void:
+	var c := CapsuleMesh.new()
+	c.radius = r
+	c.height = a.distance_to(b) + 2.0 * r
+	MeshKit.add(on, c, m, (a + b) / 2).quaternion = Quaternion(Vector3.UP, (b - a).normalized())
