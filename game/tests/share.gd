@@ -245,6 +245,14 @@ func board() -> void:
 	car.free()
 	other.free()
 
+	# What a player has set on a part goes along as well.
+	var turned := ProtoBoard.new("full")
+	for p in [{"kind": "xiao_sense", "c": 2, "y": 5, "rot": 0, "input": 0.31}, {"kind": "pot", "c": 20, "y": 4, "rot": 0, "input": 0.8}, {"kind": "buck", "c": 30, "y": 4, "rot": 0, "input": 6.5}]:
+		check(turned.add_part(p) > 0, "a %s to set" % p.kind)
+	gone_over = Shared.read(Shared.from_board(turned, "set", "", {}).to_text())
+	check(gone_over.parts.map(func(p): return snappedf(p.input, 0.01)) == [0.31, 0.8, 6.5], "and what was set on a part stays set: %s%s" % [gone_over.parts.map(func(p): return p.input), gone_over.trouble])
+	turned.free()
+
 	# Every ready-made board goes there and back without a change.
 	var odd := []
 	for n in Builds.LIST:

@@ -583,6 +583,8 @@ func _settings(p: Dictionary, n: Dictionary) -> void:
 		"psu":
 			n.volts = _num(p, "volts", 0.0, 30.0, 5.0)
 			n.amps = _num(p, "amps", 0.0, 3.0, 0.5)
+		"xiao_sense":
+			n.input = _num(p, "input", 0.0, BoardCams.MOST, BoardCams.TILT)
 		"buck":
 			n.input = _num(p, "input", 1.25, 30.0, 5.0)
 		"pot":
