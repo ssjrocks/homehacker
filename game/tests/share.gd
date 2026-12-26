@@ -175,6 +175,31 @@ func board() -> void:
 	check(await until(func(): return b.looks.get(led.id, {}).get("level", 0.0) > 0.2, 5), "and the lamp is lit")
 	main.close_laptop()
 
+	# Undo takes it all off again, and every part goes back.
+	main.open_bench(b)
+	main._editor.undo()
+	check(b.parts.is_empty() and main.bank.count("led") == 1 and main.bank.count("resistor") == had, "undo clears the board, and the parts are back in the drawers")
+	main._editor.close()
+
+	# Not dropped on the window this time, but put into the folder while the game is in the background.
+	DirAccess.copy_absolute(path, Paths.downloads().path_join("from a friend.homehack"))
+	main.open_laptop()
+	var data: AppData = main.laptop.desk.data
+	main.laptop.desk.show_app("Sketchbook")
+	await frames(3)
+	await desk_click(main.laptop.desk._buttons["Data"])
+	await frames(3)
+	var names := range(data._files.item_count).map(func(i): return data._files.get_item_text(i))
+	check("from a friend.homehack" in names, "a file that was put into the folder is in the list: %s" % [names])
+	var rect := data._files.get_item_rect(names.find("from a friend.homehack"))
+	var on: Vector2 = (data._files.global_position + rect.get_center()) / Vector2(Laptop.DESK)
+	var l: Laptop = main.laptop
+	await click_at(l.cam.unproject_position(l._glass.to_global(Vector3((on.x - 0.5) * l._screen.x, (0.5 - on.y) * l._screen.y, 0))))
+	await frames(3)
+	check(page().is_visible_in_tree() and texts_of(page()).contains("my lamp"), "and a click opens it")
+	main.close_laptop()
+	main.bank.stock.led = 0
+
 	# A second time: the same sketch doesn't come twice, another one of that name gets a name of its own.
 	var s := Shared.open(path)
 	check(s.keep_sketches() == {"hello_lamp": "hello_lamp"}, "the same sketch isn't kept twice")
@@ -184,9 +209,19 @@ func board() -> void:
 	await drop(path)
 	check(button(page(), "Lay it out").disabled and texts_of(page()).contains("You don't have"), "a second one needs its parts again")
 	main.bank.free_parts = true
+	b.add_part({"kind": "button", "c": 20, "y": 6, "rot": 0})  # there is work on the only board
 	page()._fill()
 	check(button(page(), "Lay it out").disabled and texts_of(page()).contains("needs an empty protoboard"), "and an empty board")
 	main.close_laptop()
+
+	# Parts out of old gadgets have values that the shelves have too, so a board with them can be shared.
+	var rare := []
+	for g in Gadgets.MODELS.values():
+		for p in g.bits.values():
+			var values: Array = Parts.INFO.get(p.kind, {}).get("values", [])
+			if values and not values.any(func(v): return absf(v - p.value) <= v * 0.001):
+				rare.append([p.kind, p.value])
+	check(rare.is_empty(), "values of used parts are known %s" % [rare if rare else ""])
 
 	# Every ready-made board goes there and back without a change.
 	var odd := []
@@ -416,12 +451,16 @@ func bad() -> void:
 	}
 	var before := everything()
 	var opened := []
+	var reasons := {}
 	for n in files:
 		var path := away.path_join("evil.homehack")
 		write(path, files[n])
 		var s := Shared.open(path)
 		if s.trouble == "" or s.parts or s.sketches or s.design or s.name:
 			opened.append(n)
+		reasons[s.trouble] = reasons.get(s.trouble, []) + [n]
+	for why in reasons:
+		print("  %s\n        %s" % [why, ", ".join(reasons[why])])
 	check(opened.is_empty(), "%d broken and malicious files, none of them opened%s" % [files.size(), "" if opened.is_empty() else ", but: %s" % [opened]])
 	write(away.path_join("evil.homehack"), files["orders for the compiler"])
 	await drop(away.path_join("evil.homehack"))
@@ -503,7 +542,7 @@ func look() -> void:
 	main.open_bench(b)
 	await wait(0.6)
 	await shot("share_1_bench")
-	sharing().share_board(b)
+	await press_button("Share this board", main._editor)
 	await wait(0.4)
 	await shot("share_2_window")
 	var file := Shared.from_board(b, "Night light", "Gets brighter as it gets darker. Turn the number THRESHOLD down for a bright room.", {b.chips()[0].id: "night_light"}).save()

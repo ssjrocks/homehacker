@@ -49,7 +49,8 @@ static func from_board(b: ProtoBoard, name_: String, note_: String, runs: Dictio
 		s.what = "pcb"
 		s.design = b.design.duplicate(true)
 		for id in called:
-			s.chips[b.find(id).ref] = called[id]
+			if b.find(id).has("ref"):  # what is only plugged in isn't part of the design
+				s.chips[b.find(id).ref] = called[id]
 		return s
 	s.what = "board"
 	s.size = b.which
@@ -108,6 +109,9 @@ func save() -> String:
 	trouble = read(text).trouble  # what this game wouldn't open, nobody else's would
 	if trouble:
 		return ""
+	# Pressed twice, it is still one file.
+	if FileAccess.get_file_as_string(Paths.downloads().path_join(file_name(name) + "." + END)) == text:
+		return file_name(name) + "." + END
 	var file := unused(file_name(name), func(n): return FileAccess.file_exists(Paths.downloads().path_join(n + "." + END))) + "." + END
 	var f := FileAccess.open(Paths.downloads().path_join(file), FileAccess.WRITE)
 	if f == null:
@@ -211,7 +215,14 @@ func _read_board(d: Dictionary) -> void:
 	if trouble:
 		return
 	var b := ProtoBoard.new(size)  # only to see whether all of it has room
-	if not lay(b):
+	var holes := []
+	for p in parts:
+		holes.append_array(b.pins_of(p).values())
+	for w in wires:
+		holes.append_array([Vector2i(w[0], w[1]), Vector2i(w[2], w[3])])
+	if not holes.all(func(h): return b.has_hole(h.x, h.y)):
+		_no(NONSENSE % "something beside the board")
+	elif not lay(b):
 		_no(NONSENSE % "two things in the same hole")
 	b.free()
 
@@ -323,7 +334,7 @@ func _read_sketches(d: Dictionary) -> void:
 				return _no(NONSENSE % "a sketch")
 			var code := _plain(files[f].replace("\r\n", "\n").replace("\r", "\n"))
 			if not _harmless(code):
-				return _no("The sketch \"%s\" wants to read files of the computer it is compiled on. It wasn't opened." % n)
+				return _no("The sketch \"%s\" does what a shared one may not: it asks for other files of the computer, or speaks assembler. It wasn't opened." % n)
 			sketches[n][f] = code
 
 
