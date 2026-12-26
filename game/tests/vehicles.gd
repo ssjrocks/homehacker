@@ -114,7 +114,7 @@ func sketches() -> void:
 	var f := v.make("Self-driving car")
 	f.put_down(main.laptop.global_position * Vector3(1, 0, 1) + Vector3(0, 0, 1), PI)
 	await wait(0.5)
-	await from_laptop(f.board, ["robot", "self_driving_car"])
+	await from_laptop(f.board, ["plane", "robot", "self_driving_car"])
 
 
 ## Opens sketches on the laptop, and compiles and uploads them with a cable.

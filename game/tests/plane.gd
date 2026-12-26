@@ -28,9 +28,13 @@ func at_strip(goods: String) -> Frame:
 	await tap(KEY_F)
 	var f: Frame = main.player.held as Frame
 	await need(f != null and v.senders.size() == 1, "F opens the kit: %s in hand, the transmitter next to me" % (f.title if f else "nothing"))
-	main.player.put_down()
-	f.put_down(STRIP, -PI / 2)
+	await wait(0.2)
+	face(STRIP)
+	await wait(0.2)
+	await shot("plane_held")
+	await tap(KEY_E)
 	await wait(1.0)
+	check(main.player.held == null and f.global_position.distance_to(STRIP) < 0.5 and Track.on(f.global_position) and absf(rad_to_deg(heading(f)) - 90.0) < 5.0, "E puts it on the gravel, along the track")
 	main.player.pick_up(v.senders[0])
 	return f
 
@@ -226,7 +230,6 @@ func look() -> void:
 		cam.look_at(to)
 		await wait(0.2)
 		await shot("plane_" + p[0])
-	f.board.power_off() if f.board.has_method("power_off") else null
 	var t := v.senders[0]
 	var g := v.make("Plane")
 	f.put_down(STRIP + Vector3(-6, 0, 3), 0.0)

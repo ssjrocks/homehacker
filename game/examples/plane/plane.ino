@@ -48,7 +48,7 @@ void loop() {
   readReceiver();
 
   // Only up in the air, or it would drive off without you.
-  bool wanted = (switchedOn || radioLost) && (autopilot || height > 3);
+  bool wanted = (switchedOn || radioLost) && height > (autopilot ? 1 : 3);
   if (wanted && !autopilot) goal = max(height, LOWEST);
   autopilot = wanted;
 
