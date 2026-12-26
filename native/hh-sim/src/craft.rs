@@ -1335,11 +1335,8 @@ impl Craft {
         self.holds = holds;
         let mut touches = std::mem::take(&mut self.touches);
         for t in touches.iter_mut() {
-            let w = std::f64::consts::TAU * t.hertz;
-            let a1 = 1.4 + DT * w;
-            let a2 = DT * w * a1;
-            let a3 = 1.0 / (1.0 + a2);
-            let out = (w / a1 * t.gap).max(-8.0);
+            let (a1, a2, a3) = springy(t.hertz);
+            let out = (std::f64::consts::TAU * t.hertz / a1 * t.gap).max(-8.0);
             let push = (t.push[0] - t.masses[0] * a2 * a3 * (self.slides(t, 0) + out) - a3 * t.push[0]).max(0.0);
             let change = push - t.push[0];
             t.push[0] = push;
@@ -1418,6 +1415,14 @@ impl Craft {
             self.events.push(Happened::Broke(j));
         }
     }
+}
+
+/// The numbers of a place that gives way like a spring with a damper, so many swings a second.
+fn springy(hertz: f64) -> (f64, f64, f64) {
+    let w = std::f64::consts::TAU * hertz;
+    let a1 = 1.4 + DT * w;
+    let a2 = DT * w * a1;
+    (a1, a2, 1.0 / (1.0 + a2))
 }
 
 /// Thrust along the shaft in newtons and the torque that brakes it, for a propeller that turns at

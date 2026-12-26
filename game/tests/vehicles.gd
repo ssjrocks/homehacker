@@ -1,6 +1,6 @@
 extends "res://tests/kit.gd"
 ## The three vehicles from the shop, used the way a player does. Parts: rc (default) unpacks the RC car and
-## drives it with the keys, robot and auto upload their sketches and let them find their way.
+## drives it with the keys, clash drives it into another one, robot and auto upload their sketches and let them find their way.
 var v: Vehicles
 
 func steps() -> void:
@@ -161,3 +161,76 @@ func _by_itself(which: String, sketch: String, at: Vector3, time: float, fast: f
 	check(backed > 0, "it backs off from what is in its way")
 	check(way > 1.0, "it gets about: %.1f m" % way)
 	check(f.pieces.size() == pieces, "and nothing breaks")
+
+
+## Frames run into each other: a car into another one that stands across the drive, and into a loose piece.
+func clash() -> void:
+	main.player.global_position = Vector3(1.4, 0.02, 13.0)
+	var hit := v.make("RC car")
+	var car := v.make("RC car")
+	hit.put_down(Vector3(0, 0.0, 9.0), PI / 2)
+	car.put_down(Vector3(0, 0.0, 12.0), 0.0)
+	await wait(1.0)
+	check(hit.sim.company() == 1 and car.sim.company() == 1, "far apart each moves by itself")
+	var t := v.add_sender()
+	t.board = car.board
+	t.receiver = car.board.parts.filter(func(d): return d.kind == "rc_rx")[0].id
+	t.switch_on(v)
+	await wait(1.0)
+	var stood := hit.global_position
+	var fast := 0.0
+	var sum := 0.0
+	press(KEY_W)
+	for i in 200:
+		await frames(1)
+		var speeds := [car.sim.velocity().length(), hit.sim.velocity().length()]
+		if speeds[1] > 0.3:
+			sum = car.sim.mass() * speeds[0] + hit.sim.mass() * speeds[1]
+			break
+		fast = speeds[0]
+	press(KEY_W, false)
+	check(car.sim.company() == 2, "close to each other they move together")
+	check(fast > 1.5 and sum < car.sim.mass() * fast * 1.15, "it hits the other one with %.1f m/s: %.2f Ns before, at most %.2f after" % [fast, car.sim.mass() * fast, sum])
+	await wait(1.2)
+	print("  %d and %d of 13 pieces hold, joints loaded to %.2f and %.2f" % [car.pieces.size(), hit.pieces.size(), Array(car.sim.worst()).max(), Array(hit.sim.worst()).max()])
+	var gap := (car.global_position - hit.global_position)
+	print("  %s from %s, boxes %s" % [gap, hit.global_basis.x, car.bounds()])
+	check(hit.global_position.distance_to(stood) > 0.06, "which is pushed %.2f m" % hit.global_position.distance_to(stood))
+	check(hit.global_position.distance_to(car.global_position) > 0.12, "and they don't stand in each other: %.2f m" % hit.global_position.distance_to(car.global_position))
+	check(car.board.sim.backlog_ms() < 60 and hit.board.sim.backlog_ms() < 60, "in real time")
+	t.switch_off()
+
+	# Taken away, the other one goes on at once.
+	main.player.pick_up(hit)
+	await frames(2)
+	check(hit.sim.company() == 1 and car.sim.company() == 1, "picked up, it is out of it")
+	var clock := car.sim.clock()
+	await wait(0.5)
+	check(car.sim.clock() - clock > 400, "and the car goes on: %d ms" % (car.sim.clock() - clock))
+	main.player.put_down(Vector3(3.0, 0.02, 12.0))
+
+	# Something without a board.
+	var bit := v.add_frame()
+	bit.add_piece({"kind": "plate_200", "at": Transform3D()})
+	bit.rebuild()
+	car.global_transform = Transform3D(Basis(), Vector3(0, 0.06, 12.0))
+	car._start(Vector3.ZERO)
+	bit.global_transform = Transform3D(Basis(Vector3.UP, PI / 2) * Basis(Vector3.RIGHT, PI / 2), Vector3(0.0, 0.05, 11.2))
+	bit._start(Vector3.ZERO)
+	await wait(0.6)
+	var lay := bit.global_position
+	t.switch_on(v)
+	await wait(0.8)
+	press(KEY_W)
+	await wait(0.8)
+	press(KEY_W, false)
+	await wait(1.0)
+	t.switch_off()
+	check(bit.global_position.distance_to(lay) > 0.05 and bit.global_position.y > -0.01, "a loose plate goes flying as well: %.2f m" % bit.global_position.distance_to(lay))
+	# One that falls on top stays there.
+	car.global_transform = Transform3D(Basis(), Vector3(0, 0.06, 14.0))
+	car._start(Vector3.ZERO)
+	bit.global_transform = Transform3D(Basis(), Vector3(0, 0.45, 14.0))
+	bit._start(Vector3.ZERO)
+	await wait(2.0)
+	check(bit.global_position.y > 0.04 and Vector2(bit.global_position.x, bit.global_position.z - 14.0).length() < 0.15, "and it can lie on top of a car: %s" % bit.global_position)

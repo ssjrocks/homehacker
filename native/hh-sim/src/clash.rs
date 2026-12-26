@@ -249,6 +249,8 @@ struct Hit {
     masses: [f64; 3],
     at: V3,
     gap: f64,
+    /// Swings a second of a tyre that gives way there.
+    soft: Option<f64>,
     grip: f64,
     give: Option<(f64, f64)>,
     push: [f64; 3],
@@ -506,13 +508,15 @@ fn find(crafts: &mut [&mut Craft], i: usize, j: usize, memory: &Memory, hits: &m
                 let sa = a.side(i, x.piece, p, &dirs, x.arm, x.shaft(a));
                 let sb = b.side(j, y.piece, p, &dirs, y.arm, y.shaft(b));
                 let mut grip = a.def.pieces[x.piece].grip.min(b.def.pieces[y.piece].grip) * RUB;
-                let mut give = None;
+                let (mut give, mut soft) = (None, None);
                 if let Some((k, ours)) = rolls {
                     let (c, s) = if ours { (a, &sa) } else { (b, &sb) };
                     let tyre = &c.def.wheels[k].tyre;
                     // Pieces are as smooth as wood, or as slippery as they say.
                     let smooth = if ours { b.def.pieces[y.piece].grip } else { a.def.pieces[x.piece].grip };
                     grip = tyre.grip[Ground::Wood as usize] * (0.4 + 0.6 * smooth);
+                    // Pressed flat it gets hard: then the rim takes the blow.
+                    soft = Some(tyre.spring * (1.0 + (gap.min(0.0) / (0.2 * c.def.wheels[k].r)).powi(2)));
                     let speed = dot(sub(a.speed_at(s.hub), b.speed_at(s.hub)), dirs[1]).abs();
                     if speed > 0.08 {
                         give = Some(((speed - 0.08) / (tyre.bite * 1.6), (speed - 0.08) / tyre.bite));
@@ -531,7 +535,7 @@ fn find(crafts: &mut [&mut Craft], i: usize, j: usize, memory: &Memory, hits: &m
                 if push[0] == 0.0 && speed * DT > gap && coming.is_none_or(|c| speed > c.0) {
                     coming = Some((speed, p));
                 }
-                made.push(Hit { key, a: sa, b: sb, dirs, masses, at: p, gap, grip, give, push });
+                made.push(Hit { key, a: sa, b: sb, dirs, masses, at: p, gap, soft, grip, give, push });
             };
             if let (Some(k), None) = (x.wheel, y.wheel) {
                 if let Some((p, n, gap)) = rolls_on(a, k, &y.block, sub(a.speed_at(x.block.at), b.speed_at(x.block.at))) {
@@ -553,7 +557,19 @@ fn find(crafts: &mut [&mut Craft], i: usize, j: usize, memory: &Memory, hits: &m
             }
         }
     }
-    // Places that lie close together share their work, and only the first few dozen matter.
+    let scraped = |c: &Craft, of: fn(&Hit) -> usize| -> Vec<(usize, f64)> {
+        let props = c.def.props.iter().enumerate().map(|(k, p)| (k, p.piece, c.shafts[p.shaft].speed.abs() * p.d / 2.0));
+        props.filter(|p| p.2 > 5.0 && made.iter().any(|h| h.gap < 1e-3 && of(h) == p.1)).map(|p| (p.0, p.2)).collect()
+    };
+    let scrapes = [(i, scraped(a, |h| h.a.piece)), (j, scraped(b, |h| h.b.piece))];
+    for (c, which) in scrapes {
+        for (k, tips) in which {
+            crafts[c].events.push(Happened::Strike(k, tips));
+            let shaft = crafts[c].def.props[k].shaft;
+            crafts[c].shafts[shaft].hold += 0.08;
+        }
+    }
+    // Only the first few dozen matter.
     made.sort_by(|a, b| a.gap.total_cmp(&b.gap));
     made.truncate(40);
     hits.append(&mut made);
@@ -601,7 +617,7 @@ fn rolls_on(c: &Craft, k: usize, on: &Block, v: V3) -> Option<(V3, V3, f64)> {
 /// gives them no speed.
 fn part(crafts: &mut [&mut Craft], hits: &[Hit]) {
     let mut done: Vec<(usize, usize)> = Vec::new();
-    let mut deep: Vec<&Hit> = hits.iter().filter(|h| h.gap < -2e-4).collect();
+    let mut deep: Vec<&Hit> = hits.iter().filter(|h| h.gap < -2e-4 && h.soft.is_none()).collect();
     deep.sort_by(|a, b| a.gap.total_cmp(&b.gap));
     for h in deep {
         let (a, b) = (h.a.craft, h.b.craft);
@@ -629,7 +645,14 @@ fn agree(crafts: &mut [&mut Craft], h: &mut Hit) {
     let slides = |crafts: &[&mut Craft], h: &Hit, k: usize| crafts[h.a.craft].goes(&h.a, k, h.dirs[k]) - crafts[h.b.craft].goes(&h.b, k, h.dirs[k]);
     let v = slides(crafts, h, 0);
     // Those that are in each other already are moved apart afterwards, see `part`.
-    let push = (h.push[0] - h.masses[0] * (v + h.gap.max(0.0) / DT)).max(0.0);
+    let push = match h.soft {
+        Some(hertz) if h.gap < 0.0 => {
+            let (a1, a2, a3) = springy(hertz);
+            let out = (std::f64::consts::TAU * hertz / a1 * h.gap).max(-8.0);
+            h.push[0] - h.masses[0] * a2 * a3 * (v + out) - a3 * h.push[0]
+        }
+        _ => h.push[0] - h.masses[0] * (v + h.gap.max(0.0) / DT),
+    }.max(0.0);
     let change = push - h.push[0];
     h.push[0] = push;
     shove(crafts, h, 0, change);

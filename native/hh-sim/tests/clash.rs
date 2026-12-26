@@ -118,6 +118,7 @@ impl Pair {
         let heavy = self.a.mass + self.b.mass;
         let (e0, big) = (self.a.energy() + self.b.energy(), length(p0).max(1.0));
         let mut e = e0;
+        let rubber = self.a.def.wheels.len() + self.b.def.wheels.len() > 0;
         let both_ways = self.a.mass * length(self.a.vel) + self.b.mass * length(self.b.vel);
         for t in 1..=ms {
             self.step();
@@ -132,7 +133,9 @@ impl Pair {
             // As seen by somebody who falls along with them.
             let see = |c: &Craft| c.energy() + 0.5 * c.mass * (length(both(c.vel, [0.0, fallen, 0.0])).powi(2) - length(c.vel).powi(2));
             let now = see(&self.a) + see(&self.b);
-            assert!(now < e * 1.002 + 1e-6, "energy after {t} ms: {e} became {now}");
+            // A tyre that was pressed in gives some of it back.
+            let most = if rubber { e0 } else { e };
+            assert!(now < most * 1.002 + 1e-6, "energy after {t} ms: {e} became {now}");
             e = now;
         }
         e / e0
@@ -367,7 +370,7 @@ fn a_hammer_swings_over_and_down() {
     let mut p = Pair::new(d, block(1.0, [0.14, 0.05, 0.14])).on_ground();
     p.a.put([0.0; 3], STRAIGHT, [0.0; 3], [0.0; 3]);
     // It rears up and rolls back a little while it swings, as a real one does.
-    p.b.put([0.0, 0.025, -0.185], STRAIGHT, [0.0; 3], [0.0; 3]);
+    p.b.put([0.0, 0.025, -0.198], STRAIGHT, [0.0; 3], [0.0; 3]);
     p.left.torque = vec![(1, 0.0), (3, 0.0)];
     p.run(400);
     assert!(p.a.blade_angles().next().unwrap().abs() < 0.08, "it rests: {:?}", p.a.blade_angles().next());

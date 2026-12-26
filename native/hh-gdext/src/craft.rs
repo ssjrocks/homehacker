@@ -2,19 +2,21 @@
 
 use godot::prelude::*;
 use hh_sim::board::Board;
-use hh_sim::craft::{Craft, CraftDef, Ground, Happened, Loose, Shape, Solid, Zone};
+use hh_sim::craft::meet::{Cell, gather};
+use hh_sim::craft::{Craft, CraftDef, Ground, Happened, Shape, Solid, Zone};
 use hh_sim::devices::Env;
 use hh_sim::rocket::Quat;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
-pub type Shared = Arc<Mutex<Option<Craft>>>;
+pub type Shared = Arc<Cell>;
 
-/// A millisecond of a craft and of the board that rides on it, one after the other.
+/// A millisecond of a craft and of the board that rides on it, one after the other. Craft that are close to it
+/// move along with it.
 pub fn step(craft: &Shared, board: &mut Board, envs: &[Env]) {
-    let mut c = craft.lock().unwrap();
-    let Some(c) = c.as_mut() else { return board.step_all(envs) };
-    c.step(board);
-    let felt: Vec<Env> = envs.iter().map(|e| c.env(e)).collect();
+    if !craft.step(board) {
+        return board.step_all(envs);
+    }
+    let felt: Vec<Env> = craft.craft.lock().unwrap().as_ref().map_or_else(|| envs.to_vec(), |c| envs.iter().map(|e| c.env(e)).collect());
     board.step_all(&felt);
 }
 
@@ -49,7 +51,7 @@ impl CraftSim {
     }
 
     fn with<T: Default>(&self, f: impl FnOnce(&mut Craft) -> T) -> T {
-        self.inner.lock().unwrap().as_mut().map(f).unwrap_or_default()
+        self.inner.craft.lock().unwrap().as_mut().map(f).unwrap_or_default()
     }
 }
 
@@ -64,7 +66,7 @@ impl CraftSim {
             Err(e) => return GString::from(&e.to_string()),
         };
         let mut craft = Craft::new(def);
-        let mut inner = self.inner.lock().unwrap();
+        let mut inner = self.inner.craft.lock().unwrap();
         if let Some(old) = inner.as_ref() {
             craft.follow_on(old);
         }
@@ -78,7 +80,8 @@ impl CraftSim {
         self.with(|c| c.put(v3(at.origin), turn(at.basis), v3(vel), v3(spin)));
     }
 
-    /// What is around it: solids as {key, shape, at, size or points, vel, ground}, stretches of other
+    /// What is around it: solids as {key, shape, at, size or points, vel, ground}, a floor with the middle and
+    /// the size of its "hole" and "hole_size" as well and its top at its own height 0, stretches of other
     /// ground as {at, size, yaw, ring, ground}, and the wind. Kinds of ground: 0 concrete, 1 grass,
     /// 2 gravel, 3 wood, 4 slippery.
     #[func]
@@ -93,6 +96,10 @@ impl CraftSim {
                 let shape = match d.get("shape").map(|v| v.to_string()).unwrap_or_default().as_str() {
                     "box" => Shape::Box(size.map(|s| s / 2.0)),
                     "capsule" => Shape::Capsule(size[0], size[1]),
+                    "floor" => {
+                        let (at, wide) = (v3(of(&d, "hole")), v3(of(&d, "hole_size")));
+                        Shape::Floor(size.map(|s| s / 2.0), [at[0], at[2], wide[0] / 2.0, wide[2] / 2.0])
+                    }
                     "hull" => {
                         let points = d.get("points").and_then(|v| v.try_to::<PackedVector3Array>().ok()).unwrap_or_default();
                         Shape::hull(&points.as_slice().iter().map(|p| v3(*p)).collect::<Vec<_>>())
@@ -117,7 +124,26 @@ impl CraftSim {
     /// Moves one that carries no board.
     #[func]
     fn advance(&self, ms: i64) {
-        self.with(|c| (0..ms).for_each(|_| c.step(&mut Loose)));
+        self.inner.advance(ms.max(0) as usize);
+    }
+
+    /// Lets those that are close to each other move together, so that they can touch. Call it now and then with
+    /// all that are free to move.
+    #[func]
+    fn gather(all: Array<Gd<CraftSim>>) {
+        gather(&all.iter_shared().map(|c| c.bind().shared()).collect::<Vec<_>>());
+    }
+
+    /// Takes it out of its group at once, because somebody has picked it up.
+    #[func]
+    fn leave(&self) {
+        self.inner.leave();
+    }
+
+    /// How many move together with it, itself among them.
+    #[func]
+    fn company(&self) -> i64 {
+        self.inner.company() as i64
     }
 
     /// Milliseconds it has moved in all.
@@ -168,6 +194,12 @@ impl CraftSim {
         self.with(|c| c.shaft_speeds().collect::<PackedFloat64Array>())
     }
 
+    /// Radians that each blade has turned against what holds it.
+    #[func]
+    fn blades(&self) -> PackedFloat64Array {
+        self.with(|c| c.blade_angles().collect::<PackedFloat64Array>())
+    }
+
     /// Radians that each servo has turned its arm by.
     #[func]
     fn arms(&self) -> PackedFloat64Array {
@@ -198,8 +230,8 @@ impl CraftSim {
         self.with(|c| c.kick(v3(at), v3(push)));
     }
 
-    /// What happened since the last call: ["broke", joint], ["bump", metres a second] or
-    /// ["strike", propeller, speed of its tips].
+    /// What happened since the last call: ["broke", joint], ["bump", metres a second],
+    /// ["strike", propeller, speed of its tips] or ["hit", metres a second, newton seconds, where, by a blade].
     #[func]
     fn events(&self) -> VarArray {
         let mut out = VarArray::new();
@@ -208,6 +240,7 @@ impl CraftSim {
                 Happened::Broke(j) => varray!["broke", j as i64],
                 Happened::Bump(v) => varray!["bump", v],
                 Happened::Strike(p, v) => varray!["strike", p as i64, v],
+                Happened::Hit { speed, push, at, blade } => varray!["hit", speed, push, vec(at), blade],
             };
             out.push(&one.to_variant());
         }

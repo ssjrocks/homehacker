@@ -38,6 +38,7 @@ var _on_table := false  ## that somebody carries
 var _shown := 0.0  ## milliseconds of the simulation that the picture shows
 var _look_in := 0
 var _ticked := 0  ## when a propeller last scraped something
+var _clanged := 0  ## when it last made a noise by hitting something
 var _seen := -1
 var _known := {}  ## solids that never move, by what they are
 var _walker := Vector3.INF
@@ -213,7 +214,7 @@ func definition() -> Dictionary:
 		if p.kind == "board":
 			p.info = _board_info()
 			out.board = {"at": _v(p.at.origin), "turn": _q(p.at.basis)}
-		out.pieces.append({"mass": Framing.mass(p), "at": _v(p.at * Framing.middle(p)), "size": _v(Framing.of(p).size), "turn": _q(p.at.basis)})
+		out.pieces.append({"mass": Framing.mass(p), "at": _v(p.at * Framing.middle(p)), "size": _v(Framing.of(p).size), "turn": _q(p.at.basis), "grip": Framing.of(p).get("grip", 1.0)})
 	for i in joints.size():
 		var j: Dictionary = joints[i]
 		var how: Dictionary = Framing.JOINTS[j.how]
@@ -229,6 +230,7 @@ func definition() -> Dictionary:
 			arm.arm = arm_of[p.id]
 		for r in riders(p.id):
 			arm_of[r] = out.arms.size()
+		_hold_back(arm, p)
 		out.arms.append(arm)
 		p.arm = out.arms.size() - 1
 	var on_axle := {}
@@ -266,11 +268,32 @@ func definition() -> Dictionary:
 			if arm_of.has(p.id):
 				wing.arm = arm_of[p.id]
 			out.wings.append(wing)
+	for p in pieces:
+		if arm_of.has(p.id):
+			out.pieces[_index[p.id]].arm = arm_of[p.id]
+		if on_axle.has(p.id) and Framing.of(p).has("wheel"):
+			out.pieces[_index[p.id]].solid = false  # it is round
 	_wheel_of = on_axle
 	_arm_of = arm_of
 	out.balls = _feelers(on_axle, arm_of)
 	out.drag = _v(_drag())
 	return out
+
+
+## How hard a servo can push what hangs on its hinge. Wheels that it steers and flaps are light work.
+func _hold_back(arm: Dictionary, p: Dictionary) -> void:
+	var on := riders(p.id).map(func(id): return find(id)).filter(func(r): return not Framing.of(r).has("wheel"))
+	var servo := find(p.link.servo)
+	if on.is_empty() or not Framing.PUSH.has(servo.kind):
+		return
+	var pivot: Vector3 = p.at * Framing.of(p).turns.pivot
+	var axis: Vector3 = (p.at.basis * Framing.of(p).turns.axis).normalized()
+	var weighs := 2e-5
+	for r in on:
+		var from: Vector3 = r.at * Framing.middle(r) - pivot
+		weighs += Framing.mass(r) * ((from - axis * from.dot(axis)).length_squared() + Framing.of(r).size.length_squared() / 18.0)
+	var gear := maxf(absf(arm.ratio), 0.05)  # half the way, twice the push
+	arm.merge({"strength": Framing.PUSH[servo.kind] / gear, "inertia": weighs, "quick": 12.0 * gear, "piece": _index[p.id]})
 
 
 ## Square metres that the wind pushes on, from each side: of all pieces together, but no more than of the
@@ -487,8 +510,15 @@ func _start(velocity: Vector3, spin := Vector3.ZERO) -> void:
 		sim.put(global_transform, velocity, spin)
 		_shown = sim.clock()
 		_look_in = 0
+	else:
+		sim.leave()
 	if board:
 		board.sim.carry(sim if free else null)
+
+
+## Whether the simulation moves it. Such frames push each other there.
+func loose() -> bool:
+	return is_inside_tree() and not held and not editing and not _on_table and not pieces.is_empty()
 
 
 func moving() -> bool:
@@ -526,8 +556,23 @@ func _physics_process(delta: float) -> void:
 					Sounds.play("thud", global_position, -26.0 + minf(bumped * 5.0, 16.0), 1.5)
 				if board and bumped > 2.0:
 					board.shake(bumped * 8.0)
+			"hit": _hit(e[1], e[2], e[3], e[4])
 	if broken:
 		_break(broken)
+
+
+## It met another frame, or a blade hit it.
+func _hit(speed: float, push: float, at: Vector3, blade: bool) -> void:
+	bumped = maxf(speed if not blade else push / maxf(mass, 0.05), bumped)
+	if board and bumped > 2.0:
+		board.shake(bumped * 8.0)
+	if Time.get_ticks_msec() < _clanged + 60 or speed < 0.4:
+		return
+	_clanged = Time.get_ticks_msec()
+	if blade and push > 0.05:
+		Sounds.play("clang", at, -20.0 + minf(push * 9.0, 18.0), clampf(1.5 - push * 0.2, 0.7, 1.5))
+	elif not blade:
+		Sounds.play("clack", at, -24.0 + minf(speed * 6.0, 18.0), 1.2)
 
 
 func _process(delta: float) -> void:
@@ -601,7 +646,7 @@ func _look_around(delta: float) -> void:
 
 
 func _solid(on: Object, shape: int) -> Dictionary:
-	if not on is CollisionObject3D or on == board:
+	if not on is CollisionObject3D or on == board or on is Frame and on.loose():
 		return {}
 	var key := on.get_instance_id() * 64 + shape
 	if _known.has(key):
@@ -623,8 +668,6 @@ func _solid(on: Object, shape: int) -> Dictionary:
 		if on.physics_material_override and on.physics_material_override.friction < 0.1:
 			out.ground = 4
 		_known[key] = out
-	elif on is Frame:
-		out.vel = on.sim.velocity()
 	return out
 
 
