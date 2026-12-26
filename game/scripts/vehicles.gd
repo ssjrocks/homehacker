@@ -126,6 +126,7 @@ func own() -> Array:
 
 func add_frame() -> Frame:
 	var f := Frame.new()
+	f.told.connect(func(t): main.toast(t, 9.0))
 	main.add_child(f)
 	frames.append(f)
 	return f
@@ -273,7 +274,9 @@ func _drop(from: Frame, pieces: Array, joints: Array) -> void:
 	var at := from.sim.pose(from.sim.clock())
 	f.global_transform = at * Transform3D(Basis(), middle)
 	f.freeze = true
-	f._start(from.sim.velocity() + from.sim.spin().cross(at.basis * middle), from.sim.spin())
+	var flung: Vector3 = pieces.reduce(func(sum, p): return sum + p.get("flung", Vector3.ZERO), Vector3.ZERO)
+	pieces.map(func(p): p.erase("flung"))
+	f._start(from.sim.velocity() + from.sim.spin().cross(at.basis * middle) + at.basis * flung, from.sim.spin())
 
 
 ## The pieces of a frame that lie about near it.
@@ -286,42 +289,60 @@ func missing(f: Frame) -> Array:
 	return [] if f.whole.is_empty() else f.whole.pieces.filter(func(o): return f.find(o.id).is_empty())
 
 
-## A new one of a piece, from the drawers.
-func _spare(p: Dictionary) -> bool:
-	return p.kind != "board" and main.bank.has(p.kind)
+## Printed parts of a frame that broke in two, and that there are no others of in the drawers: goods to number.
+func lacks(f: Frame) -> Dictionary:
+	var out := FramePrints.broken(f, debris(f))
+	for g in out.keys():
+		if _spare(g, out[g]):
+			out.erase(g)
+		else:
+			out[g] -= main.bank.count(g)
+	return out
+
+
+## What there is so many of in the drawers to take the place of a piece: the same, or a print of another color. Or "".
+func _spare(goods: String, n := 1) -> String:
+	return goods if main.bank.has(goods, n) else Prints.like(goods, main.bank, n)
 
 
 func can_repair(f: Frame) -> bool:
-	return not f.whole.is_empty() and (f.bag or debris(f) or missing(f).any(_spare))
+	return not f.whole.is_empty() and (f.bag or debris(f) or FramePrints.broken(f, []) or missing(f).any(func(o): return _spare(o.kind) != ""))
 
 
 ## Puts the pieces that `near` finds into a bag that hangs on their frame, and says how many. They go where it goes.
+## What is bent, or a print that broke in two, only shows what has to be replaced.
 func gather_up(f: Frame, near: Callable) -> int:
 	var n := 0
 	for d in frames.duplicate():
 		if d.torn_from == f.uid and not d.held and near.call(d.global_position):
 			for p in d.pieces:
-				f.bag[p.id] = p.get("bent", false)
-				n += 1
+				var old: Array = f.whole.get("pieces", []).filter(func(o): return o.id == p.id)
+				if old:
+					f.bag[p.id] = true if p.get("bent") or p.get("cut") and not old[0].get("cut") else false
+					n += 1
 			drop_frame(d)
 	return n
 
 
-## Puts everything back where it was before the crash. What lies too far away stays there. For what is bent or gone
-## it takes a new one from the drawers, if there is one.
+## Puts everything back where it was before the crash. What lies too far away stays there. For what is bent, broken in
+## two or gone it takes a new one from the drawers, if there is one.
 func repair(f: Frame) -> int:
 	var back := 0
-	var here := f.pieces.map(func(p): return p.id)
 	gather_up(f, func(at): return at.distance_to(f.global_position) < 6.0)
+	for p in f.pieces.filter(func(q): return q.get("cut") and not f.whole.pieces.any(func(o): return o.id == q.id and o.get("cut"))):
+		f.pieces.erase(p)  # what is left of a print
+	var here := f.pieces.map(func(p): return p.id)
 	var short := {}  # what it takes that isn't in the drawers, by kind: how many are missing
 	var fresh := {}
 	for old in missing(f):
 		var good: bool = f.bag.has(old.id) and not f.bag[old.id]
-		if not good and not _spare(old):
+		var other := _spare(old.kind)
+		if not good and other == "":
 			short[old.kind] = short.get(old.kind, 0) + 1
 			continue
 		if not good:
-			main.bank.take(old.kind)
+			main.bank.take(other)
+			old.kind = other
 			fresh[old.kind] = fresh.get(old.kind, 0) + 1
 		f.bag.erase(old.id)
 		f.pieces.append(old.duplicate(true))

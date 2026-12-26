@@ -85,6 +85,26 @@ static func settle(d: Dictionary) -> void:
 
 # ---- on a design
 
+## Puts printed parts from the drawers into a design in place of the same ones in another color or plastic that
+## aren't there. `on` is the design of the rocket it is for, whose parts are there as well.
+static func swap(d: Dictionary, bank: Bank, on := {}) -> Dictionary:
+	var had := {}
+	if on:
+		count(on, had)
+	var need := {}
+	count(d, need)
+	for g in need:
+		var other := "" if bank.has(g, need[g] - had.get(g, 0)) else Prints.like(g, bank, need[g])
+		if other:
+			for s in d.stages:
+				if s.fin_part == g:
+					s.fin_part = other
+			for k in ["nose_part", "bay_part"]:
+				if d[k] == g:
+					d[k] = other
+	return d
+
+
 ## Which of a stage's fins are still there.
 static func standing(s: Dictionary) -> Array:
 	return range(int(s.fins)).filter(func(i): return not i in s.lost)

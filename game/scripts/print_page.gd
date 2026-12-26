@@ -75,7 +75,7 @@ func open(s: Shape) -> void:
 	var k: Dictionary = _kept.get(s.name, {})
 	down = k.get("down", ShapeKit.lay(s.start, s.values) if s.start else Vector3(0, 0, -1))
 	infill = k.get("infill", 0.15)
-	supports = k.get("supports", false)
+	supports = k.get("supports", ShapeKit.start(s.start).get("supports", false))
 	brim = k.get("brim", 0.0)
 	copies = k.get("copies", 1)
 	_build_side()
@@ -243,7 +243,8 @@ func grams() -> float:
 func _show() -> void:
 	var secs := Printer3D.time_of(plan, copies)
 	_facts.text = "%s g of plastic. Takes %s; a real printer needs %d h %02d min.\nIt stands %s mm high on %d mm² of the bed.%s" % [Ui.num(grams()), Printer3D.clock(maxf(secs / Printer3D.FASTER, 6.0)), int(secs) / 3600, int(secs) / 60 % 60, Ui.num(_size.z), plan.foot, "\nRed: there is nothing below it there." if plan.hanging and not supports else ""]
-	_facts.text += RocketPrints.promise(shape, plan.part / 1000.0 * Prints.STUFF[stuff()].dense, stuff(), infill, down)
+	for says in [RocketPrints.promise, FramePrints.promise]:
+		_facts.text += says.call(shape, plan.part / 1000.0 * Prints.STUFF[stuff()].dense, stuff(), infill, down)
 
 
 func _process(_delta: float) -> void:
@@ -278,9 +279,8 @@ func trouble() -> String:
 func send() -> void:
 	if trouble():
 		return
-	var holes := shape.holes().map(func(h): return [h.at.x, h.at.y, h.at.z, h.out.x, h.out.y, h.out.z, h.wide])
-	printer().send({"name": shape.name, "mesh": Prints.keep(shape.faces()), "role": shape.role, "start": shape.start, "values": shape.values.duplicate(true), "holes": holes,
-		"down": [down.x, down.y, down.z], "spots": spots(), "size": [_size.x, _size.y], "infill": infill, "supports": supports, "brim": brim})
+	printer().send({"name": shape.name, "mesh": Prints.keep(shape.faces()), "role": shape.role, "start": shape.start, "values": shape.values.duplicate(true), "file": shape.file,
+		"steps": shape.steps.duplicate(true), "holes": shape.holes_to_save(), "down": [down.x, down.y, down.z], "spots": spots(), "size": [_size.x, _size.y], "infill": infill, "supports": supports, "brim": brim})
 	var short: float = grams() - printer().spool.grams
 	desk.main.toast("The printer has started on it." + (" There is less filament on it than this needs: it will stop and wait for more." if short > 0.0 and not desk.main.bank.free_parts else ""), 7.0)
 

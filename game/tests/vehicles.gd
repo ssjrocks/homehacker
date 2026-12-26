@@ -201,6 +201,10 @@ func clash() -> void:
 	t.switch_off()
 
 	# Taken away, the other one goes on at once.
+	for f in v.frames.duplicate():  # a wheel that the crash has torn off may lie next to the car, and moves with it
+		if f != hit and f != car:
+			v.drop_frame(f)
+	await wait(0.2)
 	main.player.pick_up(hit)
 	await frames(2)
 	check(hit.sim.company() == 1 and car.sim.company() == 1, "picked up, it is out of it")

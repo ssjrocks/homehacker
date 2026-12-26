@@ -5,6 +5,7 @@ extends Carryable
 ## The board on it is one of the pieces, of the kind "board".
 
 signal changed
+signal told(text: String)  ## something the player should know, such as why a printed part broke
 
 const BEHIND := 25.0  ## milliseconds that the picture is late, so that it moves evenly
 const SNAPS := 45.0  ## metres a second of a propeller's tips: touching something faster than that breaks it off
@@ -47,6 +48,7 @@ var _known := {}  ## solids that never move, by what they are
 var _walker := Vector3.INF
 var _index := {}  ## piece to its number in the simulation
 var _numbers := []  ## of the joints in the simulation, their places in `joints`
+var _cuts := []  ## where its printed pieces could break: [piece, cut], see FramePrints.tell
 
 
 func _init() -> void:
@@ -292,6 +294,7 @@ func definition() -> Dictionary:
 	_arm_of = arm_of
 	out.balls = _feelers(on_axle, arm_of)
 	out.drag = _v(_drag())
+	_cuts = FramePrints.tell(self, out)
 	return out
 
 
@@ -441,14 +444,15 @@ func _draw() -> void:
 		_arms.append(n)
 	for p in pieces:
 		var i := Framing.of(p)
-		var c := CollisionShape3D.new()
-		var b := BoxShape3D.new()
-		b.size = i.size
-		c.shape = b
-		c.transform = p.at * Transform3D(Basis(), Framing.middle(p))
-		c.set_meta("piece", p.id)
-		add_child(c)
-		_shapes.append(c)
+		for box: AABB in Framing.boxes(p):
+			var c := CollisionShape3D.new()
+			var b := BoxShape3D.new()
+			b.size = box.size
+			c.shape = b
+			c.transform = p.at * Transform3D(Basis(), box.get_center())
+			c.set_meta("piece", p.id)
+			add_child(c)
+			_shapes.append(c)
 		var n := Node3D.new()
 		n.transform = p.at
 		_models[p.id] = n
@@ -471,7 +475,7 @@ func _draw() -> void:
 			_models["half%d" % p.id] = half
 			FrameLook.moving(half, p)
 		if _wheel_of.has(p.id) and not _blade_of.has(p.id):
-			_wheels.append([n] + _wheel_of[p.id])
+			_wheels.append([n] + _wheel_of[p.id] + [p.at])
 	for j in joints:
 		var n := FrameLook.joint(self, j, find(j.a), find(j.b))
 		if n:
@@ -506,10 +510,12 @@ func _show_moves(delta: float) -> void:
 			var axis: Vector3 = (p.at.basis * Framing.of(p).blade.axis).normalized()
 			_models[id].transform = Transform3D(Basis(axis, -blades[_blade_of[id][0]] * _blade_of[id][1]) * p.at.basis, p.at.origin)
 	var speeds := sim.shafts()
+	var turned := sim.angles()
 	for w in _wheels:
 		if w[1] < speeds.size():
 			var speed := 0.0 if held or editing or _on_table else speeds[w[1]]
-			w[0].rotate_object_local(w[3], fposmod(speed * w[2] * delta, TAU))
+			# As far as it had turned at the moment that the picture shows: one sees a wheel that isn't round hop.
+			w[0].transform = w[4] * Transform3D(Basis(w[3], fposmod((turned[w[1]] - speed * clampf(sim.clock() - _shown, 0.0, 90.0) / 1000.0) * w[2], TAU)), Vector3.ZERO)
 			if w[3] == Vector3.UP:
 				FrameLook.blur(w[0], absf(speed))
 
@@ -585,6 +591,8 @@ func _physics_process(delta: float) -> void:
 	if board == null and (sim.still() < 1500 or _walker.distance_to(global_position) < 0.6):
 		sim.advance(roundi(delta * 1000.0))
 	var broken := []
+	var snapped := []
+	var burst := []
 	var loads := PackedFloat64Array()
 	var bent := []
 	for e in sim.events():
@@ -596,8 +604,14 @@ func _physics_process(delta: float) -> void:
 				if loads[e[1]] > BENDS:
 					var j: Dictionary = joints[_numbers[e[1]]]
 					bent.append(j.b if Framing.of(find(j.a)).get("tough", 1.0) >= Framing.of(find(j.b)).get("tough", 1.0) else j.a)
+			"snapped":
+				if e[1] < _cuts.size():
+					snapped = _cuts[e[1]]
+			"burst": burst = [_on_shaft(e[1]), e[2]]
 			"strike":  # a propeller hits something
-				if e[2] > SNAPS:
+				if e[2] > SNAPS and FramePrints.is_print(find(_on_shaft(e[1]))):
+					burst = [_on_shaft(e[1]), e[2] / Framing.of(find(_on_shaft(e[1]))).prop.d * 2.0, true]
+				elif e[2] > SNAPS:
 					var it: int = _on_shaft(e[1])
 					broken.append_array(range(joints.size()).filter(func(i): return joints[i].how == "press" and it in [joints[i].a, joints[i].b]))
 				elif Time.get_ticks_msec() > _ticked + 150:
@@ -612,11 +626,15 @@ func _physics_process(delta: float) -> void:
 			"hit": _hit(e[1], e[2], e[3], e[4])
 	if broken:
 		_break(broken, bent)
+	elif snapped:
+		FramePrints.snap(self, snapped[0], snapped[1])
+	elif burst:
+		FramePrints.burst.callv([self] + burst)
 
 
 ## It met another frame, or a blade hit it.
 func _hit(speed: float, push: float, at: Vector3, blade: bool) -> void:
-	bumped = maxf(speed if not blade else push / maxf(mass, 0.05), bumped)
+	bumped = push / maxf(mass, 0.05)  # what it does to this one: a light thing may come fast and hardly be felt
 	if board and bumped > 2.0:
 		board.shake(bumped * 8.0)
 	if Time.get_ticks_msec() < _clanged + 60 or speed < 0.4:
@@ -783,7 +801,7 @@ func from_save(s: Dictionary, b: ProtoBoard) -> void:
 func _read_pieces(from: Array) -> Array:
 	var out := []
 	for p in from:
-		if not Framing.KINDS.has(p.kind) and p.kind != "board" and not p.has("info") or p.kind == "board" and board == null:
+		if not Framing.KINDS.has(p.kind) and p.kind != "board" and not p.has("info") and not Prints.made.has(p.kind) or p.kind == "board" and board == null:
 			continue
 		var a: Array = p.at
 		p.at = Transform3D(Basis(Quaternion(a[3], a[4], a[5], a[6]).normalized()), Vector3(a[0], a[1], a[2]))

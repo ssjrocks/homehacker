@@ -296,7 +296,7 @@ func _designs() -> void:
 	if rocket.plan and Rocketry.describe(rocket.plan) != Rocketry.describe(rocket.design):
 		_design("As launched last", "What flew the last time, all stages.", rocket.plan)
 	for k in bank().designs:
-		_design(k, "Yours.", Rocketry.read(bank().designs[k]), true)
+		_design(k, "Yours.", RocketPrints.swap(Rocketry.read(bank().designs[k]), bank(), rocket.design), true)
 	_left.add_child(HSeparator.new())
 	for k in Rocketry.READY:
 		_design(k, Rocketry.READY[k].about, Rocketry.ready_made(k))

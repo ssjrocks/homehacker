@@ -21,7 +21,9 @@ static func _dark() -> Material:
 static func piece(n: Node3D, p: Dictionary) -> void:
 	var i := Framing.of(p)
 	var kind: String = p.kind
-	if i.has("model"):  # something that came with its own
+	if FramePrints.is_print(p):
+		FramePrints.dress(n, p)
+	elif i.has("model"):  # something that came with its own
 		n.add_child(i.model.call())
 	elif kind.begins_with("plate"):
 		var m := MeshKit.shader_mat("res://shaders/wood.gdshader", {"plank": 0.4, "light_tone": Color(0.78, 0.63, 0.43), "dark_tone": Color(0.66, 0.50, 0.32)})
@@ -325,7 +327,7 @@ static func goods(n: Node3D, what: String) -> void:
 ## A piece with all that moves on it.
 static func _whole(n: Node3D, kind: String) -> void:
 	piece(n, {"kind": kind})
-	var i: Dictionary = Framing.KINDS[kind]
+	var i := Framing.of({"kind": kind})
 	for w in i.get("wings", []):
 		if w.has("way"):
 			flap(n, w)

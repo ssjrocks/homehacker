@@ -194,6 +194,18 @@ impl CraftSim {
         self.with(|c| c.shaft_speeds().collect::<PackedFloat64Array>())
     }
 
+    /// Radians that each shaft has turned in what holds it.
+    #[func]
+    fn angles(&self) -> PackedFloat64Array {
+        self.with(|c| c.shaft_angles().collect::<PackedFloat64Array>())
+    }
+
+    /// The most each cut through a printed piece has been loaded so far, as a share of what breaks it.
+    #[func]
+    fn snaps(&self) -> PackedFloat64Array {
+        self.with(|c| c.snaps().collect::<PackedFloat64Array>())
+    }
+
     /// Radians that each blade has turned against what holds it.
     #[func]
     fn blades(&self) -> PackedFloat64Array {
@@ -231,7 +243,8 @@ impl CraftSim {
     }
 
     /// What happened since the last call: ["broke", joint], ["bump", metres a second],
-    /// ["strike", propeller, speed of its tips] or ["hit", metres a second, newton seconds, where, by a blade].
+    /// ["strike", propeller, speed of its tips], ["hit", metres a second, newton seconds, where, by a blade],
+    /// ["snapped", cut] or ["burst", propeller, radians a second].
     #[func]
     fn events(&self) -> VarArray {
         let mut out = VarArray::new();
@@ -240,6 +253,8 @@ impl CraftSim {
                 Happened::Broke(j) => varray!["broke", j as i64],
                 Happened::Bump(v) => varray!["bump", v],
                 Happened::Strike(p, v) => varray!["strike", p as i64, v],
+                Happened::Snapped(c) => varray!["snapped", c as i64],
+                Happened::Burst(p, v) => varray!["burst", p as i64, v],
                 Happened::Hit { speed, push, at, blade } => varray!["hit", speed, push, vec(at), blade],
             };
             out.push(&one.to_variant());

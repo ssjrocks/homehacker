@@ -23,6 +23,7 @@ var _normals := PackedVector3Array()
 var _known := {}
 var _built := false
 
+static var lent := {}  ## STL files that came with a shared build and aren't among the player's: name to bytes
 static var _files := {}  ## STL files that were read: name to [when it was changed, faces, error]
 
 
@@ -69,11 +70,17 @@ func holes() -> Array:
 	for h in _holes:
 		var beside: Vector3 = h[1].cross(Vector3(0.3, 0.5, 0.8)).normalized() * (h[2] / 2 + 0.2)
 		for s in [-1, 1]:
-			var from: Vector3 = h[0] + beside + h[1] * s * FAR
+			# From far away, or from just outside of a wall that is as thick as it says.
+			var from: Vector3 = h[0] + beside + h[1] * s * (FAR if h.size() < 4 else h[3] / 2 + 0.5)
 			var hit := Triangles.hit(skin, from, h[1] * -s)
 			if hit:
 				out.append({"at": h[0] + h[1] * (hit.at - h[0]).dot(h[1]), "out": h[1] * s, "wide": h[2]})
 	return out
+
+
+## The same as a printed part has them: [at, out and width, as seven numbers].
+func holes_to_save() -> Array:
+	return holes().map(func(h): return [h.at.x, h.at.y, h.at.z, h.out.x, h.out.y, h.out.z, h.wide])
 
 
 func _build() -> void:
@@ -157,14 +164,20 @@ static func describe(s: Dictionary) -> String:
 
 # ---- STL files
 
+static func file_bytes(file_: String) -> PackedByteArray:
+	var at := Paths.stl().path_join(file_)
+	return FileAccess.get_file_as_bytes(at) if FileAccess.file_exists(at) else lent.get(file_, PackedByteArray())
+
+
 ## [when it was changed, faces, what is wrong with it]
 static func read_file(file_: String) -> Array:
 	var at := Paths.stl().path_join(file_)
-	if file_ == "" or not FileAccess.file_exists(at):
+	var there := file_ != "" and FileAccess.file_exists(at)
+	if not there and not lent.has(file_):
 		return [0, PackedVector3Array(), "The file %s is gone." % file_]
-	var when := FileAccess.get_modified_time(at)
+	var when := FileAccess.get_modified_time(at) if there else 0
 	if not _files.has(file_) or _files[file_][0] != when:
-		var got := Triangles.read_stl(FileAccess.get_file_as_bytes(at))
+		var got := Triangles.read_stl(file_bytes(file_))
 		var error: String = got.get("error", "")
 		var skin: PackedVector3Array = got.get("faces", PackedVector3Array())
 		if skin:

@@ -17,6 +17,8 @@ const ROLES := {
 	"nose": "It stands upright. Its lowest 25 mm slide over the bottle, or into the tube.",
 	"bay": "It stands upright. Its lowest 25 mm slide over the bottle, or into the tube, and the nose goes on top.",
 	"box": "Open at the top. A board goes in if there is room.",
+	"wheel": "Its hole goes on an axle, and is best 5.2 mm wide.",
+	"prop": "Its hole goes on a motor's shaft, and is best 5.2 mm wide.",
 }
 
 var desk: Desk
@@ -445,7 +447,7 @@ func _show_values() -> void:
 				_change("", _fit_board.bind(x))
 				_show_values.call_deferred())
 	if kind.role == "":
-		_choice(_values, "Use it as", [["Nothing special", ""], ["Rocket fin", "fin"], ["Nose cone", "nose"], ["Electronics bay", "bay"], ["Box for a board", "box"]], shape.role, func(x):
+		_choice(_values, "Use it as", [["Nothing special", ""], ["Rocket fin", "fin"], ["Nose cone", "nose"], ["Electronics bay", "bay"], ["Box for a board", "box"], ["Wheel", "wheel"], ["Propeller", "prop"]], shape.role, func(x):
 			_change("", func(): shape.role = x)
 			_show_values.call_deferred())
 		if ROLES.has(shape.role):
