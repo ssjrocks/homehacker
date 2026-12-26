@@ -183,6 +183,7 @@ static var KINDS := {
 		"holes": _pair(Vector3.ZERO, Vector3.DOWN, 3) + [{"at": Vector3(0, 34, 0) * MM, "out": Vector3.UP, "wide": AXLE, "deep": 0.0, "shaft": true}],
 	},
 	"esc": {"part": true, "strap": true, "size": Vector3(26, 9, 48) * MM, "holes": []},
+	"deck": MowParts.piece(),
 	"flow": {"part": true, "strap": true, "size": Vector3(20, 9, 24) * MM, "holes": []},
 	"lipo3s": {"part": true, "strap": true, "size": Vector3(34, 24, 105) * MM, "holes": []},
 	"lipo2s": {"part": true, "strap": true, "size": Vector3(34, 16, 105) * MM, "holes": []},

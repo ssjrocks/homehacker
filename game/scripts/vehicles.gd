@@ -40,6 +40,14 @@ const GOODS := {
 		"name": "Battle bot with a chip", "price": 135.0, "mass": 1.5, "box": Vector3(0.34, 0.14, 0.28), "thing": true, "plan": "Battle bot with a chip",
 		"about": "The lifter with an ESP32-C3 and a distance sensor. Upload the sketch battle_bot: you drive, and it lifts the fork at the right moment. With battery and transmitter.",
 	},
+	"kit_mower": {
+		"name": "Robot mower", "price": 169.0, "mass": 2.4, "box": Vector3(0.48, 0.2, 0.48), "thing": true, "plan": "Robot mower",
+		"about": "Built and wired, with battery, transmitter and base station, but its chip is empty: upload the sketch mower. Show it a lawn once, and it mows it, lane by lane.",
+	},
+	"base_station": {
+		"name": "Base station for RTK", "price": 49.0, "mass": 1.1, "box": Vector3(0.2, 0.14, 0.62), "thing": true,
+		"about": "Stands outside on its tripod and tells RTK receivers within 500 m how wrong they are. That gets them down to a centimetre. Leave it where it is: moved, it finds a slightly different place.",
+	},
 	"transmitter": {
 		"name": "Transmitter, 6 channels", "price": 26.0, "mass": 0.45, "box": Vector3(0.24, 0.12, 0.22), "thing": true,
 		"about": "Two sticks that reach every receiver within 400 m. F switches it on, and the arrow keys or WASD move the sticks.",
@@ -160,7 +168,10 @@ func unpack(goods: String) -> Carryable:
 	if not GOODS.has(goods) or not GOODS[goods].has("plan"):
 		return null
 	var f := make(GOODS[goods].plan)
-	if goods in ["kit_car", "kit_drone", "kit_plane", "kit_autopilot", "kit_bot", "kit_bot_disc", "kit_bot_chip"]:
+	if goods == "kit_mower":
+		var base := RobotMowers.of(main).add_base()
+		base.put_down.call_deferred(main.player.global_position + main.player.global_basis * Vector3(-0.6, 0.02, -0.35), main.player.rotation.y)
+	if goods in ["kit_car", "kit_drone", "kit_plane", "kit_autopilot", "kit_mower", "kit_bot", "kit_bot_disc", "kit_bot_chip"]:
 		var t := add_sender()
 		t.global_position = main.player.global_position
 		t.put_down.call_deferred(main.player.global_position + main.player.global_basis * Vector3(0.45, 0.02, -0.35), main.player.rotation.y)
@@ -171,6 +182,7 @@ func unpack(goods: String) -> Carryable:
 			"kit_bot_chip": "Battle bot: put it on the floor with E, plug the USB cable in and upload the sketch battle_bot. The transmitter lies next to you.",
 			"kit_drone": "Drone: put it on the floor with E, plug the USB cable in and upload the sketch drone. The transmitter lies next to you.",
 			"kit_plane": "Plane: carry it to the gravel track behind the launch pad and put it down with E. Then come back for the transmitter.",
+			"kit_mower": "Robot mower: put it on the floor with E, plug the USB cable in and upload the sketch mower. It says on top what to do next. The transmitter and the base station stand next to you.",
 			"kit_autopilot": "Plane: put it on the floor with E, plug the USB cable in and upload the sketch plane. The transmitter lies next to you.",
 		}[goods], 9.0)
 	else:

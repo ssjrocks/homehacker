@@ -12,6 +12,7 @@ mod onewire;
 mod pulse;
 pub mod flow;
 pub mod radio;
+pub mod rtk;
 mod spi;
 mod ssd1306;
 
@@ -26,6 +27,7 @@ pub use mpu6050::Mpu6050;
 pub use onewire::{Ds18b20, OneWire, Thermometer};
 pub use pulse::{Dht22, HcSr04, PulseDevice, PulsePart, PulseSlot, Reply, Ws2812, pulse_slot};
 pub use radio::RadioPort;
+pub use rtk::Rtk;
 pub use spi::{SdCard, SpiDevice, SpiPart, SpiSlot, Tft, spi_slot};
 pub use ssd1306::Ssd1306;
 

@@ -20,7 +20,7 @@ fn nano_runs_a_sketch() {
     c.flash(&parse_hex(&hex).unwrap()).unwrap();
     let baro = slot(Bmp280::new(1));
     baro.lock().unwrap().alive = true;
-    c.wire(&[], vec![I2cLink { addr: 0x76, scl: 19, sda: 18, slot: baro }], None);
+    c.wire(&[], vec![I2cLink { addr: 0x76, scl: 19, sda: 18, slot: baro }], vec![]);
     c.set_power(true);
     c.set_volts(14, 2.5);
     c.set_volts(2, 5.0);
@@ -74,8 +74,8 @@ fn esp(model: Model, dir: &str, adc: u8, btn: u8, pwm: u8, sda: u8, scl: u8, gps
     let baro = slot(Bmp280::new(1));
     baro.lock().unwrap().alive = true;
     let link = I2cLink { addr: 0x76, scl, sda, slot: baro };
-    let uart = Some(UartLink { to_chip: gps, from_chip: None, baud: 9600, free: 1 << 5 | 1 << 19 });
-    c.wire(&[2, adc, btn, pwm, sda, scl, gps], vec![link.clone()], uart);
+    let uart = vec![UartLink { to_chip: gps, from_chip: None, baud: 9600, free: 1 << 5 | 1 << 19 }];
+    c.wire(&[2, adc, btn, pwm, sda, scl, gps], vec![link.clone()], uart.clone());
     c.flash(&parts).unwrap();
     c.set_power(true);
     let t = std::time::Instant::now();
@@ -85,7 +85,7 @@ fn esp(model: Model, dir: &str, adc: u8, btn: u8, pwm: u8, sda: u8, scl: u8, gps
             c.set_volts(adc, 1.65);
             c.set_volts(btn, if i % 1200 < 600 { 3.3 } else { 0.0 });
             if i % 1000 == 999 {
-                c.uart_feed(b"$GPGGA,hello\r\n");
+                c.uart_feed(0, b"$GPGGA,hello\r\n");
             }
         }
         text(c)

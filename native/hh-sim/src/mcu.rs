@@ -251,7 +251,7 @@ pub trait Mcu: Send {
     /// The reset button.
     fn reset(&mut self);
     /// Tells the chip which wires exist: connected pins, I2C devices and serial devices.
-    fn wire(&mut self, pins: &[u8], i2c: Vec<I2cLink>, uart: Option<UartLink>);
+    fn wire(&mut self, pins: &[u8], i2c: Vec<I2cLink>, uarts: Vec<UartLink>);
     /// Tells the chip which pulse devices are on its pins. Call it before `wire`.
     fn wire_pulses(&mut self, links: Vec<PulseLink>);
     /// The same for the devices on its SPI bus and the chips that count edges.
@@ -262,10 +262,10 @@ pub trait Mcu: Send {
     /// Bytes the chip sent to its USB serial port since the last call.
     fn serial_take(&mut self) -> Vec<u8>;
     fn serial_send(&mut self, data: &[u8]);
-    /// Bytes from a wired serial device (a GPS) to the chip.
-    fn uart_feed(&mut self, data: &[u8]);
+    /// Bytes to the chip from a wired serial device (a GPS), by its place in the list given to `wire`.
+    fn uart_feed(&mut self, line: usize, data: &[u8]);
     /// Bytes from the chip to it since the last call.
-    fn uart_take(&mut self) -> Vec<u8>;
+    fn uart_take(&mut self, line: usize) -> Vec<u8>;
     /// Port on 127.0.0.1 that leads to the chip's web server, and its address in the game's network.
     fn web(&self) -> Option<(u16, String)> {
         None

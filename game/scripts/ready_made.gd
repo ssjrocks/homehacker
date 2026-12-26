@@ -125,6 +125,46 @@ static func plan(which: String) -> Dictionary:
 				[0, 4, 0, 0, "red"], [1, 4, 1, 1, "black"], [10, 4, 10, 0, "red"], [11, 4, 11, 1, "black"], [20, 13, 20, 0, "red"], [23, 13, 23, 1, "black"],
 				[3, 4, 12, 4, "yellow"], [4, 3, 13, 3, "orange"], [6, 4, 14, 5, "blue"], [7, 5, 15, 5, "white"], [1, 13, 21, 13, "green"], [2, 14, 22, 13, "purple"],
 			]}
+		"Robot mower":  # The axle, the blades and the receiver all lie over the same spot. The battery is in front, so
+			# that it stands on its wheels and one caster: with two, a bump under each would lift the wheels.
+			return {"size": "half", "at": Vector3(0, 1.5, 0), "turn": 0.0, "pieces": [
+				["plate_200", Vector3.ZERO, Vector3.ZERO, {}],
+				["deck", Vector3(0, -55.5, 0), Vector3.ZERO, {}],
+				["standoff_40", Vector3(-20, -21.5, -70), Vector3.ZERO, {}],
+				["standoff_40", Vector3(20, -21.5, -70), Vector3.ZERO, {}],
+				["standoff_40", Vector3(-20, -21.5, 70), Vector3.ZERO, {}],
+				["standoff_40", Vector3(20, -21.5, 70), Vector3.ZERO, {}],
+				["plate_100", Vector3(-130, -40, -20), Vector3(0, 90, 0), {}],
+				["plate_100", Vector3(130, -40, -20), Vector3(0, 90, 0), {}],
+				["gearmotor", Vector3(-170, -55.5, -20), Vector3(0, 180, 0), {}],
+				["gearmotor", Vector3(170, -55.5, -20), Vector3(0, 180, 0), {}],
+				["wheel_off", Vector3(-197, -55.5, 0), Vector3(0, 180, 0), {}],
+				["wheel_off", Vector3(197, -55.5, 0), Vector3.ZERO, {}],
+				["plate_100", Vector3(0, -40, -160), Vector3.ZERO, {}],
+				["standoff_20", Vector3(0, -51.5, -180), Vector3.ZERO, {}],
+				["standoff_20", Vector3(0, -51.5, -200), Vector3.ZERO, {}],
+				["caster", Vector3(0, -74.5, -190), Vector3.ZERO, {}],
+				["lipo2s", Vector3(0, -30.5, -150), Vector3(0, 90, 0), {"on": 12}],
+			], "parts": [
+				{"kind": "esp32c3", "c": 0, "y": 6, "rot": 0},
+				{"kind": "drv8833", "c": 10, "y": 6, "rot": 0},
+				{"kind": "rtk", "c": 17, "y": 3, "rot": 0},
+				{"kind": "rc_ibus", "c": 28, "y": 14, "rot": 2},
+				{"kind": "deck", "c": 14, "y": 14, "rot": 0},
+				{"kind": "compass", "c": 20, "y": 14, "rot": 0},
+				{"kind": "buzzer", "c": 26, "y": 4, "rot": 0},
+				{"kind": "gearmotor", "c": 10, "y": 12, "c2": 11, "y2": 12},
+				{"kind": "gearmotor", "c": 12, "y": 12, "c2": 13, "y2": 12},
+				{"kind": "lipo2s", "c": 0, "y": 3, "value": 2200.0},
+			], "wires": [
+				[0, 4, 0, 0, "red"], [1, 4, 1, 1, "black"], [2, 4, 2, 16, "orange"], [28, 1, 28, 17, "black"],
+				[3, 4, 12, 4, "yellow"], [4, 3, 13, 3, "orange"], [6, 4, 14, 5, "blue"], [7, 5, 15, 5, "white"], [11, 4, 11, 1, "black"],
+				[14, 13, 14, 17, "black"], [15, 13, 9, 0, "red"], [16, 13, 10, 4, "orange"], [5, 4, 17, 13, "white"], [6, 13, 18, 13, "yellow"],
+				[17, 4, 17, 0, "red"], [18, 4, 18, 1, "black"], [19, 4, 0, 13, "green"],
+				[28, 13, 27, 17, "black"], [27, 13, 27, 0, "red"], [26, 13, 5, 13, "yellow"],
+				[20, 13, 20, 16, "orange"], [21, 13, 21, 17, "black"], [2, 13, 22, 13, "green"], [1, 14, 23, 13, "blue"],
+				[7, 13, 26, 5, "purple"], [29, 5, 29, 1, "black"],
+			]}
 		"Drone":
 			return {"size": "half", "at": Vector3(0, 11.5, 0), "turn": 0.0, "pieces": _cross(), "parts": [
 				{"kind": "esp32c3", "c": 0, "y": 6, "rot": 0},
@@ -171,6 +211,7 @@ static func _cross() -> Array:
 const LIST := {
 	"RC car": "Steering, a strong motor and a receiver. No chip and no sketch needed: switch the transmitter on and drive.",
 	"Robot": "Two gear motors, an ESP32-C3 and a distance sensor. Finds its own way round obstacles. Sketch: robot.",
+	"Robot mower": "Two gear motors, a mowing deck, an ESP32-C3 and a receiver that knows its place to a centimetre. Wants a base station as well. Sketch: mower.",
 	"Drone": "Four motors, an ESP32-C3 that keeps it level, and a receiver. Sketch: drone.",
 	"Plane": "A motor, three servos and a receiver. No chip and no sketch needed: switch the transmitter on and fly.",
 	"Plane with an autopilot": "The plane with an ESP32-C3 that keeps it level and can circle by itself. Sketch: plane.",
