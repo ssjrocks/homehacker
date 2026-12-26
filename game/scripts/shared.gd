@@ -8,6 +8,7 @@ extends RefCounted
 
 const END := "homehack"  ## behind the dot of the file's name
 const VERSION := 1
+const LEADS := ["bat", "mot"]  ## what is plugged into a speed controller
 const MOST_BYTES := 1_000_000
 const MOST_CODE := 100_000  ## characters in one file of a sketch
 const MOST_PARTS := 200
@@ -61,6 +62,11 @@ static func from_board(b: ProtoBoard, name_: String, note_: String, runs: Dictio
 				p[k] = d[k]
 		if called.has(d.id):
 			p.sketch = called[d.id]
+		if d.kind in DriveParts.CONTROLLERS:
+			p.swap = d.get("swap", false)
+			for way in LEADS:  # which part of the list it is, from 1 on: numbers of parts are different on another board
+				if d.has(way):  # 0 when the player pulled it out; without one the game plugs in what it finds
+					p[way] = b.parts.find_custom(func(o): return o.id == d[way]) + 1
 		s.parts.append(p)
 	for w in b.wires:
 		s.wires.append([w.c, w.y, w.c2, w.y2, w.color])
@@ -212,6 +218,14 @@ func _read_board(d: Dictionary) -> void:
 		if p.has("sketch"):
 			n.sketch = _one(p, "sketch", sketches.keys())
 		parts.append(n)
+	var driven := []
+	for n in parts:
+		for way in LEADS:
+			var at: int = n.get(way, 0)
+			if at > parts.size() or at > 0 and not parts[at - 1].kind in (DriveParts.PACKS if way == "bat" else ["motor380"]) or at in driven:
+				return _no(NONSENSE % "a speed controller")
+			if at and way == "mot":
+				driven.append(at)
 	for w in _list(d, "wires", MOST_WIRES, TYPE_ARRAY):
 		if w.size() != 5:
 			return _no(NONSENSE % "wires")
@@ -238,10 +252,21 @@ func _read_board(d: Dictionary) -> void:
 ## Puts all of it on an empty board of its size. False when something doesn't fit.
 func lay(b: ProtoBoard) -> bool:
 	var ok := true
+	var ids := [0]
 	for p in parts:
 		var n: Dictionary = p.duplicate()
 		n.erase("sketch")  # the chip on the bench is a new one
-		ok = b.add_part(n) > 0 and ok
+		for way in LEADS:
+			n.erase(way)
+		ids.append(b.add_part(n))
+		ok = ids[-1] > 0 and ok
+	if not ok:
+		return false
+	for i in parts.size():
+		for way in LEADS:
+			if parts[i].has(way):
+				b.find(ids[i + 1])[way] = ids[parts[i][way]]
+	b.rebuild()
 	for w in wires:
 		ok = b.add_wire(Vector2i(w[0], w[1]), Vector2i(w[2], w[3]), w[4]) > 0 and ok
 	return ok
@@ -550,6 +575,11 @@ func _worth(p: Dictionary, n: Dictionary) -> void:
 ## What was set on it by hand and matters to the circuit.
 func _settings(p: Dictionary, n: Dictionary) -> void:
 	match n.kind:
+		"esc_car":
+			n.swap = _flag(p, "swap", false)
+			for way in LEADS:
+				if p.has(way):
+					n[way] = _whole(p, way, 0, MOST_PARTS)
 		"psu":
 			n.volts = _num(p, "volts", 0.0, 30.0, 5.0)
 			n.amps = _num(p, "amps", 0.0, 3.0, 0.5)

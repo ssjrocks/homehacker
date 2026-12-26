@@ -225,6 +225,26 @@ func board() -> void:
 				rare.append([p.kind, p.value])
 	check(rare.is_empty(), "values of used parts are known %s" % [rare if rare else ""])
 
+	# A speed controller knows its battery and its motor by their numbers, which are others on another board.
+	var plan := ReadyMade.plan("RC car")
+	var car := ProtoBoard.new(plan.size)
+	car.next_id = 40
+	for p in plan.parts + [{"kind": "lipo2s", "c": 0, "y": 3, "value": 2200.0}]:
+		car.add_part(p.duplicate())
+	for w in plan.wires:
+		car.add_wire(Vector2i(w[0], w[1]), Vector2i(w[2], w[3]), w[4])
+	var esc: Dictionary = car.parts.filter(func(d): return d.kind == "esc_car")[0]
+	check(not Shared.from_board(car, "", "", {}).parts[1].has("mot"), "what was never decided stays open")
+	esc.bat = car.parts[-1].id
+	esc.mot = car.parts.filter(func(d): return d.kind == "motor380")[0].id
+	var gone_over := Shared.read(Shared.from_board(car, "RC car", "", {}).to_text())
+	var other := ProtoBoard.new(plan.size)
+	check(gone_over.trouble == "" and gone_over.lay(other) and as_text(other) == as_text(car), "the board of an RC car comes through " + gone_over.trouble)
+	esc = other.parts.filter(func(d): return d.kind == "esc_car")[0]
+	check(esc.get("swap") == true and esc.bat == other.parts[-1].id and other.find(esc.mot).get("kind") == "motor380", "with its second battery and its motor on the controller, and the wires swapped")
+	car.free()
+	other.free()
+
 	# Every ready-made board goes there and back without a change.
 	var odd := []
 	for n in Builds.LIST:
@@ -441,7 +461,7 @@ func bad() -> void:
 		"parts as text": but(b, ["parts"], "all"), "a part that is a number": but(b, ["parts", 0], 7), "an unknown part": but(b, ["parts", 0, "kind"], "flux_capacitor"),
 		"a part without a place": but(b, ["parts", 0], {"kind": "esp32c3"}), "a hole that isn't there": but(b, ["parts", 0, "c"], 29), "half a hole": but(b, ["parts", 0, "c"], 1.5), "a hole below zero": but(b, ["parts", 0, "c"], -3),
 		"an endless number": JSON.stringify(b).replace("\"c\":3.0", "\"c\":1e999").replace("\"c\":3,", "\"c\":1e999,"), "two parts in one place": but(b, ["parts", 1], b.parts[0]), "legs too short": but(b, ["parts", 1, "c2"], 3.0),
-		"a value that isn't sold": but(b, ["parts", 1, "value"], 0.001), "a color that isn't sold": but(b, ["parts", 2, "color"], "plaid"), "a board size": but(b, ["size"], "huge"),
+		"a value that isn't sold": but(b, ["parts", 1, "value"], 0.001), "a color that isn't sold": but(b, ["parts", 2, "color"], "plaid"), "a controller on a battery as a motor": JSON.stringify(b).replace("\"kind\":\"resistor\"", "\"kind\":\"esc_car\",\"mot\":1"), "a board size": but(b, ["size"], "huge"),
 		"a wire to nowhere": but(b, ["wires", 0, 2], 80), "a wire with four ends": but(b, ["wires", 0], [1, 4, 11, 4, "black", 3]), "a wire of no color": but(b, ["wires", 0, 4], "../x"), "ten thousand parts": but(b, ["parts"], range(10000).map(func(_i): return b.parts[0])),
 		"a sketch it doesn't have": but(b, ["parts", 0, "sketch"], "other"),
 		# Names that lead out of the sketches' folder, or into the shell that compiles them.
