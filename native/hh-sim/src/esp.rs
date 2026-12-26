@@ -505,7 +505,7 @@ impl EspChip {
             if !program.is_empty() { std::fs::write(&file, program)? } else if file.exists() { std::fs::remove_file(&file)? };
             return self.restart().map(|_| true);
         }
-        if self.gdb.as_mut().is_some_and(|g| g.halt().is_some()) {
+        if self.halt() {
             self.find_radio();
             if let Some(g) = &mut self.gdb {
                 g.go_on(Vec::new());
@@ -598,12 +598,34 @@ impl EspChip {
             return;
         };
         if w.look(self.now)
-            && let Some(g) = &mut self.gdb
-            && g.halt().is_some()
+            && self.halt()
+            && let (Some(g), Some(w)) = (&mut self.gdb, &mut self.wifi)
         {
             w.prepare(g);
             g.go_on(Vec::new());
         }
+    }
+
+    /// Stops the chip, and says whether it stands now. If it had just come to one of the functions by
+    /// itself, that is seen to first.
+    fn halt(&mut self) -> bool {
+        while let Some(g) = &mut self.gdb {
+            let fine = match (g.halt(), &mut self.wifi) {
+                (Some(Some(why)), Some(w)) => w.stopped(g, &why).is_some(),
+                (Some(_), _) => return true,
+                (None, _) => false,
+            };
+            if !fine {
+                self.lose("it doesn't stop");
+            }
+        }
+        false
+    }
+
+    /// Gives up the debug port: no more pin directions and no radio of the game's, but the chip still runs.
+    fn lose(&mut self, why: &str) {
+        eprintln!("chip {}: lost the emulator's debug port after {} ms, {why}", self.cfg.id, self.now / 1_000_000);
+        (self.gdb, self.wifi) = (None, None);
     }
 
     /// Waits until there is something on the bus. Meanwhile the chip can stop at a function.
@@ -621,7 +643,7 @@ impl EspChip {
                 Err(_) => false,
             };
             if !fine {
-                (self.gdb, self.wifi) = (None, None);
+                self.lose("it makes no sense of a stop");
             }
         }
     }
@@ -1009,9 +1031,7 @@ impl EspChip {
     /// Reads which pins the firmware drives and which pulls it has on. The bus protocol doesn't
     /// say: an input looks like an output that is high.
     fn read_registers(&mut self) {
-        let Some(g) = &mut self.gdb else { return };
-        if g.halt().is_none() {
-            self.gdb = None; // no more pin directions, but the chip still runs
+        if !self.halt() {
             return;
         }
         let modes = match self.model {

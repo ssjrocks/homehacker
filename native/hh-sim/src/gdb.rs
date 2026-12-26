@@ -59,13 +59,24 @@ impl Gdb {
 
     /// Waits for an answer, or for the chip to stop.
     pub fn reply(&mut self) -> Option<Vec<u8>> {
-        let mut b = [0; 4096];
         loop {
             if let Some(r) = self.take() {
                 return Some(r);
             }
+            self.fetch()?;
+        }
+    }
+
+    /// Waits for more from the emulator.
+    fn fetch(&mut self) -> Option<()> {
+        let mut b = [0; 4096];
+        loop {
             match self.stream.read(&mut b) {
-                Ok(n @ 1..) => self.buf.extend_from_slice(&b[..n]),
+                Ok(n @ 1..) => {
+                    self.buf.extend_from_slice(&b[..n]);
+                    return Some(());
+                }
+                Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
                 _ => return None,
             }
         }
@@ -94,15 +105,33 @@ impl Gdb {
 
     /// Sends requests without waiting for their answers, then lets the chip run on.
     pub fn go_on(&mut self, mut requests: Vec<String>) -> Option<()> {
+        // A question whose answer tells `halt` that the emulator has read everything up to here.
+        requests.push("qC".into());
         self.skip += requests.len();
         requests.push("c".into());
         self.post(&requests)
     }
 
-    /// Stops the chip.
-    pub fn halt(&mut self) -> Option<Vec<u8>> {
+    /// Stops the chip. Gives what it had stopped at by itself, if it was quicker.
+    ///
+    /// When the emulator (1.6.0) reads this together with the `c` before it, it lets the chip run and
+    /// only thinks of stopping when something else arrives. So first everything has to be answered.
+    /// And a chip that stands already says so once more: both answers have to be taken, or all later
+    /// ones are taken for the wrong question.
+    pub fn halt(&mut self) -> Option<Option<Vec<u8>>> {
+        // The answers come before the chip runs on, so what is behind the last one is a stop.
+        let mut by_itself = self.take();
+        while self.skip > 0 {
+            self.fetch()?;
+            by_itself = self.take();
+        }
         self.stream.write_all(b"\x03").ok()?;
-        self.reply()
+        loop {
+            match self.reply()? {
+                r if r.starts_with(b"T02") => return Some(by_itself),
+                r => by_itself = Some(r),
+            }
+        }
     }
 
     pub fn read(&mut self, addr: u32, len: usize) -> Option<Vec<u8>> {
