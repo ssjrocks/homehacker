@@ -14,9 +14,6 @@ cameras:onboard cameras:crash cameras:hands cameras:keep cameras:cut cameras:upl
 scooter:trip scooter:bumps scooter:finder scooter:keep scooter:look
 scrap:models scrap:strip scrap:used scrap:keep scrap:radio scrap:laptop
 bench extras hands ears look shop yard yard_look joined scope updates"
-# Examples that came with somebody else's work aren't compiled in this copy yet.
-missing=$(for e in $(ls game/examples); do [[ -e build/examples/$e/$e.ino.elf ]] || echo "$e"; done)
-[[ -n $missing ]] && tools/build_examples.sh $missing
 start=$SECONDS
 heavy -m 16G -- tools/build_examples.sh --changed || exit 1  # an old one fails in misleading ways
 { tools/test_native.sh > "$out/simulator.txt" 2>&1; echo "code $?" >> "$out/simulator.txt"; } &

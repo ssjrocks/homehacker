@@ -46,8 +46,7 @@ func pages() -> void:
 	main.open_laptop(l)
 	l.desk.show_app("Camera")
 	l.webcam.start()
-	await frames(10)
-	l.webcam.seconds = 12.0
+	await wait(Webcam.LEAST + 0.5)  # anything shorter is not kept
 	await shot("new_4_camera")
 	l.webcam.stop()
 	main.bank.waiting().map(main.bank.publish)
