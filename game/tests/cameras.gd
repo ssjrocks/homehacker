@@ -3,7 +3,7 @@ extends "res://tests/kit.gd"
 ## onboard (buy one, strap it to the rocket, fly, fetch the film), crash (what breaks and what stays),
 ## hands (tables, boards, walls, turning and tilting), keep (saving, old garages, a full disk),
 ## cut (the cutting tools), upload (over good, bad and no Wi-Fi), income (what earns what, and sponsors),
-## board (the board with a camera, whose sketch shows it on a page), cost (how long drawing takes with a camera running; needs the graphics card, and nothing checks it).
+## board (the board with a camera, whose sketch shows it on a page), live (the same in a flying rocket), cost (how long drawing takes with a camera running; needs the graphics card, and nothing checks it).
 
 var cameras: Cameras
 var bank: Bank
@@ -13,7 +13,7 @@ func steps() -> void:
 	cameras = Cameras.of(main)
 	bank = main.bank
 	var part := OS.get_environment("HH_PART")
-	for p in ["onboard", "crash", "hands", "keep", "cut", "upload", "income", "board", "cost"]:
+	for p in ["onboard", "crash", "hands", "keep", "cut", "upload", "income", "board", "live", "cost"]:
 		if part == p or part == "" and p != "cost":
 			print("  -- ", p)
 			await call(p)
@@ -744,6 +744,66 @@ func board() -> void:
 	var same: Array = again.boards.filter(func(o): return o.parts.any(func(d): return d.kind == "xiao_sense"))
 	check(same.size() == 1 and absf(same[0].parts[0].input - 0.1) < 0.001, "the board and its tilt are saved")
 	await gone(again)
+
+
+## The camera board in the nose of a rocket, watched on the laptop while it flies.
+func live() -> void:
+	var b: ProtoBoard = main.boards[0]
+	Builds.lay(b, "Live camera")
+	for d in b.parts + b.wires:
+		b.solder(d.id)
+	var chip: int = b.chips()[0].id
+	b.set_input(chip, 0.0)
+	b.plug(chip, main.laptop)
+	b.sim.set_usb(chip, true)
+	b.logs[chip] = ""
+	await wait(0.5)
+	b.sim.flash(chip, ProjectSettings.globalize_path("res://../build/examples/live_camera"), "live_camera", Paths.boot_app0())
+	await b.flashed
+	b.unplug(chip)
+	var r := ready_rocket("chute_bag")
+	main.player.pick_up(b)
+	main.load_board(r)
+	main._panel.close()
+	check(r.board == b, "the camera board is in the nose")
+	await need(await until(func(): return b.looks.get(chip, {}).get("ip", "") != "" and cameras.on_boards.eyes.has(chip), 40), "it runs on its battery")
+	r.fill(0.6)
+	r.restyle()
+	r.put_down(World.PAD_AT, 0.0)
+	for i in 25:
+		main.pump()
+	var l: Laptop = main.laptop
+	l.desk.show_app("Browser")
+	var web: AppBrowser = l.desk.browser
+	main.open_laptop(l)
+	await wait(1.0)
+	web.go("http://%s/" % b.looks[chip].ip)
+	var pics: PagePictures = web._pictures
+	await need(await until(func(): return pics.all and pics.all.values()[0].count > 5, 20), "its page shows the pad")
+	var p: PagePictures.Picture = pics.all.values()[0]
+	await shot("live_1_pad")
+	main.launch()
+	await need(r.flying, "launched")
+	var got := []
+	var top := 0.0
+	var shown := false
+	while r.flying and r.sim.velocity().y > -2.0:
+		top = maxf(top, r.global_position.y)
+		got.append([r.global_position.y, p.count])
+		if top > 15.0 and not shown:
+			shown = true
+			await shot("live_2_up")
+		await wait(0.1)
+	r.sim.deploy()
+	var on_way: int = got[-1][1] - got[0][1]
+	check(top > 25.0, "it flew %.0f m high" % top)
+	check(on_way >= 3, "%d live pictures arrived on the way up: %s" % [on_way, range(0, got.size(), 5).map(func(i): return "%.0f m %d" % got[i])])
+	await wait(1.5)
+	await shot("live_3_down")
+	await until(func(): return not r.flying, 60)
+	var n := p.count
+	check(await until(func(): return p.count > n + 3, 20), "and after landing it goes on")
+	await shot("live_4_landed")
 
 
 func part_of(b: ProtoBoard, kind: String) -> int:
