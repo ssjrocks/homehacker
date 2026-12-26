@@ -79,6 +79,8 @@ static func model(goods: String) -> Node3D:
 		GadgetLook.outer(n, goods.get_slice(":", 1))
 	elif goods == "hotair":
 		SmallModels.station(n)
+	elif Prints.info(goods):
+		Prints.look(n, goods)
 	elif Rocketry.info(goods):
 		RocketLook.goods(n, goods)
 	elif goods == "uno":

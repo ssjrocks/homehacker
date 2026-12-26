@@ -160,6 +160,25 @@ comes with Godot (CSG), in a few milliseconds. From there on a shape is only its
 file; `shape.rs` measures them: volume, centre of mass, whether the skin is closed, slices through it. Everything that needs to know
 a shape asks for one of those and not for how it was drawn, so an STL file from elsewhere is as good as a design of the game's.
 
+### The 3D printer (`print.rs`, `prints.gd`, `printer_3d.gd`, `print_page.gd`, `printer_panel.gd`)
+
+`print.rs` slices a shape as it lies on the bed: for each layer the plastic it takes (walls, floors, the pattern inside, supports,
+rim), a path for the nozzle, and what it stands on. It works on a grid of squares of 0.4 mm or more and at most 170 layers, which
+takes under 60 ms for all shapes of the game. Every square remembers how far it hangs over: it starts with its distance to
+the nearest plastic below, and each further layer straight above takes a little of that away. A gentle slope never builds
+anything up, a steep one adds to it layer by layer until it sags. Bridges of up to 20 mm between two sides hold, and a piece that
+starts in the air never does. How tall a part may get before the nozzle knocks it off follows from the area and the width of its foot.
+
+A second in the game is a minute of a real printer (`FASTER`). The printer (`printer_3d.gd`) works through its job by itself and
+decides at each height whether something goes wrong: the bed's four corners at the first layer, then the grip, then the
+overhang. It goes on after that, as real ones do, and makes spaghetti until it is stopped. Its panel gives the reason. The growing
+part is the finished mesh cut off at the height of the nozzle by a shader (`printed.gdshader`), which also draws the pattern inside
+on the cut and the lines between the layers.
+
+A finished part is a kind of goods called `print:` and a hash, with its entry in `Prints.made`: name, plastic, weight, colours, holes,
+the design's numbers, and the name of an STL file in `prints/` that has its shape. Changing or deleting the design doesn't change
+parts that are printed. Kinds that are nowhere any more are forgotten when a garage is loaded.
+
 ### Cameras, films and the channel (`film*.gd`, `cameras.gd`, `channel.gd`, `uploads.gd`, `sponsors.gd`)
 
 The laptop's webcam and the cameras from the shop share one eye (`film_eye.gd`). It draws the world a second time from where

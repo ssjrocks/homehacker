@@ -10,3 +10,5 @@ Open [Shapes](app:Shapes) and pick something near to what you need: a fin, a nos
 - **Holes that fit:** **Hole for** knows how wide a hole has to be for an M3 screw, a USB plug, a servo or a display, with the bit of room a printed hole needs
 - **Change your mind:** click a step to pick it, drag it, pull its corners, or type its numbers. Ctrl+Z takes back
 - **STL files:** what other people have drawn goes into the folder "stl", and appears on the page for new designs. **Save as STL file** writes yours, for a real printer too
+
+When it looks right, [print it](page:printing).
