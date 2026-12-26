@@ -47,18 +47,23 @@ func count(kind: String) -> int:
 	return int(stock.get(kind, 0))
 
 
+## Costs nothing. What you have printed yourself is counted even while everything else is free.
+func is_free(kind: String) -> bool:
+	return Rocketry.is_free(kind) or free_parts and not Prints.is_print(kind)
+
+
 func has(kind: String, n := 1) -> bool:
-	return free_parts or Rocketry.is_free(kind) or count(kind) >= n
+	return is_free(kind) or count(kind) >= n
 
 
 func take(kind: String, n := 1) -> void:
-	if not free_parts and not Rocketry.is_free(kind):
+	if not is_free(kind):
 		stock[kind] = maxi(count(kind) - n, 0)
 		changed.emit()
 
 
 func give(kind: String, n := 1) -> void:
-	if not free_parts and not Rocketry.is_free(kind):
+	if not is_free(kind):
 		stock[kind] = count(kind) + n
 		changed.emit()
 
