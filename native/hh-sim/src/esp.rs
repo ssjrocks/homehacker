@@ -1330,6 +1330,15 @@ impl Mcu for EspChip {
         out
     }
 
+    fn pulse_in(&mut self, gpio: u8, ns: u32) {
+        if self.powered && !self.dead {
+            let widths = Out::new().raw(ns as u64);
+            let m = Out::new().int(1, gpio as u64).int(2, 1).bytes(3, &widths.0);
+            self.send(Out::new().int(1, self.now).msg(14, m));
+            self.pins[gpio as usize].driven = Some(false);
+        }
+    }
+
     fn set_volts(&mut self, gpio: u8, volts: f64) {
         let Some(&p) = self.pins.get(gpio as usize) else { return };
         if !self.powered || p.mode == PinMode::Output {

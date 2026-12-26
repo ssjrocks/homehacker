@@ -1305,6 +1305,9 @@ impl Board {
             if p.mem.gps.is_some() && p.nodes.contains_key("TX") {
                 uarts.push((p.def.id, p.nodes["TX"], p.nodes.get("RX").copied(), 9600));
             }
+            if p.def.kind == "rc_ibus" {
+                uarts.push((p.def.id, p.nodes["IBUS"], None, 115_200));
+            }
             if let Some(b) = &p.mem.bt {
                 uarts.push((p.def.id, p.nodes["TXD"], Some(p.nodes["RXD"]), b.baud()));
             }
@@ -1968,8 +1971,7 @@ impl Board {
                 }
             }
         }
-        self.drive_on(&mut signals, &mut events);
-        let mut uart_bytes: Vec<(u32, Vec<u8>)> = Vec::new();
+        let mut uart_bytes = self.drive_on(&mut signals, &mut events);
         let (mut from_chips, mut relink) = (BTreeMap::new(), false);
         for p in &mut self.parts {
             if let (Some(id), Some(chip)) = (p.mem.serial, &mut p.mem.chip) {
@@ -2379,7 +2381,7 @@ impl Board {
     /// One of the inputs of a part that has several: a joystick's x, y and press.
     pub fn set_axis(&mut self, id: u32, axis: usize, value: f64) {
         let Some(p) = self.part(id) else { return };
-        let list = if p.def.kind == "rc_rx" { &mut p.mem.drive.sticks[..] } else { &mut p.mem.input[..] };
+        let list = if drive::hears(&p.def.kind) { &mut p.mem.drive.sticks[..] } else { &mut p.mem.input[..] };
         if let Some(v) = list.get_mut(axis) {
             *v = value;
         }
