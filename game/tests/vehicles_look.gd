@@ -76,7 +76,7 @@ func shop() -> void:
 		await shot("v_shop_" + n.split(" ")[0].to_lower())
 	desk.show_app("Manual")
 	await wait(0.3)
-	for a in ["page:cars", "page:frames", "part:esc_car", "part:rc_rx"]:
+	for a in ["page:cars", "page:drones", "page:frames", "part:esc", "part:motor2212", "part:rc_ibus", "part:flow"]:
 		desk.manual.open(a)
 		await wait(2.0)
 		await shot("v_manual_" + a.get_slice(":", 1))

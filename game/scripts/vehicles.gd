@@ -18,7 +18,7 @@ const GOODS := {
 	},
 	"kit_drone": {
 		"name": "Drone with four motors", "price": 149.0, "mass": 1.7, "box": Vector3(0.36, 0.18, 0.3), "thing": true, "plan": "Drone",
-		"about": "Built and wired, with battery and transmitter, but its chip is empty: upload the sketch drone, and it keeps itself level and at its height. All the rest is up to your sticks.",
+		"about": "Built and wired, with battery and transmitter, but its chip is empty: upload the sketch drone, and it holds its place, even in the wind.",
 	},
 	"transmitter": {
 		"name": "Transmitter, 6 channels", "price": 26.0, "mass": 0.45, "box": Vector3(0.24, 0.12, 0.22), "thing": true,
