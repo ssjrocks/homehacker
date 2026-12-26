@@ -19,8 +19,9 @@ storage and Wi-Fi connect to a simulated circuit and a simulated world.
 | ![The router's settings: name, password, cables and who is connected](docs/images/router.jpg) | ![A mast with an access point next to the launch pad](docs/images/mast.jpg) |
 | ![Laying out a circuit board on the in-game laptop](docs/images/circuit_design.jpg) | ![The finished rocket logger on its own circuit board](docs/images/circuit_board.jpg) |
 
-**Status: 0.4.** From the bench to a rocket flight, with money, a shop, videos, mining, rockets of your own design, radio
-that has a range, and circuit boards you lay out yourself. The plan is in
+**Status: 0.5.** From the bench to a rocket flight, with money, a shop, videos, mining, rockets of your own design, radio
+that has a range, circuit boards you lay out yourself, a 3D printer, cars, robots, drones and planes, cameras, neighbours with jobs,
+and old electronics to mend or take apart. The plan is in
 [docs/BUILD_PLAN.md](docs/BUILD_PLAN.md), and how it all works is in [docs/DESIGN.md](docs/DESIGN.md).
 
 ## Play

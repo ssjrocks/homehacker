@@ -6,8 +6,8 @@ stand, what is left, and what is good to know before the first change.
 
 ## Where it stands
 
-The last release is **0.4.5**. `main` is far ahead of it: nearly all of 0.5 to 0.9 and part of 1.0 is in, built by seven sessions side by
-side ([PARALLEL.md](PARALLEL.md)), and **none of that is released yet**. All seven are finished.
+The last release is **0.5.0**. It holds steps 0.5 to 0.7 of the plan, nearly all of 0.8, and parts of 0.9 and 1.0, built by seven sessions side
+by side ([PARALLEL.md](PARALLEL.md)). All seven are finished.
 
 | | |
 |---|---|
@@ -23,11 +23,6 @@ side ([PARALLEL.md](PARALLEL.md)), and **none of that is released yet**. All sev
 Each pull request says what a player gets, what was checked, what wasn't, and which matters of taste are the owner's to overrule.
 
 ## Left to do
-
-### The next release
-
-Ask the owner first. The notes can be put together from the pull requests. They must say: a rocket that already carries a flight
-computer needs its sketch uploaded again before it sends its position to the scooter.
 
 ### The plan
 
@@ -55,7 +50,7 @@ be added to `_settings` in `shared.gd`, or it silently stays behind when a board
 
 ### Not checked yet
 
-- **Nobody has played anything newer than 0.4.5 by hand.** All of it was tested by scripts and in pictures: not how steering, scooter,
+- **When 0.5.0 came out, nobody had played what is new in it by hand.** All of it was tested by scripts and in pictures: not how steering, scooter,
   drone and plane feel, not one sound, and not whether money and prices stay in balance over many hours.
 - Speed on a modest computer. Everything was measured on one with 24 threads and a fast graphics card.
 - No real factory has made a board from the game's Gerber files. They were compared with KiCad's.

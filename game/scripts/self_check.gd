@@ -2,7 +2,8 @@ class_name SelfCheck
 extends Node
 ## Proves this copy of the game works, without touching the player's garage:
 ##   homehacker.x86_64 --headless -- --self-check
-## Builds the blinker, compiles it, flashes it and watches the LED. Exit code 0 means all is well.
+## Looks whether the example sketches and the manual came along, then builds the blinker, compiles it,
+## flashes it and watches the LED. Exit code 0 means all is well.
 
 var main: Node
 
@@ -39,6 +40,15 @@ func _run() -> void:
 
 
 func _steps() -> bool:
+	var bare := AppIde.EXAMPLES.filter(func(e): return not e + ".ino" in AppIde.example_files(e))
+	bare += AppIde.LIBRARY.filter(func(f): return not FileAccess.file_exists("res://libraries/MakerParts".path_join(f)))
+	if not _say(bare.is_empty(), "%d example sketches and their library%s" % [AppIde.EXAMPLES.size(), "" if bare.is_empty() else ", without " + ", ".join(bare)]):
+		return false
+	var pages := Manual.all()
+	var empty := pages.filter(func(at): return Manual.page(at).text.length() < 40)
+	var written := pages.filter(func(at): return at.begins_with("page:")).size()
+	if not _say(empty.is_empty() and written > 40, "%d pages in the manual, %d of them written by hand%s" % [pages.size(), written, "" if empty.is_empty() else ", empty: " + ", ".join(empty)]):
+		return false
 	if not _say(FileAccess.file_exists(Paths.emulator()), "ESP32 emulator: " + Paths.emulator()):
 		return false
 	if not _say(Paths.arduino_cli() != "", "arduino-cli: " + Paths.arduino_cli()):

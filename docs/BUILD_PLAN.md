@@ -1,5 +1,8 @@
 # Build plan
 
+The numbers in this plan name its steps. Release 0.5.0 holds steps 0.5 to 0.7, nearly all of 0.8, and parts of 0.9 and 1.0, because
+they were built side by side.
+
 Every step ends in a release that is fun by itself and is tested the way 0.1 is: real sketches on emulated chips, and the
 game played by script. The order puts what other steps need first. It can change; nothing here has a date.
 
@@ -9,9 +12,9 @@ game played by script. The order puts what other steps need first. It can change
 | 0.2 | Shop and parts bin | earn and spend money, order parts, own what you use |
 | **0.3** | **Networks** (done) | set up routers and access points, plug in ethernet, talk between boards |
 | **0.4** | **Real PCBs** (done) | turn a protoboard into a circuit board and order it |
-| 0.5 | 3D printing | design and print parts that fit your build |
-| 0.6 | Things that drive and fly | buy, build and modify RC cars, planes and drones |
-| 0.7 | Cameras and the channel | film, upload, earn views |
+| **0.5** | **3D printing** (done) | design and print parts that fit your build |
+| **0.6** | **Things that drive and fly** (done) | buy, build and modify RC cars, planes and drones |
+| **0.7** | **Cameras and the channel** (done) | film, upload, earn views |
 | 0.8 | Second-hand and scrap | buy old electronics, repair them or strip them for parts |
 | 0.9 | Neighbours, mining and battle bots | jobs, crypto, tournaments |
 | 1.0 | The whole garage | everything together, polished |
@@ -91,7 +94,7 @@ It comes in three releases:
 **Done when** the rocket logger flies on a PCB designed in the game, at half the weight. (Checked by `game/tests/pcb.gd`,
 part `logger`.)
 
-## 0.5 3D printing
+## 0.5 3D printing (done)
 
 **You can** draw a part, print it and bolt it on.
 
@@ -107,7 +110,7 @@ part `logger`.)
 **Done when** a rocket with printed fins and a printed electronics bay beats the stock one, and a badly designed fin snaps off. Both are
 checked by `printed:contest`: 61 to 63 m against 53 to 56 m with the same bottle, water and pressure.
 
-## 0.6 Things that drive and fly
+## 0.6 Things that drive and fly (done)
 
 **You can** buy an RC car, plane or drone, open it, and put your own board in; or build one from nothing.
 
@@ -126,7 +129,7 @@ checked by `printed:contest`: 61 to 63 m against 53 to 56 m with the same bottle
 **Done when** a drone built from parts hovers on a flight controller sketch written in the game.
 **Watch out for** control loops: sensors must reach the chip within a millisecond of physics. The simulator already steps at 1 ms.
 
-## 0.7 Cameras and the channel
+## 0.7 Cameras and the channel (done)
 
 **You can** strap an old phone or a webcam to anything, film it, cut the video and upload it to a made-up video site.
 
