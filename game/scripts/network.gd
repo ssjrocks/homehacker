@@ -23,6 +23,7 @@ const FLOOR := 0.012  ## where cables lie
 static var walls: Array = []  ## of [AABB, dB it takes away]
 
 var main: Node
+var theirs := []  ## what the neighbours have, which nobody can carry and nobody saves
 var cables: Array[Dictionary] = []  ## of {a, b: the gear at its ends, kind, mesh, from, to}
 var sources: Array[Dictionary] = []  ## access points on the air: ssid, password, bssid, channel, lan, at, gain...
 var chips := {}  ## running chips by number: what BoardSim.radio_state says, and at, gain, board, part
@@ -99,6 +100,11 @@ func gear() -> Array:
 	return main.furniture.filter(func(f): return f is NetGear)
 
 
+## The player's boxes and the neighbours', for whatever goes through the air.
+func _everybody() -> Array:
+	return gear() + theirs
+
+
 func find_gear(uid: int) -> NetGear:
 	for g in gear():
 		if g.uid == uid:
@@ -165,7 +171,7 @@ func _tell_modules() -> void:
 
 ## Everything that cables join is one local network, which goes by the lowest number in it.
 func _find_lans() -> void:
-	for g in gear():
+	for g in _everybody():
 		g.lan = g.uid
 	var grew := true
 	while grew:
@@ -184,7 +190,7 @@ func _find_sources() -> void:
 		if own:
 			sources.append(own.merged({"bssid": Array(own.bssid), "at": chips[id].at, "gain": chips[id].gain, "chip": id}, true))
 	var left := []
-	for g in gear():
+	for g in _everybody():
 		g.uplink = {}
 		if g.model == "repeater":
 			left.append(g)
@@ -199,7 +205,7 @@ func _find_sources() -> void:
 				sources.append(g.source())
 				left.erase(g)
 				grew = true
-	for g in gear():
+	for g in _everybody():
 		if g.model == "server":
 			g.wired = cables.any(func(c): return g in [c.a, c.b] and c.a.on and c.b.on)
 			if g.on and not g.wired:
@@ -224,7 +230,7 @@ func _join(g: NetGear) -> bool:
 ## Servers on a network, by the name they have there: "server", then "server2" and so on.
 func servers(lan: int) -> Dictionary:
 	var out := {}
-	for g in gear():
+	for g in _everybody():
 		if g.model == "server" and g.on and g.lan == lan and g.host:
 			out[g.host] = g
 	return out
@@ -233,7 +239,7 @@ func servers(lan: int) -> Dictionary:
 func _tell_servers() -> void:
 	var list := []
 	var n := {}
-	for g in gear():
+	for g in _everybody():
 		if g.model != "server":
 			continue
 		g.ip = ""

@@ -275,6 +275,13 @@ hand.
 **2026-12-26, pages are Markdown files, not code.** Anybody can add one or mend one without knowing the game's code, and several
 people can at the same time. Only a small part of Markdown is understood, and a test says when a link leads nowhere.
 
+**2026-12-26, Priya has a server of her own.** A message needs somebody who receives it. The home server from the shop would do,
+but it costs more than the job pays, and the garage's Wi-Fi hardly gets to her house. So she lends hers, and the player meets a
+second network with another name and password.
+
+**2026-12-26, a cat instead of a timer.** The sensor sees a cat that really walks there, and the player who stands too close as
+well. That is the lesson of the job: a motion sensor doesn't know who moves.
+
 **2026-12-26, the scooter's display hears only what is sent.** An arrow to every rocket would make GPS, radio and buzzer
 pointless, and no help at all leaves one searching a field of a square kilometre. So the display is a compass that fits the
 message after the landing, and has a receiver for the flight computer. That one now also sends metres from the launch pad, as

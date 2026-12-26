@@ -543,7 +543,7 @@ func env() -> PackedFloat64Array:
 	var damp: float = place.damp if place else 48.0 if sky else 41.0
 	_wet(1.0 if hand == "soil" else place.soil if place else 0.0)
 	var near := Game.walker.is_finite() and here.distance_to(Game.walker + Vector3(0, 1, 0)) < 6.0
-	var moves := near and Game.walk_speed > 0.3
+	var moves := near and Game.walk_speed > 0.3 or Game.prowls(here)
 	var smoke := Game.smoke(here)
 	var ahead := _ahead()
 	match hand:
