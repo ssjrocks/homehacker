@@ -74,9 +74,15 @@ func shop() -> void:
 		page.show_shelf(n)
 		await wait(2.5)
 		await shot("v_shop_" + n.split(" ")[0].to_lower())
+	page.show_shelf(Framing.SHELF)
+	var bars := page.find_children("*", "ScrollContainer", true, false).filter(func(c): return c.is_visible_in_tree() and c.get_v_scroll_bar().max_value > 2000)
+	for c in bars:
+		c.scroll_vertical = 100000
+	await wait(3.0)
+	await shot("v_shop_wings")
 	desk.show_app("Manual")
 	await wait(0.3)
-	for a in ["page:cars", "page:drones", "page:frames", "part:esc", "part:motor2212", "part:rc_ibus", "part:flow"]:
+	for a in ["page:cars", "page:drones", "page:planes", "page:frames", "part:esc", "part:motor2212", "part:rc_ibus", "part:flow"]:
 		desk.manual.open(a)
 		await wait(2.0)
 		await shot("v_manual_" + a.get_slice(":", 1))

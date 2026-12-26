@@ -158,7 +158,9 @@ loop in a sketch sees the motion it causes without waiting for a frame of the ga
 is solid nearby (`frame.gd`, `_look_around`), and shows it 25 ms late, evenly.
 
 A wheel's grip follows its slip: it rises, peaks and falls again, forwards and sideways out of the same budget, so a car that
-brakes hard doesn't steer. Every ground has its own grip and rolling resistance. Both rear wheels sit on one axle without a
+brakes hard doesn't steer. Every ground has its own grip and rolling resistance, one number per ground in the tyre of a wheel (`"grip"`, `"roll"` in
+`framing.gd`: concrete, grass, gravel, wood, slippery). What is not grass is a zone for the simulator: rectangles (`Frame.PAVED`)
+and the oval of the gravel track (`track.gd`). Both rear wheels sit on one axle without a
 differential, which is why the car needs more gas in a tight turn.
 
 **Joints break** (`strain.rs`). For every joint the simulation works out what has to go through it to move everything behind it along:
@@ -181,6 +183,15 @@ touches something with fast tips comes off (`Happened::Strike`, `SNAPS` in `fram
 receiver, and sends pulses to four controllers, 250 times a second. Its sensors feel the frame at the place where the board
 sits, with its shaking and its own weight not quite in the middle. The sticks command a speed over the ground, so without a key it stays
 where it is. When the receiver says that the transmitter is gone, it sinks and stops.
+
+**A wing** is a piece with `"wings"`: strips (`_half` in `framing.gd`), each with its place at a quarter of its depth, its span, and
+the share of it that is a flap. For every strip `wing()` in `craft.rs` takes the air that meets it there, with the wind, the turning
+of the whole and the stream behind a propeller, and works out lift and drag from the angle. Above 14 degrees the flow tears
+off and it stalls. A wing that is bent up in the middle levels itself, a tail behind it keeps the nose where it is, and nothing says so
+anywhere: it comes from the strips. That is also why the weight has to be in the right place. `Frame.balance()` tells the editor how far off it is.
+
+**A plane's sketch** (`examples/plane`) has two things to know that a drone's hasn't, both in its `sensors.h`: in a turn the
+accelerometer feels level, and speeding up feels like a raised nose. It flies angles, not places: stick to lean, stick to nose.
 
 **The flow sensor** (`devices/flow.rs`, an ADNS-3080 on SPI) counts how the picture of the ground moves, by the frame's speed, its height
 and its turning. It can't tell the one from the other, as in reality: the sketch takes the turning off with the gyroscope and

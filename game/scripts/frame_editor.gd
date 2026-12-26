@@ -272,6 +272,10 @@ func _about_frame() -> void:
 	_inspect.add_child(name_)
 	var size_ := frame.bounds().size * 1000.0
 	Ui.wrapped(_inspect, "%s, %d g\n%d x %d x %d mm" % [Ui.count(frame.pieces.size(), "piece"), roundi(frame.all_mass() * 1000.0), roundi(size_.x), roundi(size_.z), roundi(size_.y)], 270)
+	var ahead := frame.balance()
+	if not is_nan(ahead):
+		var off := "" if absf(ahead) < 14.0 else ("Nose-heavy: %d mm too far forward. Move the battery back." if ahead > 0.0 else "Tail-heavy: %d mm too far back. Move the battery forward.") % roundi(absf(ahead))
+		Ui.wrapped(_inspect, off if off else "Balanced: its weight is a quarter of the way back on the wing.", 270, 14, ORANGE if off else Ui.DIM)
 	var apart := frame.groups().size()
 	if apart > 1:
 		Ui.wrapped(_inspect, "It is in %d parts that nothing holds together. They fall apart when you are done." % apart, 270, 14, ORANGE)

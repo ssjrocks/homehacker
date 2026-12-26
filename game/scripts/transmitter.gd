@@ -212,7 +212,7 @@ func _process(delta: float) -> void:
 	else:
 		_knobs[1].rotation = Vector3(-sticks[1] * 0.5, 0, -sticks[0] * 0.5)
 		_knobs[0].rotation = Vector3(-sticks[2] * 0.5, 0, -sticks[3] * 0.5)
-	_keys_are.text = KEYS[kind]
+	_keys_are.text = KEYS[kind] if kind != "plane" or board.chips() else KEYS.plane.replace("Space  autopilot      ", "")
 	_watch(delta)
 	_said.text = state()
 

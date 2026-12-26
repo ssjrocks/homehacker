@@ -118,8 +118,8 @@ checked by `printed:contest`: 61 to 63 m against 53 to 56 m with the same bottle
   wire (iBUS)
 - [x] Propellers with real aerodynamics, brushless motors and their controllers, a flow sensor, and a drone that holds its height
   and its place in the wind by a sketch
-- Wings and control surfaces: a plane.
-- Tyres that behave differently on grass and gravel.
+- [x] Wings and control surfaces: a plane to fly by hand, and one with an autopilot by a sketch
+- [x] Tyres that behave differently on grass and gravel, and a gravel track in the field
 - [x] A scooter to fetch rockets that came down far away: from the Parts Bin, charged in the garage, with a rack for the rocket
   and the stages it dropped. Its display points to a rocket that sends its position.
 

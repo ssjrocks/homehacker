@@ -19,7 +19,7 @@ Next to the workbench stands a crate with FRAMES on it. F opens an empty stand, 
 - Hold it, look at the frame, and press F
 - Now those motors, servos and batteries are in the list on the left, to be mounted
 
-A steering knuckle or a hinge follows a servo: click it and choose which one.
+A steering knuckle, a hinge or the flap of a [wing](page:planes) follows a servo: click it and choose which one.
 
 ## If it won't drive
 

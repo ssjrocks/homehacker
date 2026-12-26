@@ -54,7 +54,7 @@ missing if it can't.
 | F | use: open the laptop, the protoboard, the rocket, the launch box; unpack a parcel; sit down |
 | R or mouse wheel | turn the furniture you carry; turn and tilt a camera |
 | C | fly along with the rocket |
-| WASD or arrows, Shift, Tab | with the transmitter switched on (F): steer, full power, the next receiver. C looks from behind |
+| WASD or arrows, Shift, Tab | with the transmitter switched on (F): steer, full power, the next receiver. C looks from behind. For a drone and a plane the keys stand at the bottom of the screen |
 | R, T, G, Del | building a frame: turn the piece, use another of its holes, glue instead of screws, take it off |
 | on the scooter: W, Shift, S | ride, ride faster, brake and then go backwards |
 | on the scooter: A and D, F | steer, get off. The mouse looks around without steering |
@@ -96,6 +96,11 @@ pulses your sketch or a receiver sends. Crash it hard enough and pieces break of
 A drone comes ready to fly, too, or as single parts: four brushless motors with propellers, speed controllers, a motion
 sensor, a barometer, a sensor that watches the ground, and a receiver. Its flight controller is a sketch you can read and
 change. It holds its height and its place in the wind, and lands by itself when the transmitter goes off.
+
+The plane takes off from the gravel track in the field, with a foam wing of 1.2 m and real aerodynamics: too slow, and it
+stalls. Fly it by hand, or take the one with an ESP32-C3 on board, whose sketch keeps it level and circles by itself. Build
+your own, and the frame editor tells you whether it is balanced. Cars go round that track, too, with the right tyres: smooth
+ones slide on grass and gravel, off-road ones dig in.
 
 The shop also has furniture for the yard and the garage: tables, benches, chairs, shelves, a parasol and a work light. Work
 on them, sit at them, and move a table with everything on it.

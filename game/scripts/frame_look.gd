@@ -79,7 +79,7 @@ static func piece(n: Node3D, p: Dictionary) -> void:
 
 
 static func _foam(kind: String) -> Material:
-	return MeshKit.mat(Color(0.93, 0.93, 0.9) if kind == "wing" else Color(0.88, 0.3, 0.12), 0.85)
+	return MeshKit.mat(Color(0.92, 0.62, 0.07) if kind == "wing" else Color(0.88, 0.3, 0.12), 0.85)
 
 
 ## A piece of wing, from one share of its depth to another, `thick` as a share of its depth: round in front,

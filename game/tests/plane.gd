@@ -77,6 +77,14 @@ func fly() -> void:
 	if trace:
 		FileAccess.open("res://../build/plane.json", FileAccess.WRITE).store_string(JSON.stringify(f.definition()))
 	check(absf(leans(f).x) < 3.0 and f.sim.velocity().length() < 0.05, "it stands on its three wheels: leans %.1f degrees, %.3f m/s" % [leans(f).x, f.sim.velocity().length()])
+	check(absf(f.balance()) < 5.0, "its weight is where the wing lifts: %.1f mm ahead of it" % f.balance())
+	var pack: Dictionary = f.pieces.filter(func(p): return p.kind == "lipo2s")[0]
+	pack.at.origin.z += 0.14
+	f.rebuild()
+	check(f.balance() < -20.0, "a battery further back makes it tail-heavy: %.0f mm" % f.balance())
+	pack.at.origin.z -= 0.14
+	f.rebuild()
+	await wait(0.5)
 	await tap(KEY_F)
 	check(main.mode == "pilot" and v.senders[0].flies() == "plane" and v.senders[0].sticks[2] == -1.0, "the transmitter is on, and the power is off")
 	press(KEY_W)
@@ -246,4 +254,14 @@ func look() -> void:
 	v.editor.open(g)
 	await wait(0.5)
 	await shot("plane_editor")
+	g.pieces.filter(func(p): return p.kind == "lipo2s")[0].at.origin.z += 0.14
+	g.rebuild()
+	v.editor.picked = g.pieces.filter(func(p): return p.kind == "wing")[0].id
+	v.editor._show_inspector()
+	await wait(0.2)
+	await shot("plane_editor_wing")
+	v.editor.picked = 0
+	v.editor._show_inspector()
+	await wait(0.2)
+	await shot("plane_editor_heavy")
 	v.editor.close()

@@ -440,9 +440,22 @@ func _show_moves(delta: float) -> void:
 	var speeds := sim.shafts()
 	for w in _wheels:
 		if w[1] < speeds.size():
-			w[0].rotate_object_local(w[3], fposmod(speeds[w[1]] * w[2] * delta, TAU))
+			var speed := 0.0 if held or editing or _on_table else speeds[w[1]]
+			w[0].rotate_object_local(w[3], fposmod(speed * w[2] * delta, TAU))
 			if w[3] == Vector3.UP:
-				FrameLook.blur(w[0], absf(speeds[w[1]]))
+				FrameLook.blur(w[0], absf(speed))
+
+
+## Millimetres that its weight sits too far forward for its wing to carry it, NAN without a wing. A wing lifts
+## at a quarter of its depth.
+func balance() -> float:
+	var sum := 0.0
+	var n := 0
+	for p in pieces.filter(func(q): return q.kind == "wing"):
+		for w in Framing.of(p).wings:
+			sum += (sim.middle() - p.at * w.at).dot(p.at.basis * w.ahead) * 1000.0
+			n += 1
+	return sum / n if n else NAN
 
 
 # ---- moving
