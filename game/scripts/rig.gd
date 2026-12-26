@@ -110,6 +110,7 @@ func _strands() -> Array:
 func rewire() -> void:
 	var def := {"parts": [], "wires": []}
 	for b in boards:
+		DriveParts.join_up(b)
 		for d in b.parts:
 			if Parts.INFO[d.kind].has("contact"):
 				continue  # a connector does nothing by itself, see CircuitBoard.number
@@ -122,6 +123,9 @@ func rewire() -> void:
 					def.wires.append({"a": pins[s[0]], "b": pins[s[1]]})
 				for n in Parts.of(d).get("twins", {}):
 					pins.erase(n)
+				var plugs := DriveParts.plugs(b, d)
+				for n in plugs:
+					pins[n] = boards.find(b) * BoardSim.HOLES + plugs[n]
 			def.parts.append({"id": d.id, "kind": d.kind, "value": float(d.get("value", 0.0)), "color": d.get("color", ""), "pins": pins, "place": boards.find(b)})
 			if d.has("used") and d.used.fault:
 				def.parts[-1].worn = {"fault": d.used.fault, "amount": d.used.amount}
