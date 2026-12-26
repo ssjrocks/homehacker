@@ -16,7 +16,7 @@ game played by script. The order puts what other steps need first. It can change
 | **0.6** | **Things that drive and fly** (done) | buy, build and modify RC cars, planes and drones |
 | **0.7** | **Cameras and the channel** (done) | film, upload, earn views |
 | 0.8 | Second-hand and scrap | buy old electronics, repair them or strip them for parts |
-| 0.9 | Neighbours, mining and battle bots | jobs, crypto, tournaments |
+| **0.9** | **Neighbours, mining and battle bots** (done, but for contraptions) | jobs, crypto, robot fights |
 | 1.0 | The whole garage | everything together, polished |
 
 ## 0.1 Bench to rocket (done)
@@ -177,7 +177,7 @@ checked by `printed:contest`: 61 to 63 m against 53 to 56 m with the same bottle
     and hammers, prizes, repairs with new parts for what is bent, and a sketch that helps to fight
 - **Contraptions**: conveyor belts, catapults, marble runs, home automation, whatever the parts allow.
 
-**Done when** a GPS mower earns money while you are at a tournament.
+**Done when** a GPS mower earns money while you are at a tournament. (It does: in `mower:whole` the player goes to the robot ring while it mows.)
 
 ## 1.0 The whole garage
 
