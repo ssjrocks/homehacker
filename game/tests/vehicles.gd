@@ -1,0 +1,132 @@
+extends "res://tests/kit.gd"
+## The three vehicles from the shop, used the way a player does. Parts: rc (default) unpacks the RC car and
+## drives it with the keys, robot and auto upload their sketches and let them find their way.
+var v: Vehicles
+
+func steps() -> void:
+	v = Vehicles.of(main)
+	main.bank.free_parts = true
+	await wait(0.3)
+	await call(OS.get_environment("HH_PART") if OS.get_environment("HH_PART") else "rc")
+
+
+## Puts a sketch from tools/build_examples.sh on the board's chip.
+func upload(b: ProtoBoard, sketch: String) -> void:
+	var c: int = b.chips()[0].id
+	b.sim.set_usb(c, true)
+	b.logs[c] = ""
+	await wait(0.5)
+	b.sim.flash(c, ProjectSettings.globalize_path("res://../build/examples/" + sketch), sketch, Paths.boot_app0())
+	await b.flashed
+	b.unplug(c)
+
+
+func rc() -> void:
+	main.player.global_position = Vector3(0, 0.02, 7.0)
+	main.player.look(PI, 0.0)
+	main.deliver({"kit_car": 1})
+	await wait(0.3)
+	main.player.pick_up(main.parcels[-1])
+	await tap(KEY_F)
+	var f: Frame = main.player.held as Frame
+	if not await need(f != null and f.title == "RC car" and v.senders.size() == 1, "F opens the kit: the car in hand, the transmitter on the floor"):
+		return
+	var t := v.senders[0]
+	await wait(0.5)
+	face(Vector3(0, 0, 9.0))
+	await wait(0.2)
+	await tap(KEY_E)
+	await wait(0.8)
+	check(main.player.held == null and f.global_position.distance_to(Vector3(0, 0.05, 9.0)) < 0.4 and f.sim.velocity().length() < 0.05, "E puts it on the ground, where it stays: %s" % f.global_position)
+	main.player.global_position = t.global_position + Vector3(0.0, 0.0, -0.8)
+	await wait(0.2)
+	face(t.global_position)
+	await wait(0.2)
+	await tap(KEY_E)
+	check(main.player.held == t, "the transmitter in hand")
+	await tap(KEY_F)
+	await wait(1.2)
+	check(main.mode == "pilot" and t.on, "F switches it on")
+	check(DriveParts.words(f.board, f.board.parts[0], f.board.looks[f.board.parts[0].id]) == "Hears the transmitter", "the receiver hears it")
+	var from := f.global_transform
+	press(KEY_W)
+	await wait(1.2)
+	var gone := from.affine_inverse() * f.global_position
+	print("  after 1.2 s: %s, %.1f km/h" % [gone, f.sim.velocity().length() * 3.6])
+	check(gone.z < -0.8 and absf(gone.x) < 0.3, "W drives it ahead, straight")
+	press(KEY_D)
+	var yaw := f.global_rotation.y
+	await wait(0.5)
+	check(wrapf(f.global_rotation.y - yaw, -PI, PI) < -0.3, "D steers to the right: %.0f degrees" % rad_to_deg(wrapf(f.global_rotation.y - yaw, -PI, PI)))
+	await shot("vehicles_drive")
+	press(KEY_D, false)
+	press(KEY_W, false)
+	await tap(KEY_C)
+	press(KEY_S)
+	await wait(1.6)
+	check((f.global_basis.inverse() * f.sim.velocity()).z > 0.3, "S drives it back: %.1f m/s" % (f.global_basis.inverse() * f.sim.velocity()).z)
+	await shot("vehicles_chase")
+	press(KEY_S, false)
+	press(KEY_W)
+	await wait(0.6)
+	await tap(KEY_F)
+	press(KEY_W, false)
+	check(main.mode == "walk" and not t.on, "F switches it off")
+	await wait(2.5)
+	check(f.sim.velocity().length() < 0.3, "without the transmitter it rolls out: %.2f m/s" % f.sim.velocity().length())
+	check(f.groups().size() == 1 and v.frames.size() == 1, "and it is still in one piece")
+	var road := await _run(f, t, Vector3(0, 0.06, 15.0))
+	t.switch_off()
+	var lawn := await _run(f, t, Vector3(-8, 0.06, 24.0))
+	t.switch_off()
+	print("  2 s ahead: %.1f km/h on the drive, %.1f km/h on the grass" % [road * 3.6, lawn * 3.6])
+	check(road > 2.5 and lawn < road - 0.2 and lawn > 1.5, "it is slower on grass")
+	check(f.pieces.size() == 13, "and still whole")
+
+
+func _run(f: Frame, t: Transmitter, at: Vector3) -> float:
+	f.global_transform = Transform3D(Basis(Vector3.UP, 0), at)
+	f._start(Vector3.ZERO)
+	t.switch_on(v)
+	await wait(1.0)
+	press(KEY_W)
+	await wait(2.0)
+	var fast := f.sim.velocity().length()
+	press(KEY_W, false)
+	return fast
+
+
+func robot() -> void:
+	await _by_itself("Robot", "robot", Vector3(-1.9, 0, 1.6), 14.0, 0.15)
+
+
+func auto() -> void:
+	await _by_itself("Self-driving car", "self_driving_car", Vector3(0, 0, 7.5), 12.0, 0.5)
+
+
+func _by_itself(which: String, sketch: String, at: Vector3, time: float, fast: float) -> void:
+	var f := v.make(which)
+	f.put_down(World.BENCH_AT + Vector3(0.0, World.BENCH_TOP, 0.15), 0.0)
+	main.player.global_position = Vector3(2.4, 0.02, at.z)
+	var pieces := f.pieces.size()
+	await wait(0.3)
+	f.pick_up()  # so that it doesn't drive off the bench
+	await upload(f.board, sketch)
+	f.put_down(at, PI / 2 if which == "Robot" else 0.0)
+	var way := 0.0
+	var last := f.global_position
+	var backed := 0
+	var top := 0.0
+	for i in int(time * 5):
+		await wait(0.2)
+		way += f.global_position.distance_to(last)
+		last = f.global_position
+		var ahead := -(f.global_basis.inverse() * f.sim.velocity()).z
+		top = maxf(top, ahead)
+		backed += int(ahead < -0.05)
+		if i % 8 == 0:
+			print("  %.1f s at %s  ahead %.2f m/s  yaw %.0f  %s" % [i * 0.2, f.global_position, ahead, rad_to_deg(f.global_rotation.y), f.board.looks[f.board.parts[0].id].get("trouble", "")])
+	check(top > fast, "%s drives ahead by its sketch: %.2f m/s" % [which, top])
+	check(backed > 0, "it backs off from what is in its way")
+	check(way > 1.0, "it gets about: %.1f m" % way)
+	check(f.pieces.size() == pieces, "and nothing breaks")

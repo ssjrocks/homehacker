@@ -20,6 +20,9 @@ const STEP_NS: u64 = 1_000_000;
 /// look as if they were all lit.
 const EYE: usize = 20;
 
+#[path = "drive.rs"]
+pub mod drive;
+
 /// Holes on each of the boards that are joined into one circuit: board N starts at N * HOLES.
 pub const HOLES: u16 = 4096;
 /// As many boards as fit into a hole's number, and a strip's.
@@ -344,6 +347,7 @@ fn part_pins(kind: &str) -> &'static [&'static str] {
         "lm7805" | "ld1117" => &["IN", "GND", "OUT"],
         "buck" => &["IN+", "IN-", "OUT+", "OUT-"],
         "ribbon" => &[],
+        kind if drive::is(kind) => drive::pins(kind),
         _ => &["VCC", "GND"],
     }
 }
@@ -353,7 +357,7 @@ fn supply_pins(kind: &str) -> Option<(&'static str, &'static str)> {
     match kind {
         "lipo" | "batt9v" | "psu" => Some(("+", "-")),
         "usb" => Some(("VBUS", "GND")),
-        _ => None,
+        _ => drive::supply(kind),
     }
 }
 
@@ -513,6 +517,8 @@ struct Memory {
     /// For how much longer the adapter holds its DTR pin low, and whether it did before.
     dtr: f64,
     dtr_was: bool,
+    /// What only the parts of drive.rs have.
+    drive: drive::State,
 }
 
 /// How a chip without a board of its own is doing.
@@ -810,6 +816,7 @@ impl Board {
                 "lipo" | "batt9v" | "psu" => &[("+", "-")],
                 "usb" => &[("VBUS", "GND")],
                 "serial" => &[("5V", "GND"), ("3V3", "GND")],
+                kind if drive::is(kind) => drive::joins(kind),
                 _ => &[("GND", "GND2"), ("GND", "GND3"), ("GND", "GND4")],
             };
             for (a, b) in ends {
@@ -1104,6 +1111,7 @@ impl Board {
                     c.add(Elem::Resistor { a: n("EN"), b: gin, ohms: 3e6 });
                 }
             }
+            kind if drive::is(kind) => drive::build(c, p),
             "servo" => {
                 e.push(c.add(Elem::Resistor { a: n("VCC"), b: n("GND"), ohms: 600.0 }));
                 c.add(Elem::Resistor { a: n("SIG"), b: n("GND"), ohms: 100_000.0 });
@@ -1387,6 +1395,7 @@ impl Board {
         self.parts.iter().any(|p| match p.def.kind.as_str() {
             "lipo" | "batt9v" => p.mem.input[0] > 0.5 && p.mem.charge > 0.0,
             "psu" => p.mem.input[0] > 0.5 && p.mem.input[1] > 0.0,
+            kind if drive::is_battery(kind) => p.mem.input[0] > 0.5 && p.mem.charge > 0.0,
             _ => p.mem.usb,
         })
     }
@@ -1636,6 +1645,7 @@ impl Board {
 
     /// Nothing is powered: chips off, everything still.
     fn dark(&mut self, envs: &[Env]) {
+        self.drive_dark();
         for p in &mut self.parts {
             let env = &p.env(envs);
             p.amps = 0.0;
@@ -1770,6 +1780,7 @@ impl Board {
                 _ => 0.0,
             };
             match p.def.kind.as_str() {
+                kind if drive::is(kind) => drive::feed(c, p),
                 "button" => c.set_ohms(p.elems[0], closed(p.mem.input[0] > 0.5 || p.wear.is("stuck"))),
                 "switch" => {
                     c.set_ohms(p.elems[0], closed(p.mem.input[0] < 0.5));
@@ -1959,6 +1970,7 @@ impl Board {
                 }
             }
         }
+        self.drive_on(&mut signals, &mut events);
         let mut uart_bytes: Vec<(u32, Vec<u8>)> = Vec::new();
         let (mut from_chips, mut relink) = (BTreeMap::new(), false);
         for p in &mut self.parts {
@@ -2368,9 +2380,9 @@ impl Board {
 
     /// One of the inputs of a part that has several: a joystick's x, y and press.
     pub fn set_axis(&mut self, id: u32, axis: usize, value: f64) {
-        if let Some(p) = self.part(id)
-            && let Some(v) = p.mem.input.get_mut(axis)
-        {
+        let Some(p) = self.part(id) else { return };
+        let list = if p.def.kind == "rc_rx" { &mut p.mem.drive.sticks[..] } else { &mut p.mem.input[..] };
+        if let Some(v) = list.get_mut(axis) {
             *v = value;
         }
     }
@@ -2569,6 +2581,7 @@ impl Board {
                     self.circuit.v(p.nodes[a]) - self.circuit.v(p.nodes[b])
                 };
                 match p.def.kind.as_str() {
+                    kind if drive::is(kind) => drive::look(p, &self.circuit, &mut l),
                     "led" if !p.mem.broken => l.level = glow(p.seen(0), 0.02) * p.wear.left(),
                     "servo" | "buzzer" | "motor" | "relay" | "switchbox" => l.level = p.mem.angle,
                     "soil" => l.level = p.mem.input[0],
