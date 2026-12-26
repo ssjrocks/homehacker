@@ -811,6 +811,14 @@ func live() -> void:
 	await need(seen, "its page shows the pad" if seen else "its page shows the pad, but: " + web._page.get_parsed_text().left(200))
 	var p: PagePictures.Picture = pics.all.values()[0]
 	check(cameras.on_boards.eyes[chip]._cam.near > 0.04, "the lens looks out through a hole in the nose")
+	var bay := Shape.new("bay")
+	var wide := bay.faces()
+	for i in wide.size():
+		wide[i] *= Vector3(1.4, 1.4, 1.0)
+	var printed := Prints.add({"name": "wide bay", "mesh": Prints.keep(wide)})
+	var fat := r.design.merged({"bay_part": printed}, true)
+	check(BoardEye.hole(fat) > BoardEye.hole(r.design) + 0.01, "in a printed bay that is wider it starts further out: %.0f mm, not %.0f" % [BoardEye.hole(fat) * 1000, BoardEye.hole(r.design) * 1000])
+	Prints.made.erase(printed)
 	await shot("live_1_pad")
 	main.launch()
 	await need(r.flying, "launched")

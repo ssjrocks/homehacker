@@ -41,7 +41,7 @@ func _process(delta: float) -> void:
 	# In a rocket it looks through a hole in the clear nose: sunlight on plastic this close is only a pattern of dots.
 	var r: RocketNode = main.rocket
 	var inside: bool = r != null and r.board != null and r.board == board
-	_cam.near = Rocketry.BODIES[r.design.stages[-1].body].wide / 2 + 0.012 if inside else 0.01
+	_cam.near = hole(r.design) if inside else 0.01
 	if DisplayServer.get_name() == "headless":  # nothing can be drawn: a plain picture
 		var plain := Image.create_empty(_view.size.x, _view.size.y, false, Image.FORMAT_RGBA8)
 		plain.fill(Color(0.35, 0.55, 0.8))
@@ -55,6 +55,15 @@ func _process(delta: float) -> void:
 		_pack(_plain(_view.get_texture().get_image()))
 	else:
 		rd.texture_get_data_async(RenderingServer.texture_get_rd_texture(_view.get_texture().get_rid()), 0, _pack)
+
+
+## How far a lens in the nose of a rocket has to look to be outside, in metres.
+static func hole(design: Dictionary) -> float:
+	var wide: float = Rocketry.BODIES[design.stages[-1].body].wide
+	for k in ["bay_part", "nose_part"]:
+		if design[k]:  # a printed one can be wider than the bottle below it
+			wide = maxf(wide, Prints.mesh(RocketPrints.made(design[k]).mesh).get_aabb().size.x / 1000.0)
+	return wide / 2 + 0.012
 
 
 ## Turning it into a file takes a moment, so that happens on the side.
