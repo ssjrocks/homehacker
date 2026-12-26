@@ -230,15 +230,20 @@ func refresh() -> void:
 	_show()
 
 
-func grams() -> float:
+## The kind of plastic on the printer.
+func stuff() -> String:
 	var p := printer()
-	var stuff: String = Prints.FILAMENT[p.spool.goods].stuff if p and p.spool else "pla"
-	return (plan.part + plan.extra) / 1000.0 * Prints.STUFF[stuff].dense * copies
+	return Prints.FILAMENT[p.spool.goods].stuff if p and p.spool else "pla"
+
+
+func grams() -> float:
+	return (plan.part + plan.extra) / 1000.0 * Prints.STUFF[stuff()].dense * copies
 
 
 func _show() -> void:
 	var secs := Printer3D.time_of(plan, copies)
 	_facts.text = "%s g of plastic. Takes %s; a real printer needs %d h %02d min.\nIt stands %s mm high on %d mm² of the bed.%s" % [Ui.num(grams()), Printer3D.clock(maxf(secs / Printer3D.FASTER, 6.0)), int(secs) / 3600, int(secs) / 60 % 60, Ui.num(_size.z), plan.foot, "\nRed: there is nothing below it there." if plan.hanging and not supports else ""]
+	_facts.text += RocketPrints.promise(shape, plan.part / 1000.0 * Prints.STUFF[stuff()].dense, stuff(), infill, down)
 
 
 func _process(_delta: float) -> void:
