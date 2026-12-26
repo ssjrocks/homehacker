@@ -75,6 +75,12 @@ be added to `_settings` in `shared.gd`, or it silently stays behind when a board
   "stop" sent right behind a "go on" got lost there, and its late answer put all others out of step (`Gdb::halt` in `gdb.rs`). The test is `many_messages` in `air.rs`:
   the same messages took the radio from 6 of 8 pairs of chips before, and from none now. Should it happen again, the game's output says
   "lost the emulator's debug port".
+- **A game that froze, or never closed, with one core busy.** Godot 4.7.2 reads the speed of an `AudioStreamGenerator` once more after it was
+  freed, and a wrong number there sends the sound thread into an endless loop. The game freed one at every change to a board with a beeping
+  or humming part. This was in all releases. `game/scripts/beeper.gd` plays a looped wave instead; don't use an `AudioStreamGenerator`. Godot 4.8 has mended it.
+  The test `beeps:freed` hangs at once with the old way.
+- **Beeps that never ended**, also in all releases. `tone(pin, hz, ms)` went on for ever on ESP32 boards, so the parking sensor and the doorbell did too. The chip
+  leaves its PWM running with nothing in it, and the simulated buzzer looked only at how fast it runs. Test: `beeps:tune`.
 
 ### Known limits
 
