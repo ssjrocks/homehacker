@@ -12,6 +12,7 @@ A board with its sketch, or a rocket, fits into one small file. Somebody else wh
 
 - **A protoboard or a circuit board:** press F at it, then **Share this board**. Give it a name, say what others should know about it, and pick the sketch that goes along
 - **A rocket:** save it at the rocket workbench under **Designs**, click it there, then **Share**
+- Fins and noses you printed don't go along with a rocket. Send the STL files of those [shapes](page:shapes), too
 - The file is in the game's downloads now. Send it to whoever you like, the way you send any file
 
 A sketch goes along as it is. If your Wi-Fi password is in it, take that out first.

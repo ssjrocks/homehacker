@@ -74,6 +74,8 @@ func share_rocket(design: Dictionary, name_: String, back: Callable) -> void:
 	_ask("Share this rocket", back)
 	_name.text = name_
 	_say("A board in its nose isn't part of it. Share that one at the workbench.")
+	if Shared.has_prints(design):
+		_say("What you printed for it stays here, and the usual fins and nose go along instead. Send the STL files of your shapes, too: others can print them.")
 	_buttons(func(): return Shared.from_rocket(design, _called(), _note.text))
 
 

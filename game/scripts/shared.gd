@@ -73,7 +73,15 @@ static func from_rocket(design_: Dictionary, name_: String, note_: String) -> Sh
 	s.name = name_
 	s.note = note_
 	s.design = design_.duplicate(true)
+	# What came out of a printer is only there. The usual fins and nose stand in for it.
+	s.design.merge({"nose_part": "", "bay_part": ""}, true)
+	for t in s.design.stages:
+		t.merge({"fin_part": "", "lost": []}, true)
 	return s
+
+
+static func has_prints(design_: Dictionary) -> bool:
+	return design_.get("nose_part", "") + design_.get("bay_part", "") != "" or design_.stages.any(func(t): return t.get("fin_part", "") != "")
 
 
 ## Puts a sketch of the player's into the file, and returns its name there.
@@ -303,6 +311,8 @@ func _read_rocket(d: Dictionary) -> void:
 		n.delay = _whole(t, "delay", 0, 60, usual.delay)
 		n.fins = _whole(t, "fins", 0, 4, usual.fins)
 		n.fin_size = _num(t, "fin_size", 0.5, 1.5, usual.fin_size)
+		n.fin_part = _one(t, "fin_part", [""], "")
+		n.lost = []
 		n.wait = _num(t, "wait", 0.0, 5.0, 0.0)
 		n.color = _whole(t, "color", 0, Rocketry.COLORS.size() - 1, 0)
 		if n.motor and not trouble and not n.delay in Rocketry.MOTORS[n.motor].delays:
@@ -310,7 +320,8 @@ func _read_rocket(d: Dictionary) -> void:
 		stages.append(n)
 	if stages.is_empty():
 		return _no(NONSENSE % "a rocket without a body")
-	design = {"stages": stages, "pressure": 0.0, "nose_cone": _flag(d, "nose_cone", true), "chute": _one(d, "chute", [""] + Rocketry.CHUTES.keys(), ""), "clay": _whole(d, "clay", 0, 100, 0)}
+	design = {"stages": stages, "pressure": 0.0, "nose_cone": _flag(d, "nose_cone", true),
+		"nose_part": _one(d, "nose_part", [""], ""), "bay_part": _one(d, "bay_part", [""], ""), "chute": _one(d, "chute", [""] + Rocketry.CHUTES.keys(), ""), "clay": _whole(d, "clay", 0, 100, 0)}
 
 
 # ---- sketches

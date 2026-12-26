@@ -309,15 +309,19 @@ func rocket() -> void:
 	var made := Rocketry.ready_made("Two stages")
 	made.stages[1].color = 3
 	made.clay = 50
-	main.bank.designs["Skyhook"] = made
+	var fin := printed_fin()
+	main.bank.designs["Skyhook"] = made.duplicate(true)
+	main.bank.designs.Skyhook.stages[1].fin_part = fin
 	main.bank.free_parts = true
 	main.open_workshop(rocket_bench())
 	await wait(0.4)
 	await press_button("Skyhook", main._panel)
 	await frames(3)
 	await press_button("Share", main._panel)
+	check(texts_of(sharing()._layer).contains("What you printed for it stays here"), "printed parts don't go along, and the window says so")
 	check(main.mode == "sharing" and sharing()._name.text == "Skyhook", "a design of one's own can be shared at the rocket workbench")
 	var file := await give_away("skyhook", "pump to five")
+	check(not FileAccess.get_file_as_string(Paths.downloads().path_join(file)).contains(fin), "and the file has the usual ones instead")
 	await press_button("Done")
 	check(main.mode == "rocket", "back at the rocket")
 	var path := await other_computer(file)
@@ -352,6 +356,14 @@ func rocket() -> void:
 		top = maxf(top, main.rocket.global_position.y)
 		await process_frame
 	check(top > 15.0, "and it flies: %.0f m" % top)
+
+
+## A fin out of the player's own printer.
+func printed_fin() -> String:
+	var s := Shape.new("fin")
+	var down := ShapeKit.lay("fin", s.values)
+	return Prints.add({"name": "My fin", "mesh": Prints.keep(s.faces()), "role": s.role, "start": "fin", "values": s.values, "holes": [], "down": [down.x, down.y, down.z], "infill": 0.15,
+		"stuff": "pla", "bands": [[0.0, "ff7a1a"]], "grams": 5.0})
 
 
 func rocket_bench() -> RocketBench:
@@ -452,7 +464,7 @@ func bad() -> void:
 		"a part far away": but(c, ["design", "parts", 0, "x"], 1e9), "a sketch for a part it doesn't have": but(c, ["chips"], {"U99": "lamp"}), "legs of a kilometre": but(c, ["design", "parts", 1, "span"], 100000),
 		"a rocket of nothing": but(r, ["design", "stages"], []), "a rocket of a hundred stages": but(r, ["design", "stages"], range(100).map(func(_i): return r.design.stages[0])), "an unknown bottle": but(r, ["design", "stages", 0, "body"], "bottle_99"), "a bottle too full": but(r, ["design", "stages", 0, "fill"], 50), "less than nothing in it": but(r, ["design", "stages", 0, "fill"], -1),
 		"a color that isn't there": but(r, ["design", "stages", 0, "color"], 99), "a color below zero": but(r, ["design", "stages", 0, "color"], -1), "a thousand fins": but(r, ["design", "stages", 0, "fins"], 1000), "fins of a kilometre": but(r, ["design", "stages", 0, "fin_size"], 1e5), "a motor in a bottle": but(r, ["design", "stages", 0, "motor"], "motor_c6"), "a delay nobody sells": but(r, ["design", "stages", 1, "delay"], 1),
-		"a ton of clay": but(r, ["design", "clay"], 1000), "a parachute of another kind": but(r, ["design", "chute"], "umbrella"), "a nose cone called no": but(r, ["design", "nose_cone"], "no"),
+		"a ton of clay": but(r, ["design", "clay"], 1000), "a printed fin": but(r, ["design", "stages", 0, "fin_part"], "print_1"), "a printed nose": but(r, ["design", "nose_part"], "../x"), "a printed bay": but(r, ["design", "bay_part"], 7), "a parachute of another kind": but(r, ["design", "chute"], "umbrella"), "a nose cone called no": but(r, ["design", "nose_cone"], "no"),
 	}
 	var before := everything()
 	var opened := []

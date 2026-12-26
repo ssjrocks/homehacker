@@ -353,6 +353,8 @@ others can't open. **A new setting of a part has to be added to `_settings`**, o
 - Sketches run on emulated chips that have no way out of the game (`sandbox.rs`), but a real compiler reads them. `_harmless` refuses
   what makes it read other files: includes with a path that leads away or that is hidden in a macro, `#embed`, assembler, names of
   sections. That is a hurdle and not a wall: what a cleverer sketch could get at would still only reach the emulated chip.
+- Parts that were printed for a rocket don't go along: they are the player's own shapes, and `Prints` only knows what came out of
+  its own printer. The usual fins and nose stand in for them, and a file that names a printed part isn't opened.
 - A sketch can still keep the compiler busy for a long time, or use a lot of memory. Nothing limits that yet.
 - Nothing is overwritten: a sketch, design or file whose name is taken gets a number, unless it is the same to the letter.
 
