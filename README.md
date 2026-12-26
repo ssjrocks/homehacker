@@ -67,6 +67,9 @@ in plain words what is wrong. You can skip steps or leave at any time. The Manua
 the rest in short pages with pictures and a search: the flight logger, circuit boards, radio, earning money. Every part has a page
 of its own there, with what it does, how to wire it and which example uses it.
 
+What you built fits into a file: **Share** at the workbench or the rocket workbench saves a board with its sketch, or a rocket.
+Somebody else drops the file on their game, sees what is in it and what it takes, and builds the same thing.
+
 ### Money
 
 You start with $100 and a few parts in the drawers. The Parts Bin, a web shop on the laptop, sells the rest, and brings it

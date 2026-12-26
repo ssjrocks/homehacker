@@ -105,13 +105,13 @@ static func model(goods: String) -> Node3D:
 
 
 ## Something put together, for the manual: board:Blink, pcb:Blink and rocket:Classic, by the names of what is
-## ready-made, and strips:half, a protoboard with colors on what is joined.
+## ready-made, and strips:half, a protoboard with colors on what is joined. shared: is a build out of a file.
 static func _built(n: Node3D, what: String, name_: String) -> void:
+	if what == "shared":
+		Shared.seen[name_].model(n)
+		return
 	if what == "rocket":
-		var lying := Node3D.new()  # that way it fills the picture
-		lying.rotation_degrees = Vector3(0, 0, -78)
-		n.add_child(lying)
-		RocketLook.rocket(lying, Rocketry.ready_made(name_))
+		lying_rocket(n, Rocketry.ready_made(name_))
 		return
 	if what == "strips":
 		var bare := ProtoBoard.new(name_)
@@ -129,11 +129,26 @@ static func _built(n: Node3D, what: String, name_: String) -> void:
 		b.free()
 		c.shrink()
 		c.route()
-		var made := CircuitBoard.new(c.to_save())
-		for i in c.parts.size():
-			made.solder(made.fit_part(i))
-		b = made
+		b = soldered(c)
 	n.add_child(b)
+
+
+## A rocket on its side: that way it fills the picture.
+static func lying_rocket(n: Node3D, design: Dictionary) -> void:
+	var lying := Node3D.new()
+	lying.rotation_degrees = Vector3(0, 0, -78)
+	n.add_child(lying)
+	RocketLook.rocket(lying, design)
+
+
+## A circuit board with all of its parts on it.
+static func soldered(c: Pcb) -> CircuitBoard:
+	var b := CircuitBoard.new(c.to_save())
+	for i in c.parts.size():
+		var id := b.fit_part(i)
+		if id > 0:  # in a design with mistakes one part can be in the way of another
+			b.solder(id)
+	return b
 
 
 static func bounds(n: Node3D, at := Transform3D.IDENTITY) -> AABB:

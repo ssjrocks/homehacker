@@ -1359,6 +1359,7 @@ func _show_inspector() -> void:
 			Ui.button(_inspect, "Clear the board", _clear_board, "Everything goes back into the drawers")
 			if board.parts:
 				Ui.button(_inspect, "Make a circuit board of it", design_it, "Opens the Circuits program on the computer with these parts and connections. This board stays as it is.")
+				Ui.button(_inspect, "Share this board", share, "Saves it as a file, with its sketch, for somebody else who has the game")
 		elif not _need.is_empty():
 			_offer(_need)
 		return
@@ -1476,6 +1477,7 @@ func _show_pcb() -> void:
 		_offer(_need)
 	if b.parts.size() + b.wires.size() > 0:
 		Ui.button(_inspect, "Take everything off", _clear_board, "The parts go back into the drawers")
+	Ui.button(_inspect, "Share this board", share, "Saves its design as a file, with the sketch, for somebody else who has the game")
 
 
 ## Paste on all small pads at once, with the stencil that came with the board.
@@ -1512,6 +1514,13 @@ func design_it() -> void:
 	computer.desk.circuits.open(c.name)
 	computer.desk.show_app("Circuits")
 	main.open_laptop(computer)
+
+
+## Out of the way first: Sharing has a window of its own.
+func share() -> void:
+	var b := board
+	close()
+	Sharing.of(main).share_board(b)
 
 
 ## What is on an SD card, and a way to get it off.

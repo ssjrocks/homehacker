@@ -166,10 +166,13 @@ func code() -> void:
 func look() -> void:
 	main.open_laptop()
 	await wait(0.5)
-	for a in [Manual.HOME, "page:first_led", "page:protoboard", "page:own_rockets", "page:circuit_board", "part:bmp280", "part:led", "board:Weather station", "part:oled"]:
+	var some := OS.get_environment("HH_PAGES").split(",", false)  # HH_PAGES=page:scrap,part:soil looks at these
+	for a in some if some else PackedStringArray([Manual.HOME, "page:first_led", "page:protoboard", "page:own_rockets", "page:circuit_board", "part:bmp280", "part:led", "board:Weather station", "part:oled"]):
 		app.open(a)
 		await wait(1.0)
 		await shot("manual_" + a.get_slice(":", 1).to_lower().replace(" ", "_"))
+	if some:
+		return
 	# All the pictures of the pages written by hand, and of the ready-made boards, on one sheet.
 	var keys := []
 	for a in Manual.all():
