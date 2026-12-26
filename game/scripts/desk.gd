@@ -7,7 +7,7 @@ var main: Node
 var ide: AppIde
 var browser: AppBrowser
 var data: AppData
-var notes: AppNotes
+var manual: AppManual
 var camera: AppCamera
 var miner: AppMiner
 var wifi: AppWifi
@@ -38,7 +38,7 @@ func _ready() -> void:
 	ide = AppIde.new()
 	browser = AppBrowser.new()
 	data = AppData.new()
-	notes = AppNotes.new()
+	manual = AppManual.new()
 	camera = AppCamera.new()
 	miner = AppMiner.new()
 	wifi = AppWifi.new()
@@ -51,7 +51,7 @@ func _ready() -> void:
 	bar.grow_vertical = GROW_DIRECTION_BEGIN
 	var row := HBoxContainer.new()
 	bar.add_child(row)
-	for a in [["Notes", notes], ["Sketchbook", ide], ["Circuits", circuits], ["Browser", browser], ["Data", data], ["Bluetooth", bluetooth], ["Camera", camera], ["Miner", miner]]:
+	for a in [["Manual", manual], ["Sketchbook", ide], ["Circuits", circuits], ["Browser", browser], ["Data", data], ["Bluetooth", bluetooth], ["Camera", camera], ["Miner", miner]]:
 		_add_app(row, a[0], a[1])
 	for add in main.addons:
 		for a in add.apps():
@@ -64,7 +64,7 @@ func _ready() -> void:
 	_net = _add_app(row, "Wi-Fi", wifi)
 	_net.add_theme_font_size_override("font_size", 14)
 	_clock = Ui.label(row, "", 14)
-	show_app("Notes")
+	show_app("Manual")
 
 
 func _add_app(row: Node, name_: String, app: Control) -> Button:

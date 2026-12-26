@@ -74,4 +74,10 @@ func shop() -> void:
 		page.show_shelf(n)
 		await wait(2.5)
 		await shot("v_shop_" + n.split(" ")[0].to_lower())
+	desk.show_app("Manual")
+	await wait(0.3)
+	for a in ["page:cars", "page:frames", "part:esc_car", "part:rc_rx"]:
+		desk.find_children("*", "AppManual", true, false)[0].open(a)
+		await wait(2.0)
+		await shot("v_manual_" + a.get_slice(":", 1))
 	main.close_laptop()

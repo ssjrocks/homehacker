@@ -61,8 +61,9 @@ missing if it can't.
 | Ctrl+Z, Ctrl+Y | on the protoboard: undo and redo |
 
 A new garage offers you its first steps: a small card leads you from an LED to your first launch, checks what you did, and says
-in plain words what is wrong. You can skip steps or leave at any time. The Notes app on the laptop starts them again, and has the
-rest: the flight logger, circuit boards, radio, earning money.
+in plain words what is wrong. You can skip steps or leave at any time. The Manual on the laptop starts them again, and has
+the rest in short pages with pictures and a search: the flight logger, circuit boards, radio, earning money. Every part has a page
+of its own there, with what it does, how to wire it and which example uses it.
 
 ### Money
 
@@ -73,8 +74,12 @@ stick) go anywhere: strap one to a rocket, a board, a table or a wall. They film
 battery, and film from a flying rocket earns the most. The camera has to come back first: a hard landing breaks an old phone,
 but its card survives. In the Camera program you cut out what is boring, and it tells you what a video would earn and why:
 new things, more height, less waiting. Uploads take a moment, less with good Wi-Fi. Companies that like your channel write to
-you and send parts. Computers and miners turn electricity into garagecoins, which only exist in
-this game. A switch in the menu makes all parts free.
+you and send parts. A switch in the menu makes all parts free.
+
+Computers and miners turn electricity into garagecoins, which only exist in this game. Their price moves, and it falls when you
+sell many at once. A meter on the garage wall counts what the machines draw, and a power bill comes every five minutes of mining.
+Everything they draw ends up as heat: in a hot garage they get slower and louder, until Mo next door can't sleep. There is a fan
+in the wall that only needs something to switch it on, such as a thermostat you build yourself.
 
 ### Cars and robots
 

@@ -318,7 +318,7 @@ func _show_about(box: VBoxContainer) -> void:
 	var lacks := pcb.lacks(i)
 	if lacks:
 		Ui.wrapped(box, "Still needs " + ", ".join(lacks.map(func(l): return l[0].get_slice(", ", 0))) + ".", 268, 13, Ui.ACCENT)
-		Ui.button(box, "Add what it needs", give.bind(i), "Puts the parts around it that every board with this chip has, and joins their pins. The Notes say what each of them is for.")
+		Ui.button(box, "Add what it needs", give.bind(i), "Puts the parts around it that every board with this chip has, and joins their pins. The page \"Without a board\" in the manual says what each of them is for.")
 	if box != _about[0]:
 		Ui.button(box, "Turn it  (R)", layout.turn)
 	Ui.button(box, "Remove it", clear.bind(i, ""), "Takes it off the design, with its tracks")

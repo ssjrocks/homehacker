@@ -183,6 +183,21 @@ what FAN, HEAT and PUMP say is what the machines do. Every five seconds it notes
 minutes of those notes are the result that is paid for. The simulator knows a `soil` sensor (2.5 V dry, 1 V in water) and a
 `switchbox` (three inputs that pull in at 2 V and let go below 1); both are ordinary parts that work anywhere.
 
+### Mining (`mint.gd`, `power.gd`)
+
+`mint.gd` has the coins and their price, `power.gd` what it costs. Each machine that mines has a speed from 40 to 100 %, which
+follows from the air around it: full speed up to 33 degrees, a crawl from 50. A slower machine draws less. What all of them in
+the garage draw warms it, by 8.5 degrees for each kilowatt, or 3.6 while the fan in the wall runs. The fan is on when a board in
+the garage has a switch box whose FAN is high, and nothing else can switch it. A motor with a propeller within 80 cm of a machine
+takes up to 6 degrees off it.
+
+The meter adds up dollars. After 300 seconds with something running, or when the sum gets near to what the player could pay with
+all money and coins, it becomes a bill. If there isn't enough money, nothing is taken, mining stops, and the bill pays itself as
+soon as there is. It never grows. A garage saved before there were bills starts with an empty meter.
+
+Noise is worked out in dB at each neighbour's window, from distance, the garage wall and how hard the fans of the machines work.
+After a minute above what somebody bears they say so, and it is one of their memories like any other. A quiet minute mends it.
+
 ### Shapes (`shape.gd`, `shape_kit.gd`, `solid.gd`, `shape.rs`)
 
 A design is a shape to start from with its numbers, and a list of steps: an outline seen from above, the front or the side, pulled
@@ -290,7 +305,36 @@ one that names what to point at. None of them asks for a certain click. They loo
 from pin 4 through a resistor and an LED (`wiring.gd`), whether the LED was seen to change, which sketch is in the chip. So a step
 that is done already is skipped, and every way there counts. `first_steps.gd` shows the card, asks these functions eight times a
 second, and waits 1.4 s before it calls something wrong, because half a wire is no mistake. A new garage asks first (`fresh()` of an
-addon). One that was saved before is never asked, but its notes can start the steps, on a protoboard that is still empty.
+addon). One that was saved before is never asked, but the manual can start the steps, on a protoboard that is still empty.
+
+### The manual (`manual.gd`, `app_manual.gd`, `game/manual/`)
+
+**To add a page**, put one Markdown file into `game/manual/`. Nothing else has to know about it:
+
+```
+---
+title: Sails
+chapter: Vehicles
+order: 30
+find: wind boat cloth
+---
+What it is, in a sentence or two.
+
+![A ready-made board](board:Blink)
+
+- One thing to do in each line, with **the words on its button**
+- Links look like this: [the first LED](page:first_led), [an LED](part:led), [blink](sketch:blink)
+```
+
+A new `chapter` makes a new chapter, `order` sorts within it, and `find` has words that somebody might search for but that aren't
+in the text. A link with nothing else on its line becomes a button when it starts something (`shop:led`, `start:0`). Pictures are
+taken by the game when the page is opened, by `photo.gd`: `part:`, `shop:`, `board:`, `pcb:` (that board as a circuit board),
+`rocket:`, or `strips:half` for how a protoboard is joined.
+
+Every part on the shelves and every ready-made board has a page without anybody writing it: what it does, a table of its wiring
+worked out from the ready-made boards that use it, their sketches, and its price. `game/manual/parts/<kind>.md` adds to a part's
+page what the game can't know, such as a first sketch. `manual:pages` checks that every link and picture leads somewhere, and
+`manual:code` compiles every sketch in the pages.
 
 ## Files
 
@@ -299,6 +343,7 @@ addon). One that was saved before is never asked, but its notes can start the st
 | `game/scripts/` | the game: `main.gd` ties it together, `proto_board.gd` and `board_editor.gd` are the bench, `pcb*.gd`, `layout_view.gd` and `circuit_board.gd` the player's own circuit boards, `shape*.gd` and `solid.gd` the player's own parts, `app_*.gd` the laptop's programs |
 | `game/scripts/parts.gd` | the part catalogue: pins, sizes, limits, looks |
 | `native/hh-sim/` | the simulation; `native/hh-gdext/` binds it to Godot |
+| `game/manual/` | the pages of the manual on the laptop |
 | `game/tests/`, `tools/test_game.sh` | the game, played by script |
 | `tools/check_gerber.py` | reads factory files without the game's help; `tests/bare.gd` runs it on every ready-made board |
 | `third_party/` | the emulator's protocol file and one register header |

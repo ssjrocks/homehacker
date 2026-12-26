@@ -93,7 +93,7 @@ func ask() -> void:
 	v.add_child(row)
 	_strong(Ui.button(row, "Show me the first steps", begin))
 	Ui.button(row, "I'll look around by myself", leave).custom_minimum_size.y = 42
-	Ui.wrapped(v, "The notes on the laptop have all of it as well, and start the first steps whenever you like.", 470, 14)
+	Ui.wrapped(v, "The manual on the laptop has all of it as well, and starts the first steps whenever you like.", 470, 14)
 
 
 ## Starts at one of the parts, 0 for the first.
@@ -121,7 +121,7 @@ func leave() -> void:
 	_show()
 	_restore_laptop()
 	if was:
-		main.toast("The notes on the laptop tell you how everything works. The first steps start from there too, should you want them later.", 7.0)
+		main.toast("The manual on the laptop tells you how everything works. It also starts the first steps, should you want them later.", 7.0)
 
 
 func skip() -> void:
@@ -153,7 +153,7 @@ func _finish() -> void:
 		var last: String = made.pop_back()
 		var all: String = ", ".join(made) + (" and " if made else "") + last
 		Ui.wrapped(v, all[0].to_upper() + all.substr(1) + ". Everything else in this garage works the same way: parts, a sketch, and a look at what it does.", 470, 16, Ui.INK)
-	Ui.wrapped(v, "Some things to try next. The notes on the laptop tell you how:\n\u2022  A flight logger that rides in the nose and measures the height\n\u2022  A parachute, and a weather station\n\u2022  Making videos of what you build, to pay for more parts", 470, 16, Ui.INK)
+	Ui.wrapped(v, "Some things to try next. The manual on the laptop has a page for each:\n\u2022  A flight logger that rides in the nose and measures the height\n\u2022  A parachute, and a weather station\n\u2022  Making videos of what you build, to pay for more parts", 470, 16, Ui.INK)
 	_strong(Ui.button(v, "Carry on", func():
 		_close_ask()
 		main._set_mode("walk")))
