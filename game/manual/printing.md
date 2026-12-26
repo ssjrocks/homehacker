@@ -14,6 +14,6 @@ The Parts Bin sells a **3D printer**, with a sample of filament on it. Stand it 
 - **Tall and thin?** The nozzle pushes it over. A **rim** around the foot holds it down
 - **Out of filament?** The printer waits until you put on another spool. A second colour looks good, too
 
-When a print goes wrong, the printer says why. The parts you like go into your drawers with F.
+When a print goes wrong, the printer says why. The parts you like go into your drawers with F. What they are good for: [printed parts at work](page:printed_parts).
 
 [Show the printer in the Parts Bin](shop:printer)
