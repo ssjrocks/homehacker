@@ -16,6 +16,8 @@ a branch of its own, and lands its work on `main` through pull requests. This pa
 | `jobs` | 0.9 without mower robots and bots | neighbours and their jobs, reputation, mining with heat, noise and power bills |
 | `welcome` | from 1.0 | the gentle start, the manual on the laptop, sharing builds and sketches as files |
 
+**2026-12-26:** all of these have landed and are finished, except `drive`, which has the plane left.
+
 What needs several of these comes after them: a mower that follows GPS, battle bots, contraptions, a robot from scrap, printed wheels
 and propellers on vehicles, controller support, a bigger field, translations, a Windows version. Leave those alone for now, and
 say in your pull request what would make them easier.

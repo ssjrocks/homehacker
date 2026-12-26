@@ -1,4 +1,4 @@
-# Handover, 2026-12-25
+# Handover, 2026-12-26
 
 For whoever carries on, person or Claude session. What the game should become is in [BUILD_PLAN.md](BUILD_PLAN.md), how it
 works in [DESIGN.md](DESIGN.md), and why it is the way it is in [decisions.md](decisions.md). This page says where things
@@ -6,49 +6,75 @@ stand, what is left, and what is good to know before the first change.
 
 ## Where it stands
 
-**Several sessions are building the rest side by side. Who does what, and the rules for it, are in [PARALLEL.md](PARALLEL.md).**
-
-Versions 0.1 to 0.4 of the plan are done. The last release is 0.4.5, and what is newer on `main` comes from those sessions.
+The last release is **0.4.5**. `main` is far ahead of it: nearly all of 0.5 to 0.9 and part of 1.0 is in, built by seven sessions side by
+side ([PARALLEL.md](PARALLEL.md)), and **none of that is released yet**. Six of them are finished. `drive` is still at work, on a plane.
 
 | | |
 |---|---|
-| 0.1 | Protoboard, real sketches on emulated chips, a bottle rocket with a flight logger and parachute |
-| 0.2 | Money, the Parts Bin with delivery, webcam videos, mining, furniture, more parts (87 kinds by now) |
-| 0.3 | Wi-Fi with walls and distance, access points, MQTT, ESP-NOW, LoRa, nRF24, Bluetooth, uploads over Wi-Fi; rocket workbench with stages, liquids and hobby motors |
-| 0.4 | Your own circuit boards: layout, router, ordering, soldering, tiny parts with paste and hot air, bare chips, Gerber files; nozzles; solid roofs |
-| 0.4.5 | Flight computer and altitude display (below), zoom, a repair to the router |
+| 0.1 to 0.4 | Protoboard and emulated chips, bottle rockets, money and the Parts Bin, Wi-Fi and radios, your own circuit boards |
+| 0.4.5 | Flight computer and altitude display, zoom, a repair to the router |
+| 0.5 | Shapes, the 3D printer, printed fins, noses, bays and boxes ([3](https://github.com/ssjrocks/homehacker/pull/3), [12](https://github.com/ssjrocks/homehacker/pull/12), [14](https://github.com/ssjrocks/homehacker/pull/14)) |
+| 0.6 | An electric scooter; frames from parts, an RC car, a robot, a self-driving car; a drone that a sketch flies ([9](https://github.com/ssjrocks/homehacker/pull/9), [15](https://github.com/ssjrocks/homehacker/pull/15), [20](https://github.com/ssjrocks/homehacker/pull/20)) |
+| 0.7 | Cameras that strap on, cutting, income and sponsors, a board with a live camera ([2](https://github.com/ssjrocks/homehacker/pull/2), [8](https://github.com/ssjrocks/homehacker/pull/8), [19](https://github.com/ssjrocks/homehacker/pull/19)) |
+| 0.8 | Small ads, things that open up, repairing, PCs from parts, flea market, collection day ([6](https://github.com/ssjrocks/homehacker/pull/6), [11](https://github.com/ssjrocks/homehacker/pull/11), [17](https://github.com/ssjrocks/homehacker/pull/17)) |
+| 0.9 | Neighbours, lawns, repairs, a greenhouse, a cat, mining with bills, heat and noise ([4](https://github.com/ssjrocks/homehacker/pull/4), [7](https://github.com/ssjrocks/homehacker/pull/7), [13](https://github.com/ssjrocks/homehacker/pull/13), [18](https://github.com/ssjrocks/homehacker/pull/18)) |
+| 1.0 | First steps, the manual, sharing builds as files ([5](https://github.com/ssjrocks/homehacker/pull/5), [10](https://github.com/ssjrocks/homehacker/pull/10), [16](https://github.com/ssjrocks/homehacker/pull/16)) |
 
-### What 0.4.5 adds
-
-- **Flight computer**, a ready-made board with the sketch `flight_computer`: the logger with parachute, GPS and buzzer, plus an
-  nRF24 that sends `news height highest` ten times a second (`telemetry.h`). Its `rocket_tools.h` is an exact copy of the
-  logger's, and a test checks that both stay the same.
-- **Altitude display**, sketch `altitude_display`: four digits on two 74HC595, lit by a task of their own (`digits.h`). It passes
-  on what it hears to a web page that loads itself again every second. So the display is a relay: radio in, Wi-Fi out.
-- **Zoom** with Shift and the right mouse button, 2 to 24 times with the wheel (`player.gd`, `_look_closer`).
-- **Lights as an eye sees them**: `board.rs` averages LEDs and digits over 20 ms before they are drawn.
-- **Router**: a track could cut a GND pin off from the copper fill, and nobody came back for it. Fixed in `copper.rs`, with a test.
-
-Checked by `radios:altitude` with a real flight: the digits were never more than 0.3 m off, the page never more than 0.2 m.
+Each pull request says what a player gets, what was checked, what wasn't, and which matters of taste are the owner's to overrule.
 
 ## Left to do
 
-### Small
+### The next release
 
-- **A scooter** to fetch rockets that came down far away. The owner asked for it. It is listed under 0.6 but needs nothing from it.
+Ask the owner first. The notes can be put together from the pull requests. They must say: a rocket that already carries a flight
+computer needs its sketch uploaded again before it sends its position to the scooter.
 
 ### The plan
 
-0.5 3D printing, 0.6 things that drive and fly, 0.7 cameras and the channel, 0.8 second-hand and scrap, 0.9 neighbours and battle
-bots, 1.0 the whole garage. Each has a list and a "done when" in the build plan. 0.5 is next.
+These were waiting for vehicles and printing, and can start now:
+
+- **A mower that follows GPS.** `job_mow.gd` has the lawns. Missing is a mowing deck as a piece of a frame that tells `Lawn.cut(from, to, ...)`
+  each physics step where its blades went. Flower beds, pay and the grudge follow by themselves.
+- **Battle bots.** `Frame.sim.events()` has every bump with its speed, and `strain.rs` breaks joints. Two frames that hit each other
+  hard are not right yet: each sees the other as a solid that moves.
+- **Printed wheels, propellers and brackets on frames.** `frame.add_piece({"kind": "print", ...})`; with `"wheel": {"r", "w", "tyre"}` in its
+  `info` and a hole marked `"bore"` it rolls. Its model is a Callable and isn't saved: set it again after loading.
+- **A robot entirely from scrap**, contraptions, the cat watched by a camera, an electricity price that moves.
+- **1.0**: controller support, a bigger field, translations, a Windows version.
+
+`Vehicles.of(main).frames` lists all frames. A new job is one file in `jobs/` and a line in `Neighbourhood.KINDS`. A new setting of a part must
+be added to `_settings` in `shared.gd`, or it silently stays behind when a board is shared.
+
+### Small
+
+- `MeshKit.tube` builds its surfaces inside out, so wires, cables and hoses are lit from the wrong side. Swapping two corners fixes it;
+  look at pictures of boards afterwards.
+- The scooter's charger and the 3D printer aren't on the power bill (`Power.use`).
+- Printed fins and noses don't travel with a shared rocket. A repaired laptop can't be opened again. Torn-off fins can't be picked up.
+- The lists of tests, and `EXAMPLES` and `LIBRARY` in `app_ide.gd`, conflict on nearly every merge. They could be read from the folders.
 
 ### Not checked yet
 
-- Nobody has played 0.4.5 by hand. The zoom was tested with scripted keys and in pictures, not for how it feels.
-- No real factory has made a board from the game's Gerber files. They were compared with KiCad's.
+- **Nobody has played anything newer than 0.4.5 by hand.** All of it was tested by scripts and in pictures: not how steering, scooter
+  and drone feel, not one sound, and not whether money and prices stay in balance over many hours.
 - Speed on a modest computer. Everything was measured on one with 24 threads and a fast graphics card.
+- No real factory has made a board from the game's Gerber files. They were compared with KiCad's.
 - Third-party libraries for nRF24, LoRa and MQTT (RF24, LoRa, PubSubClient) were never tried against the game's modules.
   Downloading them needs the owner's OK.
+
+### Seen once, not explained
+
+- `radios:altitude`: the web page was 34 m behind, once in a full run. The display itself is right since the pause in `MakerNrf.h`. It may have been
+  the lost radio below, whose first sign was a chip that stood still for three seconds. Not proven.
+- The simulator test `an_esp32_calls_a_module`: the emulator closed the connection while starting. It passed every time since.
+
+### Mended on 2026-12-26
+
+- **Radios that went dead.** When many messages came in for an ESP32, its board could freeze for three seconds and then lose the game's
+  Wi-Fi and ESP-NOW until it was started again. This was in all releases since 0.3. The game talks to the emulator's debug port, and a
+  "stop" sent right behind a "go on" got lost there, and its late answer put all others out of step (`Gdb::halt` in `gdb.rs`). The test is `many_messages` in `air.rs`:
+  the same messages took the radio from 6 of 8 pairs of chips before, and from none now. Should it happen again, the game's output says
+  "lost the emulator's debug port".
 
 ### Known limits
 
@@ -56,6 +82,9 @@ bots, 1.0 the whole garage. Each has a list and a "done when" in the build plan.
   other tricks with fast changing directions don't work on ESP32s.
 - Digits lit in turn straight from a chip's pins show faint shadows. With shift registers they don't.
 - `Serial2` of the classic ESP32 doesn't reach parts (esp-emu 1.6.0). Not reported to its developers yet.
+- A sketch's function for ESP-NOW messages runs on whichever task of the chip is in `delay()`, not on the Wi-Fi task. If that one has only
+  2 KB of stack and the function prints, the chip can crash, about once in tens of thousands of messages. The game's examples aren't affected.
+- The check of sketches in shared files is a hurdle and no wall, see [16](https://github.com/ssjrocks/homehacker/pull/16).
 
 ## How to work on it
 
@@ -79,7 +108,7 @@ Then test. All of it takes 2.5 to 3.5 minutes, without a window or the graphics 
 tools/test_all.sh
 ```
 
-With everything running at once, a few miss their time limits (seen so far: `scope`, `network`, `pcb:logger`, `bare:buttons`). Tests that fail get a second try alone, and
+With everything running at once, a few miss their time limits (seen so far: `scope`, `network`, `radios:altitude`, `pcb:logger`, `bare:buttons`). Tests that fail get a second try alone, and
 the summary names them.
 
 One test, or a part of one: `HH_HEADLESS=1 tools/test_game.sh radios:altitude`. Without `HH_HEADLESS` it also draws, off-screen, and

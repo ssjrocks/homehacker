@@ -208,6 +208,38 @@ fn chip_to_chip() {
     until(&mut [&mut a, &mut b], &format!("got hello from {mac_b}"), 10.0);
 }
 
+/// Messages right behind each other, at odd moments. The game stops a chip to hand one over, and when it did so just
+/// as the chip was let go, the chip stood still for three seconds and then lost its radio for good.
+#[test]
+fn many_messages() {
+    let mut c = [Chip::new(12, Model::Esp32C3, "wifi_c3"), Chip::new(13, Model::Esp32, "wifi_esp32")];
+    for (c, other) in c.iter().zip([13, 12]) {
+        c.hears(&[network("home", "", -60, 6)]);
+        // Only for each other: the chips of the other tests are on the same air.
+        air().stations.get_mut(&c.id).unwrap().peers = Some([(other, -50)].into());
+    }
+    let (mut sent, mut heard, mut seed) = (0, 0, 7919u32);
+    for ms in 0..14_000 {
+        if ms == 3000 {
+            c.iter_mut().for_each(|c| c.say("join home"));
+        }
+        seed ^= seed << 13;
+        seed ^= seed >> 17;
+        seed ^= seed << 5;
+        if (6000..13_500).contains(&ms) && seed % 6 == 0 {
+            c[(seed >> 8) as usize % 2].mcu.serial_send(b"say hi\n");
+            sent += 1;
+        }
+        for c in &mut c {
+            c.mcu.run(1_000_000);
+            let news = String::from_utf8_lossy(&c.mcu.serial_take()).into_owned();
+            heard += news.matches("heard 'hi'").count();
+            assert!(!news.contains("'garage'"), "chip {} is on the emulator's own network after {ms} ms, {sent} messages", c.id);
+        }
+    }
+    assert!(sent > 1000 && heard * 100 > sent * 97, "{heard} of {sent} messages arrived");
+}
+
 /// How much slower a chip runs whose sketch asks for the signal strength all the time.
 #[test]
 #[ignore]
