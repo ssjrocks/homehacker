@@ -7,14 +7,14 @@ stand, what is left, and what is good to know before the first change.
 ## Where it stands
 
 The last release is **0.4.5**. `main` is far ahead of it: nearly all of 0.5 to 0.9 and part of 1.0 is in, built by seven sessions side by
-side ([PARALLEL.md](PARALLEL.md)), and **none of that is released yet**. Six of them are finished. `drive` is still at work, on a plane.
+side ([PARALLEL.md](PARALLEL.md)), and **none of that is released yet**. All seven are finished.
 
 | | |
 |---|---|
 | 0.1 to 0.4 | Protoboard and emulated chips, bottle rockets, money and the Parts Bin, Wi-Fi and radios, your own circuit boards |
 | 0.4.5 | Flight computer and altitude display, zoom, a repair to the router |
 | 0.5 | Shapes, the 3D printer, printed fins, noses, bays and boxes ([3](https://github.com/ssjrocks/homehacker/pull/3), [12](https://github.com/ssjrocks/homehacker/pull/12), [14](https://github.com/ssjrocks/homehacker/pull/14)) |
-| 0.6 | An electric scooter; frames from parts, an RC car, a robot, a self-driving car; a drone that a sketch flies ([9](https://github.com/ssjrocks/homehacker/pull/9), [15](https://github.com/ssjrocks/homehacker/pull/15), [20](https://github.com/ssjrocks/homehacker/pull/20)) |
+| 0.6 | An electric scooter; frames from parts, an RC car, a robot, a self-driving car; a drone that a sketch flies; planes, a gravel track, tyres ([9](https://github.com/ssjrocks/homehacker/pull/9), [15](https://github.com/ssjrocks/homehacker/pull/15), [20](https://github.com/ssjrocks/homehacker/pull/20), [21](https://github.com/ssjrocks/homehacker/pull/21)) |
 | 0.7 | Cameras that strap on, cutting, income and sponsors, a board with a live camera ([2](https://github.com/ssjrocks/homehacker/pull/2), [8](https://github.com/ssjrocks/homehacker/pull/8), [19](https://github.com/ssjrocks/homehacker/pull/19)) |
 | 0.8 | Small ads, things that open up, repairing, PCs from parts, flea market, collection day ([6](https://github.com/ssjrocks/homehacker/pull/6), [11](https://github.com/ssjrocks/homehacker/pull/11), [17](https://github.com/ssjrocks/homehacker/pull/17)) |
 | 0.9 | Neighbours, lawns, repairs, a greenhouse, a cat, mining with bills, heat and noise ([4](https://github.com/ssjrocks/homehacker/pull/4), [7](https://github.com/ssjrocks/homehacker/pull/7), [13](https://github.com/ssjrocks/homehacker/pull/13), [18](https://github.com/ssjrocks/homehacker/pull/18)) |
@@ -55,8 +55,8 @@ be added to `_settings` in `shared.gd`, or it silently stays behind when a board
 
 ### Not checked yet
 
-- **Nobody has played anything newer than 0.4.5 by hand.** All of it was tested by scripts and in pictures: not how steering, scooter
-  and drone feel, not one sound, and not whether money and prices stay in balance over many hours.
+- **Nobody has played anything newer than 0.4.5 by hand.** All of it was tested by scripts and in pictures: not how steering, scooter,
+  drone and plane feel, not one sound, and not whether money and prices stay in balance over many hours.
 - Speed on a modest computer. Everything was measured on one with 24 threads and a fast graphics card.
 - No real factory has made a board from the game's Gerber files. They were compared with KiCad's.
 - Third-party libraries for nRF24, LoRa and MQTT (RF24, LoRa, PubSubClient) were never tried against the game's modules.
