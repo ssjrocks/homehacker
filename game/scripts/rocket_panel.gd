@@ -323,7 +323,9 @@ func _design(name_: String, about: String, d: Dictionary, own := false) -> void:
 	Ui.button(row, "Build it", func(): build(d)).disabled = not out.is_empty()
 	if out:
 		var closed := out.keys().filter(func(k): return Club.locked(bank(), k) != "")
-		if closed:
+		if out.keys().any(func(k): return Prints.is_print(k)):
+			Ui.wrapped(_left, "What is printed has to come out of your printer.", WIDE, 13)
+		elif closed:
 			Ui.wrapped(_left, "%s: %s of the rocket club." % [Goods.title(closed[0]), Club.locked(bank(), closed[0]).to_lower()], WIDE, 13)
 		else:
 			Ui.button(row, "Put it in the basket", func():

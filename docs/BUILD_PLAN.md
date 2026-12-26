@@ -165,7 +165,7 @@ checked by `printed:contest`: 61 to 63 m against 54 to 56 m with the same bottle
 ## 1.0 The whole garage
 
 - **Done:** a gentle start for people who have never seen an LED's long leg.
-- A manual on the laptop, in short pages with pictures and a search.
+- **Done:** a manual on the laptop, in short pages with pictures and a search.
 - Workshop upgrades: more benches, a shed, a bigger field.
 - Sharing builds and sketches as files. Windows version. Controller support. Translations.
 
