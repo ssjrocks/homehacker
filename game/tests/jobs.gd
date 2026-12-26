@@ -5,6 +5,7 @@ extends "res://tests/kit.gd"
 ##   HH_PART=gadgets   every gadget and each of its faults, tried as its owner would
 ##   HH_PART=repair    one of them from the first word to the money
 ##   HH_PART=greenhouse  a board with a real sketch looks after Priya's chillies for two minutes
+##   HH_PART=cat       another one tells her over Wi-Fi when her cat is at his bowl
 
 var hood: Neighbourhood
 var browser: AppBrowser
@@ -455,3 +456,89 @@ func greenhouse() -> void:
 	g.health = 0.05
 	var r: Dictionary = j.judge()
 	check(r.share == 0.0 and r.bad[1].contains("wither"), "withered chillies are remembered: " + r.says)
+
+
+# ---- a cat
+
+func cat() -> void:
+	var j := hood.job("cat", "priya")
+	hood.job("greenhouse", "priya").rest = 9999.0  # one thing at a time
+	var ohm: Cat = j.cat
+	var net: Network = main.network
+	var bowl: Vector3 = j.to_global(j.BOWL)
+	check(net.servers(900001).is_empty() and not net.sources.any(func(s): return s.ssid == "priya"), "her Wi-Fi is off as long as nobody needs it")
+	var t := await talk("priya")
+	check(t.contains("Ohm swears"), "she asks: " + t)
+	await tap(KEY_F)
+	check(j.on, "yes")
+	await wait(1.0)
+	check(net.sources.any(func(s): return s.ssid == "priya") and net.servers(900001).has("server"), "her guest Wi-Fi and her server are on")
+	check(not net.gear().any(func(g): return g.ssid == "priya"), "but her boxes aren't among those the player can plug cables into")
+	# The ready-made board with the real sketch.
+	var b: ProtoBoard = main.add_board()
+	b.put_down(World.BENCH_AT + Vector3(0, World.BENCH_TOP + 0.003, 0), 0.0)
+	Builds.lay(b, "Cat watcher")
+	var chip: int = b.chips()[0].id
+	b.plug(chip, main.laptop)
+	b.sim.set_usb(chip, true)
+	await wait(0.5)
+	b.sim.flash(chip, ProjectSettings.globalize_path("res://../build/examples/cat_watch"), "cat_watch", Paths.boot_app0())
+	await b.flashed
+	b.unplug(chip)
+	# Over to the bowl, and down on the ground next to it with E.
+	main.player.pick_up(b)
+	stand(bowl + Vector3(0.7, 0, 1.2))
+	await wait(0.3)
+	face(bowl + Vector3(0.45, 0, 0.1))
+	await wait(0.3)
+	await tap(KEY_E)
+	check(main.player.held == null and b.global_position.distance_to(bowl) < 1.2, "the board stands %.1f m from the bowl" % b.global_position.distance_to(bowl))
+	check(await until(func(): return j.listening(), 25), "it finds her Wi-Fi and her server: %s" % [b.logs.get(chip, "").right(60).c_escape()])
+	j._next = 0.0
+	stand(bowl + Vector3(1.5, 0, 6.5))
+	await wait(0.2)
+	face(bowl)
+	check(await until(func(): return ohm.speed > 0.0 and ohm.position.z > 4.6, 12), "Ohm comes out of his flap")
+	await until(func(): return ohm.speed == 0.0 and ohm.out, 8)
+	check(ohm.position.distance_to(j.BOWL) < 0.35, "and stops at his bowl")
+	stand(bowl + Vector3(0.9, 0, 1.4))
+	await wait(0.2)
+	face(bowl + Vector3(0, 0.15, 0))
+	main.player.velocity = Vector3.ZERO
+	await wait(0.3)
+	await shot("jobs_12_ohm")
+	stand(bowl + Vector3(1.5, 0, 6.5))
+	await wait(0.2)
+	face(bowl)
+	check(main._toast.text.contains("There he is"), "her phone rings: " + main._toast.text)
+	# Two more visits, a little sooner than he would like.
+	for k in [2, 3]:
+		await until(func(): return j.visits.size() == k - 1, 20)
+		j._next = maxf(9.0, 0.0)
+		await until(func(): return j.visits.size() == k, 40)
+	check(j.visits == [true, true, true] and j.alarms == 0, "three visits, three messages: %s, %d for nothing" % [j.visits, j.alarms])
+	await shot("jobs_13_watch")
+	# Somebody else in front of the sensor is a false alarm. The pause of the sketch has to be over.
+	stand(bowl + Vector3(0.5, 0, 3.0))
+	j._next = 90.0
+	for k in 12:
+		face(main.player.global_position + Vector3(6 if k % 2 else -6, 1.6, 0))
+		press(KEY_W)
+		await until(func(): return j.alarms > 0, 1.2)
+		press(KEY_W, false)
+		if j.alarms > 0:
+			break
+		await wait(0.6)
+	check(j.alarms > 0, "walking past it is a message for nothing: " + main._toast.text)
+	j.alarms = 0
+	var before: float = main.bank.money
+	var price := hood.price(j)
+	main.save()
+	j.visits = []
+	main._load()
+	await wait(0.3)
+	check(j.on and j.visits.size() == 3, "all of that is still known after loading")
+	t = await talk("priya")
+	check(not j.on and is_equal_approx(main.bank.money - before, price), "she pays %s: %s" % [Bank.dollars(main.bank.money - before), t])
+	await wait(0.6)
+	check(not net.sources.any(func(s): return s.ssid == "priya") and hood.memories.priya.any(func(m): return m.id == "cat"), "her Wi-Fi is off again, and she remembers it")

@@ -3,7 +3,7 @@ extends VBoxContainer
 ## Sketchbook: edits real Arduino sketches on disk, compiles them with arduino-cli and flashes
 ## the result into whichever board is on the USB cable.
 
-const EXAMPLES := ["blink", "beeper", "web_switch", "night_light", "parking_sensor", "burglar_alarm", "weather_station", "greenhouse", "thermostat", "strip_rainbow", "fan_speed", "code_lock", "color_thermometer", "data_logger", "running_lights", "second_hand", "strong_motor", "robot", "self_driving_car", "rocket_logger", "rocket_live", "rocket_radio", "ground_station", "flight_computer", "altitude_display", "rocket_lora", "ground_lora", "doorbell_button", "doorbell_bell", "bluetooth_lamp", "bluetooth_module", "mqtt_weather", "live_camera"]
+const EXAMPLES := ["blink", "beeper", "web_switch", "night_light", "parking_sensor", "burglar_alarm", "weather_station", "greenhouse", "thermostat", "cat_watch", "strip_rainbow", "fan_speed", "code_lock", "color_thermometer", "data_logger", "running_lights", "second_hand", "strong_motor", "robot", "self_driving_car", "rocket_logger", "rocket_live", "rocket_radio", "ground_station", "flight_computer", "altitude_display", "rocket_lora", "ground_lora", "doorbell_button", "doorbell_bell", "bluetooth_lamp", "bluetooth_module", "mqtt_weather", "live_camera"]
 const EXTRA_FILES := {"rocket_logger": ["rocket_tools.h"], "flight_computer": ["rocket_tools.h", "telemetry.h"], "altitude_display": ["digits.h"]}  # besides the sketch itself
 const LIBRARY := ["library.properties", "src/MakerParts.h", "src/MakerParts.cpp", "src/MakerRadio.h", "src/MakerNrf.h", "src/MakerLora.h", "src/MakerBluetooth.h", "src/MakerUpdates.h", "src/MakerCamera.h", "src/MakerMqtt.h"]
 ## Why a serial adapter or a USB socket has no chip, by what the simulation calls it.

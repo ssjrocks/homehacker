@@ -201,6 +201,12 @@ what FAN, HEAT and PUMP say is what the machines do. Every five seconds it notes
 minutes of those notes are the result that is paid for. The simulator knows a `soil` sensor (2.5 V dry, 1 V in water) and a
 `switchbox` (three inputs that pull in at 2 V and let go below 1); both are ordinary parts that work anywhere.
 
+Ohm (`cat.gd`) walks from his flap to his bowl and back. `Game.creatures` lists whatever runs about, and a motion sensor sees it
+from four metres. While the player has that job (`job_cat.gd`), Priya's own router and MQTT server are on. They are ordinary
+network boxes that stand in her house, listed in `Network.theirs`, so nobody can carry or save them. Her phone is whatever
+arrives there under "cat", from any sketch. A visit counts when a message came between his first step and four seconds after
+his last one, and any other message is a false alarm.
+
 ### Mining (`mint.gd`, `power.gd`)
 
 `mint.gd` has the coins and their price, `power.gd` what it costs. Each machine that mines has a speed from 40 to 100 %, which
