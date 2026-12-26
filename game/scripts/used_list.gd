@@ -6,6 +6,7 @@ extends VBoxContainer
 const WIDE := 300.0
 
 var picked := -1
+var chosen := false  ## the player has picked it. What was just taken out is only shown.
 var _head: Label
 var _rows := VBoxContainer.new()
 var _card := VBoxContainer.new()
@@ -37,8 +38,9 @@ func _process(_d: float) -> void:
 		refresh()
 
 
-func pick(uid: int) -> void:
+func pick(uid: int, by_hand := true) -> void:
 	picked = uid
+	chosen = by_hand
 	refresh()
 
 

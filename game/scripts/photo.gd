@@ -56,7 +56,9 @@ static func of(goods: String) -> Texture2D:
 
 static func model(goods: String) -> Node3D:
 	var n := Node3D.new()
-	if Goods.is_machine(goods):
+	if ":" in goods:
+		_built(n, goods.get_slice(":", 0), goods.get_slice(":", 1))
+	elif Goods.is_machine(goods):
 		Machines.build(n, goods)
 	elif goods == "scooter":
 		ScooterLook.build(n)
@@ -79,6 +81,8 @@ static func model(goods: String) -> Node3D:
 		GadgetLook.outer(n, goods.get_slice(":", 1))
 	elif goods == "hotair":
 		SmallModels.station(n)
+	elif Prints.info(goods):
+		Prints.look(n, goods)
 	elif Rocketry.info(goods):
 		RocketLook.goods(n, goods)
 	elif goods == "uno":
@@ -98,6 +102,38 @@ static func model(goods: String) -> Node3D:
 	return n
 
 
+## Something put together, for the manual: board:Blink, pcb:Blink and rocket:Classic, by the names of what is
+## ready-made, and strips:half, a protoboard with colors on what is joined.
+static func _built(n: Node3D, what: String, name_: String) -> void:
+	if what == "rocket":
+		var lying := Node3D.new()  # that way it fills the picture
+		lying.rotation_degrees = Vector3(0, 0, -78)
+		n.add_child(lying)
+		RocketLook.rocket(lying, Rocketry.ready_made(name_))
+		return
+	if what == "strips":
+		var bare := ProtoBoard.new(name_)
+		n.add_child(bare)
+		for s in [[Vector2i(4, 3), Vector2i(4, 7), "green"], [Vector2i(5, 3), Vector2i(5, 7), "yellow"], [Vector2i(6, 3), Vector2i(6, 7), "purple"], [Vector2i(5, 10), Vector2i(5, 14), "blue"], [Vector2i(0, 0), Vector2i(29, 0), "red"], [Vector2i(0, 1), Vector2i(29, 1), "white"]]:
+			var a := bare.hole_pos(s[0].x, s[0].y)
+			var to := bare.hole_pos(s[1].x, s[1].y)
+			var look := MeshKit.mat(Color(ProtoBoard.WIRE_COLORS[s[2]], 0.55), 0.5)
+			MeshKit.box(n, (to - a).abs() + Vector3(0.0021, 0.0006, 0.0021), look, (a + to) / 2 + Vector3(0, 0.0004, 0))
+		return
+	var b := ProtoBoard.new("full" if name_ in Builds.LARGE else "half")
+	Builds.lay(b, name_)
+	if what == "pcb":
+		var c := Pcb.from_board(b, name_)
+		b.free()
+		c.shrink()
+		c.route()
+		var made := CircuitBoard.new(c.to_save())
+		for i in c.parts.size():
+			made.solder(made.fit_part(i))
+		b = made
+	n.add_child(b)
+
+
 static func bounds(n: Node3D, at := Transform3D.IDENTITY) -> AABB:
 	var out := AABB()
 	var any := false
@@ -113,6 +149,18 @@ static func bounds(n: Node3D, at := Transform3D.IDENTITY) -> AABB:
 	return out
 
 
+## Moves the camera until the thing just fits into the picture.
+func _come_closer(b: AABB) -> void:
+	var middle := b.get_center()
+	var room := Rect2(Vector2.ZERO, _view.size).grow(-_view.size.y * 0.06)
+	for i in 40:
+		var from := _cam.position
+		_cam.position = middle + (from - middle) * 0.95
+		if range(8).any(func(k): return _cam.is_position_behind(b.get_endpoint(k)) or not room.has_point(_cam.unproject_position(b.get_endpoint(k)))):
+			_cam.position = from
+			return
+
+
 func _process(_d: float) -> void:
 	if DisplayServer.get_name() == "headless":
 		return
@@ -124,15 +172,24 @@ func _process(_d: float) -> void:
 		_model = model(_now)
 		_view.add_child(_model)
 		var b := bounds(_model)
-		var dir := Vector3(0.45, 0.75, 1.0).normalized()
+		var large := ":" in _now
+		var flat := large and not _now.begins_with("rocket:")
+		_view.size = Vector2i(960, 540) if large else Vector2i(480, 330)
+		var dir := (Vector3(0.0, 1.0, 0.55) if flat else Vector3(0.45, 0.75, 1.0)).normalized()
 		_cam.position = b.get_center() + dir * maxf(b.size.length() / 2 / tan(deg_to_rad(_cam.fov / 2)) * 0.95, 0.02)
 		_cam.look_at(b.get_center())
+		if large:
+			_come_closer(b)
 		_view.render_target_update_mode = SubViewport.UPDATE_ONCE
 		_wait = 3
+		if flat:  # what is printed on a board takes a few frames to draw
+			_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+			_wait = 12
 		return
 	_wait -= 1
 	if _wait > 0:
 		return
+	_view.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	var img := _view.get_texture().get_image()
 	img.convert(Image.FORMAT_RGB8)
 	_shots[_now].set_image(img)

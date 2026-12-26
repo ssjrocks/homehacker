@@ -168,7 +168,7 @@ const MODELS := {
 		"name": "Norvik Slate 14", "what": "laptop", "size": Vector3(338, 27, 236), "mass": 2.1, "years": [5, 14], "worth": 130.0, "flip": true,
 		"shell": Color(0.17, 0.19, 0.22), "board": [Rect2(-160, -108, 250, 104)], "green": Color(0.04, 0.27, 0.20), "button": "S1", "latch": ["BAT", "MAIN"],
 		"screws": [Vector2(-160, -109), Vector2(160, -109), Vector2(-160, 109), Vector2(160, 109), Vector2(0, -109), Vector2(0, 109)],
-		"about": "Three lithium cells, a fan, a screen and a drive, around a board whose parts can still be soldered.",
+		"about": "Three lithium cells, a fan, a screen and a drive, around a board whose parts can still be soldered. Mended, it is a computer like your own.",
 		"bits": {
 			"B1": {"kind": "lipo", "value": 2200.0, "at": Vector2(-101, 78), "by": "plug", "screws": 1, "nets": {"+": "CELL1", "-": "GND"}},
 			"B2": {"kind": "lipo", "value": 2200.0, "at": Vector2(-37, 78), "by": "plug", "screws": 1, "nets": {"+": "CELL2", "-": "CELL1"}},
@@ -263,6 +263,8 @@ static func read(g: Dictionary) -> Dictionary:
 		if not spec.bits.has(ref):
 			g.bits.erase(ref)
 	for ref in spec.bits:
+		if g.bits.has(ref) and g.bits[ref].has("new"):
+			g.bits[ref].erase("new")
 		if not g.bits.has(ref):
 			g.bits[ref] = {"in": spec.bits[ref].by == "fixed", "loose": false, "screws": [], "age": g.age, "fault": "", "amount": 0.0}
 		g.bits[ref].screws = g.bits[ref].screws.map(func(s): return int(s))
@@ -285,7 +287,7 @@ static func item(g: Dictionary, ref: String) -> Dictionary:
 	var out := {"kind": b.kind, "from": s.get("from", title(g)), "age": int(s.age), "fault": s.fault, "amount": s.amount, "said": s.get("said", "")}
 	for k in ["value", "color"]:
 		if b.has(k):
-			out[k] = b[k]
+			out[k] = s.get(k, b[k])
 	if s.has("charge"):
 		out.charge = s.charge
 	return out
@@ -349,7 +351,7 @@ static func circuit(g: Dictionary, on: bool, latched: bool, fed := true) -> Dict
 		var input: float = b.get("input", 0.0)
 		if spec.get("switch", "") == ref or spec.get("button", "") == ref:
 			input = 1.0 if on else 0.0
-		var part := {"id": number(g.model, ref), "kind": b.kind, "value": b.get("value", 0.0), "color": b.get("color", ""), "pins": pins, "input": [input, 0, 0],
+		var part := {"id": number(g.model, ref), "kind": b.kind, "value": s.get("value", b.get("value", 0.0)), "color": s.get("color", b.get("color", "")), "pins": pins, "input": [input, 0, 0],
 			"worn": {"fault": s.fault, "amount": s.amount}}
 		match b.kind:
 			"supply":
@@ -373,7 +375,8 @@ static func number(model: String, ref: String) -> int:
 
 ## Switches it on and looks what happens. Returns "runs", "says" (what one sees and hears, in words),
 ## "volts" of every net, "looks" of every part by its name, and "on": whether it noticed its button.
-static func power(g: Dictionary) -> Dictionary:
+## `pressed`: the button is still held down.
+static func power(g: Dictionary, pressed := false) -> Dictionary:
 	var spec: Dictionary = MODELS[g.model]
 	var at := nets(g.model)
 	var holes := PackedInt32Array(at.values())
@@ -381,7 +384,7 @@ static func power(g: Dictionary) -> Dictionary:
 	if spec.has("latch"):
 		var first := Trial.run(JSON.stringify(circuit(g, true, false)), 80, holes)
 		latched = first.volts[at.keys().find("SENSE")] > 2.0
-	var got := Trial.run(JSON.stringify(circuit(g, not spec.has("latch"), latched)), 900, holes)
+	var got := Trial.run(JSON.stringify(circuit(g, pressed or not spec.has("latch"), latched)), 900, holes)
 	var out := {"volts": {}, "looks": {}, "says": [], "runs": true, "on": latched or not spec.has("latch")}
 	for i in at.size():
 		out.volts[at.keys()[i]] = got.volts[i]
@@ -414,7 +417,7 @@ static func _holds(g: Dictionary, now: Dictionary, s: Dictionary) -> bool:
 		return now.volts[s.net] >= s.from and now.volts[s.net] <= s.to
 	if s.has("farads"):
 		var b: Dictionary = g.bits[s.farads]
-		var size: float = MODELS[g.model].bits[s.farads].value
+		var size: float = b.get("value", MODELS[g.model].bits[s.farads].value)
 		return b.in and not b.loose and b.fault in ["", "weak"] and size * (1.0 - b.amount) >= s.from
 	var there: Dictionary = g.bits[s.there]
 	if not there.in or there.loose or there.fault != "":

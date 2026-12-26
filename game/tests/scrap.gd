@@ -12,6 +12,8 @@ func steps() -> void:
 		"strip": await strip()
 		"used": await used()
 		"keep": await keep()
+		"radio": await radio()
+		"laptop": await laptop()
 		_:
 			await models()
 			await strip()
@@ -69,6 +71,10 @@ func models() -> void:
 			bad.merge({"fault": f, "amount": 0.6 if f == "weak" else 1.0}, true)
 			if Wear.test(bad) == Wear.test(good):
 				blind.append("%s %s" % [k, f])
+	for m in Gadgets.MODELS.values():
+		for b in m.bits.values():
+			if b.nets and Repair.expect(b.kind, true) == "":
+				blind.append("no hint for " + b.kind)
 	check(blind.is_empty(), "the multimeter shows every kind of fault %s" % [blind if blind else ""])
 
 
@@ -135,7 +141,7 @@ func strip() -> void:
 	main.rocket.put_down(Vector3(-2, 0, 1.5), 0.0)
 	await shot("scrap_4_closed")
 	await desk_free(button(p, "Switch it on"))
-	check(p._seen == ["Nothing happens at all."], "switched on: %s" % [p._seen])
+	check(p.gadget.now.says == ["Nothing happens at all."], "switched on: %s" % [p.gadget.now.says])
 	# The wrong tool first, then the right one.
 	await tap(KEY_1)
 	await click_at(at(g, g.thing("lid"), Vector3(0.05, 0, 0.02)))
@@ -276,6 +282,169 @@ func used() -> void:
 	check(box.find(cell.uid).is_empty(), "or thrown away")
 	await tap(KEY_ESCAPE)
 	check(main.mode == "walk" and not it.sorting.visible, "Esc closes the crate")
+
+
+# ---- mending
+
+## Takes all screws out and lifts the lid.
+func open_up(g: Gadget) -> void:
+	await tap(KEY_2)
+	for i in g.state.screws.size():
+		await hold(g, g.thing("screw", "", i), 0.6)
+	await tap(KEY_1)
+	await click_at(at(g, g.thing("lid"), Vector3(0.02, 0, 0.02)))
+	await need(not g.state.lid, "the lid of the %s is off" % g.title)
+
+
+## What the multimeter says at a part, as {pin: reading}.
+func measure(g: Gadget, ref: String) -> Dictionary:
+	await tap(KEY_4)
+	await click_at(at(g, g.thing("bit", ref)))
+	check(it.panel._measured == ref, "the probes are on %s" % ref)
+	var out := {}
+	for r in Repair.measure(g.state, ref, g.on):
+		out[r[0]] = r[1]
+		check(it.panel._info.find_children("*", "Label", true, false).any(func(l): return l.text == r[1]), "it says %s: %s" % [r[0], r[1]])
+	return out
+
+
+## The old radio on the television: finds what is wrong, mends it, and sells it. Then a toy car.
+func radio() -> void:
+	var p := it.panel
+	var g: Gadget = it.gadgets[0]
+	main.player.global_position = Vector3(g.global_position.x - 1.0, 0.02, g.global_position.z - 0.1)
+	face(g.global_position + Vector3(0, 0.02, 0))
+	await frames(8)
+	await need(main.player.target == g, "the old radio stands on the television: " + main._prompt.text)
+	await tap(KEY_F)
+	await open_up(g)
+	await desk_free(button(p, "Switch it on"))
+	check(not g.now.runs and "Not a sound." in g.now.says, "switched on: %s" % [g.now.says])
+	await click_at(at(g, g.thing("plug", "LS1")))
+	check(g.now.runs and g._sound.playing and g._sound.stream == Tunes.of("radio"), "with the plug of its loudspeaker in, it plays at once: %s" % [g.now.says])
+	await shot("mend_1_radio")
+	# A shorted capacitor, found by measuring.
+	Gadgets.give_fault(g.state, "C1", "short")
+	g.rebuild()
+	check(not g.now.runs and not g._sound.playing, "a capacitor fails, and it falls silent")
+	var on := await measure(g, "C1")
+	check(on["+"].ends_with(" V") and float(on["+"]) < 3.0, "switched on, it drags the 9 V battery down to %s" % on["+"])
+	await desk_free(button(p, "Switch it off"))
+	var off := await measure(g, "C1")
+	check(off["+"].ends_with("ohm") and float(off["+"]) < 2.0, "switched off, it is a short to ground")
+	await shot("mend_2_meter")
+	await tap(KEY_3)
+	await hold(g, g.thing("bit", "C1"), 1.2)
+	check(not g.state.bits.C1.in and it.box.items.size() == 1, "the iron takes it off")
+	await desk_free(button(p, "Switch it on"))
+	check(g.now.runs and "It hums and crackles." in g.now.says, "without it, the radio plays, but not well: %s" % [g.now.says])
+	var had: int = main.bank.count("capacitor")
+	await need(had > 0, "there are capacitors in the drawers")
+	await tap(KEY_1)
+	await click_at(at(g, g.thing("place", "C1")))
+	check(not g.state.bits.C1.in, "a new one doesn't stick by itself: " + main._toast.text)
+	await tap(KEY_3)
+	await hold(g, g.thing("place", "C1"), 1.2)
+	check(g.state.bits.C1.in and main.bank.count("capacitor") == had - 1 and g.state.bits.C1.age == 0, "soldered in, from the drawers: " + main._toast.text)
+	check(g.now.runs and "It sounds clear." in g.now.says, "now it sounds clear")
+	await desk_free(button(p, "Put the lid back on"))
+	check(g.state.lid and g.screws_left() == 4 and g.now.runs, "the lid is on again, and it still plays")
+	await tap(KEY_ESCAPE)
+	check(main.mode == "walk" and g._sound.playing, "it plays on when you walk away")
+	await shot("mend_3_playing")
+	# Into the ads.
+	main.player.global_position = Vector3(-0.72, 0.02, -1.75)
+	face(main.laptop.global_position + Vector3(0, 0.12, -0.05))
+	await frames(6)
+	await tap(KEY_F)
+	var desk: Desk = main.laptop.desk
+	await desk_click(desk._buttons["Browser"])
+	await desk_click(button(desk.browser, Ads.NAME))
+	var page: PageAds = desk.browser._sites["attic"]
+	await desk_click(button(page, "Sell"))
+	await frames(3)
+	await desk_click(button(page, "+"))
+	await frames(3)
+	await desk_click(button(page, "Put it in the ads"))
+	await frames(3)
+	check(g.state.get("sale", 0.0) > 20.0, "it is in the ads for %s" % Bank.dollars(g.state.get("sale", 0.0)))
+	await shot("mend_4_selling")
+	await tap(KEY_ESCAPE)
+	var money: float = main.bank.money
+	var price: float = g.state.sale
+	var wreck := Gadgets.make("radio", 30, "dead", RandomNumberGenerator.new())
+	check(Ads.wait_for(price, Repair.worth(g.state)) < 60.0 and is_inf(Ads.wait_for(price, Repair.worth(wreck))), "somebody wants a radio that plays in %.0f s on average, and nobody one that doesn't at that price" % Ads.wait_for(price, Repair.worth(g.state)))
+	Engine.time_scale = 12.0
+	check(await until(func(): return it.gadgets.is_empty(), 60), "somebody comes for it: " + main._toast.text)
+	Engine.time_scale = 1.0
+	check(is_equal_approx(main.bank.money, money + price), "and pays")
+	# A toy car drives until it meets something.
+	var car := it.add_gadget(Gadgets.make("buggy", 6, "works", RandomNumberGenerator.new()))
+	car.put_down(Vector3(1.2, 0.0, 0.6), 0.0)
+	await frames(3)
+	var from := car.global_position
+	car.switch(true)
+	await wait(1.0)
+	check(car.global_position.distance_to(from) > 0.4, "a toy car that runs drives off, %.1f m in a second" % car.global_position.distance_to(from))
+	await wait(5.0)
+	var then := car.global_position
+	await wait(0.5)
+	check(then.distance_to(car.global_position) < 0.01 and absf(car.global_position.y) < 0.05, "and stops at the first thing in its way, at %s" % car.global_position)
+
+
+## A dead laptop with a dead cell: measured, mended with a used one, and then a computer.
+func laptop() -> void:
+	var p := it.panel
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var state := Gadgets.make("laptop", 9, "works", rng)
+	Gadgets.give_fault(state, "B2", "dead")
+	var g := it.add_gadget(state)
+	g.put_down(Vector3(0.9, 0.0, -1.5), 0.0)
+	main.rocket.put_down(Vector3(-2, 0, 1.5), 0.0)
+	main.player.global_position = Vector3(0.9, 0.02, -0.7)
+	face(g.global_position)
+	await frames(8)
+	await need(main.player.target == g, "a dead laptop lies on the floor")
+	await tap(KEY_F)
+	await open_up(g)
+	await desk_free(button(p, "Switch it on"))
+	check(not g.now.runs, "switched on: %s" % [g.now.says])
+	var first := await measure(g, "B1")
+	check(float(first["+"]) > 3.2, "the first cell gives its volts")
+	var second := await measure(g, "B2")
+	check(float(second["+"]) < float(second["-"]) + 1.0, "the second adds nothing: %s" % [second])
+	await shot("mend_5_cells")
+	await tap(KEY_2)
+	await hold(g, g.thing("screw", "B2", 0), 0.7)
+	await tap(KEY_1)
+	await click_at(at(g, g.thing("bit", "B2")))
+	check(not g.state.bits.B2.in, "out with it")
+	it.box.mark(it.box.items[0].uid, "bad")
+	var spare := it.box.add({"kind": "lipo", "value": 2200.0, "from": "Norvik Slate 14", "age": 6, "fault": "", "amount": 0.0, "charge": 0.7})
+	await frames(3)
+	await desk_free(p.list._rows.get_node("used%d" % spare.uid))
+	await click_at(at(g, g.thing("place", "B2")))
+	check(g.state.bits.B2.in and it.box.find(spare.uid).is_empty() and it.box.items.size() == 1, "in goes a used one: " + main._toast.text)
+	check(g.now.runs, "and the laptop starts: %s" % [g.now.says])
+	await shot("mend_6_running")
+	await desk_free(button(p, "Put the lid back on"))
+	var had: int = main.computers.size()
+	await desk_free(button(p, "Use it as a computer"))
+	await frames(4)
+	await need(main.computers.size() == had + 1 and main.mode == "walk" and it.gadgets.size() == 1, "it is one of your computers now: " + main._toast.text)
+	var c: Laptop = main.computers[-1]
+	face(c.global_position + Vector3(0, 0.1, -0.05))
+	await frames(8)
+	check(main.player.target == c, "it stands there: " + main._prompt.text)
+	await shot("mend_7_computer")
+	await tap(KEY_F)
+	await frames(4)
+	check(c.in_use and c.desk._buttons.has("Sketchbook"), "F sits you down at it, with all the programs")
+	await tap(KEY_ESCAPE)
+	main.save()
+	await again(JSON.parse_string(FileAccess.get_file_as_string(Paths.save_file())))
+	check(main.computers.any(func(o): return o.model == "laptop_slate"), "it is still there after loading")
 
 
 # ---- saving

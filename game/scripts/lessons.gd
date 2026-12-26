@@ -417,7 +417,7 @@ func _why_order() -> String:
 	var bank: Bank = main.bank
 	if bank.basket.has("ldr"):
 		return "It is in the basket. Now press Order and pay, on the right." if bank.money >= bank.basket_total() else "What is in the basket costs more than you have. Take something out again."
-	return "" if bank.money >= Goods.price("ldr") else "You are out of money. The notes on this laptop say how to earn some."
+	return "" if bank.money >= Goods.price("ldr") else "You are out of money. The page Money in the manual says how to earn some."
 
 
 func _why_parcel() -> String:

@@ -61,8 +61,9 @@ missing if it can't.
 | Ctrl+Z, Ctrl+Y | on the protoboard: undo and redo |
 
 A new garage offers you its first steps: a small card leads you from an LED to your first launch, checks what you did, and says
-in plain words what is wrong. You can skip steps or leave at any time. The Notes app on the laptop starts them again, and has the
-rest: the flight logger, circuit boards, radio, earning money.
+in plain words what is wrong. You can skip steps or leave at any time. The Manual on the laptop starts them again, and has
+the rest in short pages with pictures and a search: the flight logger, circuit boards, radio, earning money. Every part has a page
+of its own there, with what it does, how to wire it and which example uses it.
 
 ### Money
 

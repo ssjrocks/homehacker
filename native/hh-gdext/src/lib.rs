@@ -2,6 +2,7 @@
 //! flies one bottle rocket, `Copper` checks and routes circuit boards.
 
 mod shapes;
+mod slicer;
 
 use godot::prelude::*;
 use hh_sim::air::{LAPTOPS, air, forward};
