@@ -11,6 +11,7 @@ pcb:plans pcb:editor pcb:keep pcb:mistakes pcb:logger pcb:packs pcb:drawn pcb:pl
 jobs:mishap jobs:mow jobs:gadgets jobs:repair jobs:greenhouse mining:bill mining:heat mining:old
 shapes:starts shapes:drawing shapes:files printer:first printer:fails printer:keep
 cameras:onboard cameras:crash cameras:hands cameras:keep cameras:cut cameras:upload cameras:income
+scooter:trip scooter:bumps scooter:finder scooter:keep scooter:look
 scrap:models scrap:strip scrap:used scrap:keep scrap:radio scrap:laptop
 bench extras hands ears look shop yard yard_look joined scope updates"
 start=$SECONDS

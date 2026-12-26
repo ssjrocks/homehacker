@@ -66,7 +66,10 @@ inline bool nrfSend(const String &text) {
   digitalWrite(nrfCe, HIGH);
   byte status = 0;
   unsigned long start = millis();
-  while (!(status & 0x30) && millis() - start < 100) status = nrfTalk(0xFF);
+  while (!(status & 0x30) && millis() - start < 100) {
+    delay(1);                  // it tries again by itself, and the board can do something else
+    status = nrfTalk(0xFF);
+  }
   digitalWrite(nrfCe, LOW);
   nrfSet(0x07, 0x30);
   nrfTalk(0xE1);

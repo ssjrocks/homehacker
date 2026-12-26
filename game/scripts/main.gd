@@ -10,6 +10,7 @@ const ADDONS := [
 	preload("res://scripts/power.gd"),
 	preload("res://scripts/printing.gd"),
 	preload("res://scripts/cameras.gd"),
+	preload("res://scripts/scooters.gd"),
 ]
 
 var world: World
@@ -294,9 +295,13 @@ func open_parcel(p: Parcel) -> void:
 		player.held = null
 	var parts := {}
 	var own_thing := false  # an addon says itself what to do with it
+	var says := ""  # by an addon that has put something up
 	for g in p.goods:
 		var own := _from_addon(g)
-		if own:
+		var by := addons.map(func(a): return a.set_up(g, p, at)).filter(func(x): return x != "")
+		if by:
+			says = by[0]
+		elif own:
 			own_thing = true
 			own.global_transform = p.global_transform
 			player.pick_up(own)
@@ -323,7 +328,9 @@ func open_parcel(p: Parcel) -> void:
 			parts[g] = p.goods[g] * Goods.pack(g)
 			bank.give(g, parts[g])
 	Sounds.play("rip", p.global_position)
-	if Goods.is_pcb(p.goods.keys()[0]):
+	if says:
+		toast(says, 9.0)
+	elif Goods.is_pcb(p.goods.keys()[0]):
 		toast("Your boards, %d of them. F takes one off the stack. Solder it at the bench, or anywhere else." % p.goods.values()[0], 8.0)
 	elif player.held is Furniture:
 		toast("%s: carry it to its place and press E. R or the mouse wheel turns it." % Goods.title(p.goods.keys()[0]), 8.0)
@@ -853,7 +860,7 @@ func _build_menu() -> Control:
 	v.get_parent().grow_vertical = Control.GROW_DIRECTION_BOTH
 	v.custom_minimum_size.x = 340
 	Ui.label(v, "Homehacker " + str(ProjectSettings.get_setting("application/config/version")), 24)
-	Ui.wrapped(v, "WASD walk, Shift run, Space jump\nShift and right mouse button zoom, wheel for closer or further\nE pick up and put down, R or mouse wheel turn furniture\nF use, Esc leave\nC fly along with the rocket", 340)
+	Ui.wrapped(v, "WASD walk, Shift run, Space jump\nShift and right mouse button zoom, wheel for closer or further\nE pick up and put down, R or mouse wheel turn furniture\nF use, Esc leave\nC fly along with the rocket\nOn the scooter: W ride, Shift faster, S brake and back, A and D steer, F get off", 340)
 	Ui.button(v, "Carry on", _close_menu)
 	Ui.label(v, "Mouse speed", 14, Ui.DIM)
 	Ui.slider(v, 0.0006, 0.006, 0.0002, 0.0022, func(x): player.sensitivity = x)

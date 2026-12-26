@@ -113,8 +113,8 @@ part `logger`.)
 - Motors, speed controllers, propellers, wheels, control surfaces and flight batteries, driven by real PWM signals.
 - RC transmitter and receiver that a sketch reads as it would a real one.
 - Aerodynamics for wings and propellers, tyres on grass and gravel.
-- A scooter to fetch rockets that came down far away: from the Parts Bin, charged in the garage, with a rack for the rocket and
-  the stages it dropped. It needs nothing else from this version, so it can come sooner.
+- [x] A scooter to fetch rockets that came down far away: from the Parts Bin, charged in the garage, with a rack for the rocket
+  and the stages it dropped. Its display points to a rocket that sends its position.
 
 **Done when** a drone built from parts hovers on a flight controller sketch written in the game.
 **Watch out for** control loops: sensors must reach the chip within a millisecond of physics. The simulator already steps at 1 ms.
