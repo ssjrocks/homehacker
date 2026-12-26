@@ -21,6 +21,8 @@ func build() -> void:
 				if a.id < b.id and Framing.clash(a, b):
 					bad.append([a.kind, b.kind])
 		check(bad.is_empty() and f.groups().size() == 1, "%s: nothing in the way %s, groups: %d" % [w, bad, f.groups().size()])
+		var alone: float = f.pieces.reduce(func(sum, p): return sum + (Framing.mass(p) if p.kind != "board" else 0.0), 0.0)
+		check(f.sim.mass() - alone < 0.06, "%s weighs %.0f g, of that its board %.0f g" % [w, f.sim.mass() * 1000, (f.sim.mass() - alone) * 1000])
 		check(f.pieces.all(func(p): return not Framing.of(p).get("part", false) or f.board.find(p.part)), w + ": its parts are on the board")
 		v.drop_frame(f)
 

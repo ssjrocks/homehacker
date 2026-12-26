@@ -58,6 +58,7 @@ fn env_from(v: &[f64]) -> Env {
         distance: v[18],
         target: v[19],
         mag: [v[20], v[21], v[22]],
+        flow: [0.0; 3], // only what moves by itself has one, see craft.rs
     }
 }
 

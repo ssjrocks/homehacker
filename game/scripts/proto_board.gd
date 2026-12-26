@@ -762,7 +762,7 @@ func _show_looks(delta: float) -> void:
 				var lit := [false, fmod(t, 0.3) < 0.15, fmod(t, 2.0) < 0.1 or absf(fmod(t, 2.0) - 0.3) < 0.05, fmod(t, 2.0) < 1.0]
 				_glow(id, "led", 4.0 if lit[clampi(roundi(l.level), 0, 3)] else 0.0)
 				_glow(id, "power", 2.0 if l.powered else 0.0)
-			"gearmotor", "motor380", "esc_car", "rc_rx", "drv8833":
+			"gearmotor", "motor380", "motor2212", "esc_car", "esc", "rc_rx", "rc_ibus", "drv8833":
 				DriveParts.animate(self, m, d, l)
 			_:
 				_glow(id, "power", 2.0 if l.powered else 0.0)

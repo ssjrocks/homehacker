@@ -484,7 +484,7 @@ func _stuck(hit: Dictionary) -> Dictionary:
 	var i := Framing.of(_hold)
 	var out: Vector3 = hit.out
 	var turn := Basis() if out.y > 0.99 else Basis(Vector3.BACK, PI) if out.y < -0.99 else Basis(Quaternion(Vector3.UP, out))
-	turn = Basis(out, _quarter * PI / 2) * turn
+	turn = Basis(out, _quarter * PI / 2) * turn * Framing.askew(on.at.basis)
 	var back: Transform3D = (on.at as Transform3D).affine_inverse()
 	var flat := back * (hit.at as Vector3)
 	var axis := (back.basis * out).abs().max_axis_index()
@@ -511,7 +511,7 @@ func _screwed(to: Dictionary) -> Dictionary:
 	var first: int = fits[0]
 	fits.sort()
 	var k: int = fits[posmod(fits.find(first) + _which, fits.size())]
-	return {"at": Framing.meet(_hold, k, to, _quarter)}
+	return {"at": Framing.meet(_hold, k, to, _quarter, Framing.askew(frame.find(to.piece).at.basis, to.get("turn", 0.0)))}
 
 
 # ---- showing it

@@ -29,6 +29,10 @@ static var KINDS := {
 		"name": "Plate, 200 x 60 mm", "price": 3.0, "pack": 1, "mass": 0.022, "size": Vector3(60, 3, 200) * MM, "holes": _plate(5, 19),
 		"about": "Plywood, 3 mm thick, with holes every 10 mm. The floor of a car.",
 	},
+	"plate_drone": {
+		"name": "Centre plate, 100 x 100 mm", "price": 4.0, "pack": 1, "mass": 0.016, "size": Vector3(100, 3, 100) * MM, "holes": _plate(5, 5) + _corners(),
+		"about": "Plywood, 3 mm thick. The holes in its corners stand at 45 degrees, for four tubes that go out like an X. The middle of a drone.",
+	},
 	"tube_100": {
 		"name": "Square tube, 100 mm", "price": 1.5, "pack": 2, "mass": 0.010, "size": Vector3(10, 10, 100) * MM, "holes": _tube(9),
 		"about": "Aluminium, 10 x 10 mm, with holes on all four sides. Stiff and light.",
@@ -90,6 +94,16 @@ static var KINDS := {
 		"wheel": {"r": 33.0 * MM, "w": 13.0 * MM, "tyre": {"grip": [0.95, 0.5, 0.55, 0.8, 0.2], "roll": [0.02, 0.08, 0.06, 0.02, 0.02], "bite": 9.0, "spring": 25.0}},
 		"about": "Soft rubber on a white rim, for speed on tarmac.",
 	},
+	"prop_10l": {
+		"name": "Propeller 10 x 4.5, turns left", "price": 3.0, "pack": 2, "mass": 0.011, "size": Vector3(180, 10, 180) * MM, "holes": _nut(),
+		"prop": {"d": 0.254, "pitch": 0.114, "hand": 1.0},
+		"about": "Blows down when it turns to the left, seen from above. 254 mm across. A drone needs two of these and two of the others.",
+	},
+	"prop_10r": {
+		"name": "Propeller 10 x 4.5, turns right", "price": 3.0, "pack": 2, "mass": 0.011, "size": Vector3(180, 10, 180) * MM, "holes": _nut(),
+		"prop": {"d": 0.254, "pitch": 0.114, "hand": -1.0},
+		"about": "Blows down when it turns to the right, seen from above. Its motor needs two of its wires swapped.",
+	},
 
 	# What is on the circuit's side of things: see DriveParts.
 	"gearmotor": {
@@ -109,6 +123,13 @@ static var KINDS := {
 		"holes": [_hole(Vector3(-20, 0, 0), Vector3.DOWN, 2), _hole(Vector3(20, 0, 0), Vector3.DOWN, 2)],
 	},
 	"esc_car": {"part": true, "strap": true, "size": Vector3(28, 14, 34) * MM, "holes": []},
+	"motor2212": {
+		"part": true, "size": Vector3(28, 26, 28) * MM, "middle": Vector3(0, 13, 0) * MM,
+		"holes": _pair(Vector3.ZERO, Vector3.DOWN, 3) + [{"at": Vector3(0, 34, 0) * MM, "out": Vector3.UP, "wide": AXLE, "deep": 0.0, "shaft": true}],
+	},
+	"esc": {"part": true, "strap": true, "size": Vector3(26, 9, 48) * MM, "holes": []},
+	"flow": {"part": true, "strap": true, "size": Vector3(20, 9, 24) * MM, "holes": []},
+	"lipo3s": {"part": true, "strap": true, "size": Vector3(34, 24, 105) * MM, "holes": []},
 	"lipo2s": {"part": true, "strap": true, "size": Vector3(34, 16, 105) * MM, "holes": []},
 	"lipo": {"part": true, "strap": true, "size": Vector3(35, 6, 22) * MM, "holes": []},
 }
@@ -118,7 +139,7 @@ const SHELF := "Frames and wheels"
 const JOINTS := {
 	"screw": {"name": "Screws", "pull": 420.0, "shear": 520.0, "bend": 1.6, "about": "The strongest, but only where two holes meet."},
 	"glue": {"name": "Glue", "pull": 160.0, "shear": 260.0, "bend": 0.8, "wide": 0.02, "about": "Holds anything anywhere. Hard and brittle: a crash snaps it."},
-	"strap": {"name": "Strap", "pull": 130.0, "shear": 90.0, "bend": 1.2, "wide": 0.03, "about": "A band around a battery or a board. Comes off again easily."},
+	"strap": {"name": "Strap", "pull": 260.0, "shear": 230.0, "bend": 2.8, "wide": 0.03, "about": "A band around a battery or a board. Comes off again easily."},
 	"press": {"name": "On its axle", "pull": 200.0, "shear": 400.0, "bend": 2.2, "wide": 0.01, "about": "Pushed onto its axle, with a nut in front."},
 }
 ## How far from each other two holes may be to count as meeting.
@@ -143,6 +164,22 @@ static func _plate(nx: int, nz: int) -> Array:
 			out.append(_hole(at + Vector3(0, 1.5, 0), Vector3.UP, 3))
 			out.append(_hole(at - Vector3(0, 1.5, 0), Vector3.DOWN, 3))
 	return out
+
+
+## Three holes in a row towards each corner of a plate. "turn" says how they lie.
+static func _corners() -> Array:
+	var out := []
+	for k in 4:
+		for r in [40, 50, 60]:
+			var at := Vector3(r, 0, 0).rotated(Vector3.UP, PI / 4 + k * PI / 2)
+			for up in [Vector3.UP, Vector3.DOWN]:
+				out.append(_hole(at + up * 1.5, up, 3).merged({"turn": PI / 4}))
+	return out
+
+
+## What goes on a motor's shaft from above.
+static func _nut() -> Array:
+	return [{"at": Vector3(0, -4, 0) * MM, "out": Vector3.DOWN, "wide": AXLE, "deep": 0.0, "bore": true}]
 
 
 static func _tube(n: int) -> Array:
@@ -202,6 +239,16 @@ static func moved(hole: Dictionary, by: Transform3D) -> Dictionary:
 	return hole.merged({"at": by * hole.at, "out": by.basis * hole.out}, true)
 
 
+## How far something lies turned away from right angles, seen from above. What goes on it lies the same way.
+static func askew(at: Basis, more := 0.0) -> Basis:
+	var level := at.x
+	for v in [at.y, at.z]:
+		if absf(v.y) < absf(level.y) - 0.01:
+			level = v
+	var over := fposmod(atan2(-level.z, level.x) + more + 0.01, PI / 2) - 0.01
+	return Basis(Vector3.UP, over) if over > 0.01 else Basis.IDENTITY
+
+
 ## Where a piece goes when its hole number `h` meets the hole `to`, turned by `quarter` turns from the way
 ## it would lie by itself. `upright` is that way.
 static func meet(piece: Dictionary, h: int, to: Dictionary, quarter: float, upright := Basis.IDENTITY) -> Transform3D:
@@ -220,6 +267,9 @@ static func meet(piece: Dictionary, h: int, to: Dictionary, quarter: float, upri
 ## Whether two pieces are in each other's way: their boxes, a little smaller than they are, overlap.
 static func clash(a: Dictionary, b: Dictionary) -> bool:
 	const LESS := 0.0005
+	if of(a).has("prop") and of(b).has("prop"):  # their tips would meet
+		var gap: Vector3 = a.at.basis.inverse() * (b.at.origin - a.at.origin)
+		return absf(gap.y) < 0.012 and Vector2(gap.x, gap.z).length() < (of(a).prop.d + of(b).prop.d) / 2
 	var ha: Vector3 = of(a).size / 2 - Vector3.ONE * LESS
 	var hb: Vector3 = of(b).size / 2 - Vector3.ONE * LESS
 	var ba: Basis = a.at.basis

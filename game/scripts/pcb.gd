@@ -26,7 +26,7 @@ const LETTERS := {
 	"screw": "J", "usb": "J", "crystal": "Y",
 }
 ## These lie next to the board: only their pins take up room on it.
-const OFF_BOARD := ["lipo", "batt9v", "psu", "motor", "stepper", "nema17", "servo", "uno", "keypad", "gearmotor", "esc_car"]
+const OFF_BOARD := ["lipo", "batt9v", "psu", "motor", "stepper", "nema17", "servo", "uno", "keypad", "gearmotor", "esc_car", "esc", "flow"]
 ## So flat that a module on its pins fits over them.
 const FLAT := ["resistor", "diode"]
 ## How far apart the legs of a new part are, in pins' distances. Others get what they need at least.

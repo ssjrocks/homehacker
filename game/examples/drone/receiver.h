@@ -5,13 +5,13 @@
 //   receiverBegin(pin)   once
 //   readReceiver()       often. Then you know, each from -1 to 1:
 //                        stickRight, stickForward, stickUp, stickTurn
-//                        and switchedOn, which is true or false
+//                        and switchedOn and radioLost, which are true or false
 
 #pragma once
 #include <Arduino.h>
 
 float stickRight, stickForward, stickUp, stickTurn;
-bool switchedOn = false;
+bool switchedOn = false, radioLost = true;
 
 void receiverBegin(int pin) {
   Serial1.begin(115200, SERIAL_8N1, pin, -1);
@@ -37,7 +37,8 @@ void readReceiver() {
     switchedOn = channel(5) > 0;
     heard = millis();
   }
-  if (millis() - heard > 500) {             // the transmitter is off or too far away
+  radioLost = millis() - heard > 500;       // the transmitter is off or too far away
+  if (radioLost) {
     stickRight = stickForward = stickTurn = 0;
     stickUp = -0.6;                         // come down slowly
   }

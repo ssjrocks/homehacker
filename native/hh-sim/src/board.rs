@@ -299,6 +299,7 @@ fn module(kind: &str) -> Option<Module> {
         // Both on a small adapter that makes 3.3 V of whatever it gets.
         "hc05" => (125.0, 3.5, 6.5),
         "nrf24" => (110.0, 3.0, 6.0),
+        "flow" => (110.0, 3.1, 6.0),
         "lora" => (300.0, 3.0, 6.0),
         _ => return None,
     };
@@ -341,6 +342,7 @@ fn part_pins(kind: &str) -> &'static [&'static str] {
         "stepper" => &["VCC", "GND", "IN1", "IN2", "IN3", "IN4"],
         "a4988" => &["VCC", "GND", "GND2", "VMOT", "STEP", "DIR", "ENABLE", "MS1", "MS2", "MS3", "RESET", "SLEEP", "1A", "1B", "2A", "2B"],
         "hc05" => &["STATE", "RXD", "TXD", "GND", "VCC", "EN"],
+        "flow" => &["VCC", "GND", "SCK", "MOSI", "MISO", "CS"],
         "nrf24" => &["VCC", "GND", "CE", "CSN", "SCK", "MOSI", "MISO", "IRQ"],
         "lora" => &["VCC", "GND", "SCK", "MISO", "MOSI", "CS", "RST", "DIO0"],
         "nema17" => &["A+", "A-", "B+", "B-"],
@@ -739,6 +741,7 @@ impl Board {
                 "ws2812" if mem.pulse.is_none() => mem.pulse = Some(pulse_slot(Ws2812::new(8))),
                 "esp32s3" | "esp32c6" if mem.pulse.is_none() => mem.pulse = Some(pulse_slot(Ws2812::new(1))),
                 "ds18b20" if mem.warm.is_none() => mem.warm = Some(Arc::new(Mutex::new(Ds18b20::new(seed)))),
+                "flow" if mem.spi.is_none() => mem.spi = Some(spi_slot(flow::Flow::default())),
                 "tft" if mem.spi.is_none() => mem.spi = Some(spi_slot(Tft::default())),
                 "sdcard" if mem.spi.is_none() => mem.spi = Some(spi_slot(SdCard::new(card_file(&self.cfg.save_dir, pd.id)))),
                 "hc595" if mem.logic.is_none() => mem.logic = Some(Logic::slot(LogicChip::Shift(Shift::default()))),
@@ -1262,7 +1265,7 @@ impl Board {
             match p.def.kind.as_str() {
                 "ds18b20" => warm.entry(p.nodes["DATA"]).or_default().extend(p.mem.warm.clone()),
                 "tft" => spi.extend(p.mem.spi.clone().map(|s| (s, [select, n("SCK"), n("SDA"), None, n("DC")]))),
-                "sdcard" | "nrf24" | "lora" => spi.extend(p.mem.spi.clone().map(|s| (s, [select, n("SCK"), n("MOSI"), n("MISO"), None]))),
+                "sdcard" | "nrf24" | "lora" | "flow" => spi.extend(p.mem.spi.clone().map(|s| (s, [select, n("SCK"), n("MOSI"), n("MISO"), None]))),
                 "hc595" => {
                     let first = |s: &Logic| matches!(&s.chip, LogicChip::Shift(Shift { feed: None, .. }));
                     if p.mem.logic.as_ref().is_some_and(|l| first(&l.lock().unwrap())) {
@@ -2276,6 +2279,9 @@ impl Board {
                         }
                         s.alive = on && !held;
                         s.dev.step(on, STEP);
+                        if on {
+                            s.dev.feel(env, STEP);
+                        }
                     }
                     if let Some(s) = &p.mem.logic {
                         let mut s = s.lock().unwrap();

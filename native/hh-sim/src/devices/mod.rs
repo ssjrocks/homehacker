@@ -10,6 +10,7 @@ mod meters;
 mod mpu6050;
 mod onewire;
 mod pulse;
+pub mod flow;
 pub mod radio;
 mod spi;
 mod ssd1306;
@@ -64,6 +65,9 @@ pub struct Env {
     pub target: f64,
     /// The Earth's magnetic field in microtesla, same axes as `accel`.
     pub mag: [f64; 3],
+    /// How the ground moves by under it, to the right and ahead in radians a second, and how many
+    /// metres it is away. Nothing for a board that isn't on something that drives or flies.
+    pub flow: [f64; 3],
 }
 
 impl Default for Env {
@@ -86,6 +90,7 @@ impl Default for Env {
             distance: 10.0,
             target: 21.0,
             mag: [0.0, 20.0, -43.0],
+            flow: [0.0; 3],
         }
     }
 }

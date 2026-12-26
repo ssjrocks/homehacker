@@ -16,12 +16,13 @@ const HANDS: [f64; 4] = [-1.0, 1.0, 1.0, -1.0];
 
 fn electronics(rx: PartDef, n: &mut Nets) -> BoardDef {
     let chip = n.chip("esp32c3", &[("5V", "5v"), ("GND", "gnd"), ("3V3", "3v3"), ("6", "sda"), ("7", "scl"), ("10", "rx"),
-        ("4", "m0"), ("3", "m1"), ("1", "m2"), ("0", "m3")]);
+        ("4", "m0"), ("3", "m1"), ("1", "m2"), ("0", "m3"), ("20", "sck"), ("5", "miso"), ("21", "mosi"), ("9", "cs")]);
     let mut parts = vec![
         chip,
         rx,
         n.part(3, "mpu6050", 0.0, &[("VCC", "3v3"), ("GND", "gnd"), ("SCL", "scl"), ("SDA", "sda")]),
         n.part(4, "bmp280", 0.0, &[("VCC", "3v3"), ("GND", "gnd"), ("SCL", "scl"), ("SDA", "sda")]),
+        n.part(6, "flow", 0.0, &[("VCC", "3v3"), ("GND", "gnd"), ("SCK", "sck"), ("MISO", "miso"), ("MOSI", "mosi"), ("CS", "cs")]),
         n.part(PACK, "lipo3s", 2200.0, &[("+", "bat"), ("-", "gnd")]),
     ];
     for (i, hand) in HANDS.iter().enumerate() {
@@ -95,6 +96,7 @@ fn a_drone_hovers_by_its_sketch() {
     // The weight sits a little to one side, as it always does.
     let mut f = Flight { b, c: airframe(0.004) };
     f.c.put([0.0, 0.05, 0.0], hh_sim::rocket::Quat([0.0, 0.0, 0.0, 1.0]), [0.0; 3], [0.0; 3]);
+    f.c.wind = [1.8, 0.0, 0.9];
     f.fly([0.0, 0.0, 0.0, 0.0, -1.0], 5000, |_| {});
     f.fly([0.0, 0.0, 0.0, 0.0, 1.0], 500, |_| {});
     let show = |w: &str, f: &Flight| println!("{w}: at {:.2?} vel {:.2?} tilt {:.1} spin {:.2?} pushes {:?}", f.c.at, f.c.vel, tilt(&f.c), f.c.spin,
@@ -106,15 +108,17 @@ fn a_drone_hovers_by_its_sketch() {
         f.fly([0.0, 0.0, 1.0, 0.0, 1.0], 500, |_| {});
         show(&format!("up {i}"), &f);
     }
-    let (mut low, mut high, mut most) = (9.0f64, 0.0f64, 0.0f64);
+    let (mut low, mut high, mut most, mut from, mut off) = (9.0f64, 0.0f64, 0.0f64, None, 0.0f64);
     for i in 0..10 {
         f.fly([0.0, 0.0, 0.0, 0.0, 1.0], 1000, |c| {
             if i > 1 {
                 (low, high, most) = (low.min(c.at[1]), high.max(c.at[1]), most.max(tilt(c)));
+                let from = from.get_or_insert(c.at);
+                off = off.max((c.at[0] - from[0]).hypot(c.at[2] - from[2]));
             }
         });
         show(&format!("hover {i}"), &f);
     }
-    println!("between {low:.2} and {high:.2} m, tilt up to {most:.1}, 13 s of flight took {:.1} s", fly.elapsed().as_secs_f64());
-    assert!(low > 1.0 && high - low < 0.6 && most < 5.0);
+    println!("between {low:.2} and {high:.2} m, {off:.2} m from its place, tilt up to {most:.1}, 13 s of flight took {:.1} s", fly.elapsed().as_secs_f64());
+    assert!(low > 1.0 && high - low < 0.4 && most < 6.0 && off < 0.6);
 }
