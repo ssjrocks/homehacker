@@ -3,9 +3,9 @@
 use super::{Env, Noise};
 
 /// The workshop's made-up place on the map.
-const LAT: f64 = 52.2;
-const LON: f64 = -1.3;
-const METRES_PER_DEGREE: f64 = 111_320.0;
+pub(super) const LAT: f64 = 52.2;
+pub(super) const LON: f64 = -1.3;
+pub(super) const METRES_PER_DEGREE: f64 = 111_320.0;
 
 pub struct Gps {
     noise: Noise,
@@ -16,7 +16,7 @@ pub struct Gps {
     out: Vec<u8>,
 }
 
-fn checksum(body: &str) -> u8 {
+pub(super) fn checksum(body: &str) -> u8 {
     body.bytes().fold(0, |a, b| a ^ b)
 }
 

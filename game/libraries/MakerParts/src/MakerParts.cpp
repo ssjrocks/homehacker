@@ -105,7 +105,7 @@ float compassDegrees() {
   if (!takeFrom(0x1E, 0x03, d, 6)) return NAN;
   float x = (int16_t)(d[0] << 8 | d[1]);
   float y = (int16_t)(d[4] << 8 | d[5]);
-  float a = atan2(-y, x) * 180 / PI;
+  float a = atan2(y, x) * 180 / PI;
   return a < 0 ? a + 360 : a;
 }
 

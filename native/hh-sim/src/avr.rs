@@ -562,8 +562,9 @@ impl Mcu for AvrChip {
         unsafe { hh_avr_reset(self.shim) };
     }
 
-    fn wire(&mut self, _pins: &[u8], i2c: Vec<I2cLink>, uart: Option<UartLink>) {
-        let uart = uart.filter(|u| u.to_chip < 20 && u.from_chip.is_none_or(|p| p < 20));
+    fn wire(&mut self, _pins: &[u8], i2c: Vec<I2cLink>, uarts: Vec<UartLink>) {
+        // The game follows one serial line of this chip, as SoftwareSerial listens on one at a time.
+        let uart = uarts.first().copied().filter(|u| u.to_chip < 20 && u.from_chip.is_none_or(|p| p < 20));
         if uart.map(|u| UartLink { free: 0, ..u }) != self.uart {
             self.uart = uart.map(|u| UartLink { free: 0, ..u });
             self.io().on_d1 = uart.is_some_and(|u| u.from_chip == Some(1));
@@ -637,7 +638,10 @@ impl Mcu for AvrChip {
         self.rx.extend(data);
     }
 
-    fn uart_feed(&mut self, data: &[u8]) {
+    fn uart_feed(&mut self, line: usize, data: &[u8]) {
+        if line > 0 {
+            return;
+        }
         if let Some(s) = &mut self.soft {
             s.queue.extend(data);
             let extra = s.queue.len().saturating_sub(1024);
@@ -649,7 +653,10 @@ impl Mcu for AvrChip {
         self.rx.extend(data);
     }
 
-    fn uart_take(&mut self) -> Vec<u8> {
+    fn uart_take(&mut self, line: usize) -> Vec<u8> {
+        if line > 0 {
+            return Vec::new();
+        }
         std::mem::take(&mut self.io().device)
     }
 }

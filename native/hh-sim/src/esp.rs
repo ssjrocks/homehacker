@@ -123,11 +123,8 @@ pub struct EspChip {
     spares: Vec<u8>,
     /// Pads that the chip's SPI block itself drives as select lines, bit N = GPIO N.
     hard: u64,
-    /// A serial device's pads: the one it talks on, and the one it listens on.
-    uart: Option<(u8, u8)>,
-    uart_link: Option<UartLink>,
-    /// What the chip sent to the serial device.
-    uart_out: Vec<u8>,
+    lines: Vec<Line>,
+    bus_port: u16,
     /// Unattached pads the sketch uses for something of its own, bit N = GPIO N.
     uart_busy: u64,
     trace: Trace,
@@ -138,6 +135,67 @@ pub struct EspChip {
     /// When a sketch came through the cable. The restart right after it needs no look at the flash,
     /// which would hold up its start.
     uploaded: Option<Instant>,
+}
+
+/// A serial device on the chip. The emulator takes one on each connection: the first is on the
+/// game's own, every other one has a connection for itself.
+struct Line {
+    link: UartLink,
+    /// The pad the device talks on, and the one it listens on.
+    pads: Option<(u8, u8)>,
+    own: Option<TcpStream>,
+    /// What came on its own connection and isn't a whole message yet.
+    buf: Vec<u8>,
+    /// What the chip sent to the device.
+    out: Vec<u8>,
+}
+
+impl Line {
+    /// Announces the device to the emulator on a connection of its own.
+    fn claim(&mut self, port: u16) -> std::io::Result<()> {
+        self.own = None;
+        self.buf.clear();
+        let Some((to_chip, tx)) = self.pads else { return Ok(()) };
+        let mut bus = connect(port)?;
+        let claim = Out::new().int(1, tx as u64).int(2, to_chip as u64);
+        let reg = Out::new().int(1, 1).bytes(2, b"homehacker serial").msg(3, Out::new().msg(4, claim));
+        bus.write_all(&framed(Out::new().msg(4, reg)))?;
+        bus.set_nonblocking(true)?;
+        self.own = Some(bus);
+        Ok(())
+    }
+
+    /// Takes in what the emulator sent on the device's own connection.
+    fn listen(&mut self) {
+        let Some(bus) = &mut self.own else { return };
+        let mut b = [0; 4096];
+        while let Ok(n @ 1..) = bus.read(&mut b) {
+            self.buf.extend_from_slice(&b[..n]);
+        }
+        while let Some(m) = next_message(&mut self.buf) {
+            for (_, v) in Fields(&m).filter(|(f, _)| *f == 10) {
+                self.out.extend(pb::bytes(v.bytes(), 2));
+            }
+        }
+    }
+}
+
+fn framed(m: Out) -> Vec<u8> {
+    let mut frame = (m.0.len() as u32).to_le_bytes().to_vec();
+    frame.extend(m.0);
+    frame
+}
+
+/// The first whole message in what came from the emulator, without its topic.
+fn next_message(buf: &mut Vec<u8>) -> Option<Vec<u8>> {
+    let n = u32::from_le_bytes(buf.get(..4)?.try_into().unwrap()) as usize;
+    if buf.len() < 4 + n {
+        return None;
+    }
+    let topic = u16::from_le_bytes([buf[4], buf[5]]) as usize;
+    let msg = buf[6 + topic..4 + n].to_vec();
+    buf.drain(..4 + n);
+    Some(msg)
 }
 
 unsafe extern "C" {
@@ -453,9 +511,8 @@ impl EspChip {
             logic: Vec::new(),
             spares: Vec::new(),
             hard: 0,
-            uart: None,
-            uart_link: None,
-            uart_out: Vec::new(),
+            lines: Vec::new(),
+            bus_port,
             uart_busy: 0,
             trace: Trace::default(),
             replaced: false,
@@ -665,7 +722,8 @@ impl EspChip {
         }
         self.wire_spi(std::mem::take(&mut old.spi), std::mem::take(&mut old.logic));
         self.wire_pulses(std::mem::take(&mut old.pulses));
-        self.wire(&old.wired, std::mem::take(&mut old.i2c), old.uart_link);
+        let lines = old.lines.iter().map(|l| l.link).collect();
+        self.wire(&old.wired, std::mem::take(&mut old.i2c), lines);
         self.set_power(old.powered);
         Ok(())
     }
@@ -679,22 +737,14 @@ impl EspChip {
     }
 
     fn send(&mut self, m: Out) {
-        let mut frame = (m.0.len() as u32).to_le_bytes().to_vec();
-        frame.extend(m.0);
-        self.dead |= self.bus.write_all(&frame).is_err();
+        self.dead |= self.bus.write_all(&framed(m)).is_err();
     }
 
     /// The next message from the emulator, without its topic.
     fn recv(&mut self) -> Option<Vec<u8>> {
         loop {
-            if self.buf.len() >= 4 {
-                let n = u32::from_le_bytes(self.buf[..4].try_into().unwrap()) as usize;
-                if self.buf.len() >= 4 + n {
-                    let topic = u16::from_le_bytes([self.buf[4], self.buf[5]]) as usize;
-                    let msg = self.buf[6 + topic..4 + n].to_vec();
-                    self.buf.drain(..4 + n);
-                    return Some(msg);
-                }
+            if let Some(m) = next_message(&mut self.buf) {
+                return Some(m);
             }
             self.wait();
             let mut b = [0; 65536];
@@ -730,7 +780,8 @@ impl EspChip {
             let c = Out::new().int(1, l.addr as u64).int(2, l.scl as u64).int(3, l.sda as u64);
             reg = reg.msg(3, Out::new().msg(2, c));
         }
-        let mut free = self.model.hidden().iter().copied().filter(|p| mask >> p & 1 == 0);
+        let lines = self.lines.iter().filter_map(|l| l.pads).fold(0u64, |m, (_, tx)| m | 1 << tx);
+        let mut free = self.model.hidden().iter().copied().filter(|p| (mask | lines) >> p & 1 == 0);
         self.spares.clear();
         let mut buses: Vec<u8> = Vec::new();
         for l in &self.spi {
@@ -752,7 +803,7 @@ impl EspChip {
                 reg = reg.msg(3, Out::new().msg(5, Out::new().int(1, p as u64)));
             }
         }
-        if let Some((to_chip, tx)) = self.uart {
+        if let Some((to_chip, tx)) = self.first_pads() {
             let c = Out::new().int(1, tx as u64).int(2, to_chip as u64);
             reg = reg.msg(3, Out::new().msg(4, c));
         }
@@ -796,10 +847,12 @@ impl EspChip {
                 }
                 10 => {
                     let data = pb::bytes(v.bytes(), 2);
-                    if let Some((_, pin)) = self.uart {
-                        self.trace.serial(t, pin, data);
+                    if let Some(l) = self.lines.first_mut() {
+                        if let Some((_, pin)) = l.pads {
+                            self.trace.serial(t, pin, data);
+                        }
+                        l.out.extend(data);
                     }
-                    self.uart_out.extend(data);
                 }
                 12 => {
                     let b = v.bytes();
@@ -914,7 +967,7 @@ impl EspChip {
         self.uart_busy = 0;
         self.next_air = 0;
         self.trace.clear();
-        self.uart_out.clear();
+        self.lines.iter_mut().for_each(|l| l.out.clear());
         bt::bluetooth().silence(self.cfg.id);
         if let Some(w) = &mut self.wifi {
             w.restart();
@@ -1038,7 +1091,7 @@ impl EspChip {
             Model::Esp32 => self.esp32_modes(),
             _ => self.newer_modes(),
         };
-        self.route_uart();
+        (0..self.lines.len()).for_each(|i| self.route_uart(i));
         let hard = self.hard_selects();
         self.hold_spares();
         if let Some(g) = &mut self.gdb {
@@ -1120,27 +1173,35 @@ impl EspChip {
 
     /// The pads of a serial device. The emulator wants one for each direction, so a device that
     /// only talks is given a pad nothing is attached to.
-    fn uart_pads(&self, u: UartLink) -> Option<(u8, u8)> {
+    fn uart_pads(&self, i: usize) -> Option<(u8, u8)> {
+        let u = self.lines[i].link;
+        let taken = self.lines.iter().enumerate().filter(|(j, _)| *j != i).filter_map(|(_, l)| Some(l.pads?.1)).fold(0, |m, p| m | 1u64 << p);
         let ok = |p: u8| {
             let (tx, rx) = self.model.console_pads();
             let console = !self.cfg.own_usb && (p == tx || p == rx);
-            p != u.to_chip && (u.free & !self.uart_busy) >> p & 1 == 1 && !console && !self.model.reserved(p)
+            p != u.to_chip && (u.free & !self.uart_busy & !taken) >> p & 1 == 1 && !console && !self.model.reserved(p)
         };
-        let kept = self.uart.map(|(_, tx)| tx).filter(|&p| ok(p)); // no new connection without need
+        let kept = self.lines[i].pads.map(|(_, tx)| tx).filter(|&p| ok(p)); // no new connection without need
         let top = match self.model {
             Model::Esp32 | Model::Esp32C6 => 24,
             Model::Esp32C3 => 11,
             Model::Esp32S3 => 22,
         };
-        let tx = u.from_chip.or(kept).or_else(|| (0..top).rev().find(|&p| ok(p)))?;
+        // With every pin in use it is one that no board brings out.
+        let secret = || {
+            let used = taken | self.uart_busy | self.spares.iter().fold(0, |m, p| m | 1 << p);
+            self.model.hidden().iter().rev().copied().find(|p| used >> p & 1 == 0)
+        };
+        let kept = kept.or_else(|| self.lines[i].pads.map(|(_, tx)| tx).filter(|&p| self.model.reserved(p)));
+        let tx = u.from_chip.or(kept).or_else(|| (0..top).rev().find(|&p| ok(p))).or_else(secret)?;
         Some((u.to_chip, tx))
     }
 
     /// The emulator connects a serial device only to a port that has both of its pads routed, but
     /// a sketch that just listens routes one. A wire wouldn't care, so when the firmware listens
     /// on the device's pad, send that port's output to the other pad named in the claim.
-    fn route_uart(&mut self) {
-        let Some((to_chip, spare)) = self.uart else { return };
+    fn route_uart(&mut self, i: usize) {
+        let Some((to_chip, spare)) = self.lines[i].pads else { return };
         // Input selectors, the bit that says "through the matrix", output selectors, IO_MUX, and
         // for each port its signal number and the pad it has without the matrix.
         let (base, io_mux) = self.model.blocks();
@@ -1188,6 +1249,25 @@ impl EspChip {
             }
             return;
         }
+    }
+
+    /// Gives every serial device its pads, and announces the new ones that have a connection of
+    /// their own. When there are none to give, `must` takes the old ones away.
+    fn place_lines(&mut self, must: bool) {
+        for i in 0..self.lines.len() {
+            let pads = self.uart_pads(i);
+            if pads == self.lines[i].pads || pads.is_none() && !must {
+                continue;
+            }
+            self.lines[i].pads = pads;
+            if i > 0 {
+                self.dead |= self.lines[i].claim(self.bus_port).is_err();
+            }
+        }
+    }
+
+    fn first_pads(&self) -> Option<(u8, u8)> {
+        self.lines.first().and_then(|l| l.pads)
     }
 
     fn newer_modes(&mut self) -> Option<Vec<PinMode>> {
@@ -1284,9 +1364,9 @@ impl Mcu for EspChip {
         }
         if self.now >= self.next_regs {
             self.read_registers();
-            let pads = self.uart_link.and_then(|u| self.uart_pads(u));
-            if pads.is_some() && pads != self.uart {
-                self.uart = pads;
+            let first = self.first_pads();
+            self.place_lines(false);
+            if self.first_pads() != first {
                 self.reconnect();
             }
             self.next_regs = self.now + REG_PERIOD_NS;
@@ -1446,7 +1526,7 @@ impl Mcu for EspChip {
         }
     }
 
-    fn wire(&mut self, pins: &[u8], i2c: Vec<I2cLink>, uart: Option<UartLink>) {
+    fn wire(&mut self, pins: &[u8], i2c: Vec<I2cLink>, uarts: Vec<UartLink>) {
         let pins: Vec<u8> = pins.iter().copied().filter(|&p| !self.model.reserved(p)).collect();
         let i2c: Vec<I2cLink> = self.camera.iter().map(Camera::link).chain(i2c).collect();
         let key = |v: &[I2cLink]| -> Vec<(u8, u8, u8)> {
@@ -1454,9 +1534,17 @@ impl Mcu for EspChip {
             k.sort();
             k
         };
-        self.uart_link = uart;
-        let uart = uart.and_then(|u| self.uart_pads(u));
-        let same = !std::mem::take(&mut self.pulses_new) && pins == self.wired && key(&i2c) == key(&self.i2c) && uart == self.uart;
+        // Each serial device keeps the pads it had, as far as they are still free.
+        let first = self.first_pads();
+        let on = |l: &UartLink| (l.to_chip, l.from_chip);
+        let mut old = std::mem::take(&mut self.lines);
+        for (i, link) in uarts.into_iter().enumerate() {
+            let known = old.iter().position(|l| on(&l.link) == on(&link) && l.own.is_some() == (i > 0));
+            let new = Line { link, pads: None, own: None, buf: Vec::new(), out: Vec::new() };
+            self.lines.push(known.map_or(new, |k| Line { link, ..old.swap_remove(k) }));
+        }
+        self.place_lines(true);
+        let same = !std::mem::take(&mut self.pulses_new) && pins == self.wired && key(&i2c) == key(&self.i2c) && self.first_pads() == first;
         // Two devices at one address can't both be claimed; the first one answers.
         let mut seen = BTreeMap::new();
         for l in i2c {
@@ -1467,7 +1555,6 @@ impl Mcu for EspChip {
             return;
         }
         self.wired = pins;
-        self.uart = uart;
         self.reconnect();
     }
 
@@ -1536,15 +1623,24 @@ impl Mcu for EspChip {
         }
     }
 
-    fn uart_feed(&mut self, data: &[u8]) {
-        if let (Some((pin, _)), true) = (self.uart, self.powered) {
-            self.trace.serial(self.now, pin, data);
-            self.send(Out::new().int(1, self.now).msg(11, Out::new().bytes(1, data)));
+    fn uart_feed(&mut self, line: usize, data: &[u8]) {
+        let (Some(l), true) = (self.lines.get_mut(line), self.powered) else { return };
+        let Some((pin, _)) = l.pads else { return };
+        self.trace.serial(self.now, pin, data);
+        let m = Out::new().int(1, self.now).msg(11, Out::new().bytes(1, data));
+        match &mut l.own {
+            Some(bus) => self.dead |= bus.write_all(&framed(m)).is_err(),
+            None => self.send(m),
         }
     }
 
-    fn uart_take(&mut self) -> Vec<u8> {
-        std::mem::take(&mut self.uart_out)
+    fn uart_take(&mut self, line: usize) -> Vec<u8> {
+        let Some(l) = self.lines.get_mut(line) else { return Vec::new() };
+        l.listen();
+        if let (Some((_, pin)), true) = (l.pads, l.own.is_some()) {
+            self.trace.serial(self.step_start, pin, &l.out);
+        }
+        std::mem::take(&mut l.out)
     }
 
     fn web(&self) -> Option<(u16, String)> {
