@@ -260,10 +260,22 @@ pub struct Memory {
     kept: HashMap<(u64, u64, usize, usize), Vec<(V3, V3, [f64; 3])>>,
 }
 
+impl Memory {
+    /// Takes over what another one remembers.
+    pub fn join(&mut self, other: &mut Memory) {
+        self.kept.extend(other.kept.drain());
+    }
+}
+
 impl Craft {
     /// Metres from its middle within which all of it lies.
     pub fn reach(&self) -> f64 {
         self.size
+    }
+
+    /// Whether the two could touch in the next milliseconds.
+    pub fn near(&self, other: &Craft) -> bool {
+        len(sub(self.at, other.at)) < self.size + other.size + 0.02 + len(sub(self.vel, other.vel)) * DT * 2.0
     }
 
     pub(super) fn lever_speed(&self, l: Lever) -> f64 {

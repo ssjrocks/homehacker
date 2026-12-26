@@ -12,6 +12,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 #[path = "clash.rs"]
 pub mod clash;
+#[path = "meet.rs"]
+pub mod meet;
 use clash::Lever;
 
 pub const DT: f64 = 1e-3;
@@ -702,6 +704,9 @@ impl Craft {
         self.vel = add(vel, cross(spin, sub(self.at, origin)));
         self.spin = spin;
         (self.pull, self.twist) = ([0.0; 3], [0.0; 3]);
+        // A millisecond that it was in the middle of ends here.
+        self.begun = false;
+        self.touches.clear();
         self.kept.clear();
         self.track.clear();
         self.still = 0;
@@ -732,8 +737,10 @@ impl Craft {
 
     /// A blow at a point of the world, in newton seconds.
     pub fn kick(&mut self, at: V3, push: V3) {
-        self.vel = add(self.vel, mul(push, 1.0 / self.mass));
-        self.spin = add(self.spin, self.ease(cross(sub(at, self.at), push)));
+        let (by, turns) = (mul(push, 1.0 / self.mass), self.ease(cross(sub(at, self.at), push)));
+        self.vel = add(self.vel, by);
+        self.spin = add(self.spin, turns);
+        self.was = (add(self.was.0, by), add(self.was.1, turns));
         self.still = 0;
     }
 
