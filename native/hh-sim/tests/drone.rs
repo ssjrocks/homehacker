@@ -99,7 +99,9 @@ fn a_drone_hovers_by_its_sketch() {
     f.fly([0.0, 0.0, 0.0, 0.0, 1.0], 500, |_| {});
     let show = |w: &str, f: &Flight| println!("{w}: at {:.2?} vel {:.2?} tilt {:.1} spin {:.2?} pushes {:?}", f.c.at, f.c.vel, tilt(&f.c), f.c.spin,
         (0..4).map(|i| (f.b.looks().iter().find(|l| l.0 == 10 + i).unwrap().1.level * 100.0).round()).collect::<Vec<_>>());
+    println!("upload and start {:.1} s", start.elapsed().as_secs_f64());
     show("armed", &f);
+    let fly = std::time::Instant::now();
     for i in 0..6 {
         f.fly([0.0, 0.0, 1.0, 0.0, 1.0], 500, |_| {});
         show(&format!("up {i}"), &f);
@@ -113,6 +115,6 @@ fn a_drone_hovers_by_its_sketch() {
         });
         show(&format!("hover {i}"), &f);
     }
-    println!("between {low:.2} and {high:.2} m, tilt up to {most:.1}, took {:.1} s", start.elapsed().as_secs_f64());
+    println!("between {low:.2} and {high:.2} m, tilt up to {most:.1}, 13 s of flight took {:.1} s", fly.elapsed().as_secs_f64());
     assert!(low > 1.0 && high - low < 0.6 && most < 5.0);
 }

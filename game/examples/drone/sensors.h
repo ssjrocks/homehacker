@@ -109,7 +109,8 @@ void waitForNextRound() {
   static unsigned long next = micros();
   next += ROUND * 1000000;
   if ((long)(micros() - next) > 20000) next = micros();   // far too late: start counting again
-  while ((long)(micros() - next) < 0) {}
+  while ((long)(next - micros()) > 1500) delay(1);         // rest
+  while ((long)(next - micros()) > 0) {}                   // and be there on the dot
 }
 
 void readSensors() {

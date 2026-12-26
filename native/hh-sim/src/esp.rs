@@ -51,7 +51,8 @@ const PINS: usize = 49;
 const AIR_PERIOD_NS: u64 = 20_000_000;
 static NEXT_NET: AtomicU32 = AtomicU32::new(10);
 /// The ports a sketch's servers can be reached at: UDP or not, and the number. The emulator asks
-/// after each of them all the time, so there are few.
+/// after each of them all the time, which takes a fifth of its speed. So there are few, and none
+/// for a program without Wi-Fi.
 const PORTS: [(bool, u16); 9] = [
     (false, 80), (false, 81), (false, 8080), (false, 23), (false, 5000), (true, 4210), (true, 8888), (true, 5005),
     (true, ota::PORT),
@@ -96,6 +97,8 @@ pub struct EspChip {
     wifi: Option<Wifi>,
     next_air: u64,
     web_port: u16,
+    /// Whether this emulator listens at `PORTS`.
+    open: bool,
     ip: String,
     now: u64,
     step_start: u64,
@@ -325,7 +328,8 @@ impl EspChip {
         let fuses = cfg.flash.with_extension("fuses");
         std::fs::write(&fuses, model.fuses(mac))?;
         let caught = cfg!(target_arch = "x86_64") && !NO_SANDBOX.load(Ordering::Relaxed);
-        let forwards: String = PORTS.iter().zip(ports).map(|(&(udp, port), own)| {
+        let open = uses_wifi(std::fs::read(cfg.flash.with_extension("sym")).ok().as_deref());
+        let forwards: String = PORTS.iter().zip(ports).filter(|_| open).map(|(&(udp, port), own)| {
             format!(",hostfwd={}:127.0.0.1:{own}-:{port}", if udp { "udp" } else { "tcp" })
         }).collect();
         let mut cmd = Command::new(&cfg.emulator);
@@ -391,7 +395,7 @@ impl EspChip {
             }
             let s: &mut Station = air.stations.entry(cfg.id).or_default();
             (s.net, s.mac, s.joined, s.own) = (net as u8, mac, None, None);
-            s.ports = PORTS.iter().zip(ports).map(|(&(udp, port), own)| (udp, port, own)).collect();
+            s.ports = PORTS.iter().zip(ports).filter(|_| open).map(|(&(udp, port), own)| (udp, port, own)).collect();
         }
         let serial = Arc::new(Mutex::new(Vec::new()));
         let mut out = child.stdout.take().unwrap();
@@ -424,6 +428,7 @@ impl EspChip {
             wifi: None,
             next_air: 0,
             web_port,
+            open,
             ip: format!("10.77.{net}.2"),
             now: 0,
             step_start: 0,
@@ -487,9 +492,10 @@ impl EspChip {
     fn begin_with(&mut self, names: &[u8], program: &[u8]) -> std::io::Result<bool> {
         std::fs::write(self.cfg.flash.with_extension("sym"), names)?;
         let file = self.cfg.flash.with_extension("elf");
-        if !program.is_empty() || file.exists() {
+        let ports = uses_wifi(Some(names)) != self.open;
+        if !program.is_empty() || file.exists() || ports {
             // The emulator only looks for Bluetooth when it starts.
-            if program.is_empty() { std::fs::remove_file(&file)? } else { std::fs::write(&file, program)? };
+            if !program.is_empty() { std::fs::write(&file, program)? } else if file.exists() { std::fs::remove_file(&file)? };
             return self.restart().map(|_| true);
         }
         if self.gdb.as_mut().is_some_and(|g| g.halt().is_some()) {
@@ -516,10 +522,11 @@ impl EspChip {
             return;
         }
         let _ = std::fs::write(&note, &name);
-        if !program.is_empty() || self.cfg.flash.with_extension("elf").exists() {
+        let names = names.unwrap_or_default();
+        if !program.is_empty() || self.cfg.flash.with_extension("elf").exists() || uses_wifi(Some(&names)) != self.open {
             self.save(); // for the new emulator
         }
-        let _ = self.begin_with(&names.unwrap_or_default(), &program);
+        let _ = self.begin_with(&names, &program);
     }
 
     /// The name of the program that the bootloader starts: the one of the two whose turn it is.
@@ -1517,6 +1524,12 @@ impl Mcu for EspChip {
             let _ = std::fs::rename(&tmp, &self.cfg.flash);
         }
     }
+}
+
+/// Whether a program has a radio in it, by the names of its functions that were noted. If they weren't,
+/// it could.
+fn uses_wifi(names: Option<&[u8]>) -> bool {
+    names.is_none_or(|n| n.windows(9).any(|w| w == b"esp_wifi_"))
 }
 
 /// What a program is known by: the hash of what the compiler made, which its image carries.
