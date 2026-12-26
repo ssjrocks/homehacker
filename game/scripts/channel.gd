@@ -4,16 +4,16 @@ class_name Channel
 
 ## Dollars that seeing something adds to a video.
 const POINTS := {
-	"onboard": 4.5, "launch": 3.0, "crash": 2.5, "motor": 2.0, "stages": 2.0, "smoke": 1.5, "ride": 1.5, "parachute": 1.0, "display": 0.6, "lights": 0.5, "motion": 0.5, "mining": 0.4, "me": 0.4, "board": 0.3,
+	"onboard": 4.5, "fight": 3.5, "launch": 3.0, "crash": 2.5, "motor": 2.0, "stages": 2.0, "smoke": 1.5, "ride": 1.5, "parachute": 1.0, "display": 0.6, "lights": 0.5, "motion": 0.5, "mining": 0.4, "me": 0.4, "board": 0.3,
 }
 const TITLES := {
-	"onboard": "On board a rocket", "launch": "Water rocket launch", "crash": "It came down hard", "motor": "Rocket motor launch", "stages": "One rocket on top of another", "smoke": "I let the magic smoke out",
+	"onboard": "On board a rocket", "fight": "Robots that fight", "launch": "Water rocket launch", "crash": "It came down hard", "motor": "Rocket motor launch", "stages": "One rocket on top of another", "smoke": "I let the magic smoke out",
 	"ride": "Come along for a ride", "parachute": "It floated down", "display": "My own display works", "lights": "Blinking lights", "motion": "It moves", "mining": "My mining setup", "me": "Hello from my garage",
 	"board": "This board runs my code", "garage": "My garage, uncut",
 }
 ## The same as something to like, and the colour it has on the film strip.
 const LIKES := {
-	"onboard": ["a flight on board", Color(1.0, 0.55, 0.12)], "launch": ["a launch", Color(0.95, 0.30, 0.22)], "crash": ["a crash", Color(0.85, 0.12, 0.35)], "motor": ["a real motor", Color(0.98, 0.78, 0.2)],
+	"onboard": ["a flight on board", Color(1.0, 0.55, 0.12)], "fight": ["robots that fight", Color(0.9, 0.2, 0.55)], "launch": ["a launch", Color(0.95, 0.30, 0.22)], "crash": ["a crash", Color(0.85, 0.12, 0.35)], "motor": ["a real motor", Color(0.98, 0.78, 0.2)],
 	"stages": ["one rocket on another", Color(0.75, 0.45, 0.95)], "smoke": ["magic smoke", Color(0.6, 0.6, 0.65)], "ride": ["a ride", Color(0.35, 0.75, 0.95)], "parachute": ["a parachute", Color(0.3, 0.55, 0.95)],
 	"display": ["a display that works", Color(0.2, 0.8, 0.75)], "lights": ["lights", Color(0.45, 0.85, 0.35)], "motion": ["something that moves", Color(0.65, 0.8, 0.3)], "mining": ["a miner", Color(0.8, 0.65, 0.4)],
 	"me": ["you", Color(0.95, 0.6, 0.65)], "board": ["a board that runs", Color(0.35, 0.6, 0.45)],
@@ -256,6 +256,7 @@ static func worth(bank: Bank, v: Dictionary) -> float:
 const WHO := ["solder_sam", "Tilda", "NoPlanB", "old_radio_joe", "mrs_ohm", "Kestrel9", "pocketwrench", "Yusuf builds", "tinfoil_tina", "404 garage", "Bea", "lawn_dart", "quietfan", "Mo in the shed", "volt_age", "Grandpa Finn"]
 const WORDS := {
 	"onboard": ["I could see my own roof from up there!", "Played the way up five times.", "My stomach dropped at the top.", "The ground gets small so fast."],
+	"fight": ["I jumped when they hit.", "Who sweeps up all those screws?", "My money was on the other one.", "More steel in front, less talking.", "Did it still work afterwards?"],
 	"launch": ["That whoosh!", "My neighbours would call somebody.", "Pump harder next time!", "How much water do you put in?"],
 	"crash": ["Rest in pieces.", "Oof. Did anything survive?", "The best part is always the landing.", "And that is why we use parachutes."],
 	"motor": ["Now we're talking.", "I can almost smell it.", "Which motor is that?"],

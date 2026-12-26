@@ -434,3 +434,26 @@ player is somewhere else.
 
 **2026-12-27, a lawn doesn't grow while its job is on.** It grows a thousand times too fast, so that there is work again after a quarter of an hour. What the
 robot had mown first was high again before it was done, and it got no more than two thirds. By hand, in three minutes, nobody had noticed.
+
+**2026-12-27, the opponents are frames like the player's.** Same parts, same battery, same receiver, and a pilot who sees late and aims badly. Numbers
+for "attack" and "armour" would have been a day's work instead of a week's, but then nothing that a player builds would matter.
+
+**2026-12-27, fights have the classes of the real sport, but not its steel.** Ant, beetle and mantis are real classes: 454 g, 1361 g, 2722 g. Heavier ones
+need machines that the shop doesn't have, and a room with thicker walls than a garage field.
+
+**2026-12-27, the ring is 2 m wide and stands in the field.** It is smaller than real ones. At 2.6 m the robots were hard to see from where the
+driver stands, and nobody would have carried one to a hall that is only a menu.
+
+**2026-12-27, what is bent needs a new one.** Pieces that just came off go back on. Otherwise a fight would cost nothing, and the prize would be a
+present. Losing pays $5, about a wheel, but only the first time to each opponent, and every further win pays half of the last. Otherwise giving
+up again and again would be a job.
+
+**2026-12-27, fighting robots come soldered.** At first they stood still after a few seconds, with nothing broken: blows shook plugs out of their
+breadboards, just as launches do with rockets. That is right, and real builders solder. Making breadboards hold better would have been the
+wrong end to change.
+
+**2026-12-27, the controllers for robots brake at stop, and those for discs start softly.** Both do so in reality. Without the brake a robot turned on for
+half a round after the key was up. Without the limit a disc turned its own robot over when it started.
+
+**2026-12-27, the referee parts two that hold each other.** After six seconds, as in real fights. Two wedges can get stuck in each other for good, and
+then nobody has lost.

@@ -28,6 +28,18 @@ const GOODS := {
 		"name": "Plane with an autopilot", "price": 129.0, "mass": 1.6, "box": Vector3(0.62, 0.16, 0.26), "thing": true, "plan": "Plane with an autopilot",
 		"about": "The same plane with an ESP32-C3 on board, and with a transmitter. Upload the sketch plane, and it levels itself when you let go.",
 	},
+	"kit_bot": {
+		"name": "Battle bot with a lifter", "price": 129.0, "mass": 1.5, "box": Vector3(0.34, 0.14, 0.28), "thing": true, "plan": "Battle bot",
+		"about": "A beetle of aluminium, built and wired, with battery and transmitter. Its fork gets under others and tips them over. For the ring in the field.",
+	},
+	"kit_bot_disc": {
+		"name": "Battle bot with a disc", "price": 149.0, "mass": 1.5, "box": Vector3(0.34, 0.14, 0.3), "thing": true, "plan": "Battle bot with a disc",
+		"about": "The same floor with a steel disc in front that throws others into the air. It hits back as hard as it hits. With battery and transmitter.",
+	},
+	"kit_bot_chip": {
+		"name": "Battle bot with a chip", "price": 135.0, "mass": 1.5, "box": Vector3(0.34, 0.14, 0.28), "thing": true, "plan": "Battle bot with a chip",
+		"about": "The lifter with an ESP32-C3 and a distance sensor. Upload the sketch battle_bot: you drive, and it lifts the fork at the right moment. With battery and transmitter.",
+	},
 	"kit_mower": {
 		"name": "Robot mower", "price": 169.0, "mass": 2.4, "box": Vector3(0.48, 0.2, 0.48), "thing": true, "plan": "Robot mower",
 		"about": "Built and wired, with battery, transmitter and base station, but its chip is empty: upload the sketch mower. Show it a lawn once, and it mows it, lane by lane.",
@@ -59,7 +71,11 @@ static func info(goods: String) -> Dictionary:
 
 
 static func shelves() -> Dictionary:
-	return {SHELF: GOODS.keys()}.merged(Framing.shelves())
+	var robots := BotParts.pieces().keys()
+	var out := Framing.shelves()
+	for k in out:
+		out[k] = out[k].filter(func(g): return not g in robots)
+	return {SHELF: GOODS.keys()}.merged(out).merged({BotParts.SHELF: robots})
 
 
 static func of(main_: Node) -> Vehicles:
@@ -108,7 +124,12 @@ func _crate(at: Vector3) -> void:
 
 
 func things() -> Array:
-	return frames + senders
+	return own() + senders
+
+
+## The player's frames, without those of others who are here for a fight.
+func own() -> Array:
+	return frames.filter(func(f): return f.club == "")
 
 
 func add_frame() -> Frame:
@@ -150,12 +171,15 @@ func unpack(goods: String) -> Carryable:
 	if goods == "kit_mower":
 		var base := RobotMowers.of(main).add_base()
 		base.put_down.call_deferred(main.player.global_position + main.player.global_basis * Vector3(-0.6, 0.02, -0.35), main.player.rotation.y)
-	if goods in ["kit_car", "kit_drone", "kit_plane", "kit_autopilot", "kit_mower"]:
+	if goods in ["kit_car", "kit_drone", "kit_plane", "kit_autopilot", "kit_mower", "kit_bot", "kit_bot_disc", "kit_bot_chip"]:
 		var t := add_sender()
 		t.global_position = main.player.global_position
 		t.put_down.call_deferred(main.player.global_position + main.player.global_basis * Vector3(0.45, 0.02, -0.35), main.player.rotation.y)
 		main.toast.call_deferred({
 			"kit_car": "RC car: E puts it on the floor. Then take the transmitter next to you and press F.",
+			"kit_bot": "Battle bot: E puts it on the floor. Take the transmitter next to you, press F, and hold Space for the fork.",
+			"kit_bot_disc": "Battle bot: E puts it on the floor. Take the transmitter next to you and press F. Space starts the disc.",
+			"kit_bot_chip": "Battle bot: put it on the floor with E, plug the USB cable in and upload the sketch battle_bot. The transmitter lies next to you.",
 			"kit_drone": "Drone: put it on the floor with E, plug the USB cable in and upload the sketch drone. The transmitter lies next to you.",
 			"kit_plane": "Plane: carry it to the gravel track behind the launch pad and put it down with E. Then come back for the transmitter.",
 			"kit_mower": "Robot mower: put it on the floor with E, plug the USB cable in and upload the sketch mower. It says on top what to do next. The transmitter and the base station stand next to you.",
@@ -180,7 +204,16 @@ func piece_at(f: Frame) -> Dictionary:
 	return f.find(shape.get_meta("piece", 0))
 
 
+func grab(_held: Carryable, at: Node3D) -> bool:
+	if at is Frame and at.club:
+		main.toast("That isn't yours: it belongs to %s." % Rivals.LIST[at.club].who)
+		return true
+	return false
+
+
 func interact(held: Carryable, at: Node3D) -> bool:
+	if at is Frame and at.club and not held is Transmitter:
+		return grab(held, at)
 	if held is Transmitter:
 		held.switch_on(self)
 		return true
@@ -204,6 +237,8 @@ func interact(held: Carryable, at: Node3D) -> bool:
 func prompt(held: Carryable, at: Node3D, text: String) -> String:
 	if held is Transmitter:
 		return text + "      F  switch it on"
+	if at is Frame and at.club:
+		return at.title
 	if at is Frame:
 		if held is ProtoBoard:
 			return text + ("" if at.board else "      F  mount it on the %s" % at.title)
@@ -233,6 +268,7 @@ func _drop(from: Frame, pieces: Array, joints: Array) -> void:
 	var f := add_frame()
 	f.title = "piece of the " + from.title if not from.title.begins_with("piece") else from.title
 	f.torn_from = from.torn_from if from.torn_from else from.uid
+	f.club = from.club
 	var middle := Vector3.ZERO
 	for p in pieces:
 		middle += p.at.origin / pieces.size()
@@ -260,6 +296,11 @@ func debris(f: Frame) -> Array:
 	return frames.filter(func(o): return o.torn_from == f.uid and o.global_position.distance_to(f.global_position) < 6.0)
 
 
+## The pieces that a frame has lost.
+func missing(f: Frame) -> Array:
+	return [] if f.whole.is_empty() else f.whole.pieces.filter(func(o): return f.find(o.id).is_empty())
+
+
 ## Printed parts of a frame that broke in two, and that there are no others of in the drawers: goods to number.
 func lacks(f: Frame) -> Dictionary:
 	var out := FramePrints.broken(f, debris(f))
@@ -271,43 +312,64 @@ func lacks(f: Frame) -> Dictionary:
 	return out
 
 
-## What there is so many of in the drawers to take the place of a printed part: the same, or one of another color.
-func _spare(goods: String, n: int) -> String:
+## What there is so many of in the drawers to take the place of a piece: the same, or a print of another color. Or "".
+func _spare(goods: String, n := 1) -> String:
 	return goods if main.bank.has(goods, n) else Prints.like(goods, main.bank, n)
 
 
-## Puts everything back where it was before the crash. What lies too far away stays there. A printed part that
-## broke in two goes in the bin, and one out of the drawers takes its place.
+func can_repair(f: Frame) -> bool:
+	return not f.whole.is_empty() and (f.bag or debris(f) or FramePrints.broken(f, []) or missing(f).any(func(o): return _spare(o.kind) != ""))
+
+
+## Puts the pieces that `near` finds into a bag that hangs on their frame, and says how many. They go where it goes.
+## What is bent, or a print that broke in two, only shows what has to be replaced.
+func gather_up(f: Frame, near: Callable) -> int:
+	var n := 0
+	for d in frames.duplicate():
+		if d.torn_from == f.uid and not d.held and near.call(d.global_position):
+			for p in d.pieces:
+				var old: Array = f.whole.get("pieces", []).filter(func(o): return o.id == p.id)
+				if old:
+					f.bag[p.id] = true if p.get("bent") or p.get("cut") and not old[0].get("cut") else false
+					n += 1
+			drop_frame(d)
+	return n
+
+
+## Puts everything back where it was before the crash. What lies too far away stays there. For what is bent, broken in
+## two or gone it takes a new one from the drawers, if there is one.
 func repair(f: Frame) -> int:
 	var back := 0
-	var bits := debris(f)
-	var need := FramePrints.broken(f, bits)
-	var instead := {}
-	for g in need:
-		instead[g] = _spare(g, need[g])
-		main.bank.take(instead[g], need[g])
-	for p in (bits.reduce(func(all, d): return all + d.pieces, f.pieces.duplicate())).filter(func(q): return q.get("cut")):
-		for o in f.whole.pieces.filter(func(q): return q.id == p.id and not q.get("cut")):
-			o.kind = instead.get(o.kind, o.kind)
-	var sound := func(p): return not p.get("cut") or f.whole.pieces.any(func(o): return o.id == p.id and o.get("cut"))
-	for p in f.pieces.filter(func(q): return not sound.call(q)):
-		f.pieces.erase(p)
-		var old: Array = f.whole.pieces.filter(func(o): return o.id == p.id)
-		if old:
-			f.pieces.append(old[0].duplicate(true))
-			back += 1
+	gather_up(f, func(at): return at.distance_to(f.global_position) < 6.0)
+	for p in f.pieces.filter(func(q): return q.get("cut") and not f.whole.pieces.any(func(o): return o.id == q.id and o.get("cut"))):
+		f.pieces.erase(p)  # what is left of a print
 	var here := f.pieces.map(func(p): return p.id)
-	for d in bits:
-		for p in d.pieces:
-			var old: Array = f.whole.pieces.filter(func(o): return o.id == p.id)
-			if old:
-				f.pieces.append(old[0].duplicate(true))
-				here.append(p.id)
-				back += 1
-		drop_frame(d)
+	var short := {}  # what it takes that isn't in the drawers, by kind: how many are missing
+	var fresh := {}
+	for old in missing(f):
+		var good: bool = f.bag.has(old.id) and not f.bag[old.id]
+		var other := _spare(old.kind)
+		if not good and other == "":
+			short[old.kind] = short.get(old.kind, 0) + 1
+			continue
+		if not good:
+			main.bank.take(other)
+			old.kind = other
+			fresh[old.kind] = fresh.get(old.kind, 0) + 1
+		f.bag.erase(old.id)
+		f.pieces.append(old.duplicate(true))
+		here.append(old.id)
+		back += 1
+	var list := func(of: Dictionary) -> String:
+		return ", ".join(of.keys().map(func(k): return ("%d x " % of[k] if of[k] > 1 else "") + Goods.title(k)))
+	if short:
+		main.toast.call_deferred("%s back in place. Bent or gone, and not in your drawers: %s." % [Ui.count(back, "piece"), list.call(short)], 10.0)
+	elif fresh:
+		main.toast.call_deferred("%s back in place. New from your drawers: %s." % [Ui.count(back, "piece"), list.call(fresh)], 8.0)
 	f.joints = f.whole.joints.filter(func(j): return j.a in here and j.b in here).duplicate(true)
 	if f.pieces.size() == f.whole.pieces.size():
 		f.whole = {}
+		f.bag = {}
 	if f.board:
 		for d in f.board.parts:
 			if f.piece_of(d.id):  # torn off, or its plug shaken out
@@ -323,7 +385,7 @@ func repair(f: Frame) -> int:
 # ---- saving
 
 func to_save() -> Variant:
-	return {"frames": frames.map(func(f):
+	return {"frames": own().map(func(f):
 		var d: Dictionary = f.to_save()
 		d.xf = main._xf(f)
 		d.board = main.boards.find(f.board) if f.board else -1

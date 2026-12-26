@@ -25,7 +25,9 @@ bool bare(vec2 p) {
 	bool house = p.x > 3.7 && p.x < 10.9 && p.y > -4.8 && p.y < 2.8;
 	bool step_ = p.x > 3.75 && p.x < 6.85 && p.y > 2.0 && p.y < 4.65;
 	bool path = p.x > 1.7 && p.x < 4.0 && p.y > 3.55 && p.y < 4.5;
-	return garage || drive || pad || house || step_ || path;
+	vec2 r = p - vec2(-10.0, 27.0); // the ring of the robot club, and the boards in front of it: see RobotRing
+	bool ring = max(abs(r.x), abs(r.y)) < 1.0 || abs(r.x) < 2.3 && abs(r.y + 1.97) < 0.56;
+	return garage || drive || pad || house || step_ || path || ring;
 }
 
 void vertex() {

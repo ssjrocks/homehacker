@@ -9,6 +9,7 @@ signal told(text: String)  ## something the player should know, such as why a pr
 
 const BEHIND := 25.0  ## milliseconds that the picture is late, so that it moves evenly
 const SNAPS := 45.0  ## metres a second of a propeller's tips: touching something faster than that breaks it off
+const BENDS := 2.5  ## times what a joint can take: what breaks off then is bent, and can't be put back
 const LOOK := 0.35  ## metres around it, at least, where it looks for things to run into
 ## Concrete in the garden: middle and size. Everything else at the height of the lawn is grass.
 const PAVED := [[Vector3(0, 0, 0), Vector3(7.4, 0, 6.4)], [Vector3(0, 0, 9.1), Vector3(3.6, 0, 12.2)], [Vector3(5.3, 0, 3.65), Vector3(3.0, 0, 1.7)], [Vector3(2.82, 0, 4.03), Vector3(2.1, 0, 0.8)]]
@@ -21,6 +22,8 @@ var joints: Array = []  ## of {a, b, how, at, out, on_a, on_b}, see Framing.join
 var next_id := 1
 var board: ProtoBoard
 var whole := {}  ## {pieces, joints} from before something broke off
+var club := ""  ## the name of a robot that belongs to somebody else: it can't be taken, and isn't saved
+var bag := {}  ## pieces that broke off and hang on it in a bag, by id: is it bent?
 var torn_from := 0  ## the uid of the frame that this broke off from
 var sim := CraftSim.new()
 var editing := false:
@@ -208,9 +211,10 @@ static func _q(b: Basis) -> Array:
 
 ## It as the simulation wants it, see CraftDef in craft.rs.
 func definition() -> Dictionary:
-	var out := {"pieces": [], "joints": [], "balls": [], "shafts": [], "wheels": [], "props": [], "wings": [], "arms": []}
+	var out := {"pieces": [], "joints": [], "balls": [], "shafts": [], "wheels": [], "props": [], "wings": [], "arms": [], "blades": []}
 	_index.clear()
 	_numbers.clear()
+	_blade_of.clear()
 	for p in pieces:
 		_index[p.id] = out.pieces.size()
 		if p.kind == "board":
@@ -220,8 +224,11 @@ func definition() -> Dictionary:
 	for i in joints.size():
 		var j: Dictionary = joints[i]
 		var how: Dictionary = Framing.JOINTS[j.how]
+		var much := 1.0  # a screw is as good as the weaker of the two things that it holds together
+		if j.how in ["screw", "press"]:
+			much = minf(Framing.of(find(j.a)).get("tough", 1.0), Framing.of(find(j.b)).get("tough", 1.0))
 		_numbers.append(i)
-		out.joints.append({"a": _index[j.a], "b": _index[j.b], "at": _v(j.at), "out": _v(j.out), "pull": how.pull, "shear": how.shear, "bend": how.bend, "wide": how.get("wide", 0.003)})
+		out.joints.append({"a": _index[j.a], "b": _index[j.b], "at": _v(j.at), "out": _v(j.out), "pull": how.pull * much, "shear": how.shear * much, "bend": how.bend * much, "wide": how.get("wide", 0.003)})
 	var arm_of := {}  # piece to the arm it rides on
 	var turning := pieces.filter(func(p): return Framing.of(p).has("turns") and p.has("link") and find(p.link.servo).has("part"))
 	turning.sort_custom(func(a, b): return riders(a.id).size() > riders(b.id).size())  # those that carry others first
@@ -254,6 +261,14 @@ func definition() -> Dictionary:
 				shaft.inertia += 0.05 * Framing.mass(w) * b.d * b.d
 				on_axle[w.id] = [out.shafts.size(), signf((p.at.basis * ends[0].out).dot(w.at.basis.y)), Vector3.UP]
 				out.props.append({"shaft": out.shafts.size(), "piece": _index[w.id], "at": _v(w.at.origin), "d": b.d, "pitch": b.pitch, "hand": b.hand})
+			if j.how == "press" and Framing.of(w).has("blade"):
+				var b: Dictionary = Framing.of(w).blade
+				var way := signf((p.at.basis * ends[0].out).dot(w.at.basis * b.axis))
+				shaft.inertia += b.inertia
+				on_axle[w.id] = [out.shafts.size(), way, b.axis]
+				if b.has("stops"):  # it is seen to turn by its angle
+					_blade_of[w.id] = [out.blades.size(), -way]
+				out.blades.append(_blade(b, w, out.shafts.size(), -way))
 			if j.how != "press" or not Framing.of(w).has("wheel"):
 				continue
 			var i: Dictionary = Framing.of(w).wheel
@@ -273,13 +288,24 @@ func definition() -> Dictionary:
 	for p in pieces:
 		if arm_of.has(p.id):
 			out.pieces[_index[p.id]].arm = arm_of[p.id]
-		if on_axle.has(p.id) and Framing.of(p).has("wheel"):
-			out.pieces[_index[p.id]].solid = false  # it is round
+		if on_axle.has(p.id) and (Framing.of(p).has("wheel") or Framing.of(p).has("blade")):
+			out.pieces[_index[p.id]].solid = false  # it is round, or turns
 	_wheel_of = on_axle
 	_arm_of = arm_of
 	out.balls = _feelers(on_axle, arm_of)
 	out.drag = _v(_drag())
 	_cuts = FramePrints.tell(self, out)
+	return out
+
+
+## A weapon on a shaft, see BladeDef in craft.rs. `way` is -1 when it swings against the shaft's sense.
+func _blade(b: Dictionary, w: Dictionary, shaft: int, way: float) -> Dictionary:
+	var boxes: Array = b.boxes.map(func(x): return {"at": _v(w.at.basis * x[0]), "size": _v(x[1]), "turn": _q(w.at.basis)})
+	var out := {"shaft": shaft, "piece": _index[w.id], "at": _v(w.at.origin), "boxes": boxes, "r": b.r, "wide": b.wide, "bite": b.bite, "drag": b.drag}
+	if b.has("heavy"):
+		out.merge({"heavy": b.heavy, "off": _v(w.at.basis * b.off)})
+	if b.has("stops"):
+		out.stops = b.stops if way > 0.0 else [-b.stops[1], -b.stops[0]]
 	return out
 
 
@@ -314,6 +340,12 @@ func _drag() -> Vector3:
 
 var _wheel_of := {}
 var _arm_of := {}
+var _blade_of := {}  ## hammers: [which blade it is, its sense]
+
+
+## Something that a hinge moves and that is large enough to reach the ground, unlike a knuckle with its wheel.
+func _reaches(p: Dictionary) -> bool:
+	return Framing.of(p).size.z > 0.05 and not p.has("arm")
 
 
 ## The corners that stick out furthest, each way: that is where it touches things.
@@ -325,7 +357,14 @@ func _feelers(wheels: Dictionary, arms: Dictionary) -> Array:
 		var i := Framing.of(p)
 		if i.has("slides"):
 			out.append({"piece": _index[p.id], "at": _v(p.at * i.slides), "r": 0.006, "grip": 0.08})
-		if wheels.has(p.id) or arms.has(p.id):
+		if wheels.has(p.id):
+			continue
+		if arms.has(p.id):  # what a servo moves touches the ground too, and lifts itself off it
+			if _reaches(p):
+				for x in [-1, 1]:
+					for z in [-1, 1]:
+						var end: Vector3 = Vector3(x, 0, z) * (i.size / 2 - Vector3.ONE * R).max(Vector3.ZERO)
+						out.append({"piece": _index[p.id], "at": _v(p.at * (Framing.middle(p) + end)), "r": R, "arm": arms[p.id], "grip": i.get("grip", 1.0)})
 			continue
 		if i.has("feel"):  # it knows better than its box
 			points.append_array(i.feel.map(func(at): return [p.id, p.at * at]))
@@ -435,7 +474,7 @@ func _draw() -> void:
 			half.transform = p.at
 			_models["half%d" % p.id] = half
 			FrameLook.moving(half, p)
-		if _wheel_of.has(p.id):
+		if _wheel_of.has(p.id) and not _blade_of.has(p.id):
 			_wheels.append([n] + _wheel_of[p.id] + [p.at])
 	for j in joints:
 		var n := FrameLook.joint(self, j, find(j.a), find(j.b))
@@ -464,6 +503,12 @@ func _show_moves(delta: float) -> void:
 	for f in _flaps:
 		var arm: int = f[1].get("arm", -1)
 		f[0].rotation.x = -angles[arm] * f[2] if arm >= 0 and arm < angles.size() else 0.0
+	var blades := sim.blades() if _blade_of else PackedFloat64Array()
+	for id in _blade_of:
+		if _models.has(id) and _blade_of[id][0] < blades.size():
+			var p := find(id)
+			var axis: Vector3 = (p.at.basis * Framing.of(p).blade.axis).normalized()
+			_models[id].transform = Transform3D(Basis(axis, -blades[_blade_of[id][0]] * _blade_of[id][1]) * p.at.basis, p.at.origin)
 	var speeds := sim.shafts()
 	var turned := sim.angles()
 	for w in _wheels:
@@ -548,9 +593,17 @@ func _physics_process(delta: float) -> void:
 	var broken := []
 	var snapped := []
 	var burst := []
+	var loads := PackedFloat64Array()
+	var bent := []
 	for e in sim.events():
 		match e[0]:
-			"broke": broken.append(_numbers[e[1]])
+			"broke":
+				broken.append(_numbers[e[1]])
+				if loads.is_empty():
+					loads = sim.worst()
+				if loads[e[1]] > BENDS:
+					var j: Dictionary = joints[_numbers[e[1]]]
+					bent.append(j.b if Framing.of(find(j.a)).get("tough", 1.0) >= Framing.of(find(j.b)).get("tough", 1.0) else j.a)
 			"snapped":
 				if e[1] < _cuts.size():
 					snapped = _cuts[e[1]]
@@ -572,7 +625,7 @@ func _physics_process(delta: float) -> void:
 					board.shake(bumped * 8.0)
 			"hit": _hit(e[1], e[2], e[3], e[4])
 	if broken:
-		_break(broken)
+		_break(broken, bent)
 	elif snapped:
 		FramePrints.snap(self, snapped[0], snapped[1])
 	elif burst:
@@ -611,7 +664,7 @@ func _on_shaft(n: int) -> int:
 
 
 ## Takes joints away that gave in, and parts with what no longer hangs on it.
-func _break(which: Array) -> void:
+func _break(which: Array, bent := []) -> void:
 	if whole.is_empty():
 		whole = {"pieces": pieces.duplicate(true), "joints": joints.duplicate(true)}
 	joints = range(joints.size()).filter(func(i): return not i in which).map(func(i): return joints[i])
@@ -624,6 +677,10 @@ func _break(which: Array) -> void:
 		var off := pieces.filter(func(p): return p.id in g)
 		fell.append([off.duplicate(true), joints.filter(func(j): return j.a in g)])
 		for p in off:
+			if p.id in bent and p.kind != "board":
+				for q in fell[-1][0]:
+					if q.id == p.id:
+						q.bent = true
 			remove_piece(p.id)
 			if p.has("part") and board:  # its wires tear out
 				var d := board.find(p.part)
@@ -672,7 +729,12 @@ func _solid(on: Object, shape: int) -> Dictionary:
 	var owner_ := on.shape_find_owner(shape) as int
 	var s: Shape3D = on.shape_owner_get_shape(owner_, 0)
 	var out := {"key": key, "at": on.global_transform * on.shape_owner_get_transform(owner_), "ground": 3 if on is Furniture else 0}
-	if s is BoxShape3D:
+	if on.has_meta("floor"):  # several shapes that are one floor
+		if shape > 0:
+			return {}
+		out.merge(on.get_meta("floor"), true)
+		out.at = on.global_transform * Transform3D(Basis(), out.from)
+	elif s is BoxShape3D:
 		out.merge({"shape": "box", "size": s.size})
 	elif s is ConvexPolygonShape3D:
 		out.merge({"shape": "hull", "points": s.points})
@@ -707,6 +769,8 @@ func to_save() -> Dictionary:
 	var tied := func(of: Array) -> Array:
 		return of.map(func(j): return j.merged({"at": _v(j.at), "out": _v(j.out)}, true))
 	var out := {"uid": uid, "title": title, "pieces": list.call(pieces), "joints": tied.call(joints), "torn_from": torn_from}
+	if bag:
+		out.bag = bag
 	if whole:
 		out.whole = {"pieces": list.call(whole.pieces), "joints": tied.call(whole.joints)}
 	return out
@@ -718,6 +782,8 @@ func from_save(s: Dictionary, b: ProtoBoard) -> void:
 	next_uid = maxi(next_uid, uid + 1)
 	title = s.get("title", "frame")
 	torn_from = int(s.get("torn_from", 0))
+	for id in s.get("bag", {}):
+		bag[int(id)] = bool(s.bag[id])
 	if b:
 		board = b
 		b.get_parent().remove_child(b)

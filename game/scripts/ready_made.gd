@@ -7,6 +7,8 @@ const MM := 0.001
 ## board: size, place and turn of the board, its parts and wires. pieces: [kind, place, turn, more], where
 ## `more` can say which piece it is tied to, which servo moves it, and that this one is mirrored.
 static func plan(which: String) -> Dictionary:
+	if BotPlans.has(which):
+		return BotPlans.plan(which)
 	var chassis := [
 		["plate_200", Vector3.ZERO, Vector3.ZERO, {}],
 		["tube_100", Vector3(0, -6.5, -70), Vector3(0, 90, 0), {}],
@@ -214,6 +216,9 @@ const LIST := {
 	"Plane": "A motor, three servos and a receiver. No chip and no sketch needed: switch the transmitter on and fly.",
 	"Plane with an autopilot": "The plane with an ESP32-C3 that keeps it level and can circle by itself. Sketch: plane.",
 	"Self-driving car": "The RC car with an ESP32-C3 in place of the receiver. Sketch: self_driving_car.",
+	"Battle bot": BotPlans.LIST["Battle bot"],
+	"Battle bot with a disc": BotPlans.LIST["Battle bot with a disc"],
+	"Battle bot with a chip": BotPlans.LIST["Battle bot with a chip"],
 }
 
 
@@ -232,7 +237,7 @@ static func bill(which: String) -> Dictionary:
 ## Builds it, on a board that is still empty.
 static func build(f: Frame, b: ProtoBoard, which: String) -> void:
 	var p := plan(which)
-	f.title = which if which == "RC car" else which.to_lower()
+	f.title = which if which == "RC car" or Rivals.LIST.has(which) else which.to_lower()
 	b.parts = []
 	b.wires = []
 	var ids := {}  # by kind, in the order they are mounted
@@ -245,16 +250,21 @@ static func build(f: Frame, b: ProtoBoard, which: String) -> void:
 	for w in p.wires:
 		var id := b.add_wire(Vector2i(w[0], w[1]), Vector2i(w[2], w[3]), w[4])
 		assert(id > 0, "wire %s doesn't fit" % [w])
+	if BotPlans.has(which):  # the first blow would shake everything out that is only plugged in
+		for d in b.parts + b.wires:
+			d.soldered = true
 	var made := []
 	for q in p.pieces:
 		var d := {"kind": q[0], "at": Transform3D(Basis.from_euler(q[2] * PI / 180.0), q[1] * MM)}
 		if Framing.KINDS[q[0]].get("part", false):
 			d.part = ids[q[0]].pop_front()
 		if q[3].has("servo"):
-			d.link = {"servo": made[q[3].servo], "back": q[3].get("back", true), "much": q[3].get("much", 0.42), "straight": 92.7}  # 1.5 ms on its wire
+			d.link = {"servo": made[q[3].servo], "back": q[3].get("back", true), "much": q[3].get("much", 0.42), "straight": q[3].get("straight", 92.7)}  # 1.5 ms on its wire
 		var id := f.add_piece(d)
 		if q[3].has("on"):
-			f.hold(made[q[3].on], id, "strap", d.at.origin, Vector3.UP)
+			var n: int = q[3].get("straps", 1)
+			for k in n:
+				f.hold(made[q[3].on], id, "strap", d.at.origin + d.at.basis.z * (k - (n - 1) / 2.0) * 45 * MM, Vector3.UP)
 		made.append(id)
 	f.mount(b, Transform3D(Basis(Vector3.UP, deg_to_rad(p.turn)), p.at * MM), made[0])
 	f.rebuild()

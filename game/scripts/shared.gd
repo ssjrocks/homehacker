@@ -301,7 +301,7 @@ func _read_board(d: Dictionary) -> void:
 	for n in parts:
 		for way in LEADS:
 			var at: int = n.get(way, 0)
-			if at > parts.size() or at > 0 and not parts[at - 1].kind in (DriveParts.PACKS if way == "bat" else ["motor380"]) or at in driven:
+			if at > parts.size() or at > 0 and not parts[at - 1].kind in (DriveParts.PACKS if way == "bat" else DriveParts.CONTROLLERS.get(n.kind, [])) or at in driven:
 				return _no(NONSENSE % "a speed controller")
 			if at and way == "mot":
 				driven.append(at)
@@ -804,7 +804,7 @@ func _worth(p: Dictionary, n: Dictionary) -> void:
 ## What was set on it by hand and matters to the circuit.
 func _settings(p: Dictionary, n: Dictionary) -> void:
 	match n.kind:
-		"esc_car":
+		"esc_car", "esc", "esc_bot":
 			n.swap = _flag(p, "swap", false)
 			for way in LEADS:
 				if p.has(way):

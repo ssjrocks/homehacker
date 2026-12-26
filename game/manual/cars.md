@@ -33,4 +33,6 @@ Their chips are empty. Plug in a USB cable, open [robot](sketch:robot) or [self_
 
 Hit something hard enough and pieces come off. Leave them where they are, look at the vehicle, press F, and click **Repair it**.
 
+Vehicles that hit each other on purpose have a [page of their own](page:battle_bots).
+
 The large battery needs the charger from the shop. The small cell of the robot charges by USB.

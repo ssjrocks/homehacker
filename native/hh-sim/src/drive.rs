@@ -37,6 +37,21 @@ pub struct State {
     pub sticks: [f64; 8],
 }
 
+impl State {
+    /// How hard a strong servo is being pushed, as a share of what it can hold.
+    pub(super) fn strain(&self) -> f64 {
+        self.torque / 2.4
+    }
+
+    /// A millisecond later. When nobody tells it any more, nothing pushes it.
+    pub(super) fn rest(&mut self) {
+        self.carried = self.carried.saturating_sub(1);
+        if self.carried == 0 {
+            self.torque = 0.0;
+        }
+    }
+}
+
 /// A motor as seen at the shaft that comes out of it, behind its gears.
 struct Motor {
     ohms: f64,
@@ -56,6 +71,10 @@ fn motor(kind: &str) -> Option<Motor> {
         "motor380" => Motor { ohms: 1.0, volts: 0.042, good: 0.75, hold: 0.012, inertia: 1.6e-4 },
         // 1000 turns a minute for each volt.
         "motor2212" => Motor { ohms: 0.1, volts: 0.00955, good: 1.0, hold: 0.004, inertia: 8e-6 },
+        // Metal gears, for fighting robots: 600 turns a minute at 12 V, and half a newton metre when it is held.
+        "botmotor" => Motor { ohms: 3.0, volts: 0.19, good: 0.7, hold: 0.015, inertia: 1.5e-4 },
+        // 700 turns a minute for each volt, for a weapon that sits right on its shaft.
+        "motor2826" => Motor { ohms: 0.07, volts: 0.01364, good: 1.0, hold: 0.006, inertia: 1.6e-5 },
         _ => return None,
     })
 }
@@ -77,9 +96,9 @@ pub fn is(kind: &str) -> bool {
 pub fn pins(kind: &str) -> &'static [&'static str] {
     match kind {
         "lipo2s" | "lipo3s" | "gearmotor" => &["+", "-"],
-        "motor380" => &["A", "B"],
-        "motor2212" => &["A", "B", "C"],
-        "esc" | "esc_car" => &["GND", "5V", "SIG", "BAT+", "BAT-", "A", "B", "C"],
+        "motor380" | "botmotor" => &["A", "B"],
+        "motor2212" | "motor2826" => &["A", "B", "C"],
+        "esc" | "esc_car" | "esc_bot" => &["GND", "5V", "SIG", "BAT+", "BAT-", "A", "B", "C"],
         "drv8833" => &["IN1", "IN2", "IN3", "IN4", "VM", "GND", "OUT1", "OUT2", "OUT3", "OUT4"],
         "rc_rx" => &["GND", "5V", "CH1", "CH2", "CH3", "CH4", "CH5", "CH6"],
         "rc_ibus" => &["GND", "5V", "IBUS"],
@@ -92,7 +111,7 @@ pub fn pins(kind: &str) -> &'static [&'static str] {
 pub fn supply(kind: &str) -> Option<(&'static str, &'static str)> {
     match kind {
         "lipo2s" | "lipo3s" => Some(("+", "-")),
-        "esc" | "esc_car" | "deck" => Some(("5V", "GND")),
+        "esc" | "esc_car" | "esc_bot" | "deck" => Some(("5V", "GND")),
         _ => None,
     }
 }
@@ -101,7 +120,7 @@ pub fn supply(kind: &str) -> Option<(&'static str, &'static str)> {
 pub fn joins(kind: &str) -> &'static [(&'static str, &'static str)] {
     match kind {
         "lipo2s" | "lipo3s" => &[("+", "-")],
-        "esc" | "esc_car" => &[("5V", "GND"), ("BAT-", "GND")],
+        "esc" | "esc_car" | "esc_bot" => &[("5V", "GND"), ("BAT-", "GND")],
         "deck" => &[("5V", "GND"), ("BAT-", "GND"), ("VBAT", "BAT+"), ("STOP", "GND")],
         _ => &[],
     }
@@ -121,7 +140,7 @@ pub(super) fn build(c: &mut Circuit, p: &mut Part) {
     match p.def.kind.as_str() {
         "lipo2s" | "lipo3s" => e.push(c.add(Elem::Source { p: n("+"), n: n("-"), volts: 0.0, ohms: OFF })),
         "gearmotor" => e.push(c.add(Elem::Source { p: n("+"), n: n("-"), volts: 0.0, ohms: motor("gearmotor").unwrap().ohms })),
-        "esc" | "esc_car" => {
+        "esc" | "esc_car" | "esc_bot" => {
             e.push(c.add(Elem::Current { from: n("BAT+"), to: n("BAT-"), amps: 0.0 }));
             e.push(c.add(Elem::Supply { p: n("5V"), n: n("GND"), volts: 0.0, amps: 0.0, mode: Mode::Idle }));
             c.add(Elem::Resistor { a: n("BAT-"), b: n("GND"), ohms: 0.005 });
@@ -174,7 +193,7 @@ pub(super) fn feed(c: &mut Circuit, p: &mut Part) {
             let m = motor("gearmotor").unwrap();
             c.set_source(p.elems[0], s.speed * m.volts, m.ohms);
         }
-        kind @ ("esc" | "esc_car" | "deck") => {
+        kind @ ("esc" | "esc_car" | "esc_bot" | "deck") => {
             if kind == "deck" {
                 // Closed as long as nothing pushes it, so that a wire that has come off stops the mower too.
                 c.set_ohms(p.elems[2], if bumped(&p.mem.input) { 1e7 } else { 30.0 });
@@ -257,7 +276,7 @@ impl Board {
         }
         let c = &self.circuit;
         // What each controller does with its motor: volts, and how long they are on.
-        let mut pushed: Vec<([Node; 3], f64, f64, usize)> = Vec::new();
+        let mut pushed: Vec<([Node; 3], f64, f64, usize, f64)> = Vec::new();
         // Pulses for the pins of chips, which are too short for the circuit's steps.
         let mut pulses: Vec<(Node, f64)> = Vec::new();
         for p in self.parts.iter_mut().filter(|p| hears(&p.def.kind)) {
@@ -299,7 +318,7 @@ impl Board {
                         events.push(Event { part: id, what: "battery_short" });
                     }
                 }
-                kind @ ("esc" | "esc_car") => {
+                kind @ ("esc" | "esc_car" | "esc_bot") => {
                     let volts = across("BAT+", "BAT-");
                     let pulse = signals.get(&p.nodes["SIG"]).filter(|x| (800.0..2300.0).contains(&x.pulse_us) && x.period_us < 30_000.0);
                     s.quiet = if pulse.is_some() { 0.0 } else { s.quiet + STEP };
@@ -308,7 +327,9 @@ impl Board {
                         Some(us) if kind == "esc" => (((us - 1050.0) / 900.0).clamp(0.0, 1.0), us < 1090.0, 1.0),
                         Some(us) => {
                             let at = ((us - 1500.0) / 450.0).clamp(-1.0, 1.0);
-                            (if at.abs() < 0.05 { 0.0 } else { at }, at.abs() < 0.08, 0.6)
+                            // The one for robots doesn't wait for a stop: a hammer may rest pulled back.
+                            let (rests, wait) = if kind == "esc_bot" { (true, 0.2) } else { (at.abs() < 0.08, 0.6) };
+                            (if at.abs() < 0.05 { 0.0 } else { at }, rests, wait)
                         }
                     };
                     p.mem.alive = volts > 5.5;
@@ -320,7 +341,8 @@ impl Board {
                     p.mem.trouble = if !p.mem.alive { "no_battery" } else if s.quiet > 0.5 { "no_signal" } else if !s.armed { "not_armed" } else { "" };
                     s.amps = 0.0;
                     let out = [p.nodes["A"], p.nodes["B"], p.nodes["C"]];
-                    pushed.push((out, if s.armed { volts } else { 0.0 }, s.throttle, i));
+                    // The brushless one eases a heavy blade into turning, or a robot would throw itself over.
+                    pushed.push((out, if s.armed { volts } else { 0.0 }, s.throttle, i, match kind { "esc" => 20.0, "esc_bot" => 10.0, _ => 60.0 }));
                 }
                 "deck" => {
                     let volts = across("BAT+", "BAT-");
@@ -364,11 +386,11 @@ impl Board {
                 -p.amps
             } else {
                 let leads: Vec<Node> = pins(&p.def.kind).iter().map(|l| p.nodes[*l]).collect();
-                pushed.iter().find_map(|&(out, volts, on, esc)| {
+                pushed.iter().find_map(|&(out, volts, on, esc, most)| {
                     let on = on * way(&out[..leads.len()], &leads)?;
                     turned.push(esc);
-                    // Switched off, it lets the motor run out.
-                    let amps = if volts * on == 0.0 { 0.0 } else { ((on * volts - s.speed * m.volts) / m.ohms).clamp(-60.0, 60.0) };
+                    // Switched off, it lets the motor run out. The one for robots, with a limit of 10 A, brakes.
+                    let amps = if volts == 0.0 || on == 0.0 && most != 10.0 { 0.0 } else { ((on * volts - s.speed * m.volts) / m.ohms).clamp(-most, most) };
                     takes.push((esc, on * amps));
                     Some(amps)
                 }).unwrap_or(0.0)
@@ -386,7 +408,7 @@ impl Board {
         for (i, amps) in takes {
             self.parts[i].mem.drive.amps += amps.max(-3.0);
         }
-        for &(.., i) in &pushed {
+        for &(.., i, _) in &pushed {
             if self.parts[i].mem.trouble.is_empty() && !turned.contains(&i) {
                 self.parts[i].mem.trouble = "no_motor";
             }
@@ -435,7 +457,7 @@ pub(super) fn look(p: &Part, c: &Circuit, l: &mut super::Look) {
             l.powered = p.mem.input[0] > 0.5;
             l.volts = across("+", "-");
         }
-        "esc" | "esc_car" => {
+        "esc" | "esc_car" | "esc_bot" => {
             (l.level, l.amps, l.volts) = (s.throttle, s.amps, across("BAT+", "BAT-"));
             l.powered = s.armed;
         }
@@ -463,6 +485,13 @@ impl Drive for Board {
     }
 
     fn servo(&mut self, part: u32) -> Option<f64> {
-        self.part(part).filter(|p| p.def.kind == "servo").map(|p| p.mem.angle)
+        self.part(part).filter(|p| p.def.kind.starts_with("servo")).map(|p| p.mem.angle)
+    }
+
+    fn strained(&mut self, part: u32, torque: f64) {
+        if let Some(p) = self.part(part) {
+            let s = &mut p.mem.drive;
+            (s.torque, s.carried) = (s.torque + (torque.abs() - s.torque) * 0.05, 3);
+        }
     }
 }

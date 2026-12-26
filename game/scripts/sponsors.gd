@@ -16,6 +16,8 @@ const LIST := {
 		"letter": "You strap cameras to rockets, we build cameras that survive it. Take another one and be as rough as you like. We would love to see it come down hard."},
 	"Ember Motors": {"likes": "motor", "after": 2, "gift": {"motor_c6": 1}, "wants": "motor", "pays": 8.0,
 		"letter": "Nice flying! You handle our motors with care, so here are more of them."},
+	"Grindle and Daughters Steel": {"likes": "fight", "after": 1, "gift": {"disc_90": 1, "plate_steel": 1}, "wants": "fight", "pays": 8.0,
+		"letter": "We cut steel all day, and nobody ever films it. Then we saw your robots. Here are a disc and a plate from our workshop. Please bend them for us."},
 	"The Spare Chip Fund": {"likes": "smoke", "after": 1, "gift": {"esp32c3": 1}, "wants": "board", "pays": 2.0,
 		"letter": "We saw the smoke, and we are sorry for your loss. Please accept this replacement, and show us that it lives."},
 	"Small Screens": {"likes": "display", "after": 1, "gift": {"oled": 1, "tft": 1}, "wants": "display", "pays": 4.0,

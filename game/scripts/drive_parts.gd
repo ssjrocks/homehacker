@@ -9,11 +9,13 @@ const STEEL := Color(0.78, 0.79, 0.81)
 const BLACK := Color(0.05, 0.05, 0.06)
 const PACKS := ["lipo2s", "lipo3s"]
 const BATTERIES := ["lipo", "batt9v", "lipo2s", "lipo3s"]  ## those with a switch and a charge
-const CONTROLLERS := {"esc_car": "motor380", "esc": "motor2212", "deck": ""}  ## and the motor that fits. A mowing deck has its own
+const CONTROLLERS := {"esc_car": ["motor380"], "esc": ["motor2212", "motor2826"], "esc_bot": ["botmotor"], "deck": []}  ## and the motors that fit. A mowing deck has its own
 const RECEIVERS := ["rc_rx", "rc_ibus"]
 ## These have plugs of their own that go into a speed controller, and touch no hole of the board.
-const PLUGS := {"lipo2s": ["+", "-"], "lipo3s": ["+", "-"], "motor380": ["A", "B"], "motor2212": ["A", "B", "C"]}
-const MOTORS := ["gearmotor", "motor380", "motor2212"]
+const PLUGS := {"lipo2s": ["+", "-"], "lipo3s": ["+", "-"], "motor380": ["A", "B"], "motor2212": ["A", "B", "C"], "botmotor": ["A", "B"], "motor2826": ["A", "B", "C"]}
+const MOTORS := ["gearmotor", "motor380", "motor2212", "botmotor", "motor2826"]
+## Where the wires of a motor for robots come out, in millimetres.
+const TAGS := {"motor380": [Vector3(-6, 6, 32), Vector3(6, 6, 32)], "botmotor": [Vector3(-24, 3, -5), Vector3(-24, 3, 5)]}
 const WHY := {
 	"no_battery": "It gets no power. Its battery is empty, switched off or not plugged in.",
 	"no_motor": "No motor is plugged into it.",
@@ -72,7 +74,7 @@ static func info() -> Dictionary:
 			"about": "Hears your transmitter. Each channel gives the pulses a servo or a speed controller wants, so a car needs no chip: CH1 steers, CH2 is the gas. Runs on 5 V.",
 			"pins": [["GND", 0, 0], ["5V", 1, 0], ["CH1", 2, 0], ["CH2", 3, 0], ["CH3", 4, 0], ["CH4", 5, 0], ["CH5", 6, 0], ["CH6", 7, 0]],
 		},
-	})
+	}).merged(BotParts.info())
 
 
 # ---- plugs
@@ -98,7 +100,7 @@ static func join_up(b: ProtoBoard) -> void:
 static func candidates(b: ProtoBoard, d: Dictionary, way: String) -> Array:
 	var out := []
 	for o in b.parts:
-		if o.kind in PACKS if way == "bat" else o.kind == CONTROLLERS[d.kind]:
+		if o.kind in PACKS if way == "bat" else o.kind in CONTROLLERS[d.kind]:
 			if way == "bat" or not b.parts.any(func(c): return c.id != d.id and c.get("mot", 0) == o.id):
 				out.append(o)
 	return out
@@ -163,7 +165,7 @@ static func charge(b: ProtoBoard) -> void:
 ## What a part is doing, for the panel on the right. Empty for parts of other files.
 static func words(b: ProtoBoard, d: Dictionary, l: Dictionary) -> String:
 	match d.kind:
-		"gearmotor", "motor380", "motor2212":
+		"gearmotor", "motor380", "motor2212", "botmotor", "motor2826":
 			return "%.1f turns a second   %.2f A" % [absf(l.level), absf(l.amps)]
 		"lipo2s", "lipo3s":
 			return "%.2f V   %.1f A   %d %% charged" % [l.volts, l.amps, roundi(l.level * 100)] + ("\nOn the charger" if d.get("charging", false) else "")
@@ -175,7 +177,9 @@ static func words(b: ProtoBoard, d: Dictionary, l: Dictionary) -> String:
 			return MowParts.words(d, l)
 		"drv8833":
 			return "No power at VM" if l.volts < 2.7 else "%.2f V at VM" % l.volts
-		"esc_car", "esc":
+		"servo_big":
+			return "%.0f degrees   %.1f A" % [l.level, l.amps]
+		"esc_car", "esc", "esc_bot":
 			match l.get("trouble", ""):
 				"": return "%d %%   %.1f A   %.1f V" % [roundi(l.level * 100.0), l.amps, l.volts]
 				"no_signal": return "No pulses at SIG. A receiver or a sketch has to send them."
@@ -235,7 +239,7 @@ static func places(b: ProtoBoard) -> Dictionary:
 	for d in b.parts:
 		if b.bodies.has(d.id):
 			out[d.id] = b.bodies[d.id]
-		elif d.kind in MOTORS or d.kind in PACKS or d.kind in CONTROLLERS or d.kind == "flow":
+		elif d.kind in MOTORS or d.kind in PACKS or d.kind in CONTROLLERS or d.kind in ["flow", "servo_big"]:
 			var k: Dictionary = Framing.KINDS[d.kind]
 			var at := b.room_beside(d, Vector3(k.size.x, 0, k.size.z))
 			out[d.id] = Transform3D(Basis(), Vector3(at.x, k.size.y / 2 - Framing.middle(d).y, at.y))
@@ -258,9 +262,9 @@ static func draw(b: ProtoBoard, m: Node3D, d: Dictionary, at: Dictionary) -> boo
 	var hole := func(n: String) -> Vector3: return back * b.hole_pos(pins[n].x, pins[n].y) + Vector3(0, 0.002, 0)
 	var on := func(v: Vector3) -> Vector3: return body.transform * (v * MM)
 	match d.kind:
-		"servo":
+		"servo", "servo_big":
 			for i in 3:
-				_wire(m, on.call(Vector3(-11.5, 4, (i - 1) * 1.3)), hole.call(["GND", "VCC", "SIG"][i]), [Color(0.32, 0.17, 0.08), Color(0.8, 0.08, 0.06), Color(0.95, 0.5, 0.08)][i], 0.65)
+				_wire(m, on.call(Vector3(-11.5 if d.kind == "servo" else -20.0, 4, (i - 1) * 1.3)), hole.call(["GND", "VCC", "SIG"][i]), [Color(0.32, 0.17, 0.08), Color(0.8, 0.08, 0.06), Color(0.95, 0.5, 0.08)][i], 0.65)
 		"gearmotor":
 			for i in 2:
 				_wire(m, on.call(Vector3(-2 + 4 * i, 0, 34)), hole.call("+-"[i]), ProtoBoard.WIRE_COLORS[["red", "black"][i]], 0.7)
@@ -275,7 +279,7 @@ static func draw(b: ProtoBoard, m: Node3D, d: Dictionary, at: Dictionary) -> boo
 		_:
 			if d.kind in CONTROLLERS:
 				var small: bool = d.kind == "esc"
-				var end := 24 if small else 17
+				var end := 24 if small else 17 if d.kind == "esc_car" else 13
 				for i in 3:
 					_wire(m, on.call(Vector3((i - 1) * 1.3 + (8 if small else 0), 2, -end)), hole.call(["GND", "5V", "SIG"][i]), ProtoBoard.WIRE_COLORS[["black", "red", "white"][i]], 0.6)
 				if at.has(d.get("bat", 0)):
@@ -284,15 +288,15 @@ static func draw(b: ProtoBoard, m: Node3D, d: Dictionary, at: Dictionary) -> boo
 						_wire(m, on.call(Vector3(-8 + 3 * i, 0, -end if small else end)), pack * (Vector3(-10 + 4 * i, 3, -52) * MM), ProtoBoard.WIRE_COLORS[["red", "black"][i]], 1.3)
 				if at.has(d.get("mot", 0)):
 					var motor: Transform3D = back * at[d.mot]
-					var to := [Vector3(-6, 6, 32), Vector3(6, 6, 32)]
+					var to: Array = TAGS.get(b.find(d.mot).kind, [])
 					if small:  # out of the motor's foot, on the side of the controller
 						var side := (motor.affine_inverse() * (body.transform * Vector3.ZERO) * Vector3(1, 0, 1)).normalized()
 						to = [-1, 0, 1].map(func(k): return (side * 13 + side.cross(Vector3.UP) * k * 3.5) + Vector3(0, 3, 0))
 					if d.get("swap", false):
 						to = [to[1], to[0]] + to.slice(2)
 					for i in to.size():
-						var from := Vector3(-4 + 4 * i, 0, end) if small else Vector3(5 + 3 * i, 0, end)
-						_wire(m, on.call(from), motor * (to[i] * MM), ProtoBoard.WIRE_COLORS[["yellow", "blue", "black"][i]], 0.9 if small else 1.2)
+						var from := Vector3(-4 + 4 * i, 0, end) if small else Vector3(5 + 3 * i, 0, end) if d.kind == "esc_car" else Vector3(2 + 3 * i, 0, end)
+						_wire(m, on.call(from), motor * (to[i] * MM), ProtoBoard.WIRE_COLORS[["yellow", "blue", "black"][i]], 1.2 if d.kind == "esc_car" else 0.9)
 	return true
 
 
@@ -369,6 +373,8 @@ static func body(n: Node3D, kind: String) -> void:
 			b.position = Vector3.ZERO
 			n.add_child(b)
 			s.free()
+		_:
+			BotParts.body(n, kind)
 
 
 static func steel_() -> Material:
@@ -398,7 +404,7 @@ static func build(n: Node3D, kind: String) -> void:
 		"flow":
 			Parts._header(n, 6, 0)
 			MeshKit.box(n, Vector3(6 * 2.54, 9, 2.6) * MM, MeshKit.mat(Color(0.1, 0.1, 0.11), 0.5), Vector3(2.5 * P, 5 * MM, 0))
-		"esc_car", "esc":
+		"esc_car", "esc", "esc_bot", "servo_big":
 			Parts._header(n, 3, 0)
 			MeshKit.box(n, Vector3(3 * 2.54, 9, 2.6) * MM, MeshKit.mat(Color(0.1, 0.1, 0.11), 0.5), Vector3(P, 5 * MM, 0))
 		"rc_rx":
@@ -420,5 +426,7 @@ static func animate(b: ProtoBoard, m: Node3D, d: Dictionary, l: Dictionary) -> v
 		"gearmotor": b._buzz(d.id, m, absf(l.level) * 95.0, -30.0)
 		"motor380": b._buzz(d.id, m, absf(l.level) * 28.0, -20.0)
 		"motor2212": b._buzz(d.id, m, absf(l.level) * 2.0, -15.0)  # two blades pass
+		"motor2826": b._buzz(d.id, m, absf(l.level) * 2.0, -13.0)
+		"botmotor": b._buzz(d.id, m, absf(l.level) * 60.0, -24.0)
 		"rc_rx", "rc_ibus": b._glow(d.id, "power", 4.0 if l.powered and (l.level > 0.5 or fmod(Time.get_ticks_msec() / 1000.0, 0.4) < 0.2) else 0.0)
 		_: b._glow(d.id, "power", 3.0 if l.powered else 0.0)

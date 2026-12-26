@@ -293,8 +293,7 @@ func _about_frame() -> void:
 		Ui.wrapped(_inspect, "It is in %d parts that nothing holds together. They fall apart when you are done." % apart, 270, 14, ORANGE)
 	if frame.board == null:
 		Ui.wrapped(_inspect, "It has no board yet. Take one from the bench, look at the frame and press F. Motors and batteries are wired to it.", 270, 13)
-	var bits := vehicles.debris(frame)
-	if bits and frame.whole:
+	if vehicles.can_repair(frame):
 		Ui.button(_inspect, "Repair it", func():
 			var short := vehicles.lacks(frame)
 			if short:
@@ -302,13 +301,13 @@ func _about_frame() -> void:
 				return
 			_remember()
 			var n := vehicles.repair(frame)
-			main.toast("%s back in place." % Ui.count(n, "piece")), "Puts back what broke off and lies nearby")
+			main.toast("%s back in place." % Ui.count(n, "piece")), "Puts back what broke off and lies nearby or in its bag. New parts from your drawers take the place of what is bent or gone.")
 	Ui.button(_inspect, "Share this vehicle", share, "Saves it as a file, with its board and sketch, for somebody else who has the game")
 	Ui.button(_inspect, "Take it all apart", take_apart, "Everything goes back into your drawers, the board into your hands")
 
 
 func _about_turning(p: Dictionary) -> void:
-	var servos := frame.pieces.filter(func(q): return q.kind == "servo" and q.has("part"))
+	var servos := frame.pieces.filter(func(q): return Framing.PUSH.has(q.kind) and q.has("part"))
 	var o := OptionButton.new()
 	o.focus_mode = FOCUS_NONE
 	o.add_item("Nothing moves it", 0)
@@ -777,7 +776,7 @@ func place() -> void:
 
 ## A knuckle or a hinge goes with the first servo, until the player says otherwise.
 func _link_up() -> void:
-	var servos := frame.pieces.filter(func(q): return q.kind == "servo" and q.has("part"))
+	var servos := frame.pieces.filter(func(q): return Framing.PUSH.has(q.kind) and q.has("part"))
 	for p in frame.pieces:
 		if servos and Framing.of(p).has("turns") and not p.has("link") and not p.get("still", false):
 			var free := servos.filter(func(s): return not frame.pieces.any(func(q): return q.get("link", {}).get("servo", 0) == s.id))

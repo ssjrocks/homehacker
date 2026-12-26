@@ -2,7 +2,7 @@ class_name FrameLook
 ## How the pieces of frames look, and what holds them together.
 
 const MM := 0.001
-const BODIES := ["gearmotor", "motor380", "lipo2s", "esc_car", "motor2212", "esc", "lipo3s", "flow", "deck"]  ## parts that the shop shows without a board
+const BODIES := ["gearmotor", "motor380", "lipo2s", "esc_car", "motor2212", "esc", "lipo3s", "flow", "botmotor", "motor2826", "esc_bot", "deck"]  ## parts that the shop shows without a board
 
 
 static func _wood() -> Material:
@@ -137,7 +137,9 @@ static func _stub(n: Node3D) -> void:
 
 ## The half that turns, around the same point.
 static func moving(n: Node3D, p: Dictionary) -> void:
-	if p.kind == "hinge":
+	if Framing.of(p).has("half"):
+		n.add_child(Framing.of(p).half.call())
+	elif p.kind == "hinge":
 		MeshKit.box(n, Vector3(20, 2, 19) * MM, _dark(), Vector3(0, 0, 10.5) * MM)
 		_dots(n, Framing.of(p).moving, 1.5)
 	elif p.kind == "nose_leg":
@@ -226,8 +228,8 @@ static func _haze() -> Material:
 ## A propeller at `speed` radians a second, as the eye sees it.
 static func blur(n: Node3D, speed: float) -> void:
 	var fast := speed > 70.0
-	n.get_node("disc").visible = fast
-	n.get_node("blades").visible = not fast
+	n.find_child("disc", true, false).visible = fast
+	n.find_child("blades", true, false).visible = not fast
 
 
 ## A dark spot for each hole that opens to the outside.

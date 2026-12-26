@@ -68,7 +68,7 @@ fn spinner() -> CraftDef {
         ],
         shafts: vec![ShaftDef { piece: 0, part: Some(1), axis: [0.0, 1.0, 0.0], inertia: 0.25 * 0.16 * 0.16 / 12.0, drag: 0.0, arm: None }],
         blades: vec![BladeDef {
-            shaft: 0, piece: 1, at: [0.0, 0.0, -0.1], r: 0.081, wide: 0.003, bite: 0.5, heavy: 0.0, off: [0.0; 3], stops: None,
+            shaft: 0, piece: 1, at: [0.0, 0.0, -0.1], r: 0.081, wide: 0.003, bite: 0.5, heavy: 0.0, off: [0.0; 3], stops: None, drag: 0.0,
             boxes: vec![BoxDef { at: [0.04, 0.0, 0.0], size: [0.08, 0.006, 0.025], turn: STRAIGHT.0 }, BoxDef { at: [-0.04, 0.0, 0.0], size: [0.08, 0.006, 0.025], turn: STRAIGHT.0 }],
         }],
         ..Default::default()
@@ -364,7 +364,7 @@ fn a_hammer_swings_over_and_down() {
     d.pieces.push(PieceDef { mass: 0.1, at: [0.0, 0.09, 0.14], size: [0.03, 0.03, 0.03], solid: false, ..Default::default() });
     d.shafts.push(ShaftDef { piece: 0, part: Some(3), axis: [-1.0, 0.0, 0.0], inertia: 0.1 * 0.15 * 0.15, drag: 0.01, arm: None });
     d.blades.push(BladeDef {
-        shaft: 2, piece: 1, at: [0.0, 0.09, -0.01], r: 0.17, wide: 0.015, bite: 0.5, heavy: 0.1, off: [0.0, 0.0, 0.15], stops: Some([-0.05, 3.9]),
+        shaft: 2, piece: 1, at: [0.0, 0.09, -0.01], r: 0.17, wide: 0.015, bite: 0.5, heavy: 0.1, off: [0.0, 0.0, 0.15], stops: Some([-0.05, 3.9]), drag: 0.0,
         boxes: vec![BoxDef { at: [0.0, 0.0, 0.15], size: [0.03, 0.03, 0.03], turn: STRAIGHT.0 }],
     });
     let mut p = Pair::new(d, block(1.0, [0.14, 0.05, 0.14])).on_ground();

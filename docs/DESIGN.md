@@ -184,6 +184,29 @@ come as far, the last one works out the pushes for all, and they go on. A board 
 frame goes along with its motors off. Nothing here may wait on the main thread, and a lock is always taken in the
 order group, then frame. Two cars that push each other cost 11 µs for each millisecond.
 
+### Robot fights (`bots/`)
+
+**Pieces** (`bot_parts.gd`): `Framing` and `DriveParts` take them in like their own. `"tough"` says how much better screws hold in a
+piece than in plywood, and a joint is as good as the weaker side. A piece with `"blade"` is a weapon when it sits on a motor's shaft:
+`frame.gd` tells the simulator its boxes, its reach and how hard it is to turn, and `clash.rs` does the rest. A fork is an ordinary piece behind
+a hinge that a strong servo moves. `CraftSim.blades()` has the angle of each blade.
+
+**Robots** (`bot_plans.gd`, `rivals.gd`): all of them, the shop's kits too, are written down in the form that `ReadyMade` builds.
+Their boards are soldered, for a blow shakes out what is only plugged in.
+The class follows from `Frame.all_mass()`. An opponent is a frame with `club` set to its name: it can't be taken, repaired or saved.
+
+**The one who drives** (`bot_pilot.gd`) sees both robots as they were a moment ago (`slow`), aims as well as it can (`sure`), has a
+temper (`way`), and moves the sticks of a receiver. It gets no other help. `HH_PART=duel HH_DUEL="Crumb|Pushpin"` with `tests/bots.gd` lets
+two of them fight without a player, which is the quickest way to see what a change to a weapon does.
+
+**The referee** (`fight.gd`) counts ten seconds for whoever stands still, looks who is in the pit or out of the ring, gives points, and
+parts two that hold each other. `arena.gd` knows who may fight whom, brings the opponent, lends the transmitter, pays, and puts lost
+pieces into `Frame.bag`: piece to whether it is bent. A piece whose joint got more than 2.5 times what it bears is bent.
+`Vehicles.repair` takes good ones out of the bag, and new ones from the drawers for the rest.
+
+**The ring** (`robot_ring.gd`) is a group of solids like the rest of the world. Hands reach over its walls (`Arena._aim`). The shader
+of the grass knows where it stands. A fight against five motors with three chips running takes 2 ms of each round of physics.
+
 ### The robot mower (`robot_mowers.gd`, `mow_parts.gd`, `base_station.gd`, `devices/rtk.rs`, `examples/mower`)
 
 Nothing in the game steers it. The sketch does, from what its RTK receiver and its compass say, and the game only answers two

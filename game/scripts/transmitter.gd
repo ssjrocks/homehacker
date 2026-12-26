@@ -8,15 +8,21 @@ const REACH := 400.0
 const EASE := {"steer": 0.10, "gas": 0.22, "fly": 0.12}  ## seconds a stick takes to follow a key
 const KEYS := {
 	"car": "W S  gas      A D  steer      Shift  full power      C  camera      Tab  next receiver      F  switch off",
+	"bot": "W S  drive      A D  turn      Shift  full power      Space  weapon      C  camera      Tab  next receiver      F  switch off",
 	"plane": "W S  power, it stays      Arrows  roll, Down pulls the nose up      A D  rudder      Space  autopilot      C  camera      Tab  next      F  switch off",
 	"mower": "W S A D  drive      Shift  faster      Space  show it an edge      G  mow      C  camera      Tab  next receiver      F  switch off",
 	"drone": "Space  motors      W S  up and down      A D  turn      Arrows  lean and fly      Shift  faster      C  camera      Tab  next      F  switch off",
 }
 
+const TURN := 0.7  ## of what a robot could do: it turns on the spot faster than anybody can steer
+
 var on := false
 var sticks := [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]  ## the channels, from -1 to 1
 var board: ProtoBoard  ## with the receiver that it steers
 var receiver := 0
+
+var view := Callable()  ## where to look instead of at what drives: gives [place, metres that have to be in sight], or []
+var waits := false  ## its sticks stay at rest, whatever the keys say
 
 var _by: Vehicles
 var _eye := Camera3D.new()
@@ -25,6 +31,7 @@ var _said: Label
 var _keys_are: Label
 var _layer: CanvasLayer
 var _full := false
+var _drive := Vector2.ZERO  ## a robot's steering and gas, before they are mixed
 var _waits := 0.0  ## seconds that a speed controller has to see "off" first, before it starts
 var _seen := Vector3.INF
 var _mows := {}  ## by receiver, where the switch for mowing was left: it goes on without the transmitter
@@ -121,6 +128,8 @@ func _unhandled_input(e: InputEvent) -> void:
 				_eye.make_current()
 		KEY_TAB:
 			_next()
+		KEY_SPACE when flies() == "bot" and not spins():
+			pass  # it counts for as long as it is held, see _process
 		KEY_SPACE when flies() != "car":
 			sticks[4] = -sticks[4]
 			Sounds.play("click", global_position)
@@ -147,7 +156,10 @@ func _next() -> void:
 ## All sticks in the middle, the switch off, and a plane's motor too.
 func _rest() -> void:
 	sticks.fill(0.0)
+	_drive = Vector2.ZERO
 	sticks[4] = -1.0
+	if flies() == "bot":
+		sticks[5] = -1.0
 	if flies() == "plane":
 		sticks[2] = -1.0
 		_waits = 1.2
@@ -155,7 +167,8 @@ func _rest() -> void:
 		sticks[5] = _mows.get(receiver, -1.0)
 
 
-## "drone" when a propeller pushes it up, "plane" when it has wings, "mower" with a mowing deck, otherwise "car".
+## "drone" when a propeller pushes it up, "plane" when it has wings, "mower" with a mowing deck, "bot" when each side has
+## motors of its own that speed controllers for robots drive, otherwise "car".
 func flies() -> String:
 	var it := rides()
 	if it is Frame:
@@ -166,7 +179,21 @@ func flies() -> String:
 				return "drone"
 		if it.pieces.any(func(p): return p.kind == "wing"):
 			return "plane"
+		if board.parts.any(func(d): return d.kind == "esc_bot"):
+			return "bot"
 	return "car"
+
+
+## Its weapon turns for as long as it is switched on, unlike a fork or a hammer, which goes back when the key is let go.
+func spins() -> bool:
+	return board.parts.any(func(d): return d.kind == "motor2826")
+
+
+## What the sticks of a robot with two sides do: the transmitter mixes gas and steering, so that channel 1 is the
+## motors on the left and channel 2 those on the right.
+static func mix(gas: float, turn: float) -> Array:
+	var most := maxf(1.0, absf(gas) + absf(turn))
+	return [(gas + turn) / most, (gas - turn) / most]
 
 
 ## What the sticks move: the frame, or the board alone.
@@ -207,11 +234,22 @@ func _process(delta: float) -> void:
 		_waits -= delta
 		if _waits < 0.0:
 			sticks[2] = clampf(sticks[2] + _keys([KEY_S], [KEY_W]) * delta * 1.4, -1.0, 1.0)
+	elif kind == "bot":
+		var much := 1.0 if _full else 0.6
+		var turn := _keys([KEY_A, KEY_LEFT], [KEY_D, KEY_RIGHT]) * much * TURN
+		_drive.x = move_toward(_drive.x, turn, delta / (0.45 if absf(turn) > absf(_drive.x) else 0.08))  # a tap turns it a little
+		_drive.y = move_toward(_drive.y, _keys([KEY_S, KEY_DOWN], [KEY_W, KEY_UP]) * much, delta / EASE.steer)
+		var both := mix(_drive.y, _drive.x)
+		sticks[0] = both[0]
+		sticks[1] = both[1]
+		sticks[5] = 1.0 if Input.is_physical_key_pressed(KEY_SPACE) and not spins() else -1.0
 	else:
 		var steer := _keys([KEY_A, KEY_LEFT], [KEY_D, KEY_RIGHT]) * (0.4 if kind == "mower" else 1.0)
 		var gas := _keys([KEY_S, KEY_DOWN], [KEY_W, KEY_UP]) * (1.0 if _full else 0.55)
 		sticks[0] = move_toward(sticks[0], steer, delta / EASE.steer)
 		sticks[1] = move_toward(sticks[1], gas, delta / EASE.gas)
+	if waits:
+		_rest()
 	var near := board.global_position.distance_to(global_position) < REACH
 	board.set_axis(receiver, 7, 1.0 if near else 0.0)
 	for i in 6:
@@ -219,6 +257,9 @@ func _process(delta: float) -> void:
 	if kind in ["car", "mower"]:
 		_knobs[1].rotation = Vector3(0, 0, -sticks[0] * 0.5)
 		_knobs[0].rotation = Vector3(-sticks[1] * 0.5, 0, 0)
+	elif kind == "bot":
+		_knobs[1].rotation = Vector3(0, 0, -_drive.x * 0.5)
+		_knobs[0].rotation = Vector3(-_drive.y * 0.5, 0, 0)
 	else:
 		_knobs[1].rotation = Vector3(-sticks[1] * 0.5, 0, -sticks[0] * 0.5)
 		_knobs[0].rotation = Vector3(-sticks[2] * 0.5, 0, -sticks[3] * 0.5)
@@ -243,13 +284,18 @@ func _watch(delta: float) -> void:
 		_eye.look_at(at + Vector3(0, 0.06, 0))
 	else:
 		var eye: Camera3D = _by.main.player.cam
+		var seen: Array = view.call() if view.is_valid() else []
+		var wide := 1.1
+		if seen:
+			at = seen[0]
+			wide = seen[1]
 		var to := at - eye.global_position
 		var yaw := atan2(-to.x, -to.z)
 		var pitch := atan2(to.y, Vector2(to.x, to.z).length())
 		var p: Player = _by.main.player
 		p.look(lerp_angle(p.rotation.y, yaw, smooth), lerpf(p.cam.rotation.x, clampf(pitch, -1.3, 1.3), smooth))
 		# The eyes narrow on what is far away, as people's do.
-		eye.fov = lerpf(eye.fov, clampf(rad_to_deg(2.0 * atan(1.1 / to.length())), 12.0, 58.0), 1.0 - exp(-delta * 3.0))
+		eye.fov = lerpf(eye.fov, clampf(rad_to_deg(2.0 * atan(wide / to.length())), 12.0, 58.0), 1.0 - exp(-delta * 3.0))
 	_seen = at
 
 
@@ -278,7 +324,10 @@ func state() -> String:
 		return out + ":  its receiver has no power"
 	if it is Frame:
 		out += "   %.1f km/h" % (it.sim.velocity().length() * 3.6)
-		if flies() == "mower":
+		if flies() == "bot":
+			if spins():
+				out += "   weapon %s" % ("on" if sticks[4] > 0.0 else "off")
+		elif flies() == "mower":
 			out += "   mows" if sticks[5] > 0.0 else "   learns this edge" if sticks[4] > 0.0 else ""
 			for d in board.parts:
 				if d.kind == "rtk" and board.looks.has(d.id):
