@@ -62,6 +62,11 @@ be added to `_settings` in `shared.gd`, or it silently stays behind when a board
 - Third-party libraries for nRF24, LoRa and MQTT (RF24, LoRa, PubSubClient) were never tried against the game's modules.
   Downloading them needs the owner's OK.
 
+### Seen often, not explained
+
+- Drawn at 30 pictures a second, the altitude display skips numbers in flight and stays blank for up to a second. `radios:altitude` fails on that
+  nearly every time it runs by itself, but passes in full runs and without graphics. Nobody has looked into why.
+
 ### Seen once, not explained
 
 - `radios:altitude`: the web page was 34 m behind, once in a full run. The display itself is right since the pause in `MakerNrf.h`. It may have been
