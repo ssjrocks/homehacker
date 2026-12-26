@@ -388,3 +388,6 @@ because what to do next (back off, go around, wait) is the interesting part.
 player is somewhere else.
 
 **2026-12-27, `compassDegrees()` turned the wrong way.** It said 270 when it looked east. Its page always said 90, and now it is.
+
+**2026-12-27, a lawn doesn't grow while its job is on.** It grows a thousand times too fast, so that there is work again after a quarter of an hour. What the
+robot had mown first was high again before it was done, and it got no more than two thirds. By hand, in three minutes, nobody had noticed.

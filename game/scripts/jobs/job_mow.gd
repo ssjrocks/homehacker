@@ -138,7 +138,10 @@ func _flowers_gone(count: int) -> void:
 
 
 func _process(delta: float) -> void:
-	lawn.grow(delta)
+	# Grass grows a thousand times too fast here, so that there is work again after a while. A robot that takes ten
+	# minutes would never get done with that, so it waits while somebody is at it.
+	if not on:
+		lawn.grow(delta)
 	_wait -= delta
 	if mower.held and _wait < 0.0:
 		_wait = 0.4
