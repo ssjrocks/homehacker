@@ -214,6 +214,15 @@ more than a grey button, and costs a few cents.
 **2026-12-26, no temperatures, no speeds, no drying.** A real slicer has two hundred settings. Four stay: which side is down, how solid,
 supports, rim. Those are the ones that change what one builds.
 
+**2026-12-26, a printed part is what its shape is.** Lift, drag, weight and strength come from the mesh and the way it was printed. No hidden
+bonus for printed parts: a pointed printed nose brings about 10 m because it makes less wind, thin fins with round edges 6 m, and the bay
+costs 7 m because it weighs 85 g. Whoever prints a brick gets a brick.
+
+**2026-12-26, fins fail by speed, and the game says the number beforehand.** "Steady up to 55 m/s" stands on the Print page and at the workbench, and
+the workbench warns when the forecast is faster. Taking the risk stays possible, because a fin that tears off is half the fun.
+
+**2026-12-26, printed parts are counted even with free parts on.** They are made, not bought: the printer is the way to get them.
+
 **2026-12-26, a part that was just taken out isn't put back by itself.** An empty place takes a new part from the drawers first,
 and a used one when the player has picked it in the list. The first version took whatever was shown, which was the broken part
 that had just come out.

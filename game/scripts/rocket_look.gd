@@ -16,7 +16,9 @@ static func rocket(n: Node3D, design: Dictionary) -> void:
 		y += Rocketry.BODIES[s.body].length
 		if i < design.stages.size() - 1:
 			coupler(n, y, minf(Rocketry.BODIES[s.body].wide, Rocketry.BODIES[design.stages[i + 1].body].wide) / 2)
-	if design.nose_cone:
+	if RocketPrints.has_front(design):
+		RocketPrints.front_look(n, y, design)
+	elif design.nose_cone:
 		nose(n, y, Rocketry.BODIES[design.stages[-1].body].wide / 2, Rocketry.nose_length(design), Rocketry.has_bay(design), Rocketry.COLORS[design.stages[-1].color])
 
 
@@ -34,6 +36,9 @@ static func stage(n: Node3D, s: Dictionary) -> void:
 		var level := _filled(profile(s.body), s.fill / b.volume)
 		if level:
 			MeshKit.add(n, level, MeshKit.mat(Rocketry.LIQUIDS[s.liquid].color, 0.05))
+	if s.get("fin_part", ""):
+		RocketPrints.fins(n, s)
+		return
 	var fins := MeshKit.mat(FOAM, 0.6) if not Rocketry.is_tube(s) else MeshKit.mat(tint.darkened(0.35), 0.5)
 	for i in int(s.fins):
 		MeshKit.add(n, fin(r, b.fin * s.fin_size, Rocketry.is_tube(s)), fins).rotation.y = TAU * i / s.fins

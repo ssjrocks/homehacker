@@ -3,6 +3,7 @@
 
 mod craft;
 mod shapes;
+mod printed;
 mod slicer;
 
 use godot::prelude::*;
@@ -716,8 +717,12 @@ fn vec(v: [f64; 3]) -> Vector3 {
 /// pressure, nozzle (in mm), fins, fin_scale, wait, and for a motor `curve` (seconds and newtons), propellant, case,
 /// motor_length and delay; `loads` strapped to the outside, each with mass, x, y, z and area; `nose` in metres,
 /// `payload` in kg, `chute` in metres.
+/// A number out of a dictionary.
+fn num(d: &VarDictionary, k: &str, or: f64) -> f64 {
+    d.get(k).and_then(|v| v.try_to_relaxed().ok()).unwrap_or(or)
+}
+
 fn design_of(design: &VarDictionary) -> Design {
-    let num = |d: &VarDictionary, k: &str, or: f64| d.get(k).and_then(|v| v.try_to_relaxed().ok()).unwrap_or(or);
     let stages = design.get("stages").and_then(|v| v.try_to::<VarArray>().ok()).unwrap_or_default();
     let stage = |v: Variant| {
         let d = v.try_to::<VarDictionary>().ok()?;
@@ -741,6 +746,7 @@ fn design_of(design: &VarDictionary) -> Design {
             nozzle_mm: n("nozzle", 21.5),
             fins: n("fins", 3.0) as u32,
             fin_scale: n("fin_scale", 1.0),
+            fin: printed::fin_of(&d),
             motor,
             wait: n("wait", 0.0),
         })
@@ -755,6 +761,7 @@ fn design_of(design: &VarDictionary) -> Design {
         stages: stages.iter_shared().filter_map(stage).collect(),
         loads: loads.iter_shared().filter_map(load).collect(),
         nose: num(design, "nose", 0.0),
+        front: printed::front_of(design),
         payload: num(design, "payload", 0.0),
         chute: num(design, "chute", 0.0),
     }
@@ -795,6 +802,12 @@ impl RocketSim {
     fn dropped(&mut self) -> Array<Gd<RocketSim>> {
         let all = self.r.as_mut().map(|r| std::mem::take(&mut r.dropped)).unwrap_or_default();
         all.into_iter().map(|r| Gd::from_object(RocketSim { r: Some(r) })).collect()
+    }
+
+    /// The printed fins that have broken off since this was last asked: (stage from below, which of its fins).
+    #[func]
+    fn lost(&mut self) -> PackedVector2Array {
+        self.r.as_mut().map(|r| std::mem::take(&mut r.lost)).unwrap_or_default().iter().map(|l| Vector2::new(l.0 as f32, l.1 as f32)).collect()
     }
 
     #[func]

@@ -10,6 +10,7 @@ start:play start:keep manual:pages manual:code libraries shop_parts more_parts d
 pcb:plans pcb:editor pcb:keep pcb:mistakes pcb:logger pcb:packs pcb:drawn pcb:plugs bare:adapter bare:module bare:buttons bare:gerber
 jobs:mishap jobs:mow jobs:gadgets jobs:repair jobs:greenhouse mining:bill mining:heat mining:old
 shapes:starts shapes:drawing shapes:files printer:first printer:fails printer:keep
+printed:bench printed:contest printed:cases printed:own
 cameras:onboard cameras:crash cameras:hands cameras:keep cameras:cut cameras:upload cameras:income
 frame:build frame:crash frame:save frame:table vehicles:rc vehicles:robot vehicles:auto
 scooter:trip scooter:bumps scooter:finder scooter:keep scooter:look
