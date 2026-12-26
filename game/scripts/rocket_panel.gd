@@ -363,6 +363,8 @@ func save_design() -> void:
 	if name_ == "" or Rocketry.READY.has(name_):
 		name_ = "Design %d" % (bank().designs.size() + 1)
 	bank().designs[name_] = rocket.design.duplicate(true)
+	for s in bank().designs[name_].stages:
+		s.lost = []
 	_name.text = ""
 	_chosen = name_
 	_fill()

@@ -80,6 +80,12 @@ func at_bench() -> void:
 	var now := r.check(5.0)
 	print("  before %.0f g, stability %.2f, %.1f m; now %.0f g, %.2f, %.1f m" % [was.mass * 1000, was.stability, was.height, now.mass * 1000, now.stability, now.height])
 	await shot("printed_bench")
+	# A slim tube takes one of its own, with a small board in its bay.
+	var thin := have("bay", {"body": "tube_25", "board": 0.0, "long": 60.0})
+	check(RocketPrints.misfit(slim, "tube_25") == "" and RocketPrints.misfit(thin, "tube_25") == "" and RocketPrints.misfit(bay, "tube_25") != "", "they do fit into the tube they were made for")
+	var tube := Rocketry.read({"stages": [{"body": "tube_25", "motor": "motor_a8"}], "nose_part": slim, "bay_part": thin})
+	check(tube.bay_part == thin and Rocketry.has_bay(tube) and RocketPrints.room(tube).x > 15.0, "and that makes room for a board of %s mm" % RocketPrints.room(tube))
+	check(Rocketry.read({"stages": [{"body": "tube_25"}], "nose_part": nose}).nose_part == "", "one for a bottle doesn't stay on a tube")
 	# What can't stay on goes back.
 	panel._change(func(x): x.nose_cone = false)
 	check(r.design.nose_part == "" and r.design.bay_part == "" and bank.count(bay) == 1 and bank.count(nose) == 1, "without a nose cone the bay comes off as well, into the drawers")

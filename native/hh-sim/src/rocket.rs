@@ -719,11 +719,14 @@ impl Rocket {
         let loads = self.d.loads.iter().filter(|l| l.at[1] < seam).copied().collect();
         let old = Design { stages: vec![self.d.stages.remove(0)], loads, nose: 0.0, front: None, payload: 0.0, chute: 0.0 };
         self.tough.remove(0);
+        // The stages count from the lowest that is left.
+        self.lost = self.lost.iter().filter(|l| l.0 > 0).map(|l| (l.0 - 1, l.1)).collect();
         self.d.loads = above(&self.d.loads, seam);
         let left = self.tanks.remove(0);
         let mut spent = Self::new(old, below, self.rot, self.wind, self.noise.uniform().to_bits());
         spent.tanks = vec![left];
         spent.phase = Phase::Coast;
+        spent.sturdy = true; // nobody looks after its fins any more
         spent.on_rail = false;
         spent.time = self.time;
         spent.calm = self.calm;
@@ -964,6 +967,15 @@ mod tests {
             assert!(lost > 0 && left as usize == 3 - lost && height < b.height * 0.8, "{lost} lost, {height} m");
         }
         assert!(fly(0.4, 3).1 != fly(0.4, 4).1);
+        // Nobody asks for a while: when the lower stage has gone, the numbers are those of what flies on.
+        let mut two = printed(0.4);
+        two.stages.push(two.stages[0].clone());
+        let mut r = Rocket::new(two, [0.0, 0.05, 0.0], UP, [1.0, 0.0, 0.0], 5);
+        r.launch();
+        while r.dropped.is_empty() && r.time < 5.0 {
+            r.step();
+        }
+        assert!(r.d.stages.len() == 1 && r.lost.iter().all(|l| l.0 == 0) && r.lost.len() == 3 - r.d.stages[0].fins as usize, "{:?}", r.lost);
     }
 
     /// A camera on the side costs height and pulls the rocket over, a heavy one more, and it goes
