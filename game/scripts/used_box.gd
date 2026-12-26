@@ -111,7 +111,8 @@ func go_back(board: ProtoBoard, then: Dictionary) -> void:
 
 static func title(item: Dictionary) -> String:
 	if not Parts.INFO.has(item.kind):
-		return Gadgets.PIECES[item.kind].name
+		var p: Dictionary = Gadgets.PIECES[item.kind]
+		return p.name + (", " + p.says % item.value if p.has("says") and item.has("value") else "")
 	var name_: String = Parts.INFO[item.kind].name.get_slice(",", 0)
 	if item.kind == "motor":
 		return "DC motor"

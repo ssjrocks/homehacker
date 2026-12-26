@@ -36,7 +36,7 @@ func machines() -> Array:
 
 
 static func spec(m: Node) -> Dictionary:
-	return Goods.MACHINES[m.model]
+	return Scrap.it.pcs.spec(m) if m.model == "monitor" else Goods.MACHINES[m.model]
 
 
 func toggle(m: Node) -> void:

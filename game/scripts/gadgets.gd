@@ -99,7 +99,7 @@ const MODELS := {
 		"screws": [Vector2(-195, -130), Vector2(195, -130), Vector2(-195, 130), Vector2(195, 130), Vector2(0, -130), Vector2(0, 130)],
 		"about": "Two strong stepper motors, a text display and a power supply, wrapped in a machine that is always out of cyan.",
 		"bits": {
-			"PS1": {"kind": "supply", "at": Vector2(-140, -85), "by": "plug", "screws": 2, "nets": {"+": "12V", "-": "GND"}},
+			"PS1": {"kind": "supply", "value": 3.0, "at": Vector2(-140, -85), "by": "plug", "screws": 2, "nets": {"+": "12V", "-": "GND"}},
 			"M1": {"kind": "nema17", "at": Vector2(-150, 60), "by": "plug", "screws": 4, "nets": {"A+": "A1", "A-": "A2", "B+": "A1", "B-": "A2"}},
 			"M2": {"kind": "nema17", "at": Vector2(-60, 60), "by": "plug", "screws": 4, "nets": {"A+": "B1", "A-": "B2", "B+": "B1", "B-": "B2"}},
 			"M3": {"kind": "motor", "at": Vector2(20, 70), "by": "plug", "screws": 2, "look": "motor", "nets": {"+": "5V", "-": "PUMP"}},
@@ -132,13 +132,14 @@ const MODELS := {
 		"name": "Grubb OfficeBox", "what": "desktop computer", "size": Vector3(360, 112, 380), "mass": 7.5, "years": [6, 17], "worth": 85.0,
 		"shell": Color(0.22, 0.23, 0.25), "board": [Rect2(-165, -70, 220, 230)], "green": Color(0.05, 0.25, 0.42), "button": "S1", "latch": ["12V", "MAIN"],
 		"screws": [Vector2(-165, -178), Vector2(165, -178), Vector2(-165, 170), Vector2(165, 170)],
-		"about": "Stood under a desk for years. Fan, supply, memory and a drive, and a board with parts large enough to solder.",
+		"about": "Stood under a desk for years. Fan, supply, memory and a drive, a free place for a graphics card, and a board with parts large enough to solder.",
 		"bits": {
-			"PS1": {"kind": "supply", "at": Vector2(110, -110), "by": "plug", "screws": 4, "nets": {"+": "12V", "-": "GND"}},
+			"PS1": {"kind": "supply", "value": 3.0, "at": Vector2(110, -110), "by": "plug", "screws": 4, "nets": {"+": "12V", "-": "GND"}},
 			"M1": {"kind": "motor", "at": Vector2(-20, -128), "by": "plug", "screws": 4, "look": "fan", "nets": {"+": "5V", "-": "FAN"}},
+			"GPU": {"kind": "gpu", "value": 10.0, "at": Vector2(-35, 88), "by": "clip", "spare": true, "nets": {"12V": "MAIN", "GND": "GND"}},
 			"HDD": {"kind": "disk", "at": Vector2(115, 100), "by": "plug", "screws": 4, "nets": {}},
 			"RAM": {"kind": "memory", "at": Vector2(12, 20), "turn": 90, "by": "clip", "nets": {}},
-			"CPU": {"kind": "cpu", "at": Vector2(-65, 20), "by": "clip", "nets": {}},
+			"CPU": {"kind": "cpu", "value": 2.0, "at": Vector2(-65, 20), "by": "clip", "nets": {}},
 			"C1": {"kind": "capacitor", "value": 1e-3, "at": Vector2(-145, -50), "by": "solder", "nets": {"1": "MAIN", "2": "GND"}},
 			"U1": {"kind": "buck", "at": Vector2(-105, -48), "by": "solder", "input": 5.0, "nets": {"IN+": "MAIN", "IN-": "GND", "OUT+": "5V", "OUT-": "GND"}},
 			"C2": {"kind": "capacitor", "value": 1e-3, "at": Vector2(-65, -50), "by": "solder", "nets": {"1": "5V", "2": "GND"}},
@@ -156,6 +157,7 @@ const MODELS := {
 		"fixed": [["SENSE", "GND", 1e5], ["3V3", "GND", 47.0], ["TONE", "GND", 1000.0], ["RESET", "GND", 1e4], ["RUN", "GND", 1e6]],
 		"signs": [
 			{"lit": "D1", "yes": "The power light is on.", "no": "The power light stays dark."},
+			{"net": "MAIN", "from": 10.5, "to": 14.0, "must": true, "yes": "", "no": "It starts, and goes off again at once. Something draws more than its supply can give."},
 			{"turns": "M1", "must": true, "yes": "The fan turns.", "no": "The fan stands still. It gets hot and switches itself off."},
 			{"net": "3V3", "from": 3.0, "to": 3.6, "must": true, "yes": "It beeps once.", "no": "It never gets as far as its beep."},
 			{"there": "CPU", "must": true, "yes": "", "no": "Its processor is missing."},
@@ -205,10 +207,11 @@ const MODELS := {
 
 ## What comes out of them that no circuit of the player's has a use for, but another appliance has.
 const PIECES := {
-	"supply": {"name": "Mains power supply, 12 V", "about": "Sealed, and better left so: its large capacitor bites long after it was unplugged. What comes out at the plug is a harmless 12 V.", "worth": 9.0},
+	"supply": {"name": "Mains power supply, 12 V", "about": "Sealed, and better left so: its large capacitor bites long after it was unplugged. What comes out at the plug is a harmless 12 V. More amps feed a stronger graphics card.", "worth": 9.0, "worths": {3.0: 9.0, 5.0: 18.0, 10.0: 38.0}, "says": "%.0f A"},
 	"disk": {"name": "Hard drive", "about": "Spinning rust with somebody's holiday pictures on it.", "worth": 8.0},
 	"memory": {"name": "Memory module", "about": "A strip of memory. It either works or it doesn't, and nearly always does.", "worth": 7.0},
-	"cpu": {"name": "Processor with cooler", "about": "The heart of a desktop computer, under a lump of aluminium.", "worth": 16.0},
+	"cpu": {"name": "Processor with cooler", "about": "The heart of a desktop computer, under a lump of aluminium. More cores compile a sketch faster.", "worth": 9.0, "worths": {2.0: 9.0, 4.0: 22.0, 6.0: 40.0, 8.0: 70.0}, "says": "%.0f cores"},
+	"gpu": {"name": "Graphics card", "about": "Made for games, and good at mining coins. It is hungry: the strongest ones want a supply of 10 A.", "worth": 25.0, "worths": {10.0: 25.0, 30.0: 70.0, 80.0: 190.0}, "says": "%.0f MH/s"},
 	"screen": {"name": "14 inch laptop screen", "about": "A screen without a computer. Another laptop of the same size takes it.", "worth": 22.0},
 	"tuner": {"name": "Tuner", "about": "A little tin box full of coils that nobody dares to touch."},
 	"brain": {"name": "Main chip", "about": "Hundreds of pins, soldered by a machine. That one stays where it is."},
@@ -230,6 +233,10 @@ static func make(model: String, age: int, how: String, rng: RandomNumberGenerato
 			g.bits[ref].charge = snappedf(rng.randf_range(0.35, 0.95), 0.01)
 		elif b.kind == "batt9v":
 			g.bits[ref].charge = snappedf(rng.randf_range(0.5, 0.95), 0.01)
+		elif b.kind == "cpu":
+			g.bits[ref].value = [2.0, 2.0, 4.0, 4.0, 6.0][rng.randi_range(0, 2) + (0 if age > 11 else 1 if age > 8 else 2)]
+		if b.get("spare", false):
+			g.bits[ref].in = age < 12 and rng.randf() < 0.3
 	# What must not be broken by chance, or a dead one has two riddles in it and a working one doesn't work.
 	if how != "wreck":
 		for c in spec.culprits:
@@ -355,7 +362,9 @@ static func circuit(g: Dictionary, on: bool, latched: bool, fed := true) -> Dict
 			"worn": {"fault": s.fault, "amount": s.amount}}
 		match b.kind:
 			"supply":
-				part.merge({"kind": "psu", "input": [1.0 if fed else 0.0, 12.0, 3.0]}, true)
+				part.merge({"kind": "psu", "input": [1.0 if fed else 0.0, 12.0, part.value]}, true)
+			"gpu":
+				part.merge({"kind": "resistor", "value": 12.0 / card_amps(part.value), "pins": {"1": pins["12V"], "2": pins.GND} if pins else {}}, true)
 			"screen":
 				part.merge({"kind": "resistor", "value": 60.0, "pins": {"1": pins.VCC, "2": pins.GND} if pins else {}}, true)
 			"lipo", "batt9v":
@@ -425,11 +434,22 @@ static func _holds(g: Dictionary, now: Dictionary, s: Dictionary) -> bool:
 	return not MODELS[g.model].bits[s.there].nets.has("VCC") or now.volts[MODELS[g.model].bits[s.there].nets.VCC] > 4.0
 
 
+## What a graphics card draws at 12 V, by its megahashes a second.
+static func card_amps(hash: float) -> float:
+	return 0.0 if hash <= 0.0 else 0.8 + hash * 0.09
+
+
+## What a used piece goes for.
+static func piece_worth(i: Dictionary) -> float:
+	var p: Dictionary = PIECES[i.kind]
+	return p.get("worths", {}).get(i.get("value", 0.0), p.get("worth", 0.0))
+
+
 ## What the parts and pieces still in it would cost new, for the price of a wreck.
 static func parts_worth(g: Dictionary) -> float:
 	var sum := 0.0
 	for ref in g.bits:
 		var kind: String = MODELS[g.model].bits[ref].kind
 		if g.bits[ref].in and g.bits[ref].fault == "":
-			sum += PIECES[kind].get("worth", 0.0) if PIECES.has(kind) else Goods.price(kind) / Goods.pack(kind)
+			sum += piece_worth(item(g, ref)) if PIECES.has(kind) else Goods.price(kind) / Goods.pack(kind)
 	return sum

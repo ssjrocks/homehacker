@@ -11,6 +11,7 @@ var webcam: Webcam
 var wifi := Wlan.new()
 var in_use := false
 var mining := false
+var lit := true  ## has power and a picture. A screen without a PC doesn't: see OwnPcs
 var cam := Camera3D.new()
 var _view := SubViewport.new()
 var _screen: Vector2
@@ -24,7 +25,7 @@ func _init(which := "laptop") -> void:
 	super()
 	model = which
 	var m: Dictionary = Goods.MACHINES[model]
-	title = "laptop" if m.form == "laptop" else "computer"
+	title = {"laptop": "laptop", "monitor": "screen"}.get(m.form, "computer")
 	mass = m.mass
 	var w: float = m.wide
 	if m.form == "laptop":
@@ -37,7 +38,8 @@ func _init(which := "laptop") -> void:
 		hold_turn = Vector3(8, 0, 0)
 		add_shape(Vector3(w, 0.1 + w * 0.64, 0.06), Vector3(0, (0.1 + w * 0.64) / 2, -0.08))
 		add_shape(Vector3(0.45, 0.03, 0.14), Vector3(0, 0.015, 0.13))
-		add_shape(Vector3(0.19, 0.42, 0.40), Vector3(w / 2 + 0.13, 0.21, -0.04))
+		if m.form == "desktop":
+			add_shape(Vector3(0.19, 0.42, 0.40), Vector3(w / 2 + 0.13, 0.21, -0.04))
 
 
 func _ready() -> void:

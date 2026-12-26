@@ -79,6 +79,7 @@ func _fill() -> void:
 
 
 func _list() -> void:
+	PageKit.label(_page, Scrap.it.street.news(), 14, TINT)
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED

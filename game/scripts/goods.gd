@@ -22,6 +22,10 @@ const MACHINES := {
 		"name": "Anvil workstation", "price": 950.0, "form": "desktop", "wide": 0.68, "shell": Color(0.75, 0.33, 0.08), "hash": 150.0, "watts": 800, "lens": 2.0, "mass": 16.0,
 		"about": "Two graphics cards, a huge screen and the best webcam there is: videos earn twice as much.",
 	},
+	"monitor": {
+		"name": "Flat screen with keyboard", "price": 55.0, "form": "monitor", "wide": 0.50, "shell": Color(0.09, 0.095, 0.105), "hash": 0.0, "watts": 25, "lens": 1.0, "mass": 3.4,
+		"about": "For a PC that you have put together from parts: it plugs itself into one that runs and stands close by. A PC can have several.",
+	},
 	"miner_stick": {
 		"name": "USB miner stick", "price": 35.0, "form": "stick", "hash": 11.0, "watts": 12, "mass": 0.12,
 		"about": "The cheapest way to start mining. Put it down anywhere and switch it on.",
@@ -138,7 +142,7 @@ const CAMERAS := {
 const SHELVES := {
 	"Cameras": ["cam_phone", "cam_action", "cam_stick"],
 	"Network": ["router", "ap_mast", "repeater", "switch", "server", "cable_10", "cable_20", "cable_60"],
-	"Computers": ["laptop_silver", "desktop", "workstation"],
+	"Computers": ["laptop_silver", "desktop", "workstation", "monitor"],
 	"Mining": ["miner_stick", "miner_box", "miner_rig"],
 	"Bench tools": ["scope", "hotair"],
 	"Furniture": ["table_fold", "table_picnic", "bench_work", "bench_steel", "bench_garden", "stool", "chair_camp", "shelf_steel", "parasol", "light_work"],

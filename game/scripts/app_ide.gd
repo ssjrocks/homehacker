@@ -421,7 +421,7 @@ func compile(then_upload: bool) -> void:
 	_upload.disabled = true
 	_begun = Time.get_ticks_msec()
 	var dir := Paths.builds().path_join(sketch + "-" + t.kind)
-	var args := ["compile", "--no-color", "--fqbn", Parts.INFO[t.kind].fqbn, "--library", Paths.library(), "--libraries", LibraryPage.folder(), "--build-path", dir, "--jobs", str(maxi(2, OS.get_processor_count() / 3)), Paths.sketches().path_join(sketch)]
+	var args := ["compile", "--no-color", "--fqbn", Parts.INFO[t.kind].fqbn, "--library", Paths.library(), "--libraries", LibraryPage.folder(), "--build-path", dir, "--jobs", str(Scrap.it.pcs.jobs(desk.laptop, maxi(2, OS.get_processor_count() / 3))), Paths.sketches().path_join(sketch)]
 	_say("Compiling %s for %s..." % [sketch, Parts.INFO[t.kind].name], Ui.DIM)
 	_thread = Thread.new()
 	_thread.start(func():

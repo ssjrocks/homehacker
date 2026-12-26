@@ -24,7 +24,7 @@ func _init(what := {}) -> void:
 			size = Vector3(0.17, 0.06, 0.13)
 			from = AppCircuits.SHOP
 		elif Goods.is_machine(g):
-			size = {"laptop": Vector3(0.46, 0.09, 0.34), "desktop": Vector3(0.72, 0.52, 0.42), "stick": Vector3(0.16, 0.07, 0.12), "box": Vector3(0.32, 0.36, 0.42), "rig": Vector3(0.74, 0.44, 0.42)}[Goods.MACHINES[g].form]
+			size = {"laptop": Vector3(0.46, 0.09, 0.34), "desktop": Vector3(0.72, 0.52, 0.42), "monitor": Vector3(0.6, 0.42, 0.16), "stick": Vector3(0.16, 0.07, 0.12), "box": Vector3(0.32, 0.36, 0.42), "rig": Vector3(0.74, 0.44, 0.42)}[Goods.MACHINES[g].form]
 	mass = 1.0 + size.x * size.y * size.z * 60.0
 	hold_offset = Vector3(0, -0.24 - size.y / 2, -0.4 - size.z / 2)
 	hold_turn = Vector3(10, 0, 0)

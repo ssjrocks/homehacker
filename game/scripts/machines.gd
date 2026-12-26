@@ -11,6 +11,7 @@ static func build(n: Node3D, model: String) -> void:
 	match m.form:
 		"laptop": _laptop(n, m)
 		"desktop": _desktop(n, m)
+		"monitor": _monitor(n, m)
 		"stick": _stick(n)
 		"box": _box(n)
 		"rig": _rig(n)
@@ -81,8 +82,8 @@ static func _laptop(n: Node3D, m: Dictionary) -> void:
 	MeshKit.cyl(n, 0.006, 0.26 * s, shell, Vector3(0, 0.016, -0.116 * s), Vector3(0, 0, 90))
 
 
-static func _desktop(n: Node3D, m: Dictionary) -> void:
-	var shell := MeshKit.mat(m.shell, 0.4, 0.3)
+## A screen on its foot, with keyboard and mouse.
+static func _monitor(n: Node3D, m: Dictionary) -> void:
 	var black := MeshKit.mat(Color(0.05, 0.05, 0.055), 0.5)
 	var lid := Node3D.new()
 	lid.name = "lid"
@@ -95,6 +96,14 @@ static func _desktop(n: Node3D, m: Dictionary) -> void:
 	MeshKit.slab(n, Vector3(0.34, 0.014, 0.13), 0.01, black, Vector3(-0.03, 0, 0.13))
 	_keys(n, Vector3(-0.03, 0.0155, 0.085), 1.1)
 	MeshKit.slab(n, Vector3(0.06, 0.028, 0.1), 0.025, black, Vector3(0.2, 0, 0.13))
+	if m.form == "monitor":  # its cables go in at the foot
+		MeshKit.box(n, Vector3(0.05, 0.014, 0.01), MeshKit.mat(Color(0.7, 0.7, 0.72), 0.3, 0.9), Vector3(0, 0.03, -0.165)).name = "usb"
+
+
+static func _desktop(n: Node3D, m: Dictionary) -> void:
+	_monitor(n, m)
+	var shell := MeshKit.mat(m.shell, 0.4, 0.3)
+	var black := MeshKit.mat(Color(0.05, 0.05, 0.055), 0.5)
 	# The case stands to the right, with a window onto the cards.
 	var c := Vector3(m.wide / 2 + 0.13, 0, -0.04)
 	MeshKit.box(n, Vector3(0.19, 0.42, 0.40), shell, c + Vector3(0, 0.215, 0))

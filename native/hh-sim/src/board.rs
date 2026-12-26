@@ -1911,7 +1911,9 @@ impl Board {
                 "psu" => {
                     let [on, volts, amps] = p.mem.input;
                     let on = on > 0.5 && volts > 0.0;
-                    c.set_supply(p.elems[0], if on { volts.min(30.0) } else { 0.0 }, if on { amps.clamp(0.001, 3.0) } else { 0.0 });
+                    // The bench supply gives 3 A at most, and one out of an old PC what its value says.
+                    let most = p.def.value.max(3.0);
+                    c.set_supply(p.elems[0], if on { volts.min(30.0) } else { 0.0 }, if on { amps.clamp(0.001, most) } else { 0.0 });
                 }
                 // A computer's port gives 5 V, and shuts nothing off: it just gives no more than this.
                 "usb" => c.set_supply(p.elems[0], if p.mem.usb { 5.0 } else { 0.0 }, if p.mem.usb { 0.9 } else { 0.0 }),
