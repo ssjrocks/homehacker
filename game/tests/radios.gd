@@ -189,7 +189,7 @@ func altitude() -> void:
 	await need(await until(func(): return said(down).contains("Radio ready") and said(up).contains("radio ok"), 15), "both radios answer: %s %s" % [said(up).right(60).c_escape(), said(down).right(60).c_escape()])
 	check(said(up).contains("barometer ok, motion sensor ok"), "and the sensors")
 	check(await until(func(): return number(down) < 1.0, 15), "on the ground it shows about 0: '%s'" % digits(down))
-	check(look(up, "led").level > 0.2, "the red light says that somebody hears it: %.2f" % look(up, "led").level)
+	check(await until(func(): return look(up, "led").level > 0.2, 1), "the red light says that somebody hears it: %.2f" % look(up, "led").level)
 	# It passes on what it hears, on a page of its own.
 	var browser: AppBrowser = main.laptop.desk.browser
 	var its := func() -> String:

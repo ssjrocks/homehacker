@@ -58,6 +58,18 @@ func prompt(_held: Carryable, _at: Node3D, text: String) -> String:
 	return text
 
 
+## For goods of its own that are too large to carry: puts them up where they were unpacked, and gives what
+## to tell the player. "" for all other goods. `at` is where the player looks with the parcel in hand, or
+## where it stands; null when there is no room in sight.
+func set_up(_goods: String, _parcel: Parcel, _at: Variant) -> String:
+	return ""
+
+
+## Radio modules that are on no board: {"nrf24" or "lora": {number: {at, gain in dB}}}.
+func antennas() -> Dictionary:
+	return {}
+
+
 ## Programs for a computer that is being set up: [[name on the taskbar, its Control], ...]. Each
 ## gets a `desk` if it has such a variable.
 func apps() -> Array:
