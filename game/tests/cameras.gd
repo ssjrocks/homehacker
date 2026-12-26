@@ -852,25 +852,22 @@ func cost() -> void:
 	RenderingServer.viewport_set_measure_render_time(small, true)
 	var live := BoardEye.new(PackedInt32Array([320, 240, 1, 0, 0]))  # what a camera on a board draws while its sketch takes pictures
 	live.main = main
-	live.set_process(false)
 	main.add_child(live)
 	live.set_process(false)
-	var tiny: RID = live._view.get_viewport_rid()
-	RenderingServer.viewport_set_measure_render_time(tiny, true)
 	for place in [["garage", Vector3(0, 0.02, 1.0), Vector3(0, 1.0, -2.0)], ["field", Vector3(0, 0.02, 18.5), Vector3(0, 1.0, 0)], ["above", Vector3(0, 40.0, 22.0), Vector3(3, 0, 0)]]:
 		main.player.set_physics_process(place[1].y < 1.0)
 		main.player.global_position = place[1]
 		face(place[2])
 		c.put_down(place[1] + Vector3(0.3, 1.5, 0), 0.0)
 		c.global_transform = Transform3D(Basis.looking_at(place[2] - c.global_position), c.global_position)
-		live.lens = c
+		live.lens = c._lens if "_lens" in c else c
+		var before := live.pictures
 		for what in ["without", "recording", "board's camera"]:
 			if what == "recording":
 				c.record()
 			elif what != "without":
 				c.stop()
 			live.set_process(what == "board's camera")
-			var by := tiny if what == "board's camera" else small
 			await wait(1.0)
 			await frames(20)
 			var took := []
@@ -882,7 +879,9 @@ func cost() -> void:
 			var mean: float = took.reduce(func(a, b): return a + b) / took.size()
 			took.sort()
 			print("  %s, %s: a frame takes %.2f ms, half of them under %.2f, 1 in 20 over %.2f, longest %.2f%s" % [place[0], what, mean, took[75], took[-8], took[-1],
-				"; a picture %.2f ms on the graphics card, %.2f on the processor" % [RenderingServer.viewport_get_measured_render_time_gpu(by), RenderingServer.viewport_get_measured_render_time_cpu(by)] if what != "without" else ""])
+				"; a picture %.2f ms on the graphics card, %.2f on the processor" % [RenderingServer.viewport_get_measured_render_time_gpu(small), RenderingServer.viewport_get_measured_render_time_cpu(small)] if what == "recording" else ""])
+		live.set_process(false)
+		check(live.pictures > before + 10, "the board's camera took %d pictures" % (live.pictures - before))
 
 
 ## A film made of nothing, with pictures of `bytes` bytes.
