@@ -175,7 +175,9 @@ func _dropped(files: PackedStringArray) -> void:
 		if file == "":
 			main.toast(s.trouble, 8.0)
 			return
-		_close()
+		if not main.mode in ["walk", "laptop"]:  # busy with something else: it keeps
+			main.toast("\"%s\" is in the downloads now. The Data program on the laptop opens it." % file, 8.0)
+			return
 		if main.mode != "laptop":
 			main.open_laptop()
 		var desk: Desk = main._using.desk

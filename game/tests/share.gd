@@ -177,6 +177,8 @@ func board() -> void:
 
 	# Undo takes it all off again, and every part goes back.
 	main.open_bench(b)
+	await drop(path)
+	check(main.mode == "bench" and main._editor.board == b and main._toast.text.contains("is in the downloads now"), "a file dropped while the workbench is open waits in the downloads: " + main._toast.text)
 	main._editor.undo()
 	check(b.parts.is_empty() and main.bank.count("led") == 1 and main.bank.count("resistor") == had, "undo clears the board, and the parts are back in the drawers")
 	main._editor.close()
@@ -209,7 +211,7 @@ func board() -> void:
 	await drop(path)
 	check(button(page(), "Lay it out").disabled and texts_of(page()).contains("You don't have"), "a second one needs its parts again")
 	main.bank.free_parts = true
-	b.add_part({"kind": "button", "c": 20, "y": 6, "rot": 0})  # there is work on the only board
+	b.add_part({"kind": "button", "c": 20, "y": 7, "rot": 0})  # there is work on the only board
 	page()._fill()
 	check(button(page(), "Lay it out").disabled and texts_of(page()).contains("needs an empty protoboard"), "and an empty board")
 	main.close_laptop()
@@ -550,6 +552,7 @@ func look() -> void:
 	await wait(0.3)
 	await shot("share_3_saved")
 	sharing()._done()
+	main._editor.close()
 	main.open_laptop()
 	main.laptop.desk.show_app("Data")
 	main.laptop.desk.data.open(file)
