@@ -152,6 +152,8 @@ part `logger`.)
   - [x] Four gadgets to mend, with thirteen different faults, and a greenhouse to automate with a board and a sketch
 - **Crypto mining** with the computers you own: heat, noise, power bills and a price that moves. It is a game economy
   with an invented coin and no link to real money.
+  - [x] A meter and power bills, heat that slows machines down, noise the neighbours hear, a market that gives way when much
+    is sold, and a fan in the garage wall for the player's own thermostat
 - **Battle bots**: weight classes, an arena, opponents with their own designs, prize money, and damage that you repair on
   the bench afterwards.
 - **Contraptions**: conveyor belts, catapults, marble runs, home automation, whatever the parts allow.
