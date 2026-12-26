@@ -1,4 +1,4 @@
-# Handover, 2026-12-26
+# Handover, 2026-12-27
 
 For whoever carries on, person or Claude session. What the game should become is in [BUILD_PLAN.md](BUILD_PLAN.md), how it
 works in [DESIGN.md](DESIGN.md), and why it is the way it is in [decisions.md](decisions.md). This page says where things
@@ -8,6 +8,10 @@ stand, what is left, and what is good to know before the first change.
 
 The last release is **0.5.0**. It holds steps 0.5 to 0.7 of the plan, nearly all of 0.8, and parts of 0.9 and 1.0, built by seven sessions side
 by side ([PARALLEL.md](PARALLEL.md)). All seven are finished.
+
+**On `main` and not released yet:** frames that hit each other honestly ([26](https://github.com/ssjrocks/homehacker/pull/26)), printed wheels, propellers,
+motor mounts, brackets and own shapes on vehicles ([27](https://github.com/ssjrocks/homehacker/pull/27)), and sharing whole vehicles together with their
+printed parts ([28](https://github.com/ssjrocks/homehacker/pull/28)). The mower and the battle bots are being built (second round in PARALLEL.md).
 
 | | |
 |---|---|
@@ -26,14 +30,12 @@ Each pull request says what a player gets, what was checked, what wasn't, and wh
 
 ### The plan
 
-These were waiting for vehicles and printing, and can start now:
+The first two are being built, the others can start now:
 
 - **A mower that follows GPS.** `job_mow.gd` has the lawns. Missing is a mowing deck as a piece of a frame that tells `Lawn.cut(from, to, ...)`
   each physics step where its blades went. Flower beds, pay and the grudge follow by themselves.
-- **Battle bots.** `Frame.sim.events()` has every bump with its speed, and `strain.rs` breaks joints. Two frames that hit each other
-  hard are not right yet: each sees the other as a solid that moves.
-- **Printed wheels, propellers and brackets on frames.** `frame.add_piece({"kind": "print", ...})`; with `"wheel": {"r", "w", "tyre"}` in its
-  `info` and a hole marked `"bore"` it rolls. Its model is a Callable and isn't saved: set it again after loading.
+- **Battle bots.** Frames that are close move through each millisecond together and share their momentum. Missing are weapons, the arena,
+  opponents and prizes.
 - **A robot entirely from scrap**, contraptions, the cat watched by a camera, an electricity price that moves.
 - **1.0**: controller support, a bigger field, translations, a Windows version.
 
@@ -42,10 +44,11 @@ be added to `_settings` in `shared.gd`, or it silently stays behind when a board
 
 ### Small
 
-- `MeshKit.tube` builds its surfaces inside out, so wires, cables and hoses are lit from the wrong side. Swapping two corners fixes it;
-  look at pictures of boards afterwards.
 - The scooter's charger and the 3D printer aren't on the power bill (`Power.use`).
-- Printed fins and noses don't travel with a shared rocket. A repaired laptop can't be opened again. Torn-off fins can't be picked up.
+- A repaired laptop can't be opened again. Torn-off fins can't be picked up.
+- A vehicle with a circuit board of the player's own can't be shared. Parts printed in 0.5.0 from drawn steps go along as an STL and lose their
+  screw holes.
+- Other vehicles hit a printed piece by its whole box, not by its shape (`FramePrints` has better boxes).
 - The lists of tests, and `EXAMPLES` and `LIBRARY` in `app_ide.gd`, conflict on nearly every merge. They could be read from the folders.
 
 ### Not checked yet

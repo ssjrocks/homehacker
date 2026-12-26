@@ -68,7 +68,7 @@ const STARTS := {
 		],
 	},
 	"prop": {
-		"name": "Propeller", "role": "prop", "supports": true, "about": "For a drone's motor. A drone needs two that turn left and two that turn right. The pitch is how far it would screw itself ahead in one turn.",
+		"name": "Propeller", "role": "prop", "supports": true, "about": "For a drone: two turn left, two turn right. Pitch is how far it would screw itself ahead in one turn.",
 		"values": [
 			["wide", "Diameter", "mm", 40, 280, 1, 254],
 			["pitch", "Pitch", "mm", 0, 400, 1, 114],

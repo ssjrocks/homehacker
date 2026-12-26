@@ -242,10 +242,10 @@ func _card(name_: String, about: String, faces: PackedVector3Array, action: Call
 	v.mouse_filter = MOUSE_FILTER_IGNORE
 	b.add_child(v)
 	if faces:
-		ShapeView.picture(v, faces, Vector2i(184, 86))
+		ShapeView.picture(v, faces, Vector2i(184, 76))
 	else:
 		var sign_ := Ui.label(v, "STL" if "STL" in name_ else "?" if b.disabled else "+", 44, Ui.LINE.lightened(0.15))
-		sign_.custom_minimum_size.y = 86
+		sign_.custom_minimum_size.y = 76
 		sign_.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		sign_.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	Ui.label(v, name_, 16).clip_text = true
