@@ -173,7 +173,7 @@ where they are mounted when the board rides on a frame (`ProtoBoard.bodies`).
 ### Things that fly (`craft.rs`, `devices/flow.rs`, `examples/drone`)
 
 **A propeller** is a piece with `"prop": {"d", "pitch", "hand"}` on a motor's shaft. Thrust and torque come from its size, its
-pitch and how fast it turns and moves through the air (`blow`), the air flows in slowly, and near the ground it lifts a little more.
+pitch and how fast it turns and moves through the air (`blow`). Near the ground it lifts a little more, and flown sideways it drags.
 The torque turns the frame the other way, so a drone needs two of each hand, and a spinning propeller resists being tilted. One that
 touches something with fast tips comes off (`Happened::Strike`, `SNAPS` in `frame.gd`).
 
