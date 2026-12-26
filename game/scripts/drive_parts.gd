@@ -9,7 +9,7 @@ const STEEL := Color(0.78, 0.79, 0.81)
 const BLACK := Color(0.05, 0.05, 0.06)
 const PACKS := ["lipo2s", "lipo3s"]
 const BATTERIES := ["lipo", "batt9v", "lipo2s", "lipo3s"]  ## those with a switch and a charge
-const CONTROLLERS := {"esc_car": "motor380", "esc": "motor2212"}  ## and the motor that fits
+const CONTROLLERS := {"esc_car": "motor380", "esc": "motor2212", "deck": ""}  ## and the motor that fits. A mowing deck has its own
 const RECEIVERS := ["rc_rx", "rc_ibus"]
 ## These have plugs of their own that go into a speed controller, and touch no hole of the board.
 const PLUGS := {"lipo2s": ["+", "-"], "lipo3s": ["+", "-"], "motor380": ["A", "B"], "motor2212": ["A", "B", "C"]}
@@ -21,7 +21,7 @@ const WHY := {
 
 
 static func info() -> Dictionary:
-	return {
+	return MowParts.info().merged({
 		"gearmotor": {
 			"name": "Gear motor", "leads": ["+", "-"], "min": 1, "mass": 0.029, "far": true,
 			"about": "Slow and strong: 200 turns a minute at 6 V. A pin can't feed it: put a DRV8833 in between. Swap its wires and it turns the other way.",
@@ -72,7 +72,7 @@ static func info() -> Dictionary:
 			"about": "Hears your transmitter. Each channel gives the pulses a servo or a speed controller wants, so a car needs no chip: CH1 steers, CH2 is the gas. Runs on 5 V.",
 			"pins": [["GND", 0, 0], ["5V", 1, 0], ["CH1", 2, 0], ["CH2", 3, 0], ["CH3", 4, 0], ["CH4", 5, 0], ["CH5", 6, 0], ["CH6", 7, 0]],
 		},
-	}
+	})
 
 
 # ---- plugs
@@ -117,6 +117,8 @@ static func plugs(b: ProtoBoard, d: Dictionary) -> Dictionary:
 	if d.kind in CONTROLLERS:
 		var bat: int = first.call(d.bat if d.get("bat", 0) else d.id)
 		var mot: int = first.call(d.mot if d.get("mot", 0) else d.id) - 2
+		if d.kind == "deck":
+			return {"BAT+": bat, "BAT-": bat - 1}
 		var swap := 1 if d.get("swap", false) else 0
 		return {"BAT+": bat, "BAT-": bat - 1, "A": mot - swap, "B": mot - 1 + swap, "C": mot - 2}
 	return {}
@@ -169,6 +171,8 @@ static func words(b: ProtoBoard, d: Dictionary, l: Dictionary) -> String:
 			return "No power: it wants 5 V." if not l.powered else "Hears the transmitter" if l.level > 0.5 else "Waits for its transmitter"
 		"flow":
 			return "No power" if not l.powered else "Looks at the ground"
+		"deck", "rtk":
+			return MowParts.words(d, l)
 		"drv8833":
 			return "No power at VM" if l.volts < 2.7 else "%.2f V at VM" % l.volts
 		"esc_car", "esc":
@@ -201,7 +205,7 @@ static func options(panel: Node, b: ProtoBoard, d: Dictionary, bank: Bank, again
 		else:
 			Ui.wrapped(panel, "The Parts Bin has a charger for it.", 270, 13)
 	elif d.kind in CONTROLLERS:
-		for way in ["bat", "mot"]:
+		for way in ["bat", "mot"] if CONTROLLERS[d.kind] else ["bat"]:
 			var o := OptionButton.new()
 			o.focus_mode = Control.FOCUS_NONE
 			o.add_item("No battery" if way == "bat" else "No motor", 0)
@@ -214,6 +218,8 @@ static func options(panel: Node, b: ProtoBoard, d: Dictionary, bank: Bank, again
 				d[way] = o.get_item_id(i)
 				b.rebuild())
 			panel.add_child(o)
+		if d.kind == "deck":
+			return
 		Ui.button(panel, "Swap two wires of the motor", func():
 			b.remember(b.to_save())
 			d.swap = not d.get("swap", false)
@@ -261,6 +267,8 @@ static func draw(b: ProtoBoard, m: Node3D, d: Dictionary, at: Dictionary) -> boo
 		"flow":
 			for i in 6:
 				_wire(m, on.call(Vector3(-6.35 + 2.54 * i, 2, -12)), hole.call(["VCC", "GND", "SCK", "MISO", "MOSI", "CS"][i]), ProtoBoard.WIRE_COLORS[["red", "black", "yellow", "green", "blue", "white"][i]], 0.45)
+		"deck":
+			MowParts.wires(b, m, d, on, hole, back, at)
 		"lipo", "batt9v":
 			for i in 2:
 				_wire(m, on.call(Vector3(-9 + 2 * i, 0, -11)), hole.call("+-"[i]), ProtoBoard.WIRE_COLORS[["red", "black"][i]], 0.7)
@@ -302,6 +310,7 @@ static func body(n: Node3D, kind: String) -> void:
 	var steel := MeshKit.mat(STEEL, 0.3, 0.9)
 	var black := MeshKit.mat(BLACK, 0.5)
 	match kind:
+		"deck": MowParts.body(n)
 		"gearmotor":
 			var yellow := MeshKit.mat(Color(0.95, 0.72, 0.06), 0.45)
 			MeshKit.box(n, Vector3(18, 22, 37) * MM, yellow, Vector3(0, 0, -16) * MM)
@@ -369,6 +378,7 @@ static func steel_() -> Material:
 ## What sits on the board itself, around the first pin.
 static func build(n: Node3D, kind: String) -> void:
 	match kind:
+		"deck", "rtk": MowParts.build(n, kind)
 		"drv8833":
 			Parts._header(n, 6, 0)
 			Parts._header(n, 4, 5 * P)
@@ -406,6 +416,7 @@ static func build(n: Node3D, kind: String) -> void:
 ## Lamps, and the sound of the motors.
 static func animate(b: ProtoBoard, m: Node3D, d: Dictionary, l: Dictionary) -> void:
 	match d.kind:
+		"deck", "rtk": MowParts.animate(b, m, d, l)
 		"gearmotor": b._buzz(d.id, m, absf(l.level) * 95.0, -30.0)
 		"motor380": b._buzz(d.id, m, absf(l.level) * 28.0, -20.0)
 		"motor2212": b._buzz(d.id, m, absf(l.level) * 2.0, -15.0)  # two blades pass

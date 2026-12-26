@@ -6,7 +6,7 @@ find: cat ohm message greenhouse priya chilli fan heater pump repair mend broken
 ---
 Three people live around the garage, and their page in the laptop's [Browser](app:Browser) says what they would pay somebody for.
 
-Greta and Mo have lawns: take the push mower next to the door and walk, and the grass is cut exactly where you went. They pay by how well it is done. Mow down the roses, and Greta remembers it, until you do better or send flowers.
+Greta and Mo have lawns: take the push mower next to the door and walk, and the grass is cut exactly where you went. They pay by how well it is done. Mow down the roses, and Greta remembers it, until you do better or send flowers. A machine may do it too: see [The robot mower](page:robot_mower).
 
 ## Something to mend
 

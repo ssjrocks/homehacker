@@ -2,7 +2,7 @@ class_name FrameLook
 ## How the pieces of frames look, and what holds them together.
 
 const MM := 0.001
-const BODIES := ["gearmotor", "motor380", "lipo2s", "esc_car", "motor2212", "esc", "lipo3s", "flow"]  ## parts that the shop shows without a board
+const BODIES := ["gearmotor", "motor380", "lipo2s", "esc_car", "motor2212", "esc", "lipo3s", "flow", "deck"]  ## parts that the shop shows without a board
 
 
 static func _wood() -> Material:
@@ -307,8 +307,8 @@ static func rod(n: Node3D, p: Dictionary, servo: Dictionary) -> Node3D:
 static func goods(n: Node3D, what: String) -> void:
 	if what in BODIES:
 		DriveParts.body(n, what)
-	elif what == "transmitter":
-		var t := Transmitter.new()
+	elif what in ["transmitter", "base_station"]:
+		var t: Carryable = Transmitter.new() if what == "transmitter" else BaseStation.new()
 		for c in t.get_children():
 			if not c is CollisionShape3D:
 				t.remove_child(c)

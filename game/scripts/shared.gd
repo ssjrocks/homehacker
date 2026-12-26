@@ -809,6 +809,9 @@ func _settings(p: Dictionary, n: Dictionary) -> void:
 			for way in LEADS:
 				if p.has(way):
 					n[way] = _whole(p, way, 0, MOST_PARTS)
+		"deck":
+			if p.has("bat"):
+				n.bat = _whole(p, "bat", 0, MOST_PARTS)
 		"psu":
 			n.volts = _num(p, "volts", 0.0, 30.0, 5.0)
 			n.amps = _num(p, "amps", 0.0, 3.0, 0.5)

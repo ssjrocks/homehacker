@@ -9,6 +9,7 @@ const EASE := {"steer": 0.10, "gas": 0.22, "fly": 0.12}  ## seconds a stick take
 const KEYS := {
 	"car": "W S  gas      A D  steer      Shift  full power      C  camera      Tab  next receiver      F  switch off",
 	"plane": "W S  power, it stays      Arrows  roll, Down pulls the nose up      A D  rudder      Space  autopilot      C  camera      Tab  next      F  switch off",
+	"mower": "W S A D  drive      Shift  faster      Space  show it an edge      G  mow      C  camera      Tab  next receiver      F  switch off",
 	"drone": "Space  motors      W S  up and down      A D  turn      Arrows  lean and fly      Shift  faster      C  camera      Tab  next      F  switch off",
 }
 
@@ -26,6 +27,7 @@ var _layer: CanvasLayer
 var _full := false
 var _waits := 0.0  ## seconds that a speed controller has to see "off" first, before it starts
 var _seen := Vector3.INF
+var _mows := {}  ## by receiver, where the switch for mowing was left: it goes on without the transmitter
 
 
 func _init() -> void:
@@ -122,6 +124,10 @@ func _unhandled_input(e: InputEvent) -> void:
 		KEY_SPACE when flies() != "car":
 			sticks[4] = -sticks[4]
 			Sounds.play("click", global_position)
+		KEY_G when flies() == "mower":
+			sticks[5] = -sticks[5]
+			_mows[receiver] = sticks[5]
+			Sounds.play("click", global_position)
 		_:
 			return
 	get_viewport().set_input_as_handled()
@@ -145,12 +151,16 @@ func _rest() -> void:
 	if flies() == "plane":
 		sticks[2] = -1.0
 		_waits = 1.2
+	elif flies() == "mower":
+		sticks[5] = _mows.get(receiver, -1.0)
 
 
-## "drone" when a propeller pushes it up, "plane" when it has wings, otherwise "car".
+## "drone" when a propeller pushes it up, "plane" when it has wings, "mower" with a mowing deck, otherwise "car".
 func flies() -> String:
 	var it := rides()
 	if it is Frame:
+		if it.pieces.any(func(p): return p.kind == "deck"):
+			return "mower"
 		for p in it.pieces:
 			if Framing.of(p).has("prop") and absf(p.at.basis.y.y) > 0.7:
 				return "drone"
@@ -198,7 +208,7 @@ func _process(delta: float) -> void:
 		if _waits < 0.0:
 			sticks[2] = clampf(sticks[2] + _keys([KEY_S], [KEY_W]) * delta * 1.4, -1.0, 1.0)
 	else:
-		var steer := _keys([KEY_A, KEY_LEFT], [KEY_D, KEY_RIGHT])
+		var steer := _keys([KEY_A, KEY_LEFT], [KEY_D, KEY_RIGHT]) * (0.4 if kind == "mower" else 1.0)
 		var gas := _keys([KEY_S, KEY_DOWN], [KEY_W, KEY_UP]) * (1.0 if _full else 0.55)
 		sticks[0] = move_toward(sticks[0], steer, delta / EASE.steer)
 		sticks[1] = move_toward(sticks[1], gas, delta / EASE.gas)
@@ -206,7 +216,7 @@ func _process(delta: float) -> void:
 	board.set_axis(receiver, 7, 1.0 if near else 0.0)
 	for i in 6:
 		board.set_axis(receiver, i, sticks[i])
-	if kind == "car":
+	if kind in ["car", "mower"]:
 		_knobs[1].rotation = Vector3(0, 0, -sticks[0] * 0.5)
 		_knobs[0].rotation = Vector3(-sticks[1] * 0.5, 0, 0)
 	else:
@@ -268,7 +278,12 @@ func state() -> String:
 		return out + ":  its receiver has no power"
 	if it is Frame:
 		out += "   %.1f km/h" % (it.sim.velocity().length() * 3.6)
-		if flies() != "car":
+		if flies() == "mower":
+			out += "   mows" if sticks[5] > 0.0 else "   learns this edge" if sticks[4] > 0.0 else ""
+			for d in board.parts:
+				if d.kind == "rtk" and board.looks.has(d.id):
+					out += "   " + ["finds no satellites", "knows its place to a metre", "", "", "knows its place to a centimetre", "a base station helps, wait"][clampi(roundi(board.looks[d.id].level), 0, 5)]
+		elif flies() != "car":
 			out += "   %.1f m up" % maxf(it.global_position.y - it.stand, 0.0)
 			out += "   motors %s" % ("on" if sticks[4] > 0.0 else "off") if flies() == "drone" else "   power %d %%" % roundi(sticks[2] * 50.0 + 50.0)
 	for d in board.parts:

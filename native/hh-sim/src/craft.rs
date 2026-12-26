@@ -901,6 +901,7 @@ impl Craft {
             north: -at[2],
             speed,
             heading: if speed > 0.3 { vel[0].atan2(-vel[2]).to_degrees().rem_euclid(360.0) } else { base.heading },
+            mag: on_board([0.0, -43.0, -20.0]), // the Earth's: north, and down into the ground
             ..*base
         }
     }

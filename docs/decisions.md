@@ -414,3 +414,23 @@ own, as with real files off the internet.
 
 **2026-12-27, the same shape in another color will do.** A design asks for a print by its goods, and those have color and plastic in them. Taken to the
 letter nobody could build a shared rocket, or mend an orange wheel with a white one.
+
+**2026-12-27, the robot mower gets a receiver of its own, not a better NEO-6M.** The cheap one wanders by more than a metre, and with that nobody
+misses a rose. Real robot mowers use RTK with a base station, so that is what the shop sells, for a price.
+
+**2026-12-27, a lawn is taught by driving around it.** Typing corners needs a map and numbers in the sketch. Driving once around with the
+transmitter needs one key, and whoever does it sees at once what the machine will know.
+
+**2026-12-27, the mower stands on three points.** The first plan had a caster in front and one behind. On the lawn both sat on bumps
+now and then, and the wheels hung in the air. Springs would do too, but one caster less is simpler.
+
+**2026-12-27, the bumper stops the blades in the deck, not in the sketch.** A mistake in a sketch must not cut toes. STOP tells the chip as well,
+because what to do next (back off, go around, wait) is the interesting part.
+
+**2026-12-27, G stays switched on when the transmitter is off.** A real transmitter's switch would, and it is what lets the mower work while the
+player is somewhere else.
+
+**2026-12-27, `compassDegrees()` turned the wrong way.** It said 270 when it looked east. Its page always said 90, and now it is.
+
+**2026-12-27, a lawn doesn't grow while its job is on.** It grows a thousand times too fast, so that there is work again after a quarter of an hour. What the
+robot had mown first was high again before it was done, and it got no more than two thirds. By hand, in three minutes, nobody had noticed.

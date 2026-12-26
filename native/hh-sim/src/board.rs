@@ -278,6 +278,7 @@ fn module(kind: &str) -> Option<Module> {
         "mpu6050" => (900.0, 2.4, 6.0),
         "oled" => (220.0, 2.4, 6.0),
         "gps" => (75.0, 2.7, 6.0),
+        "rtk" => (40.0, 2.7, 6.0),
         "sht31" | "bh1750" | "ds3231" => (3000.0, 2.4, 6.0),
         "compass" | "mlx90614" => (2000.0, 2.4, 6.0),
         "ads1115" => (5000.0, 2.2, 6.0),
@@ -477,9 +478,10 @@ struct Memory {
     slot: Option<I2cSlot>,
     pulse: Option<PulseSlot>,
     gps: Option<Gps>,
+    rtk: Option<Rtk>,
     bt: Option<Hc05>,
     /// The serial device that a chip's wires lead to, by its number.
-    serial: Option<u32>,
+    serial: Vec<u32>,
     spi: Option<SpiSlot>,
     logic: Option<LogicSlot>,
     warm: Option<Thermometer>,
@@ -759,6 +761,7 @@ impl Board {
                     mem.bt = Some(Hc05::new(pd.id, self.cfg.save_dir.join(format!("hc05-{}.json", pd.id))));
                 }
                 "gps" if mem.gps.is_none() => mem.gps = Some(Gps::new(seed)),
+                "rtk" if mem.rtk.is_none() => mem.rtk = Some(Rtk::new(seed)),
                 _ => {}
             }
             let wear = self.worn.get(&pd.id).cloned().unwrap_or_default();
@@ -1141,7 +1144,7 @@ impl Board {
                     e.push(c.add(Elem::Source { p, n: gnd, volts: 0.0, ohms }));
                 };
                 match kind {
-                    "gps" => out("TX", 300.0),
+                    "gps" | "rtk" => out("TX", 300.0),
                     "hc05" => {
                         out("TXD", 300.0);
                         out("STATE", 300.0);
@@ -1314,6 +1317,9 @@ impl Board {
             if p.mem.gps.is_some() && p.nodes.contains_key("TX") {
                 uarts.push((p.def.id, p.nodes["TX"], p.nodes.get("RX").copied(), 9600));
             }
+            if p.mem.rtk.is_some() {
+                uarts.push((p.def.id, p.nodes["TX"], p.nodes.get("RX").copied(), 115_200));
+            }
             if p.def.kind == "rc_ibus" {
                 uarts.push((p.def.id, p.nodes["IBUS"], None, 115_200));
             }
@@ -1353,7 +1359,7 @@ impl Board {
                 quick.push(PulseLink { listen, answer: None, slot: s.clone() });
             }
             let free = p.pins.iter().filter(|x| x.alone && Some(x.gpio) != led).fold(0, |m, x| m | 1u64 << x.gpio);
-            let uart = uarts.iter().find_map(|&(id, tx, rx, baud)| {
+            let mut serial: Vec<(u32, UartLink)> = uarts.iter().filter_map(|&(id, tx, rx, baud)| {
                 let from_chip = rx.and_then(|n| {
                     at(n).or_else(|| {
                         let there = || through.iter().filter(|r| r.0 == n);
@@ -1366,8 +1372,12 @@ impl Board {
                     })
                 });
                 Some((id, UartLink { to_chip: at(tx)?, from_chip, baud, free }))
-            });
-            p.mem.serial = uart.map(|u| u.0);
+            }).collect();
+            // Of two that talk on one wire, the first is heard.
+            let talks: Vec<u8> = serial.iter().map(|u| u.1.to_chip).collect();
+            let mut i = 0..;
+            serial.retain(|u| talks.iter().position(|t| *t == u.1.to_chip) == i.next());
+            p.mem.serial = serial.iter().map(|u| u.0).collect();
             let mut pins: Vec<u8> = p.pins.iter().map(|x| x.gpio).collect();
             pins.extend(led.filter(|l| *l != NO_LED).into_iter().chain(rgb));
             pins.sort();
@@ -1393,7 +1403,7 @@ impl Board {
                     (!pins.is_empty()).then(|| LogicLink { pins, slot: s.clone() })
                 });
                 chip.wire_spi(buses.collect(), counts.collect());
-                chip.wire(&pins, links, uart.map(|u| u.1));
+                chip.wire(&pins, links, serial.into_iter().map(|u| u.1).collect());
             }
         }
     }
@@ -1888,7 +1898,7 @@ impl Board {
                         }
                     }
                 }
-                "gps" => c.set_source(p.elems[1], if p.mem.alive { vcc.min(3.3) } else { 0.0 }, 300.0),
+                "gps" | "rtk" => c.set_source(p.elems[1], if p.mem.alive { vcc.min(3.3) } else { 0.0 }, 300.0),
                 "hc05" => {
                     let volts = if p.mem.alive { vcc.min(3.3) } else { 0.0 };
                     let linked = p.mem.bt.as_ref().is_some_and(|b| b.connected());
@@ -1985,8 +1995,8 @@ impl Board {
         let mut uart_bytes = self.drive_on(&mut signals, &mut events);
         let (mut from_chips, mut relink) = (BTreeMap::new(), false);
         for p in &mut self.parts {
-            if let (Some(id), Some(chip)) = (p.mem.serial, &mut p.mem.chip) {
-                from_chips.insert(id, chip.uart_take());
+            if let Some(chip) = &mut p.mem.chip {
+                from_chips.extend(p.mem.serial.iter().enumerate().map(|(i, id)| (*id, chip.uart_take(i))));
             }
         }
         let mut rewire = false;
@@ -2176,6 +2186,18 @@ impl Board {
                     let hz = pin.filter(|x| x.pulse_us > 0.0 && x.pulse_us < x.period_us).map_or(0.0, |x| 1e6 / x.period_us);
                     p.mem.angle = if (20.0..20_000.0).contains(&hz) { hz } else { 0.0 };
                 }
+                "rtk" => {
+                    let v = across("VCC", "GND");
+                    let on = !p.mem.broken && v > 2.7;
+                    let rtk = p.mem.rtk.as_mut().unwrap();
+                    if on && !p.mem.alive {
+                        rtk.power_on();
+                    }
+                    p.mem.alive = on;
+                    if on {
+                        uart_bytes.push((id, rtk.step(env, STEP)));
+                    }
+                }
                 "gps" => {
                     let v = across("VCC", "GND");
                     let on = !p.mem.broken && v > 2.7;
@@ -2342,9 +2364,9 @@ impl Board {
             }
         }
         for (id, bytes) in uart_bytes.into_iter().filter(|b| !b.1.is_empty()) {
-            for p in self.parts.iter_mut().filter(|p| p.mem.serial == Some(id) && p.mem.alive) {
-                if let Some(chip) = &mut p.mem.chip {
-                    chip.uart_feed(&bytes);
+            for p in self.parts.iter_mut().filter(|p| p.mem.alive) {
+                if let (Some(chip), Some(line)) = (&mut p.mem.chip, p.mem.serial.iter().position(|s| *s == id)) {
+                    chip.uart_feed(line, &bytes);
                 }
             }
         }
@@ -2662,6 +2684,7 @@ impl Board {
                         l.volts = across("5V", "GND");
                     }
                     "button" | "pot" | "switch" | "touch" | "keypad" => l.level = p.mem.input[0],
+                    "rtk" => l.level = p.mem.rtk.as_ref().map_or(0.0, |r| r.fix() as u8 as f64),
                     "gps" => l.level = p.mem.gps.as_ref().is_some_and(|g| g.has_fix()) as u8 as f64,
                     kind => {
                         if let Some(s) = &p.mem.slot {

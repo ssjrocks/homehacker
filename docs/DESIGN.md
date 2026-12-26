@@ -184,6 +184,33 @@ come as far, the last one works out the pushes for all, and they go on. A board 
 frame goes along with its motors off. Nothing here may wait on the main thread, and a lock is always taken in the
 order group, then frame. Two cars that push each other cost 11 µs for each millisecond.
 
+### The robot mower (`robot_mowers.gd`, `mow_parts.gd`, `base_station.gd`, `devices/rtk.rs`, `examples/mower`)
+
+Nothing in the game steers it. The sketch does, from what its RTK receiver and its compass say, and the game only answers two
+questions for the mowing deck, once every physics step:
+
+- **What do the blades cut?** `robot_mowers.gd` gives every lawn the way from where the deck was to where it is now, 3 cm at a time and
+  only while the blades are fast enough. `robot()` of `job_mow.gd` cuts that, and says how many litres of grass it was. The deck
+  (`drive.rs`) feels them as a load on its motor, so high grass costs power, and too much of it slows the blades until they don't cut.
+- **Does something push the bumper?** Walls, things, shoes and the cat do, and so does lifting it. The deck then stops its blades and
+  lets go of STOP. What the wheels do is up to the sketch.
+
+An **RTK receiver** (`rtk.rs`) works like the cheap GPS until it hears a base station: a metre off, wandering. With one in reach it needs ten seconds, and is
+then right to a centimetre in relation to that station. Where the station stands is off by up to 0.9 m, a new throw of the dice for every
+place it is put down in. So a taught lawn fits as long as the station stays, and is shifted when it is moved, as with real ones.
+`BoardSim.rtk_tell` hands the stations over to the simulator. The lines are real NMEA, with 4, 5 or 1 as the quality in GGA.
+
+The sketch keeps the edges it was shown as lists of places in the chip's flash (`lawn_map.h`), draws them on squared paper with squares
+as wide as a lane (`paper.h`), and always drives to the nearest lane that still has grass, around whatever is not free.
+
+The machine stands on two wheels and **one** caster, with the battery in front of the axle. With two casters both stood on bumps now and then,
+and the wheels turned in the air.
+
+An ESP chip can have a part on each of its serial lines (here the transmitter's receiver and the RTK receiver): each line has a connection of
+its own to the emulator. On an ATmega only the first one is wired. A compass on a frame gets the Earth's field from `Craft`, turned
+with the body in the same millisecond.
+
+
 ### Things that fly (`craft.rs`, `devices/flow.rs`, `examples/drone`)
 
 **A propeller** is a piece with `"prop": {"d", "pitch", "hand"}` on a motor's shaft. Thrust and torque come from its size, its
@@ -235,7 +262,7 @@ flight computer's sketch sends metres from the launch pad after the height, and 
 A bad memory lowers what they pay and changes what they say, until it is made good: by doing the same job well, or with
 flowers. A lawn (`lawn.gd`) keeps the height of its grass for every ten centimetres in a small picture, which the shader of
 the blades reads. The mower tells where its blades went between two physics steps, and exactly those cells are cut. It has
-nothing to do with who pushes: `Lawn.cut` takes any path, so a mower that drives itself needs only that call.
+nothing to do with who pushes: `Lawn.cut` takes any path, and the robot mower uses the same call.
 
 A gadget to mend (`job_repair.gd`) is an ordinary protoboard with its circuit, in which one thing was changed: a part turned
 round, a wire missing, a wrong value, an empty battery, two parts swapped. Nothing looks for that change afterwards. Its owner

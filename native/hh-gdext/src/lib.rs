@@ -12,6 +12,7 @@ use hh_sim::bt::{self, Host, bluetooth};
 use hh_sim::camera::{Form, Wish};
 use hh_sim::board::{BOARDS, Board, BoardDef, COPPER, Config, HOLES, Look, Luggage};
 use hh_sim::copper;
+use hh_sim::devices::rtk::{Base, bases};
 use hh_sim::devices::{Env, radio};
 use hh_sim::mqtt::{self, brokers};
 use hh_sim::ota::{Sending, Trouble};
@@ -234,6 +235,13 @@ impl BoardSim {
     #[func]
     fn radio_tell(json: GString) -> GString {
         GString::from(&air().tell(&json.to_string()).err().unwrap_or_default())
+    }
+
+    /// Which base stations for RTK receivers are ready: five numbers each, all in metres. Where it stands
+    /// (east, north), and how wrong the place is that it found for itself (east, north, up).
+    #[func]
+    fn rtk_tell(stations: PackedFloat64Array) {
+        *bases() = stations.as_slice().chunks_exact(5).map(|b| Base { east: b[0], north: b[1], off: [b[2], b[3], b[4]] }).collect();
     }
 
     /// The chips that are running and can use Wi-Fi: number to their address (mac), the access point

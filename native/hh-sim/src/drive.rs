@@ -60,6 +60,16 @@ fn motor(kind: &str) -> Option<Motor> {
     })
 }
 
+/// The motor of a mowing deck, which spins a disc with three small blades at up to 3000 turns a minute. Three cells
+/// make it turn faster still.
+const BLADE: Motor = Motor { ohms: 0.25, volts: 0.0235, good: 1.0, hold: 0.012, inertia: 6e-4 };
+/// Amperes at which its electronics hold back.
+const BLADE_AMPS: f64 = 8.0;
+/// Radians a second below which blades only bend the grass.
+pub const BLADE_CUTS: f64 = 140.0;
+/// Joules that it takes to cut a litre of standing grass.
+const GRASS: f64 = 1.25;
+
 pub fn is(kind: &str) -> bool {
     !pins(kind).is_empty()
 }
@@ -73,6 +83,7 @@ pub fn pins(kind: &str) -> &'static [&'static str] {
         "drv8833" => &["IN1", "IN2", "IN3", "IN4", "VM", "GND", "OUT1", "OUT2", "OUT3", "OUT4"],
         "rc_rx" => &["GND", "5V", "CH1", "CH2", "CH3", "CH4", "CH5", "CH6"],
         "rc_ibus" => &["GND", "5V", "IBUS"],
+        "deck" => &["GND", "5V", "VBAT", "BLADE", "STOP", "BAT+", "BAT-"],
         _ => &[],
     }
 }
@@ -81,7 +92,7 @@ pub fn pins(kind: &str) -> &'static [&'static str] {
 pub fn supply(kind: &str) -> Option<(&'static str, &'static str)> {
     match kind {
         "lipo2s" | "lipo3s" => Some(("+", "-")),
-        "esc" | "esc_car" => Some(("5V", "GND")),
+        "esc" | "esc_car" | "deck" => Some(("5V", "GND")),
         _ => None,
     }
 }
@@ -91,6 +102,7 @@ pub fn joins(kind: &str) -> &'static [(&'static str, &'static str)] {
     match kind {
         "lipo2s" | "lipo3s" => &[("+", "-")],
         "esc" | "esc_car" => &[("5V", "GND"), ("BAT-", "GND")],
+        "deck" => &[("5V", "GND"), ("BAT-", "GND"), ("VBAT", "BAT+"), ("STOP", "GND")],
         _ => &[],
     }
 }
@@ -115,6 +127,15 @@ pub(super) fn build(c: &mut Circuit, p: &mut Part) {
             c.add(Elem::Resistor { a: n("BAT-"), b: n("GND"), ohms: 0.005 });
             c.add(Elem::Resistor { a: n("BAT+"), b: n("BAT-"), ohms: 5000.0 });
             c.add(Elem::Resistor { a: n("SIG"), b: n("GND"), ohms: 50_000.0 });
+        }
+        "deck" => {
+            e.push(c.add(Elem::Current { from: n("BAT+"), to: n("BAT-"), amps: 0.0 }));
+            e.push(c.add(Elem::Supply { p: n("5V"), n: n("GND"), volts: 0.0, amps: 0.0, mode: Mode::Idle }));
+            e.push(c.add(Elem::Resistor { a: n("STOP"), b: n("GND"), ohms: 30.0 }));
+            c.add(Elem::Resistor { a: n("BAT-"), b: n("GND"), ohms: 0.005 });
+            c.add(Elem::Resistor { a: n("BAT+"), b: n("BAT-"), ohms: 5000.0 });
+            c.add(Elem::Resistor { a: n("VBAT"), b: n("BAT+"), ohms: 0.03 });
+            c.add(Elem::Resistor { a: n("BLADE"), b: n("GND"), ohms: 50_000.0 });
         }
         "drv8833" => {
             e.push(c.add(Elem::Current { from: n("VM"), to: n("GND"), amps: 0.0 }));
@@ -153,7 +174,11 @@ pub(super) fn feed(c: &mut Circuit, p: &mut Part) {
             let m = motor("gearmotor").unwrap();
             c.set_source(p.elems[0], s.speed * m.volts, m.ohms);
         }
-        "esc" | "esc_car" => {
+        kind @ ("esc" | "esc_car" | "deck") => {
+            if kind == "deck" {
+                // Closed as long as nothing pushes it, so that a wire that has come off stops the mower too.
+                c.set_ohms(p.elems[2], if bumped(&p.mem.input) { 1e7 } else { 30.0 });
+            }
             let v = across(c, "BAT+", "BAT-");
             let gives = c.current(p.elems[1]).clamp(0.0, 3.0);
             let volts = (v - 0.6).min(5.0);
@@ -183,6 +208,12 @@ pub(super) fn feed(c: &mut Circuit, p: &mut Part) {
         }
         _ => {}
     }
+}
+
+/// Whether something pushes a deck's bumper, or it isn't on the ground. The first number for a deck is the litres
+/// of grass that its blades meet each second, the second one this.
+fn bumped(input: &[f64]) -> bool {
+    input[1] > 0.5
 }
 
 /// Whether it is a receiver that a transmitter can move.
@@ -291,6 +322,24 @@ impl Board {
                     let out = [p.nodes["A"], p.nodes["B"], p.nodes["C"]];
                     pushed.push((out, if s.armed { volts } else { 0.0 }, s.throttle, i));
                 }
+                "deck" => {
+                    let volts = across("BAT+", "BAT-");
+                    p.mem.alive = volts > 5.5;
+                    let asked = signals.get(&p.nodes["BLADE"]).map_or((across("BLADE", "GND") > 1.6) as u8 as f64, |x| x.duty);
+                    let free = p.mem.alive && !bumped(&p.mem.input);
+                    let want = if free && asked > 0.1 { asked } else { 0.0 };
+                    // Starts softly, and brakes at once.
+                    s.throttle = if want > s.throttle { (s.throttle + STEP / 0.8).min(want) } else { want };
+                    let m = BLADE;
+                    let back = s.speed * m.volts;
+                    let amps = if s.throttle > 0.0 { ((s.throttle * volts - back) / m.ohms).clamp(0.0, BLADE_AMPS) } else { -(back / m.ohms).min(BLADE_AMPS) };
+                    let grass = if s.speed > BLADE_CUTS { GRASS * p.mem.input[0].max(0.0) / s.speed } else { 0.0 };
+                    let load = m.hold + 1.5e-7 * s.speed * s.speed + grass;
+                    s.speed = (s.speed + (amps * m.volts - load) / m.inertia * STEP).max(0.0);
+                    s.amps = s.throttle * amps.max(0.0);
+                    let slow = want > 0.0 && s.throttle >= want && s.speed < BLADE_CUTS;
+                    p.mem.trouble = if !p.mem.alive { "no_battery" } else if !free { "pushed" } else if slow { "blades_slow" } else { "" };
+                }
                 "drv8833" => {
                     let on = across("VM", "GND") > 2.7;
                     p.mem.alive = on;
@@ -360,7 +409,10 @@ impl Board {
             (s.throttle, s.amps, s.torque, s.armed, s.rested, s.quiet) = (0.0, 0.0, 0.0, false, 0.0, 9.0);
             s.outs = [0.0; 4];
             p.mem.alive = false;
-            p.mem.trouble = if p.def.kind.starts_with("esc") { "no_battery" } else { "" };
+            p.mem.trouble = if p.def.kind.starts_with("esc") || p.def.kind == "deck" { "no_battery" } else { "" };
+            if p.def.kind == "deck" {
+                s.speed = (s.speed - 0.2 / BLADE.inertia * STEP).max(0.0);
+            }
             if let Some(m) = motor(&p.def.kind) {
                 if s.carried > 0 {
                     s.carried -= 1;
@@ -386,6 +438,10 @@ pub(super) fn look(p: &Part, c: &Circuit, l: &mut super::Look) {
         "esc" | "esc_car" => {
             (l.level, l.amps, l.volts) = (s.throttle, s.amps, across("BAT+", "BAT-"));
             l.powered = s.armed;
+        }
+        "deck" => {
+            (l.level, l.amps, l.volts) = (s.speed / BLADE_CUTS, s.amps, across("BAT+", "BAT-"));
+            l.powered = p.mem.alive;
         }
         "drv8833" => l.volts = across("VM", "GND"),
         "rc_rx" | "rc_ibus" => l.level = (p.mem.alive && s.sticks[LINKED] > 0.5) as u8 as f64,
