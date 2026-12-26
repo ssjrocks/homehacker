@@ -1,7 +1,8 @@
 extends "res://tests/kit.gd"
 ## Fighting robots. Parts: kits (default), ants, beetles, spinners and mantises build every one there is, weigh it and
 ## drive it a little, with its weapon on. look and view draw them and the ring. ring carries a robot there, weighs it, fights, wins and gives up; repair puts one
-## together again that has lost pieces, and keeps all that in the save file. duel lets two of them fight by themselves.
+## together again that has lost pieces, and keeps all that in the save file. duel lets two of them
+## fight by themselves, cost measures a fight.
 var v: Vehicles
 
 
@@ -254,6 +255,49 @@ func duel() -> void:
 		for p in l.pieces:
 			if p.get("bent", false):
 				print("    bent: %s of %s" % [p.kind, l.club])
+
+
+## What a fight costs with three running chips: one of them helps to fight, two stand on the drive.
+func cost() -> void:
+	var here := arena()
+	for i in 2:
+		var other := v.make(["Robot", "Self-driving car"][i])
+		other.put_down(Vector3(-0.6 + i * 1.2, 0, 12), PI)
+		await upload(other.board, ["robot", "self_driving_car"][i])
+	var mine := v.make("Battle bot with a chip")
+	mine.put_down(Vector3(0, 0, 14), 0.0)
+	await upload(mine.board, "battle_bot")
+	here.ring.place(mine, 0)
+	await wait(1.0)
+	here.begin("Woodpecker")
+	var driver := BotPilot.new(mine, here._rival, Rivals.LIST["Doorstop"])
+	driver.pit = here.fight.pilot.pit
+	driver.middle = here.fight.pilot.middle
+	var late := 0.0
+	var busy := 0.0
+	var n := 0
+	var worst := 0.0
+	var boards: Array = v.frames.map(func(f): return f.board).filter(func(b): return b != null)
+	var clocks: Array = v.frames.filter(func(f): return f.board != null).map(func(f): return [f, f.sim.clock()])
+	var at := Time.get_ticks_msec()
+	while Time.get_ticks_msec() < at + 25000 and here.fight and here.fight.result.is_empty():
+		await physics_frame
+		driver.step(1.0 / 60, here.fight.going())
+		for b in boards:
+			if is_instance_valid(b) and b.sim:
+				late = maxf(late, b.sim.backlog_ms())
+		var spent := Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0
+		busy += spent
+		worst = maxf(worst, spent)
+		n += 1
+	var took := Time.get_ticks_msec() - at
+	print("  %.0f s, %d rounds of physics, %.2f ms each and %.2f at most" % [took / 1000.0, n, busy / maxi(n, 1), worst])
+	for c in clocks:
+		if is_instance_valid(c[0]):
+			print("    %s: %.1f %% of real time" % [c[0].title, (c[0].sim.clock() - c[1]) * 100.0 / took])
+	check(late < 100.0, "no board is more than %.0f ms late" % late)
+	check(busy / maxi(n, 1) < 8.0, "and the game has time left: %.1f ms of 16.7" % (busy / maxi(n, 1)))
+	here.give_up()
 
 
 func kits() -> void:
