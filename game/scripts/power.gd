@@ -9,7 +9,7 @@ const FAN_WATTS := 90.0
 const FAN_LEAVES := 0.42  ## of the heat stays in the garage while the fan runs
 const REACH := 10.0  ## metres that a cord gets out of the garage
 ## How loud a machine is one metre away, in dB. A laptop or a stick is nothing one could hear outside.
-const LOUD := {"desktop": 46.0, "workstation": 54.0, "miner_box": 70.0, "miner_rig": 66.0}
+const LOUD := {"desktop": 46.0, "monitor": 48.0, "workstation": 54.0, "miner_box": 70.0, "miner_rig": 66.0}
 const FANS_UP := 8.0  ## dB more when it is hot and their fans run flat out
 const WALL := 8.0  ## dB that stay in the garage
 const BEARS := {"mo": 36.0}  ## dB at the window before somebody complains. Mo sleeps by day.

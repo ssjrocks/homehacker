@@ -38,6 +38,7 @@ var _going := {}  ## the target of an upload that is on its way
 var _libraries := LibraryPage.new()
 var _saved := ""
 var _thread: Thread
+var _ahead := CompileAhead.new()
 var _begun := 0
 var _watching := {}  ## the board and chip the monitor shows
 var _shown := -1
@@ -90,6 +91,8 @@ func _ready() -> void:
 	_code.scroll_smooth = true
 	_code.syntax_highlighter = _highlighter()
 	_code.text_changed.connect(func(): _title())
+	_ahead.ide = self
+	add_child(_ahead)
 	right.add_child(_code)
 	_tabs.custom_minimum_size.y = 180
 	_tabs.tab_focus_mode = FOCUS_NONE
@@ -424,8 +427,14 @@ func compile(then_upload: bool) -> void:
 	_upload.disabled = true
 	_begun = Time.get_ticks_msec()
 	var dir := Paths.builds().path_join(sketch + "-" + t.kind)
-	var args := ["compile", "--no-color", "--fqbn", Parts.INFO[t.kind].fqbn, "--library", Paths.library(), "--libraries", LibraryPage.folder(), "--build-path", dir, "--jobs", str(maxi(2, OS.get_processor_count() / 3)), Paths.sketches().path_join(sketch)]
+	var args := arguments(t.kind, dir, Paths.sketches().path_join(sketch))
 	_say("Compiling %s for %s..." % [sketch, Parts.INFO[t.kind].name], Ui.DIM)
+	var name_ := sketch
+	var early: Dictionary = await _ahead.finish()
+	if early:
+		_say("This PC did it while you paused.", Ui.DIM)
+		_compiled(0, early.text, t, name_, early.dir, then_upload)
+		return
 	_thread = Thread.new()
 	_thread.start(func():
 		var out := []
@@ -433,8 +442,14 @@ func compile(then_upload: bool) -> void:
 		_compiled.call_deferred(code, out[0] if out else "", t, sketch, dir, then_upload))
 
 
+## What the compiler is told: for which board, where to build, and from which folder.
+func arguments(kind: String, dir: String, from: String) -> Array:
+	return ["compile", "--no-color", "--fqbn", Parts.INFO[kind].fqbn, "--library", Paths.library(), "--libraries", LibraryPage.folder(), "--build-path", dir, "--jobs", str(Scrap.it.pcs.jobs(desk.laptop, maxi(2, OS.get_processor_count() / 3))), from]
+
+
 func _compiled(code: int, text: String, t: Dictionary, name_: String, dir: String, then_upload: bool) -> void:
-	_thread.wait_to_finish()
+	if _thread:
+		_thread.wait_to_finish()
 	_thread = null
 	for line in text.replace(Paths.sketches().path_join(name_) + "/", "").split("\n", false):
 		var bad := line.contains("error:") or line.begins_with("Error")
