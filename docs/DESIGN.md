@@ -106,7 +106,9 @@ changing the firmware:
 - **The home server** (`mqtt.rs`) is an MQTT broker inside the library. A chip's connection to it is accepted like any other.
 
 - **Pictures on a page** (`page_pictures.gd`): the Browser shows `<img>`, as a JPEG or PNG file or as a stream
-  (`multipart/x-mixed-replace`), which is how camera boards show live pictures. It closes the line while nobody looks.
+  (`multipart/x-mixed-replace`), which is how camera boards show live pictures. It closes the line while nobody looks. A line that broke is
+  tried again every two seconds, and `sendPictures()` on the board lets go of a visitor who doesn't take a whole picture: the
+  driver waits up to ten seconds for each one that is gone.
 
 What differs from reality: a chip sees its router as the sender of what other chips send; only the usual ports are open
 (TCP 23, 80, 81, 5000, 8080; UDP 4210, 5005, 8888); UDP broadcast isn't carried; all networks share one channel.
