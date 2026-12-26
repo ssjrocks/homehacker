@@ -147,10 +147,10 @@ static func plan(which: String) -> Dictionary:
 				{"kind": "esp32c3", "c": 0, "y": 6, "rot": 0},
 				{"kind": "drv8833", "c": 10, "y": 6, "rot": 0},
 				{"kind": "rtk", "c": 17, "y": 3, "rot": 0},
-				{"kind": "rc_ibus", "c": 26, "y": 4, "rot": 0},
+				{"kind": "rc_ibus", "c": 28, "y": 14, "rot": 2},
 				{"kind": "deck", "c": 14, "y": 14, "rot": 0},
 				{"kind": "compass", "c": 20, "y": 14, "rot": 0},
-				{"kind": "buzzer", "c": 26, "y": 14, "rot": 0},
+				{"kind": "buzzer", "c": 26, "y": 4, "rot": 0},
 				{"kind": "gearmotor", "c": 10, "y": 12, "c2": 11, "y2": 12},
 				{"kind": "gearmotor", "c": 12, "y": 12, "c2": 13, "y2": 12},
 				{"kind": "lipo2s", "c": 0, "y": 3, "value": 2200.0},
@@ -159,9 +159,9 @@ static func plan(which: String) -> Dictionary:
 				[3, 4, 12, 4, "yellow"], [4, 3, 13, 3, "orange"], [6, 4, 14, 5, "blue"], [7, 5, 15, 5, "white"], [11, 4, 11, 1, "black"],
 				[14, 13, 14, 17, "black"], [15, 13, 9, 0, "red"], [16, 13, 10, 4, "orange"], [5, 4, 17, 13, "white"], [6, 13, 18, 13, "yellow"],
 				[17, 4, 17, 0, "red"], [18, 4, 18, 1, "black"], [19, 4, 0, 13, "green"],
-				[26, 5, 26, 1, "black"], [27, 5, 27, 0, "red"], [28, 5, 5, 13, "yellow"],
+				[28, 13, 27, 17, "black"], [27, 13, 27, 0, "red"], [26, 13, 5, 13, "yellow"],
 				[20, 13, 20, 16, "orange"], [21, 13, 21, 17, "black"], [2, 13, 22, 13, "green"], [1, 14, 23, 13, "blue"],
-				[7, 13, 26, 13, "purple"], [29, 13, 27, 17, "black"],
+				[7, 13, 26, 5, "purple"], [29, 5, 29, 1, "black"],
 			]}
 		"Drone":
 			return {"size": "half", "at": Vector3(0, 11.5, 0), "turn": 0.0, "pieces": _cross(), "parts": [

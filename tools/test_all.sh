@@ -13,7 +13,7 @@ shapes:starts shapes:drawing shapes:files printer:first printer:fails printer:ke
 printed:bench printed:contest printed:cases printed:own
 printed_frames:kinds printed_frames:fit printed_frames:drive printed_frames:robot printed_frames:hover printed_frames:burst printed_frames:snap printed_frames:own
 cameras:onboard cameras:crash cameras:hands cameras:keep cameras:cut cameras:upload cameras:income cameras:board cameras:live
-frame:build frame:arm frame:crash frame:save frame:table mower:kit mower:bump mower:keep vehicles:rc vehicles:robot vehicles:auto vehicles:clash vehicles:sketches drone:laptop drone:hover drone:lost drone:crash plane:fly plane:auto plane:crash track
+frame:build frame:arm frame:crash frame:save frame:table mower:kit mower:bump mower:roses mower:keep vehicles:rc vehicles:robot vehicles:auto vehicles:clash vehicles:sketches drone:laptop drone:hover drone:lost drone:crash plane:fly plane:auto plane:crash track
 scooter:trip scooter:bumps scooter:finder scooter:keep scooter:look
 scrap:models scrap:strip scrap:used scrap:keep scrap:radio scrap:laptop scrap:pc scrap:street
 bench extras hands ears beeps:notes beeps:freed beeps:tune look shop yard yard_look joined scope updates"

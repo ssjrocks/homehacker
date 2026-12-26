@@ -109,7 +109,7 @@ static func build(n: Node3D, kind: String) -> void:
 		Parts._header(n, 5, 0)
 		MeshKit.box(n, Vector3(5 * 2.54, 9, 2.6) * MM, MeshKit.mat(Color(0.1, 0.1, 0.11), 0.5), Vector3(2 * P, 5 * MM, 0))
 		return
-	var white := MeshKit.mat(Color(0.93, 0.93, 0.9), 0.45)
+	var white := MeshKit.mat(Color(0.7, 0.71, 0.7), 0.5)  # not quite, or it can't be seen on a page of the manual
 	Parts._header(n, 4, 0)
 	var mid := Vector3(1.5 * P, 2.5 * MM, -16 * MM)
 	Parts._pcb(n, Vector2(26, 34), Color(0.03, 0.12, 0.09), mid)

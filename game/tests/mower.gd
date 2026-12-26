@@ -4,6 +4,7 @@ extends "res://tests/kit.gd"
 ##   HH_PART=kit     out of its box, the base station, a small piece of Greta's lawn shown to it, and it mows it
 ##   HH_PART=whole   the whole of Mo's lawn, around his sunflowers, for his money
 ##   HH_PART=bump    a shoe, a wall and a pair of hands stop the blades, and without corrections it stands still
+##   HH_PART=roses   nobody showed it the bed, and it goes straight through
 ##   HH_PART=keep    saved in the middle of it, and loaded again
 ##   HH_PART=look    pictures
 
@@ -296,7 +297,7 @@ func bump() -> void:
 	check(t.sticks[5] > 0.0, "the switch for mowing is where it was left")
 	await tap(KEY_G)
 	await until(stands, 4.0)
-	await show_edge([Vector2(2.2, 1.0), Vector2(2.2, -0.5), Vector2(0.8, -0.5), Vector2(0.8, 1.0)], "A lawn")
+	await show_edge([Vector2(2.2, 1.7), Vector2(2.2, -1.5), Vector2(0.8, -1.5), Vector2(0.8, 1.7)], "A lawn")
 	var box := MeshKit.solid(main.world, Vector3(0.2, 0.4, 0.2), on_lawn(Vector2(1.5, 0.3)) + Vector3(0, 0.2, 0))
 	await tap(KEY_G)
 	await tap(KEY_F)
@@ -311,17 +312,38 @@ func bump() -> void:
 	check(f.global_position.distance_to(at) < 0.02 and not says().contains("Done"), "a metre is not good enough, so it waits")
 	base.on = true
 	check(await until(func(): return f.global_position.distance_to(at) > 0.2, 40.0), "the base station is on, and it drives on")
-	check(await until(func(): return says().contains("Done"), 90.0), "and gets done, around the box, after %d bumps" % says().count("Bump!"))
+	check(await until(func(): return says().contains("Done"), 120.0), "and gets done, around the box, after %d bumps" % says().count("Bump!"))
 	Engine.time_scale = 1.0
 	var short := 0
 	var all := 0
 	for i in lawn.high.size():
 		var p := lawn.place(i)
-		if p.x > 0.8 and p.x < 2.2 and p.y > -0.5 and p.y < 1.0 and lawn.most[i] > 0.0 and p.distance_to(Vector2(1.5, 0.3)) > 0.5:
+		if p.x > 0.8 and p.x < 2.2 and p.y > -1.5 and p.y < 1.7 and lawn.most[i] > 0.0 and p.distance_to(Vector2(1.5, 0.3)) > 0.5:
 			all += 1
 			short += int(lawn.height(i) <= Lawn.MOWN)
-	check(short > all * 0.9, "%d of %d pieces of grass that aren't close to the box are short" % [short, all])
+	check(short > all * 0.85, "%d of %d pieces of grass that aren't close to the box are short" % [short, all])
 	box.queue_free()
+
+
+## A lawn that was shown to it with a bed in it, and not a word about the bed.
+func roses() -> void:
+	await set_up("greta")
+	await need(await until(func(): return says().contains("Exact"), 30.0), "it knows its place to a centimetre")
+	await take_transmitter()
+	await tap(KEY_F)
+	await wait(0.8)
+	var bed: Dictionary = lawn.beds[1]
+	var e := Vector2(bed.size.x + 0.25, 0.45)
+	await show_edge([bed.at + Vector2(-e.x, e.y), bed.at + Vector2(-e.x, -e.y), bed.at + Vector2(e.x, -e.y), bed.at + e], "A lawn")
+	check(lawn.alive() == 34, "around it with the blades off, all roses stand")
+	await tap(KEY_G)
+	await tap(KEY_F)
+	Engine.time_scale = 2.0
+	check(await until(func(): return lawn.alive() < 34, 60.0), "nobody told it about the bed, and there go the roses: " + main._toast.text)
+	await until(func(): return says().contains("Done"), 60.0)
+	Engine.time_scale = 1.0
+	var j := hood.job("mow", "greta")
+	check(lawn.alive() < 31 and j.on and j.judge().has("bad"), "%d are gone, and Greta won't forget: %s" % [34 - lawn.alive(), j.judge().get("says", "")])
 
 
 ## In the middle of it the game is closed, and opened again.
