@@ -254,7 +254,7 @@ static func warning(d: Dictionary, speed: float) -> String:
 static func fin_rows(p: RocketPanel, s: Dictionary) -> void:
 	var some := kinds("fin", p.bank(), s.fin_part).filter(func(g): return not fin(g).is_empty())
 	if s.lost:
-		Ui.wrapped(p._box, "%d of %d fins left. The others have torn off." % [standing(s).size(), s.fins], p.WIDE, 14, Ui.ACCENT)
+		Ui.wrapped(p._box, "%d of %d fins left. The others have torn off." % [standing(s).size(), s.fins] if standing(s) else "All fins have torn off.", p.WIDE, 14, Ui.ACCENT)
 		if s.fin_part:
 			Ui.button(p._box, "Fit new ones", func(): p._change(func(x): x.stages[p._at].lost = []))
 	if some.is_empty():

@@ -24,8 +24,6 @@ func _ready() -> void:
 	dress(self)
 	add_shape(Vector3(maxf(_size.x, 0.012), maxf(_size.y, 0.006), maxf(_size.z, 0.012)), Vector3(0, maxf(_size.y, 0.006) / 2, 0))
 	hold_offset = Vector3(0, -0.1 - _size.y / 2, -0.34 - maxf(_size.x, _size.z) * 0.6)
-
-
 	if hollow():
 		_walls = CollisionShape3D.new()
 		_walls.shape = ConcavePolygonShape3D.new()
@@ -128,8 +126,10 @@ func _carry_along() -> void:
 func _process(_delta: float) -> void:
 	if _riders:
 		_carry_along()
-		if not held and (freeze or sleeping):
-			_let_out()
+	if _walls and _walls.disabled and not held and (freeze or sleeping):  # it fell, and has come to rest
+		freeze = true
+		_solid(false)
+		_let_out()
 
 
 ## Hangs its model into `n`, standing on y = 0.

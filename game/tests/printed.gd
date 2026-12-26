@@ -18,7 +18,7 @@ func steps() -> void:
 	panel = main._panel
 	var part := OS.get_environment("HH_PART")
 	for p in ["bench", "contest", "cases", "look"]:
-		if part in ["", p]:
+		if part == p or part == "" and p != "look":
 			await call({"bench": "at_bench"}.get(p, p))
 
 
@@ -189,8 +189,94 @@ func contest() -> void:
 
 
 func cases() -> void:
-	pass
+	var box := have("box")
+	printing.take_out(box)
+	var p: PrintedPart = main.player.held
+	var lid := have("box", {"piece": "lid"})
+	main.player.global_position = Vector3(0.4, 0.02, 7.6)
+	face(Vector3(0.4, 0.0, 6.9))
+	await frames(3)
+	await tap(KEY_E)
+	check(main.player.held == null and p.hollow() and absf(p.hollow().long - 0.088) < 0.0003 and absf(p.hollow().wide - 0.056) < 0.0003, "a printed box stands in the grass, %s" % [p.hollow()])
+	check(PrintedPart.new(lid).hollow().is_empty(), "its lid is no box")
+	var b: ProtoBoard = main.boards.filter(func(x): return x.which == "half" and x.get_parent() == main)[0]
+	main.player.pick_up(b)
+	face(p.global_position + Vector3(0.03, 0.01, 0.02))
+	await frames(4)
+	check(main.player.target == p and main._prompt.text.contains("put it into the"), "looking at it with a board in hand: " + main._prompt.text)
+	await tap(KEY_E)
+	await frames(3)
+	check(main.player.held == null and p.boards() == [b], "E puts the board in")
+	var inside := p.to_local(b.global_position)
+	check(inside.y > 0.001 and inside.y < 0.01, "it lies on the floor of the box, %.1f mm up" % (inside.y * 1000))
+	var stood: Vector3 = main.player.global_position
+	main.player.global_position = p.global_position + Vector3(0.12, -1.38, 0.2)
+	face(p.global_position)
+	await shot("printed_box")
+	main.player.global_position = stood
+	face(b.global_position + Vector3(0, b.size.y, 0))
+	await frames(4)
+	check(main.player.target == b, "one can still get at the board: %s" % main._prompt.text)
+	face(p.global_position + p.global_basis * Vector3(0, 0.02, 0.0296))
+	await frames(4)
+	await tap(KEY_F)
+	check(is_instance_valid(p) and main._toast.text.contains("board out"), "with a board in it it doesn't go into a drawer: " + main._toast.text)
+	await tap(KEY_E)
+	await need(main.player.held == p, "the box can be carried")
+	main.player.global_position = Vector3(1.4, 0.02, 7.6)
+	face(Vector3(1.4, 0.3, 6.9))
+	await frames(6)
+	check(p.to_local(b.global_position).distance_to(inside) < 0.002, "and the board comes along")
+	main.player.put_down(null)
+	check(await until(func(): return p.freeze, 8.0), "it can be dropped")
+	await frames(3)
+	check(p.boards() == [b] and b.collision_layer == 3, "the board stays in it")
+	p.put_down(Vector3(1.4, 0.0, 6.9), 0.4)
+	await frames(2)
+	# One that is too large for it.
+	var big := main.add_board("full") as ProtoBoard
+	main.player.pick_up(b)
+	main.player.put_down(Vector3(0.4, 0.0, 6.6))
+	main.player.pick_up(big)
+	check(printing.grab(big, p) and main.player.held == big and main._toast.text.contains("too large"), "a large protoboard doesn't fit: " + main._toast.text)
+	main.player.put_down(Vector3(0.0, 0.0, 6.6))
 
 
 func look() -> void:
-	pass
+	bank.money = 200.0
+	Game.clock = 11.0 * 3600.0
+	var b: ProtoBoard = main.boards.filter(func(x): return x.which == "half" and x.get_parent() == main)[0]
+	var parts := {"fin_part": have("fin", {"thick": 1.2, "span": 110.0}, 3), "nose_part": have("nose", {}, 1, "pla", "f2f2f2"), "bay_part": have("bay", {}, 1, "pla", "2255dd")}
+	var own := {"stages": [{"body": "bottle_2", "fill": 0.6, "fin_part": parts.fin_part}], "chute": "chute_bag", "nose_part": parts.nose_part, "bay_part": parts.bay_part}
+	var r: RocketNode = await ready(own, b)
+	main.player.global_position = World.PAD_AT + Vector3(0.9, 0.02, 1.0)
+	face(World.PAD_AT + Vector3(0, 0.5, 0))
+	await wait(0.4)
+	await shot("printed_rocket")
+	main.player.global_position = World.PAD_AT + Vector3(0.5, -0.5, 0.5)
+	face(World.PAD_AT + Vector3(0, 0.42, 0))
+	await frames(3)
+	await shot("printed_near")
+	r.design = Rocketry.read(own.merged({"stages": [{"body": "bottle_2", "fill": 0.6, "fin_part": have("fin", {"thick": 0.6, "span": 110.0}, 3)}]}, true))
+	r.restyle()
+	main.player.global_position = World.PAD_AT + Vector3(2.0, 0.02, 3.0)
+	face(World.PAD_AT + Vector3(0, 5.0, 0))
+	r.design.pressure = 6.0
+	await frames(3)
+	main.launch()
+	await until(func(): return not r.design.stages[0].lost.is_empty(), 5.0)
+	Engine.time_scale = 0.05
+	for i in 12:
+		face(r.global_position)
+		await frames(1)
+	await shot("printed_torn")
+	Engine.time_scale = 1.0
+	await until(func(): return not r.flying, 40.0)
+	main.player.held = null
+	await stand_bench()
+	await wait(0.3)
+	await shot("printed_panel")
+	main._panel.close()
+	main.add_board("half").put_down(Vector3(-2.0, 0.0, 7.5), 0.0)
+	await frames(4)
+	await cases()

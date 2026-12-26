@@ -32,7 +32,7 @@ var _carry := 0.0
 var _peak := 0.0
 var _shaken := false
 var _phase := ""
-var _torn := false
+var _torn := false  ## a fin has come off on this flight
 var _air_time := 0.0
 var _fins := []  ## the numbers of the fins each stage started with
 
@@ -268,7 +268,9 @@ func _physics_process(delta: float) -> void:
 	global_transform = Transform3D(Basis(sim.rotation()), sim.nozzle())
 	for l in lost:
 		if l.x < _fins.size():
-			message.emit(RocketPrints.why(design.stages[l.x].fin_part, sim.velocity().length()))
+			if not _torn:
+				message.emit(RocketPrints.why(design.stages[l.x].fin_part, sim.velocity().length()))
+			_torn = true
 			RocketPrints.tear(self, int(l.x), _fins[l.x][l.y])
 	_air_time += delta
 	if _smoke:
