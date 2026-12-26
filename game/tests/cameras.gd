@@ -802,9 +802,13 @@ func live() -> void:
 	var web: AppBrowser = l.desk.browser
 	main.open_laptop(l)
 	await wait(1.0)
-	web.go("http://%s/" % b.looks[chip].ip)
 	var pics: PagePictures = web._pictures
-	await need(await until(func(): return pics.all and pics.all.values()[0].count > 5, 20), "its page shows the pad")
+	for i in 8:  # its web server starts a moment after it has its address
+		web.go("http://%s/" % b.looks[chip].ip)
+		if await until(func(): return not pics.all.is_empty(), 4):
+			break
+	var seen := await until(func(): return pics.all and pics.all.values()[0].count > 5, 20)
+	await need(seen, "its page shows the pad" if seen else "its page shows the pad, but: " + web._page.get_parsed_text().left(200))
 	var p: PagePictures.Picture = pics.all.values()[0]
 	check(cameras.on_boards.eyes[chip]._cam.near > 0.04, "the lens looks out through a hole in the nose")
 	await shot("live_1_pad")
@@ -831,9 +835,10 @@ func live() -> void:
 	var n := p.count
 	check(await until(func(): return web._live_text.text.begins_with("No signal"), 15), "far out in the field the page says that nothing comes any more")
 	await shot("live_4_far")
+	await wait(15.0)  # long enough for the board to notice that its visitor is gone
 	n = p.count
 	r.put_down(World.PAD_AT, 0.0)
-	check(await until(func(): return p.count > n + 5 and web._live_text.text == "Live", 40), "and carried back into reach it goes on by itself")
+	check(await until(func(): return p.count > n + 5 and web._live_text.text == "Live", 25), "and carried back into reach it goes on by itself")
 	await shot("live_5_back")
 
 
@@ -845,15 +850,27 @@ func cost() -> void:
 	var c := cameras.add_cam("cam_action")
 	var small: RID = c.eye._view.get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(small, true)
+	var live := BoardEye.new(PackedInt32Array([320, 240, 1, 0, 0]))  # what a camera on a board draws while its sketch takes pictures
+	live.main = main
+	live.set_process(false)
+	main.add_child(live)
+	live.set_process(false)
+	var tiny: RID = live._view.get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(tiny, true)
 	for place in [["garage", Vector3(0, 0.02, 1.0), Vector3(0, 1.0, -2.0)], ["field", Vector3(0, 0.02, 18.5), Vector3(0, 1.0, 0)], ["above", Vector3(0, 40.0, 22.0), Vector3(3, 0, 0)]]:
 		main.player.set_physics_process(place[1].y < 1.0)
 		main.player.global_position = place[1]
 		face(place[2])
 		c.put_down(place[1] + Vector3(0.3, 1.5, 0), 0.0)
 		c.global_transform = Transform3D(Basis.looking_at(place[2] - c.global_position), c.global_position)
-		for on in [false, true]:
-			if on:
+		live.lens = c
+		for what in ["without", "recording", "board's camera"]:
+			if what == "recording":
 				c.record()
+			elif what != "without":
+				c.stop()
+			live.set_process(what == "board's camera")
+			var by := tiny if what == "board's camera" else small
 			await wait(1.0)
 			await frames(20)
 			var took := []
@@ -864,9 +881,8 @@ func cost() -> void:
 				from = Time.get_ticks_usec()
 			var mean: float = took.reduce(func(a, b): return a + b) / took.size()
 			took.sort()
-			print("  %s, %s: a frame takes %.2f ms, half of them under %.2f, 1 in 20 over %.2f, longest %.2f%s" % [place[0], "recording" if on else "without", mean, took[75], took[-8], took[-1],
-				"; a picture %.2f ms on the graphics card, %.2f on the processor" % [RenderingServer.viewport_get_measured_render_time_gpu(small), RenderingServer.viewport_get_measured_render_time_cpu(small)] if on else ""])
-		c.stop()
+			print("  %s, %s: a frame takes %.2f ms, half of them under %.2f, 1 in 20 over %.2f, longest %.2f%s" % [place[0], what, mean, took[75], took[-8], took[-1],
+				"; a picture %.2f ms on the graphics card, %.2f on the processor" % [RenderingServer.viewport_get_measured_render_time_gpu(by), RenderingServer.viewport_get_measured_render_time_cpu(by)] if what != "without" else ""])
 
 
 ## A film made of nothing, with pictures of `bytes` bytes.

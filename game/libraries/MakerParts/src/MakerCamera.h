@@ -73,7 +73,8 @@ inline void sendPictures() {
   for (NetworkClient &v : viewers) {
     if (!v.connected()) continue;
     v.printf("--picture\r\nContent-Type: image/jpeg\r\nContent-Length: %u\r\n\r\n", (unsigned)p.size);
-    v.write(p.data, p.size);
-    v.print("\r\n");
+    // Somebody who doesn't take a whole picture is gone. Waiting for them again each time would stop everything else.
+    if (v.write(p.data, p.size) < p.size) v.stop();
+    else v.print("\r\n");
   }
 }
