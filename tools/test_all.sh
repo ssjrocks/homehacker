@@ -11,6 +11,7 @@ pcb:plans pcb:editor pcb:keep pcb:mistakes pcb:logger pcb:packs pcb:drawn pcb:pl
 jobs:mishap jobs:mow jobs:gadgets jobs:repair jobs:greenhouse jobs:cat mining:bill mining:heat mining:old
 shapes:starts shapes:drawing shapes:files printer:first printer:fails printer:keep
 printed:bench printed:contest printed:cases printed:own
+printed_frames:kinds printed_frames:fit printed_frames:drive printed_frames:robot printed_frames:hover printed_frames:burst printed_frames:snap printed_frames:own
 cameras:onboard cameras:crash cameras:hands cameras:keep cameras:cut cameras:upload cameras:income cameras:board cameras:live
 frame:build frame:arm frame:crash frame:save frame:table vehicles:rc vehicles:robot vehicles:auto vehicles:sketches drone:laptop drone:hover drone:lost drone:crash plane:fly plane:auto plane:crash track
 scooter:trip scooter:bumps scooter:finder scooter:keep scooter:look

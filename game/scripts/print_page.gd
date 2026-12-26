@@ -75,7 +75,7 @@ func open(s: Shape) -> void:
 	var k: Dictionary = _kept.get(s.name, {})
 	down = k.get("down", ShapeKit.lay(s.start, s.values) if s.start else Vector3(0, 0, -1))
 	infill = k.get("infill", 0.15)
-	supports = k.get("supports", false)
+	supports = k.get("supports", ShapeKit.start(s.start).get("supports", false))
 	brim = k.get("brim", 0.0)
 	copies = k.get("copies", 1)
 	_build_side()

@@ -603,6 +603,8 @@ func _look_around(delta: float) -> void:
 	q.exclude = [get_rid()]
 	var solids: Array[Dictionary] = [{"key": 1, "shape": "plane", "at": Transform3D(), "ground": 1}]
 	for hit in space.intersect_shape(q, 40):
+		if hit.collider is Frame and hit.collider.sim.mass() < sim.mass() * 0.1:
+			continue  # a blade that flew off is no wall to what it came from
 		var s := _solid(hit.collider, hit.shape)
 		if s:
 			solids.append(s)

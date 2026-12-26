@@ -68,7 +68,7 @@ const STARTS := {
 		],
 	},
 	"prop": {
-		"name": "Propeller", "role": "prop", "about": "For a drone's motor. The pitch is how far it would screw itself ahead in one turn.",
+		"name": "Propeller", "role": "prop", "supports": true, "about": "For a drone's motor. A drone needs two that turn left and two that turn right. The pitch is how far it would screw itself ahead in one turn.",
 		"values": [
 			["wide", "Diameter", "mm", 40, 280, 1, 254],
 			["pitch", "Pitch", "mm", 0, 400, 1, 114],
@@ -448,7 +448,7 @@ static func _prop(v: Dictionary) -> Dictionary:
 	var blade := Solid.seen(Solid.stack(layers), "side")
 	var up := maxf(-low, v.hub / 4 + 1.0)
 	var half: float = v.hub / 4 + 1.0
-	var parts := [[Solid.prism(Solid.ring(v.hub), up - half, up + half), false]]
+	var parts := [[Solid.prism(Solid.ring(v.hub), 0, up + half), false]]  # down to the bed, to stand on
 	for i in int(v.blades):  # the first one goes to a corner of the bed, where there is the most room
 		parts.append([Transform3D(Basis(UPWARDS, PI / 4 + TAU * i / v.blades), Vector3(0, 0, up)) * blade, false])
 	parts.append([Solid.prism(Solid.ring(v.hole, Vector2.ZERO, 40), -1, up * 2 + v.hub), true])

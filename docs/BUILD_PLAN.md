@@ -104,8 +104,8 @@ part `logger`.)
 - [x] A printer that takes time, filament and power, and can fail for reasons you can fix: a bed that isn't level, a part that hangs
   in the air or stands on too little, an empty spool. Seven filaments of three kinds. What is printed can be carried, put down and
   kept in the drawers.
-- [x] Printed parts have true weight, strength and drag: nose cones, fins and electronics bays on rockets, cases for boards. (Brackets have
-  their holes, wheels and propellers follow: both belong to the vehicles of 0.6.)
+- [x] Printed parts have true weight, strength and drag: nose cones, fins and electronics bays on rockets, cases for boards. Wheels,
+  propellers, brackets and own shapes work on the vehicles of 0.6.
 
 **Done when** a rocket with printed fins and a printed electronics bay beats the stock one, and a badly designed fin snaps off. Both are
 checked by `printed:contest`: 61 to 63 m against 53 to 56 m with the same bottle, water and pressure.
@@ -114,7 +114,7 @@ checked by `printed:contest`: 61 to 63 m against 53 to 56 m with the same bottle
 
 **You can** buy an RC car, plane or drone, open it, and put your own board in; or build one from nothing.
 
-- [x] A building system for frames: tubes, plates, screws, hinges, glue. Joints break under load. Printed parts fit on later.
+- [x] A building system for frames: tubes, plates, screws, hinges, glue. Joints break under load. Printed parts fit on by their holes and break where they are weak.
 - [x] Motors, speed controllers, wheels and flight batteries, driven by real PWM signals: an RC car, a robot and a self-driving car,
   from a kit or from nothing, and a transmitter to drive with
 - [x] An RC transmitter and receivers that a sketch reads as it would real ones: pulses on each channel, or all of them over one
@@ -126,7 +126,8 @@ checked by `printed:contest`: 61 to 63 m against 53 to 56 m with the same bottle
 - [x] A scooter to fetch rockets that came down far away: from the Parts Bin, charged in the garage, with a rack for the rocket
   and the stages it dropped. Its display points to a rocket that sends its position.
 
-**Done when** a drone built from parts hovers on a flight controller sketch written in the game.
+**Done when** a drone built from parts hovers on a flight controller sketch written in the game. (Checked by `drone:hover`, and by
+`printed_frames:hover` with four printed propellers.)
 **Watch out for** control loops: sensors must reach the chip within a millisecond of physics. The simulator already steps at 1 ms.
 
 ## 0.7 Cameras and the channel (done)

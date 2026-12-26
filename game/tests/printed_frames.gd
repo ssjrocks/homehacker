@@ -32,8 +32,7 @@ func have(s: Shape, n := 1, how := {}) -> String:
 	var turned := Transform3D(Prints.lay(how.down), Vector3.ZERO) * s.faces()
 	var m := Triangles.measure(turned)
 	var plan := Slicer.plan(Solid.moved(turned, -Vector3((m.low.x + m.high.x) / 2, (m.low.y + m.high.y) / 2, m.low.z)), {"infill": how.infill, "supports": how.get("supports", false)})
-	if not how.get("supports", false):
-		check(plan.air < 0.0 and plan.hold > m.high.z - m.low.z, "%s prints without a hitch" % s.name)
+	check(plan.air < 0.0 and plan.hold > m.high.z - m.low.z, "%s prints without a hitch%s" % [s.name, "" if plan.air < 0.0 and plan.hold > m.high.z - m.low.z else ": air %.1f, hold %.1f, foot %d" % [plan.air, plan.hold, plan.foot]])
 	var goods := Prints.add({"name": s.name, "mesh": Prints.keep(s.faces()), "role": s.role, "start": s.start, "values": s.values,
 		"holes": s.holes().map(func(h): return [h.at.x, h.at.y, h.at.z, h.out.x, h.out.y, h.out.z, h.wide]),
 		"down": [how.down.x, how.down.y, how.down.z], "infill": how.infill, "stuff": how.stuff, "bands": [[0.0, how.color]], "grams": snappedf(plan.part / 1000.0 * Prints.STUFF[how.stuff].dense, 0.1)})
