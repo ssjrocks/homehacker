@@ -3,6 +3,7 @@
 
 mod craft;
 mod shapes;
+mod slicer;
 
 use godot::prelude::*;
 use hh_sim::air::{LAPTOPS, air, forward};

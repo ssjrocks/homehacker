@@ -35,6 +35,7 @@ const LINES := {"BAT": "the battery", "12V": "12 V", "MAIN": "what comes after t
 var list: Array = []  ## of {id, seller, thing, how, price, text, said: [[question, answer], ...], least, left}
 var orders: Array = []  ## of {thing, left, seller}
 var _next := 1
+var _look := 1.0
 var _rng := RandomNumberGenerator.new()
 
 
@@ -128,6 +129,24 @@ func arrivals(delta: float) -> Array:
 	if out:
 		changed.emit()
 	return out
+
+
+# ---- what the player sells
+
+## Seconds until somebody comes, on average, for a thing at so much of its worth. INF: nobody does.
+static func wait_for(price: float, value: float) -> float:
+	var much := price / maxf(value, 1.0)
+	return INF if much > 1.6 else 12.0 + 40.0 * pow(much, 5.0)
+
+
+## True when a buyer turns up within the next `delta` seconds. They look at the thing first, so what
+## doesn't run has to be as cheap as one that doesn't.
+func somebody_wants(thing: Dictionary, delta: float) -> bool:
+	_look -= delta
+	if _look > 0.0:
+		return false
+	_look = 1.0
+	return _rng.randf() < 1.0 / wait_for(thing.sale, Repair.worth(thing))
 
 
 # ---- what they say

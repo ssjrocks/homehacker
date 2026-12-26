@@ -11,6 +11,9 @@ const MACHINES := {
 		"name": "Cirrus 14 laptop", "price": 240.0, "form": "laptop", "wide": 0.375, "shell": Color(0.62, 0.64, 0.67), "hash": 7.0, "watts": 80, "lens": 1.5, "mass": 1.4,
 		"about": "A second laptop: leave one at the launch pad. Its sharper webcam makes better videos, which earn half as much again.",
 	},
+	"laptop_slate": {
+		"name": "Norvik Slate 14, mended by you", "form": "laptop", "wide": 0.355, "shell": Color(0.17, 0.19, 0.22), "hash": 4.0, "watts": 60, "lens": 1.2, "mass": 2.1,
+	},
 	"desktop": {
 		"name": "Brick desktop PC", "price": 320.0, "form": "desktop", "wide": 0.56, "shell": Color(0.09, 0.095, 0.105), "hash": 26.0, "watts": 330, "lens": 1.5, "mass": 9.0,
 		"about": "A big screen for the bench, and a graphics card that can mine coins while you solder.",
@@ -82,6 +85,10 @@ const FURNITURE := {
 		"name": "Two-channel oscilloscope", "price": 85.0, "mass": 2.4, "box": Vector3(0.4, 0.22, 0.24),
 		"about": "Draws voltage over time: watch PWM, serial buses and capacitors at work, down to a millionth of a second. Stand it next to a protoboard and hook its probes in with the Scope tool.",
 	},
+	"printer": {
+		"name": "3D printer", "price": 130.0, "mass": 7.5, "box": Vector3(0.52, 0.24, 0.5),
+		"about": "Prints what you draw in Shapes, up to 22 x 22 x 25 cm, layer by layer. A sample of orange PLA is on the spool. Level the bed first: that is what makes the first layer stick.",
+	},
 	"router": {
 		"name": "Wi-Fi router", "price": 30.0, "mass": 0.4, "box": Vector3(0.28, 0.08, 0.2),
 		"about": "A second network of your own, for wherever the garage's doesn't reach. Four sockets for cables.",
@@ -138,6 +145,7 @@ const SHELVES := {
 	"Computers": ["laptop_silver", "desktop", "workstation"],
 	"Mining": ["miner_stick", "miner_box", "miner_rig"],
 	"Bench tools": ["scope", "hotair"],
+	"3D printing": ["printer", "pla_orange", "pla_white", "pla_black", "pla_blue", "pla_green", "petg_grey", "foam_white"],
 	"Furniture": ["table_fold", "table_picnic", "bench_work", "bench_steel", "bench_garden", "stool", "chair_camp", "shelf_steel", "parasol", "light_work"],
 }
 
@@ -164,7 +172,7 @@ static func is_pcb(goods: String) -> bool:
 static func _own(goods: String) -> Dictionary:
 	if Pcb.frozen.has(goods):
 		return {"name": "%s, bare board" % Pcb.frozen[goods].name, "price": 0.0, "about": "A circuit board of your own."}
-	return MACHINES.get(goods, FURNITURE.get(goods, CABLES.get(goods, TOOLS.get(goods, CAMERAS.get(goods, Vehicles.info(goods) if Vehicles.info(goods) else Rocketry.info(goods))))))
+	return MACHINES.get(goods, FURNITURE.get(goods, CABLES.get(goods, TOOLS.get(goods, CAMERAS.get(goods, Prints.info(goods).merged(Vehicles.info(goods)).merged(Rocketry.info(goods)))))))
 
 
 static func title(goods: String) -> String:
@@ -189,6 +197,8 @@ static func pack(goods: String) -> int:
 static func pack_text(goods: String) -> String:
 	if Rocketry.LIQUIDS.has(goods):
 		return " for %s l" % String.num(pack(goods) / 10.0, 1)
+	if Prints.FILAMENT.has(goods):
+		return " for %d g" % pack(goods)
 	return " for %d" % pack(goods) if pack(goods) > 1 else ""
 
 
@@ -196,6 +206,8 @@ static func pack_text(goods: String) -> String:
 static func amount(goods: String, n: int) -> String:
 	if Rocketry.LIQUIDS.has(goods):
 		return "%s l of %s" % [String.num(n / 10.0, 1), Rocketry.LIQUIDS[goods].short.to_lower()]
+	if Prints.FILAMENT.has(goods):
+		return "%d g of %s" % [n, title(goods)]
 	return "%d x %s" % [n, title(goods)]
 
 

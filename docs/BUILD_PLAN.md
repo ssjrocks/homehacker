@@ -98,7 +98,9 @@ part `logger`.)
 - [x] Simple solid modelling on the laptop: eight shapes to start from (fin, nose cone, electronics bay, box, bracket and others) that change
   with a few numbers; boxes, rounds and outlines drawn on any side to add or cut; holes that fit real screws, plugs, a servo, a display.
   STL in and out.
-- A printer that takes time, filament and power, and can fail for reasons you can fix.
+- [x] A printer that takes time, filament and power, and can fail for reasons you can fix: a bed that isn't level, a part that hangs
+  in the air or stands on too little, an empty spool. Seven filaments of three kinds. What is printed can be carried, put down and
+  kept in the drawers.
 - Printed parts have true weight, strength and drag: nose cones, fins, brackets, cases, wheels, propellers.
 
 **Done when** a rocket with printed fins and a printed electronics bay beats the stock one, and a badly designed fin snaps off.
@@ -140,7 +142,7 @@ part `logger`.)
 - [x] A small-ads site with honest and dishonest sellers, and those who don't know themselves
 - [x] Laptops, phones, PCs, printers, toys and radios that open up, with boards, motors, screens and batteries inside
 - [x] Desoldering, testing and sorting; harvested parts have an age and may be faulty, and work in every circuit
-- Repairing: measuring inside an opened device, fitting other parts, using or selling what runs again
+- [x] Repairing: measuring inside an opened device, fitting other parts, using or selling what runs again
 - Flea market; bins on collection day.
 - PCs built from parts, which then really are your computers: more screens, faster compiling, mining.
 

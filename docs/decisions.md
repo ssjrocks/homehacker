@@ -204,6 +204,26 @@ stability of 1. Larger fins do it too, but weight in front is easier to understa
 **2026-12-26, a card in the corner instead of a voice or a locked screen.** Everything stays usable while it is there. At the
 laptop the view steps back a little, so that the card covers nothing of the screen.
 
+**2026-12-26, a second is a minute.** Three fins take a minute, a nose cone two. Long enough to do something else meanwhile, and to
+be glad of a small part, but nobody waits an evening as with a real printer. The Print page shows the real time as well.
+
+**2026-12-26, a print fails for reasons, never by chance.** No dice: the same part on the same bed always comes out the same. The Print
+page marks in red what hangs in the air and says how small the foot is, but it doesn't forbid anything: a pile of spaghetti teaches
+more than a grey button, and costs a few cents.
+
+**2026-12-26, no temperatures, no speeds, no drying.** A real slicer has two hundred settings. Four stay: which side is down, how solid,
+supports, rim. Those are the ones that change what one builds.
+
+**2026-12-26, a part that was just taken out isn't put back by itself.** An empty place takes a new part from the drawers first,
+and a used one when the player has picked it in the list. The first version took whatever was shown, which was the broken part
+that had just come out.
+
+**2026-12-26, buyers try before they pay.** Selling a dead radio as a working one would be the easy way to money, and the
+sellers in the ads already show what that is like from the other side.
+
+**2026-12-26, screws and lids go back with one click.** Taking a thing apart is where one discovers it. Six screws a second time
+are only work.
+
 **2026-12-26, cutting never destroys anything.** A video only remembers which moments of which film it shows, so "Start over"
 always works and a beginner can press every button. "Keep the best part" does it all in one click, and cutting by hand is
 there for those who like it. Nobody has to cut: a video as it was filmed earns nearly as much as before.

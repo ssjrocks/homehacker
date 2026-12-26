@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Plays the game by script, each test in a garage of its own: tools/test_game.sh [bench] [flight] [extras] [hands] [ears] [look] [shop_parts] [more_parts] [shop] [devkits] [yard] [yard_look] [joined] [scope] [libraries] [network] [telemetry] [rocketry] [updates] [server] [radios] [pcb] [bare] [start] [cameras] [shapes] [jobs] [scrap] [frame] [vehicles] [vehicles_look]
-# A test in parts can run them side by side: rocketry:at_bench rocketry:bottles rocketry:stages rocketry:nozzles rocketry:motors rocketry:roofs, radios:parts radios:doorbell radios:lora radios:altitude radios:lamp radios:module radios:values, pcb:plans pcb:editor pcb:keep pcb:mistakes pcb:logger pcb:packs pcb:drawn pcb:plugs, bare:adapter bare:module bare:buttons bare:gerber, start:play start:keep start:light start:sensor start:rocket, cameras:onboard cameras:crash cameras:hands cameras:keep cameras:cut cameras:upload cameras:income cameras:cost, shapes:starts shapes:drawing shapes:files shapes:look, jobs:mishap, jobs:mow, scrap:models scrap:strip scrap:used scrap:keep, jobs:gadgets, jobs:repair, jobs:greenhouse, frame:build frame:crash frame:save frame:table, vehicles:rc vehicles:robot vehicles:auto
+# Plays the game by script, each test in a garage of its own: tools/test_game.sh [bench] [flight] [extras] [hands] [ears] [look] [shop_parts] [more_parts] [shop] [devkits] [yard] [yard_look] [joined] [scope] [libraries] [network] [telemetry] [rocketry] [updates] [server] [radios] [pcb] [bare] [start] [cameras] [shapes] [jobs] [scrap] [printer] [frame] [vehicles] [vehicles_look]
+# A test in parts can run them side by side: rocketry:at_bench rocketry:bottles rocketry:stages rocketry:nozzles rocketry:motors rocketry:roofs, radios:parts radios:doorbell radios:lora radios:altitude radios:lamp radios:module radios:values, pcb:plans pcb:editor pcb:keep pcb:mistakes pcb:logger pcb:packs pcb:drawn pcb:plugs, bare:adapter bare:module bare:buttons bare:gerber, start:play start:keep start:light start:sensor start:rocket, cameras:onboard cameras:crash cameras:hands cameras:keep cameras:cut cameras:upload cameras:income cameras:cost, shapes:starts shapes:drawing shapes:files shapes:look, jobs:mishap, jobs:mow, scrap:models scrap:strip scrap:used scrap:keep scrap:radio scrap:laptop, jobs:gadgets, jobs:repair, jobs:greenhouse, printer:first printer:fails printer:keep printer:look, frame:build frame:crash frame:save frame:table, vehicles:rc vehicles:robot vehicles:auto
 # bench, extras, hands, look, shop, devkits, shop_parts and more_parts draw off-screen (no window, needs the GPU); flight and ears run without graphics.
 # Set HH_HEADLESS=1 to run everything without graphics or pictures, while the graphics card is busy.
 # Set HH_SOFTWARE=1 to draw on the processor instead of the graphics card (slow: for pictures).
@@ -30,7 +30,7 @@ run() {
   set -- "${1%%:*}"
   local home="$PWD/build/homes/$name" log="build/logs/$name.log"
   rm -f "$home/godot/app_userdata/Homehacker/save.json"
-  rm -rf "$home/godot/app_userdata/Homehacker/"{sketches,chips,downloads,circuits,shapes}  # compiled files stay, for speed
+  rm -rf "$home/godot/app_userdata/Homehacker/"{sketches,chips,downloads,circuits,shapes,prints}  # compiled files stay, for speed
   mkdir -p "$home"
   local set=(env XDG_DATA_HOME="$home" HH_EMU_LOG="$PWD/build/logs/$name-emulator.log" ${part:+HH_PART=$part})
   if [[ $1 == libraries ]]; then  # an index of its own, and no way to the internet
