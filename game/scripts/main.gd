@@ -240,7 +240,7 @@ func add_parcel(goods: Dictionary, fresh := true) -> Parcel:
 func nearest_computer(at: Vector3) -> Laptop:
 	var best := laptop
 	for c in computers:
-		if c.usb_point().distance_to(at) < best.usb_point().distance_to(at):
+		if c.lit and c.usb_point().distance_to(at) < best.usb_point().distance_to(at):
 			best = c
 	return best
 

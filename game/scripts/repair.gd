@@ -84,6 +84,7 @@ const EXPECT := {
 	"buzzer": ["With volts between its pins, a good one makes a sound.", ""],
 	"lcd1602": ["If VCC has 5 V and it stays dark, it is the display.", ""],
 	"tft": ["If VCC has more than 3 V and it stays dark, it is the display.", ""],
+	"gpu": ["It has 12 V. If that is much lower, the supply is too weak for it.", ""],
 	"screen": ["If VCC has 5 V and it stays dark, it is the screen.", ""],
 }
 

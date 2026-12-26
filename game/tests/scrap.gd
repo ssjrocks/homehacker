@@ -14,6 +14,8 @@ func steps() -> void:
 		"keep": await keep()
 		"radio": await radio()
 		"laptop": await laptop()
+		"pc": await pc()
+		"street": await street()
 		_:
 			await models()
 			await strip()
@@ -186,6 +188,35 @@ func strip() -> void:
 	await shot("scrap_7_empty")
 	await desk_free(button(p, "Throw the rest away"))
 	check(main.mode == "walk" and it.gadgets.size() == 1, "the shell goes away")
+	# What came out of this very laptop, in a circuit: its fan on its dead cell, then on a good one.
+	var proto: ProtoBoard = main.boards[0]
+	var ed: BoardEditor = main._editor
+	var good: Dictionary = it.box.items.filter(func(i): return i.kind == "lipo" and i.fault == "" and i.charge > 0.2)[0]
+	var fan: Dictionary = it.box.items.filter(func(i): return i.kind == "motor")[0]
+	var works: bool = fan.fault == ""
+	main.open_bench(proto)
+	await frames(4)
+	var speed := []
+	await lay(ed, fan, 4)
+	var motor: int = proto.parts[-1].id
+	for c in [cell, good]:
+		await lay(ed, c, 3)
+		await wait(1.5)
+		speed.append(absf(proto.looks[motor].level))
+		ed._take_off(proto.parts[-1].id)
+	check(speed[0] < 1.0, "in a circuit, the dead cell of the laptop turns nothing")
+	check(works and speed[1] > 100.0, "one of its good cells turns its fan, at %d turns a second" % speed[1])
+	await tap(KEY_ESCAPE)
+
+
+## Puts a used part from the crate onto the board, from strip 2 to strip 4 in a row.
+func lay(ed: BoardEditor, item: Dictionary, row: int) -> void:
+	ed._pick_part(item.kind)
+	ed._used_picks[1].picked.emit(item)
+	ed._place(Vector2i(2, row))
+	ed._place(Vector2i(4, row))
+	await frames(2)
+	check(ed.board.parts[-1].kind == item.kind and ed.board.parts[-1].has("used"), "%s goes onto the board" % UsedBox.title(item))
 
 
 ## Clicks a control of the game's own panels.
@@ -397,9 +428,15 @@ func laptop() -> void:
 	var p := it.panel
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5
-	var state := Gadgets.make("laptop", 9, "works", rng)
-	Gadgets.give_fault(state, "B2", "dead")
-	var g := it.add_gadget(state)
+	var ad: Dictionary = it.ads.list.filter(func(a): return a.thing.model == "laptop")[0]
+	ad.thing = Gadgets.make("laptop", 9, "works", rng)
+	Gadgets.give_fault(ad.thing, "B2", "dead")
+	main.bank.money = 300.0
+	it.ads.buy(ad.id, main.bank)
+	it.ads.orders[0].left = 0.1
+	await need(await until(func(): return it.boxes.size() == 1, 3), "a dead laptop from the small ads arrives")
+	it.open_box(it.boxes[0])
+	var g: Gadget = it.gadgets[-1]
 	g.put_down(Vector3(0.9, 0.0, -1.5), 0.0)
 	main.rocket.put_down(Vector3(-2, 0, 1.5), 0.0)
 	main.player.global_position = Vector3(0.9, 0.02, -0.7)
@@ -445,6 +482,210 @@ func laptop() -> void:
 	main.save()
 	await again(JSON.parse_string(FileAccess.get_file_as_string(Paths.save_file())))
 	check(main.computers.any(func(o): return o.model == "laptop_slate"), "it is still there after loading")
+
+
+# ---- a PC of one's own
+
+## Clicks something on the screen of a computer that isn't the laptop.
+func desk_click_on(c: Laptop, what: Control) -> void:
+	var p := what.get_global_rect().get_center()
+	for down in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.pressed = down
+		e.position = p
+		e.global_position = p
+		c._view.push_input(e, true)
+		await frames(2)
+
+
+func piece(kind: String, value := 0.0) -> Dictionary:
+	var i := {"kind": kind, "from": "", "age": 3, "fault": "", "amount": 0.0}
+	if value:
+		i.value = value
+	return it.box.add(i)
+
+
+## Picks a used part in the list on the left and clicks its empty place.
+func fit(g: Gadget, ref: String, item: Dictionary) -> void:
+	await frames(3)
+	await desk_free(it.panel.list._rows.get_node("used%d" % item.uid))
+	await click_at(at(g, g.thing("place", ref)))
+	check(g.state.bits[ref].in and it.box.find(item.uid).is_empty(), "in goes %s" % Gadgets.bit_title(g.state, ref))
+
+
+## Fills an empty case with parts until it runs, and works at it.
+func pc() -> void:
+	var p := it.panel
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 2
+	var g := it.add_gadget(Street.goods_of(rng)[0].gadget)
+	g.put_down(Vector3(0.7, 0.0, -1.3), 0.0)
+	var c: Laptop = main.add_computer("monitor")
+	c.put_down(Vector3(1.4, 0.0, -1.3), 0.0)
+	main.rocket.put_down(Vector3(-2, 0, 1.5), 0.0)
+	await wait(0.5)
+	check(not c.lit and not c.desk.visible and it.pcs._covers[c].visible, "a screen without a PC says: %s" % it.pcs._covers[c].get_child(0).text.get_slice("\n", 0))
+	main.player.global_position = Vector3(0.7, 0.02, -0.3)
+	face(g.global_position + Vector3(0, 0.05, 0))
+	await frames(8)
+	await need(main.player.target == g, "an empty case from the flea market")
+	await tap(KEY_F)
+	await open_up(g)
+	var ram := piece("memory")
+	var disk := piece("disk")
+	var cpu := piece("cpu", 8.0)
+	var card := piece("gpu", 80.0)
+	var weak := piece("supply", 3.0)
+	var strong := piece("supply", 10.0)
+	var motors: int = main.bank.count("motor")
+	if motors == 0:
+		main.bank.give("motor")
+	await desk_free(button(p, "Switch it on"))
+	check(g.now.says == ["Nothing happens at all."], "without anything in it: %s" % [g.now.says])
+	await fit(g, "PS1", weak)
+	await click_at(at(g, g.thing("place", "M1")))
+	check(g.state.bits.M1.in, "a motor from the drawers makes the fan: " + main._toast.text)
+	await fit(g, "CPU", cpu)
+	check(not g.now.runs and "It beeps three times: no memory." in g.now.says, "it says what is missing: %s" % [g.now.says])
+	await fit(g, "RAM", ram)
+	await fit(g, "HDD", disk)
+	check(g.now.runs, "now it runs: %s" % [g.now.says])
+	check(await until(func(): return c.lit and c.desk.visible, 3), "and the screen next to it plugs itself in")
+	await fit(g, "GPU", card)
+	check(not g.now.runs and g.now.volts.MAIN < 10.0, "a strong graphics card is too much for a supply of 3 A, which drops to %.1f V: %s" % [g.now.volts.MAIN, g.now.says])
+	await tap(KEY_2)
+	for i in 4:
+		await hold(g, g.thing("screw", "PS1", i), 0.6)
+	await tap(KEY_1)
+	await click_at(at(g, g.thing("bit", "PS1")))
+	await fit(g, "PS1", strong)
+	check(g.now.runs, "one of 10 A feeds it")
+	await shot("pc_1_open")
+	await desk_free(button(p, "Put the lid back on"))
+	await frames(3)
+	check(p._info.find_children("*", "Label", true, false).any(func(l): return l.text.begins_with("8 cores: compiles while")), "the panel says: " + OwnPcs.sentence(g.state))
+	await tap(KEY_ESCAPE)
+	check(await until(func(): return c.lit, 3), "the screen has its picture back")
+	face(c.global_position + Vector3(0, 0.2, 0))
+	await frames(8)
+	await shot("pc_2_screen")
+	await tap(KEY_F)
+	await frames(4)
+	check(c.in_use and it.pcs.ahead(c) and not it.pcs.ahead(main.laptop), "F sits you down at it")
+	# Compiles while the player pauses.
+	await desk_click_on(c, c.desk._buttons["Sketchbook"])
+	var ide: AppIde = c.desk.find_children("*", "AppIde", true, false)[0]
+	ide.open("blink")
+	ide._code.text += "\n// typed just now\n"
+	var ahead := ide._ahead
+	check(await until(func(): return ahead._pid > 0, 5), "after a pause it compiles by itself")
+	check(await until(func(): return not ahead._running(), 90) and ahead._code == 0, "and is done before anybody asks")
+	check(not FileAccess.get_file_as_string(ide._path("blink")).contains("typed just now"), "without saving the sketch")
+	ide.compile(false)
+	await frames(3)
+	check(not ide.busy and ide._out.get_parsed_text().contains("while you paused"), "Verify is done at once: " + ide._out.get_parsed_text().strip_edges().get_slice("\n", ide._out.get_parsed_text().strip_edges().count("\n")))
+	check(FileAccess.get_file_as_string(ide._path("blink")).contains("typed just now"), "and has saved it, as ever")
+	# Typing on while it compiles.
+	ide._code.text += "// and more\n"
+	check(await until(func(): return ahead._pid > 0 and OS.execute("pgrep", ["-s", str(ahead._pid), "cc1plus"]) == 0, 40), "it compiles again after the next change")
+	var before: int = ahead._pid
+	ide._code.text += "// and still more\n"
+	check(await until(func(): return ahead._pid != before, 3) and OS.execute("pgrep", ["-s", str(before)]) == 1, "whoever types on stops it, and every compiler it started")
+	check(await until(func(): return not ahead._running() and ahead._code == 0, 90) and FileAccess.get_file_as_string(ahead._build().path_join("sketch/blink.ino.cpp")).contains("and still more"), "and then it builds the newest text")
+	ide.save()
+	await tap(KEY_ESCAPE)
+	# A second screen on the same PC, and mining.
+	var c2: Laptop = main.add_computer("monitor")
+	c2.put_down(Vector3(2.1, 0.0, -1.3), 0.0)
+	check(await until(func(): return it.pcs._cables.size() == 2, 3) and c2.lit and c2.desk.visible, "a second screen works on the same PC")
+	main.mint.toggle(c)
+	main.mint.toggle(c2)
+	check(is_equal_approx(main.mint.totals().x, 84.0 * main.mint.speed(c)), "it mines with %.0f MH/s, however many screens it has" % main.mint.totals().x)
+	main.save()
+	await again(JSON.parse_string(FileAccess.get_file_as_string(Paths.save_file())))
+	check(await until(func(): return it.pcs.hosts.size() == 2, 3), "after loading it runs, with both screens")
+	await wait(0.7)
+	check(is_equal_approx(main.mint.totals().x, 84.0 * main.mint.speed(main.computers.filter(func(o): return o.mining and o.lit)[0])), "and mines on")
+	var again_: Gadget = it.gadgets.filter(func(o): return o.state.model == "pc")[0]
+	again_.switch(false)
+	check(await until(func(): return it.pcs.hosts.is_empty() and it.pcs._cables.is_empty(), 3) and main.computers.filter(func(o): return o.lit).size() == 1, "switched off, its screens go dark")
+
+
+# ---- outside
+
+## Collection day and the flea market.
+func street() -> void:
+	var s := it.street
+	check(s.now() == "" and "bins" in s.news(), "the page with the ads says: " + s.news())
+	s.left = 0.01
+	await frames(4)
+	check(s.now() == "bins" and s.lying.size() >= 2, "collection day: " + main._toast.text)
+	var had := it.gadgets.size()
+	var g: Gadget = s.lying[0]
+	main.player.global_position = g.global_position + Vector3(1.1, 0.05, 0.1)
+	face(g.global_position + Vector3(0, g.size.y / 2, 0))
+	await frames(8)
+	check(main.player.target == g and "free to take" in main._prompt.text, "beside the bins: " + main._prompt.text)
+	await shot("street_1_bins")
+	await tap(KEY_E)
+	check(main.player.held == g and it.gadgets.size() == had + 1 and not g.state.has("street"), "E takes it, and it is yours")
+	var bin: Usable = s._set.get_children().filter(func(n): return n is Usable and not n.is_queued_for_deletion())[2]
+	main.player.global_position = bin.global_position + Vector3(1.2, 0.05, 0)
+	face(bin.global_position + Vector3(0, 0.8, 0))
+	await frames(8)
+	check("throw it away" in main._prompt.text, "at a bin: " + main._prompt.text)
+	await tap(KEY_F)
+	await frames(3)
+	check(main.player.held == null and it.gadgets.size() == had, "F throws it away: " + main._toast.text)
+	await tap(KEY_F)
+	check(s.gone.size() == 2, "and looks into the bin: " + main._toast.text)
+	await tap(KEY_F)
+	check(s.gone.size() == 2, "but only once: " + main._toast.text)
+	var there := s.lying.size()
+	main.save()
+	await again(JSON.parse_string(FileAccess.get_file_as_string(Paths.save_file())))
+	s = it.street
+	check(s.now() == "bins" and s.lying.size() == there and it.gadgets.size() == had, "after loading the same things are still there")
+	s.next()
+	await frames(3)
+	check(s.lying.is_empty() and it.gadgets.size() == had, "then the bins are gone, with what nobody took")
+	# The flea market.
+	s.next()
+	await frames(4)
+	check(s.now() == "market" and s.items.size() >= 6, "the flea market: %s" % ", ".join(s.items.map(func(i): return "%s $%d" % [i.title, i.price])))
+	main.bank.money = 40.0
+	var screen: StallItem = s.items.filter(func(i): return i.thing.has("goods"))[0]
+	main.player.global_position = Street.STALL_AT + Vector3(0.95, 0.05, 0.0)
+	face(screen.global_position + Vector3(0, 0.2, 0))
+	await frames(8)
+	check(main.player.target == screen, "one can see the price: " + main._prompt.text)
+	await wait(0.5)
+	await shot("street_2_market")
+	var price := screen.price
+	await tap(KEY_E)
+	check(screen.firm and screen.price <= price, "E haggles: " + main._toast.text)
+	price = screen.price
+	await tap(KEY_E)
+	check(screen.price == price, "but only once: " + main._toast.text)
+	await tap(KEY_F)
+	await frames(3)
+	check(is_equal_approx(main.bank.money, 40.0 - price) and main.player.held is Laptop and main.player.held.model == "monitor", "F buys it, and you carry it away")
+	var piece_: StallItem = s.items.filter(func(i): return i.thing.has("item") and i.price > 40.0)[0] if s.items.any(func(i): return i.thing.has("item") and i.price > 40.0) else null
+	if piece_:
+		s.buy(piece_)
+		check(piece_ in s.items, "what costs more than you have stays there: " + main._toast.text)
+	main.bank.money = 500.0
+	piece_ = s.items.filter(func(i): return i.thing.has("item"))[0]
+	s.buy(piece_)
+	check(it.box.items.size() == 1 + int(it.box.items.size() > 1) and it.box.items[0].kind == piece_.thing.item.kind, "a small piece goes into the crate: " + main._toast.text)
+	there = s.items.size()
+	main.save()
+	await again(JSON.parse_string(FileAccess.get_file_as_string(Paths.save_file())))
+	check(it.street.items.size() == there, "after loading, what was sold is still sold")
+	it.street.next()
+	await frames(3)
+	check(it.street.items.is_empty() and it.street.step == 0, "and the market moves on")
 
 
 # ---- saving

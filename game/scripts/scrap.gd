@@ -16,6 +16,8 @@ var boxes: Array[GadgetBox] = []
 var crate := UsedCrate.new()
 var panel := GadgetPanel.new()
 var sorting := UsedPanel.new()
+var pcs := OwnPcs.new()
+var street := Street.new()
 
 
 func key() -> String:
@@ -42,6 +44,9 @@ func start() -> void:
 	var radio := Gadgets.make("radio", 31, "works", rng)
 	Gadgets.give_fault(radio, "LS1", "loose")
 	add_gadget(radio).put_down(RADIO_AT, deg_to_rad(-62))
+	for n in [pcs, street]:
+		n.main = main
+		main.add_child(n)
 	ads.fill()
 
 
@@ -51,6 +56,40 @@ func sites() -> Dictionary:
 
 func things() -> Array:
 	return [crate] + gadgets + boxes
+
+
+## What stands beside the bins belongs to whoever takes it, and on the flea market E asks for less.
+func grab(held: Carryable, at: Node3D) -> bool:
+	if held:
+		return false
+	if at is Gadget and at.state.has("street"):
+		street.claim(at)
+	elif at is StallItem:
+		main.toast(at.haggle(ads._rng), 4.0)
+		return true
+	return false
+
+
+func interact(held: Carryable, at: Node3D) -> bool:
+	if at is StallItem:
+		street.buy(at)
+		return true
+	if held is Gadget and at is Usable and at.title == "bin":
+		main.toast("The %s goes into the bin." % held.title, 3.0)
+		Sounds.play("thud", at.global_position, -8.0, 0.8)
+		remove(held)
+		return true
+	return false
+
+
+func prompt(held: Carryable, at: Node3D, text: String) -> String:
+	if at is StallItem:
+		return at.words()
+	if held is Gadget and at is Usable and at.title == "bin":
+		return "E  put down the %s      F  throw it away" % held.title
+	if held == null and at is Gadget and at.state.has("street"):
+		return "%s, free to take:   E  pick up      F  %s" % [at.title, at.use_hint()]
+	return text
 
 
 func _process(delta: float) -> void:
@@ -132,6 +171,8 @@ func sold(g: Gadget) -> void:
 
 
 func open_gadget(g: Gadget) -> void:
+	if g.state.has("street"):
+		street.claim(g)
 	main._set_mode("scrap")
 	panel.open(g)
 
@@ -144,7 +185,7 @@ func open_crate() -> void:
 # ---- saving
 
 func to_save() -> Variant:
-	return {"ads": ads.to_save(), "box": box.to_save(), "crate": main._xf(crate),
+	return {"ads": ads.to_save(), "street": street.to_save(), "box": box.to_save(), "crate": main._xf(crate),
 		"gadgets": gadgets.map(func(g): return {"thing": g.state, "at": main._xf(g), "on": g.on}),
 		"boxes": boxes.map(func(b): return {"thing": b.thing, "at": main._xf(b), "fresh": b.fresh})}
 
@@ -155,6 +196,7 @@ func from_save(d: Variant) -> void:
 	ads.from_save(d.get("ads", {}))
 	ads.fill()
 	box.from_save(d.get("box", {}))
+	street.from_save(d.get("street", {}))
 	if d.has("crate"):
 		crate.global_transform = main._to_xf(d.crate)
 	for s in d.get("gadgets", []):

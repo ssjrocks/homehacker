@@ -224,8 +224,8 @@ static func bit(n: Node3D, item: Dictionary, look := "", lay := false) -> void:
 			if kind == "lipo":
 				cell_text(m, item)
 				m.scale = Vector3(1, 1, 1) * pow(item.get("value", 500.0) / 500.0, 0.36)
-		"tuner", "brain", "supply", "disk", "memory", "cpu", "screen", "fan", "blower", "speaker", "ribbon":
-			piece(m, look if look else kind)
+		"tuner", "brain", "supply", "disk", "memory", "cpu", "gpu", "screen", "fan", "blower", "speaker", "ribbon":
+			piece(m, look if look else kind, item.get("value", 0.0))
 		_:
 			var d := item.duplicate()
 			d.merge({"c": 0, "y": 0, "rot": 0, "color": "red"})
@@ -249,7 +249,7 @@ static func cell_text(m: Node3D, item: Dictionary) -> void:
 
 
 ## The pieces that aren't parts for a circuit.
-static func piece(m: Node3D, what: String) -> void:
+static func piece(m: Node3D, what: String, value := 0.0) -> void:
 	var tin := MeshKit.mat(STEEL, 0.35, 0.9)
 	var dark := MeshKit.mat(Color(0.06, 0.06, 0.07), 0.5)
 	var green := MeshKit.mat(Color(0.05, 0.3, 0.14), 0.5)
@@ -267,7 +267,7 @@ static func piece(m: Node3D, what: String) -> void:
 		"supply":
 			MeshKit.box(m, Vector3(110, 60, 100) * MM, tin, Vector3(0, 30, 0) * MM)
 			MeshKit.box(m, Vector3(70, 0.4, 50) * MM, MeshKit.mat(Color(0.98, 0.85, 0.1), 0.6), Vector3(0, 60.1, 8) * MM)
-			MeshKit.label(m, "12 V  90 W\nDANGER INSIDE\nDO NOT OPEN", Vector3(0, 60.5, 8) * MM, 8.0, Color(0.05, 0.05, 0.05))
+			MeshKit.label(m, "12 V  %.0f A\nDANGER INSIDE\nDO NOT OPEN" % maxf(value, 3.0), Vector3(0, 60.5, 8) * MM, 8.0, Color(0.05, 0.05, 0.05))
 			for i in 6:
 				MeshKit.box(m, Vector3(60, 0.4, 2) * MM, dark, Vector3(0, 60.1, -42 + i * 4) * MM)
 		"disk":
@@ -284,8 +284,17 @@ static func piece(m: Node3D, what: String) -> void:
 		"cpu":
 			MeshKit.box(m, Vector3(44, 3, 44) * MM, dark, Vector3(0, 1.5, 0) * MM)
 			for i in 11:
-				MeshKit.box(m, Vector3(2, 34, 70) * MM, tin, Vector3(-35 + i * 7, 23, 0) * MM)
-			MeshKit.box(m, Vector3(76, 6, 70) * MM, tin, Vector3(0, 6, 0) * MM)
+				MeshKit.box(m, Vector3(2, 34, 70) * MM, MeshKit.mat(Color(0.42, 0.43, 0.46), 0.5, 0.4), Vector3(-35 + i * 7, 23, 0) * MM)
+			MeshKit.box(m, Vector3(76, 6, 70) * MM, MeshKit.mat(Color(0.42, 0.43, 0.46), 0.5, 0.4), Vector3(0, 6, 0) * MM)
+		"gpu":  # stands on its edge, like in its slot
+			var long: float = {10.0: 110.0, 30.0: 140.0}.get(value, 165.0)
+			MeshKit.box(m, Vector3(long, 66, 1.6) * MM, green, Vector3(0, 39, -9) * MM)
+			MeshKit.box(m, Vector3(long * 0.55, 6, 1.7) * MM, gold, Vector3(0, 4, -9) * MM)
+			MeshKit.box(m, Vector3(long - 6, 60, 15) * MM, MeshKit.mat(Color(0.1, 0.1, 0.11), 0.4), Vector3(0, 41, 0) * MM)
+			MeshKit.box(m, Vector3(long - 6, 3, 15.4) * MM, MeshKit.mat({10.0: Color(0.3, 0.5, 0.7), 30.0: Color(0.25, 0.65, 0.3)}.get(value, Color(0.8, 0.15, 0.1)), 0.4), Vector3(0, 71, 0) * MM)
+			for i in 1 if long < 120 else 2:
+				MeshKit.cyl(m, 25 * MM, 0.8 * MM, dark, Vector3((i - 0.5) * 62 if long > 120 else 0.0, 41, 7.8) * MM, Vector3(90, 0, 0))
+			MeshKit.box(m, Vector3(1.5, 80, 20) * MM, tin, Vector3(-long / 2, 40, -2) * MM)
 		"screen":  # taken out, lying on its back
 			MeshKit.box(m, Vector3(312, 5, 196) * MM, dark, Vector3(0, 2.5, 0) * MM)
 			MeshKit.box(m, Vector3(304, 0.4, 178) * MM, MeshKit.mat(Color(0.05, 0.06, 0.08), 0.05), Vector3(0, 5.1, -4) * MM)

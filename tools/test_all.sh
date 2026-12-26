@@ -14,7 +14,7 @@ printed:bench printed:contest printed:cases printed:own
 cameras:onboard cameras:crash cameras:hands cameras:keep cameras:cut cameras:upload cameras:income cameras:board cameras:live
 frame:build frame:crash frame:save frame:table vehicles:rc vehicles:robot vehicles:auto
 scooter:trip scooter:bumps scooter:finder scooter:keep scooter:look
-scrap:models scrap:strip scrap:used scrap:keep scrap:radio scrap:laptop
+scrap:models scrap:strip scrap:used scrap:keep scrap:radio scrap:laptop scrap:pc scrap:street
 bench extras hands ears look shop yard yard_look joined scope updates"
 start=$SECONDS
 heavy -m 16G -- tools/build_examples.sh --changed || exit 1  # an old one fails in misleading ways
