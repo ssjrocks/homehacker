@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Everything there is to test: all game tests without graphics, eight at a time, and the simulator's own.
-# Takes 2.5 to 3.5 minutes and 5 GB. Results: build/logs/all.txt, and one log per test in build/logs/.
+# Takes 5 to 8 minutes and 5 GB. Results: build/logs/all.txt, and one log per test in build/logs/.
 # Compiles the example sketches that changed. Needs the others once: tools/build_kinds.sh, tools/build_test_sketches.sh.
 cd "$(dirname "$0")/.." || exit 1
 export PATH="$HOME/.cargo/bin:$HOME/.local/bin:$PATH" HH_HEADLESS=1

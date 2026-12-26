@@ -4,6 +4,7 @@
 # bench, extras, hands, look, shop, devkits, shop_parts and more_parts draw off-screen (no window, needs the GPU); flight, ears and beeps run without graphics.
 # Set HH_HEADLESS=1 to run everything without graphics or pictures, while the graphics card is busy.
 # Set HH_SOFTWARE=1 to draw on the processor instead of the graphics card (slow: for pictures).
+# Without graphics a test that takes longer than HH_LIMIT seconds (600) is stopped and counts as failed.
 # Set HH_DRAW=1 to draw flight as well and save its pictures in build/shots.
 set -uo pipefail
 cd "$(dirname "$0")/.."
@@ -24,6 +25,16 @@ take_place() {
     sleep 0.5
   done
 }
+# A game that hangs would hold up everything after it. No test takes longer than about two minutes.
+end_in_time() {
+  local i
+  for ((i = 0; i < ${HH_LIMIT:-600}; i++)); do
+    sleep 1
+    kill -0 "$1" 2>/dev/null || return
+  done
+  echo "STOPPED: still running after ${HH_LIMIT:-600} s, it hangs" >> "$2"
+  kill -KILL "$1"
+}
 run() {
   local place; take_place
   local name="${1//:/-}" part=; [[ $1 == *:* ]] && part="${1#*:}"
@@ -39,7 +50,10 @@ run() {
     set+=(ARDUINO_DIRECTORIES_DATA="$home/arduino/data" ARDUINO_DIRECTORIES_DOWNLOADS="$home/arduino/downloads" ARDUINO_NETWORK_PROXY=http://127.0.0.1:9)  # arduino-cli ignores HTTP_PROXY
   fi
   if [[ -n ${HH_HEADLESS:-} || $1 == ears || $1 == beeps || ( $1 == flight && -z ${HH_DRAW:-} ) ]]; then
-    "${set[@]}" nice -n 10 godot --headless --max-fps 60 --path game -s "tests/$1.gd" > "$log" 2>&1 {place}>&-
+    "${set[@]}" nice -n 10 godot --headless --max-fps 60 --path game -s "tests/$1.gd" > "$log" 2>&1 {place}>&- &
+    local game=$!
+    end_in_time $game "$log" {place}>&- &
+    wait $game
   elif [[ -n ${HH_SOFTWARE:-} ]]; then
     heavy -m 8G -- tools/offscreen.sh --software -- "${set[@]}" godot --audio-driver Dummy --max-fps 10 --path game -s "tests/$1.gd" > "$log" 2>&1 {place}>&-
   else
@@ -52,6 +66,6 @@ bad=0
 for t in "${tests[@]}"; do
   echo "== $t"
   grep -E "^(ok|FAIL|STOPPED|  [a-z])|SCRIPT ERROR|res://" "build/logs/${t//:/-}.log"
-  grep -q "^DONE, 0 failures" "build/logs/${t//:/-}.log" && ! grep -q "SCRIPT ERROR" "build/logs/${t//:/-}.log" || { echo "$t: FAILED, see build/logs/${t//:/-}.log"; bad=1; }
+  grep -q "^DONE, 0 failures" "build/logs/${t//:/-}.log" && ! grep -qE "SCRIPT ERROR|^STOPPED" "build/logs/${t//:/-}.log" || { echo "$t: FAILED, see build/logs/${t//:/-}.log"; bad=1; }
 done
 exit $bad
