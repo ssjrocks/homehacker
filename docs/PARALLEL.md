@@ -31,6 +31,8 @@ All of it came out as release 0.5.0.
 What stands in the same file as somebody else's ground (a new kind of piece in `Framing.KINDS`, a kit in `ready_made.gd`) goes in one block of your
 own, with nothing around it changed. Need more than that there? Tell the session that owns it, or do it your own way and write it down.
 
+**2026-12-27:** all three have landed and are finished.
+
 Left for later: contraptions, a robot entirely from scrap, the cat watched by a camera, controller support, a bigger field, translations, a Windows
 version. Leave those alone for now, and say in your pull request what would make them easier.
 
