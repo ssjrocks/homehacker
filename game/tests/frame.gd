@@ -20,7 +20,7 @@ func build() -> void:
 			for b in f.pieces:
 				if a.id < b.id and Framing.clash(a, b):
 					bad.append([a.kind, b.kind])
-		check(bad.is_empty() and f.groups().size() == 1, "%s: nothing in the way %s, groups: %d" % [w, bad, f.groups().size()])
+		check(bad.is_empty() and f.groups().size() == 1, "%s: nothing in the way %s, all in one: %s" % [w, bad, f.groups().map(func(g): return g.map(func(i): return f.find(i).kind)) if f.groups().size() > 1 else ""])
 		var alone: float = f.pieces.reduce(func(sum, p): return sum + (Framing.mass(p) if p.kind != "board" else 0.0), 0.0)
 		check(f.sim.mass() - alone < 0.06, "%s weighs %.0f g, of that its board %.0f g" % [w, f.sim.mass() * 1000, (f.sim.mass() - alone) * 1000])
 		check(f.pieces.all(func(p): return not Framing.of(p).get("part", false) or f.board.find(p.part)), w + ": its parts are on the board")
@@ -201,6 +201,19 @@ func save() -> void:
 	check(g.title == "Rover" and g.pieces.size() == f.pieces.size() and g.joints.size() == f.joints.size() and g.board == n, "and loaded again")
 	check(g.global_position.distance_to(f.global_position) < 0.01, "where it stood")
 	check(v.senders.size() == 2, "the transmitter too")
+	var p := v.make("Plane")
+	p.put_down(Vector3(3.0, 0.0, 14.0), 0.0)
+	await wait(0.3)
+	d = JSON.parse_string(JSON.stringify(v.to_save()))
+	d.frames = d.frames.filter(func(o): return o.title == "plane")
+	var with: ProtoBoard = main.add_board("half")
+	with.from_save(JSON.parse_string(JSON.stringify(p.board.to_save())))
+	main.boards.insert(int(d.frames[0].board), with)
+	v.from_save(d)
+	var q: Frame = v.frames[-1]
+	check(q.pieces.size() == p.pieces.size() and q.joints.size() == p.joints.size() and absf(q.balance()) < 5.0, "a plane, too")
+	var flaps := func(o: Frame): return o.definition().wings.map(func(w): return [w.get("flap", -1), w.get("way", 0)])
+	check(flaps.call(q) == flaps.call(p) and flaps.call(q).filter(func(w): return w[0] >= 0).size() == 4, "with its four flaps on their servos")
 
 
 ## Clicks a piece in the list on the left.

@@ -16,6 +16,15 @@ Three vehicles come ready to go. Press F on the box to unpack one.
 
 It needs no chip: the receiver sends its pulses straight to the servo and to the speed controller.
 
+## Drive, grass and gravel
+
+There is a **gravel track** in the field behind the launch pad: once round is about 140 m.
+
+| Car wheel, 66 mm | best on the drive. On grass and gravel it slides, and with full power it spins round |
+| Off-road wheel, 70 mm | holds on grass and gravel, and turns a little worse on the drive |
+
+Take the wheels off in the frame editor and put the others on.
+
 ## The robot and the self-driving car
 
 Their chips are empty. Plug in a USB cable, open [robot](sketch:robot) or [self_driving_car](sketch:self_driving_car), upload it, pull the cable, and put the vehicle on the floor. Both look ahead with a distance sensor and turn away from what is in their way.

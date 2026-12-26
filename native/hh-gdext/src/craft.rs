@@ -79,7 +79,7 @@ impl CraftSim {
     }
 
     /// What is around it: solids as {key, shape, at, size or points, vel, ground}, stretches of other
-    /// ground as {at, size, yaw, ground}, and the wind. Kinds of ground: 0 concrete, 1 grass,
+    /// ground as {at, size, yaw, ring, ground}, and the wind. Kinds of ground: 0 concrete, 1 grass,
     /// 2 gravel, 3 wood, 4 slippery.
     #[func]
     fn surround(&self, solids: Array<VarDictionary>, zones: Array<VarDictionary>, wind: Vector3) {
@@ -107,8 +107,8 @@ impl CraftSim {
             .iter_shared()
             .map(|d| {
                 let (at, size) = (v3(of(&d, "at")), v3(of(&d, "size")));
-                let yaw = d.get("yaw").and_then(|v| v.try_to::<f64>().ok()).unwrap_or_default();
-                Zone { x: at[0], z: at[2], hx: size[0] / 2.0, hz: size[2] / 2.0, yaw, ground: Ground::from(int(&d, "ground") as usize) }
+                let num = |k: &str| d.get(k).and_then(|v| v.try_to::<f64>().ok()).unwrap_or_default();
+                Zone { x: at[0], z: at[2], hx: size[0] / 2.0, hz: size[2] / 2.0, yaw: num("yaw"), ring: num("ring"), ground: Ground::from(int(&d, "ground") as usize) }
             })
             .collect();
         self.with(|c| (c.solids, c.zones, c.wind) = (list, zones, v3(wind)));

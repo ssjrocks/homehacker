@@ -348,3 +348,18 @@ the RC car weighed 1087 g instead of 562 g. It is quicker now, and straps hold m
 
 **2026-12-26, an example brings along whatever lies in its folder.** There was a list of extra files by hand, and it was forgotten for
 three sketches.
+
+**2026-12-26, the plane flies without a chip.** A receiver, three servos and a motor are enough, as with a real one, and it is the
+quickest way into the air. The one with an ESP32-C3 is the same plane, so the sketch is all that is different.
+
+**2026-12-26, a plane's power stays where it was left.** The left stick of a real transmitter has no spring on that axis either. Keys
+that fall back to zero would mean holding W for the whole flight.
+
+**2026-12-26, the plane's autopilot circles, it doesn't come back.** It knows its height and its angles, not its place, so the wind
+carries the circles away. Coming home needs GPS, and that is a good thing for the player to add.
+
+**2026-12-26, the gravel is an oval.** A plane needs a straight runway, a car a way round. One track serves both, behind the
+launch pad, where nothing else stands. It has no fence and no lap timer: that is a job for a sketch and a light barrier.
+
+**2026-12-26, the frame editor tells whether a plane is balanced.** With the weight 3 cm too far back it can't be flown, and nobody could
+see why. Real builders lift the plane at its wing tips with two fingers. A line of text does the same.

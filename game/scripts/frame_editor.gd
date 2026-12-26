@@ -272,6 +272,10 @@ func _about_frame() -> void:
 	_inspect.add_child(name_)
 	var size_ := frame.bounds().size * 1000.0
 	Ui.wrapped(_inspect, "%s, %d g\n%d x %d x %d mm" % [Ui.count(frame.pieces.size(), "piece"), roundi(frame.all_mass() * 1000.0), roundi(size_.x), roundi(size_.z), roundi(size_.y)], 270)
+	var ahead := frame.balance()
+	if not is_nan(ahead):
+		var off := "" if absf(ahead) < 14.0 else ("Nose-heavy: %d mm too far forward. Move the battery back." if ahead > 0.0 else "Tail-heavy: %d mm too far back. Move the battery forward.") % roundi(absf(ahead))
+		Ui.wrapped(_inspect, off if off else "Balanced: its weight is a quarter of the way back on the wing.", 270, 14, ORANGE if off else Ui.DIM)
 	var apart := frame.groups().size()
 	if apart > 1:
 		Ui.wrapped(_inspect, "It is in %d parts that nothing holds together. They fall apart when you are done." % apart, 270, 14, ORANGE)
@@ -757,7 +761,8 @@ func _link_up() -> void:
 	var servos := frame.pieces.filter(func(q): return q.kind == "servo" and q.has("part"))
 	for p in frame.pieces:
 		if servos and Framing.of(p).has("turns") and not p.has("link") and not p.get("still", false):
-			p.link = {"servo": servos[0].id, "back": p.kind == "steer", "much": 0.42 if p.kind == "steer" else 0.6, "straight": 90.0}
+			var free := servos.filter(func(s): return not frame.pieces.any(func(q): return q.get("link", {}).get("servo", 0) == s.id))
+			p.link = {"servo": free[0].id if free and Framing.of(p).has("wings") else servos[0].id, "back": p.kind == "steer", "much": 0.42 if p.kind == "steer" else 0.6, "straight": 90.0}
 
 
 func remove_picked() -> void:
@@ -837,7 +842,7 @@ func build_ready(which: String) -> void:
 		main.bank.take(k, need[k])
 	ReadyMade.build(frame, main.add_board(ReadyMade.plan(which).size), which)
 	_past.clear()
-	_dist = 0.7
+	_dist = maxf(0.7, frame.bounds().size.length() * 1.1)
 	_place_cam()
 	Sounds.play("click", frame.global_position)
 
