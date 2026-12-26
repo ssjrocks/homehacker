@@ -21,12 +21,12 @@ const THICKS := [1.6, 1.0, 0.8]
 ## What a part's number begins with. Everything else is a U.
 const LETTERS := {
 	"resistor": "R", "capacitor": "C", "led": "D", "diode": "D", "rgbled": "D", "npn": "Q", "mosfet": "Q", "button": "SW", "switch": "SW",
-	"touch": "SW", "pot": "RV", "lipo": "BT", "batt9v": "BT", "psu": "BT", "motor": "M", "servo": "M", "stepper": "M", "nema17": "M",
+	"touch": "SW", "pot": "RV", "lipo": "BT", "batt9v": "BT", "psu": "BT", "motor": "M", "gearmotor": "M", "servo": "M", "stepper": "M", "nema17": "M",
 	"buzzer": "BZ", "ribbon": "J", "keypad": "J", "uno": "J", "header3": "J", "header4": "J", "header6": "J", "header8": "J", "jst": "J",
 	"screw": "J", "usb": "J", "crystal": "Y",
 }
 ## These lie next to the board: only their pins take up room on it.
-const OFF_BOARD := ["lipo", "batt9v", "psu", "motor", "stepper", "nema17", "servo", "uno", "keypad"]
+const OFF_BOARD := ["lipo", "batt9v", "psu", "motor", "stepper", "nema17", "servo", "uno", "keypad", "gearmotor", "esc_car"]
 ## So flat that a module on its pins fits over them.
 const FLAT := ["resistor", "diode"]
 ## How far apart the legs of a new part are, in pins' distances. Others get what they need at least.
@@ -419,6 +419,8 @@ static func from_board(b: ProtoBoard, name_: String) -> Pcb:
 	var groups := {}
 	var counts := {}
 	for d in b.parts:
+		if DriveParts.PLUGS.has(d.kind):
+			continue  # it hangs on a speed controller, not on the board
 		var letter: String = LETTERS.get(d.kind, "U")
 		counts[letter] = counts.get(letter, 0) + 1
 		var at := b.hole_pos(d.c, d.y) * 1000.0 + Vector3(c.w, 0, c.h) / 2
