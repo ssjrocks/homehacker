@@ -30,6 +30,9 @@ Half a minute, and the copy builds and tests. `vendor`, `build/proof`, `build/ki
 folder: only read them. If you need to change one, replace the link with a copy first. The rest of `build/` is yours, and gone
 when the session is archived. What anyone will need again belongs in the repository.
 
+After merging `main`, the compiled example sketches can be older than their source, and tests fail in misleading ways.
+`tools/test_all.sh` compiles what changed; before running a single test, do it with `tools/build_examples.sh --changed`.
+
 ## Staying out of each other's way
 
 - **New things go in new files.** `game/scripts/addon.gd` is made for that: a script that extends `Addon` starts with the garage, saves

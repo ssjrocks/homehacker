@@ -169,6 +169,7 @@ const OLD_EXAMPLES := [
 	"9f5fdcfae52bb0ad3cd2472a043a7ac4",  # rocket_logger up to 0.1.6: hard to read
 	"572e890acc5f7e610a52ded1e58e2d5d", "ac55a01a051bf2b316b4f2fb19fa3265",  # web_switch and rocket_live up to 0.3.1: no updates over Wi-Fi
 	"efde9447fd5f4bc6b9a90f58930800a7",  # blink up to 0.4.2: not for Arduinos
+	"ab0dba91bb1212df418473dbbe61caa4",  # flight_computer up to 0.4.5: didn't say where it is
 ]
 
 ## The same for files that sketches of the player's own share with an example. The editor doesn't
@@ -177,6 +178,8 @@ const OLD_FILES := {"rocket_logger/rocket_tools.h": [
 	"2bd52b4c008575f67bbd0007e91d2173", "8e579a5afe8bb29cfb8699efe0942527",  # up to 0.3.0: its page stopped during a flight
 	"a2c51c1a5d8c7d2dc7fb6a7941bedeb4",  # 0.3.1: no updates over Wi-Fi
 	"7d790de196a7380551a64e310dcefa26",  # 0.3.2 to 0.4.1: marked the start of a gentle launch too late
+], "flight_computer/telemetry.h": [
+	"e3272be3e7c8762fb94f41679df1dada",  # 0.4.5: didn't say where it is
 ]}
 
 

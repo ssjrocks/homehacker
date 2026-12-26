@@ -241,6 +241,25 @@ hand.
 **2026-12-26, pages are Markdown files, not code.** Anybody can add one or mend one without knowing the game's code, and several
 people can at the same time. Only a small part of Markdown is understood, and a test says when a link leads nowhere.
 
+**2026-12-26, the scooter's display hears only what is sent.** An arrow to every rocket would make GPS, radio and buzzer
+pointless, and no help at all leaves one searching a field of a square kilometre. So the display is a compass that fits the
+message after the landing, and has a receiver for the flight computer. That one now also sends metres from the launch pad, as
+two short whole numbers, because a message holds 32 letters. Older altitude displays skip them.
+
+**2026-12-26, that receiver never answers.** An nRF24 tells the sender whether anybody got the message, and all boards share one
+address. A scooter that answered would make the doorbell button report a bell that is switched off. Without an answer the
+flight computer asked its module so often that the emulated chip ran late and its GPS had no position at the launch.
+`MakerNrf.h` now pauses for a millisecond between two questions.
+
+**2026-12-26, a scooter that can't leave anybody stranded.** 3 km at full speed is there and back to the farthest place a rocket
+can land, twice over. With an empty battery one pushes with a foot, at walking-to-running speed. It charges in 2.5 minutes and
+without a plug to handle, since plugging in is no fun the tenth time.
+
+**2026-12-26, the rack takes rockets and stages only.** Boards, laptops and boxes are refused. They are small enough to carry,
+and every other thing would need a place of its own on the rack.
+
+**2026-12-26, all trees are solid.** Before, only the five near the house were, and one would have ridden through the rest.
+
 **2026-12-26, a shared file with one thing wrong isn't opened at all.** Leaving out what isn't understood would be friendlier, but
 then nobody knows what they got. The message says what is wrong, and a file from a newer game says that an update helps.
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Everything there is to test: all game tests without graphics, eight at a time, and the simulator's own.
 # Takes 2.5 to 3.5 minutes and 5 GB. Results: build/logs/all.txt, and one log per test in build/logs/.
-# Needs the compiled sketches once: tools/build_examples.sh, tools/build_kinds.sh, tools/build_test_sketches.sh.
+# Compiles the example sketches that changed. Needs the others once: tools/build_kinds.sh, tools/build_test_sketches.sh.
 cd "$(dirname "$0")/.." || exit 1
 export PATH="$HOME/.cargo/bin:$HOME/.local/bin:$PATH" HH_HEADLESS=1
 out=build/logs/all; rm -rf "$out" "$out.txt"; mkdir -p "$out"
@@ -11,9 +11,11 @@ pcb:plans pcb:editor pcb:keep pcb:mistakes pcb:logger pcb:packs pcb:drawn pcb:pl
 jobs:mishap jobs:mow jobs:gadgets jobs:repair jobs:greenhouse mining:bill mining:heat mining:old
 shapes:starts shapes:drawing shapes:files printer:first printer:fails printer:keep
 cameras:onboard cameras:crash cameras:hands cameras:keep cameras:cut cameras:upload cameras:income
+scooter:trip scooter:bumps scooter:finder scooter:keep scooter:look
 scrap:models scrap:strip scrap:used scrap:keep scrap:radio scrap:laptop
 bench extras hands ears look shop yard yard_look joined scope updates"
 start=$SECONDS
+heavy -m 16G -- tools/build_examples.sh --changed || exit 1  # an old one fails in misleading ways
 { tools/test_native.sh > "$out/simulator.txt" 2>&1; echo "code $?" >> "$out/simulator.txt"; } &
 printf '%s\n' $all | xargs -P 8 -I{} bash -c 't={}; f="$0/${t//:/-}.txt"; tools/test_game.sh "$t" > "$f" 2>&1; echo "code $?" >> "$f"' "$out"
 wait
