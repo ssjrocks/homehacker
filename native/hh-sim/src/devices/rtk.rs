@@ -175,13 +175,13 @@ mod tests {
     #[test]
     fn a_base_station_makes_it_exact() {
         // Far away from where other tests put theirs.
-        let env = Env { east: 90_000.0, north: 20.0, ..Env::default() };
+        let env = Env { east: 50_000.0, north: 20.0, ..Env::default() };
         let mut r = Rtk::new(3);
         let alone = listen(&mut r, &env, 120);
         assert!(alone.iter().all(|a| a.2 == 1));
         let worst = |v: &[(f64, f64, u8)], by: [f64; 2]| v.iter().map(|a| (a.0 - by[0]).hypot(a.1 - by[1])).fold(0.0, f64::max);
         assert!(worst(&alone, [0.0; 2]) > 0.8, "{}", worst(&alone, [0.0; 2]));
-        let base = Base { east: 90_030.0, north: 0.0, off: [0.4, -0.3, 0.5] };
+        let base = Base { east: 50_030.0, north: 0.0, off: [0.4, -0.3, 0.5] };
         bases().push(base);
         let first = listen(&mut r, &env, 5);
         assert!(first[10..].iter().all(|a| a.2 == 5), "{:?}", first.last());
