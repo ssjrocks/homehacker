@@ -115,6 +115,51 @@ fn a_flight_controller_wants_low_gas_first() {
 }
 
 #[test]
+fn what_a_fighting_robot_runs_on() {
+    let mut b = board("bot");
+    // Its controller goes at once, forward or back, without a stop first.
+    let mut parts = car_parts("botmotor", "esc_bot", false);
+    parts.parts[2].kind = "lipo3s".into();
+    parts.parts[4].kind = "servo_big".into();
+    b.rewire(parts);
+    b.set_input(3, 1.0);
+    sticks(&mut b, 0.0, -1.0);
+    run(&mut b, 1500);
+    // 12.6 V over 0.19 V for each radian a second.
+    assert!((-10.6..-9.5).contains(&look(&b, 4).level), "{:?}", look(&b, 4));
+    sticks(&mut b, 0.0, 1.0);
+    run(&mut b, 1000);
+    // Held still: 12.4 V through 3 ohms, and half a newton metre.
+    for _ in 0..200 {
+        b.turned(4, 0.0);
+        b.step(&Env::default());
+    }
+    let (torque, l) = (b.shaft(4).unwrap().0, look(&b, 4));
+    assert!((0.5..0.6).contains(&torque) && (3.8..4.3).contains(&l.amps), "{torque} {l:?}");
+    // The strong servo follows its pulses, and takes two amperes when something holds it.
+    sticks(&mut b, 1.0, 0.0);
+    run(&mut b, 1000);
+    assert!((look(&b, 5).level - 141.0).abs() < 2.0 && look(&b, 5).amps < 0.05, "{:?}", look(&b, 5));
+    for _ in 0..200 {
+        b.strained(5, -2.4);
+        b.step(&Env::default());
+    }
+    assert!((1.9..2.4).contains(&look(&b, 5).amps), "{:?}", look(&b, 5));
+    run(&mut b, 50);
+    assert!(look(&b, 5).amps < 0.05, "{:?}", look(&b, 5));
+    // The motor for weapons goes with the controller for propellers.
+    let mut parts = car_parts("motor2212", "esc", false);
+    (parts.parts[2].kind, parts.parts[3].kind) = ("lipo3s".into(), "motor2826".into());
+    b.rewire(parts);
+    b.set_input(3, 1.0);
+    sticks(&mut b, 0.0, -1.0);
+    run(&mut b, 1500);
+    sticks(&mut b, 0.0, 1.0);
+    run(&mut b, 1500);
+    assert!((135.0..148.0).contains(&look(&b, 4).level), "{:?}", look(&b, 4));
+}
+
+#[test]
 fn a_gear_motor_on_a_driver() {
     let col = |n: u16| 2 * 64 + n;
     let mut b = board("gear");

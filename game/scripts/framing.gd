@@ -190,6 +190,13 @@ static var KINDS := {
 }
 const SHELF := "Frames and wheels"
 
+
+## The pieces of fighting robots stand in a file of their own.
+static func _static_init() -> void:
+	KINDS.merge(BotParts.pieces())
+	KINDS.merge(BotParts.bodies())
+
+
 ## What holds two pieces together: newtons to pull it off or shear it, newton metres to bend it.
 const JOINTS := {
 	"screw": {"name": "Screws", "pull": 420.0, "shear": 520.0, "bend": 1.6, "about": "The strongest, but only where two holes meet."},
@@ -198,7 +205,7 @@ const JOINTS := {
 	"press": {"name": "On its axle", "pull": 200.0, "shear": 400.0, "bend": 2.2, "wide": 0.01, "about": "Pushed onto its axle, with a nut in front."},
 }
 ## Newton metres that each kind of servo can push with, see Frame.
-const PUSH := {"servo": 0.18}
+const PUSH := {"servo": 0.18, "servo_big": 2.4}
 ## How far from each other two holes may be to count as meeting.
 const MEET := 0.0008
 

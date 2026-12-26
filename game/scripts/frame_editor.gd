@@ -291,7 +291,7 @@ func _about_frame() -> void:
 
 
 func _about_turning(p: Dictionary) -> void:
-	var servos := frame.pieces.filter(func(q): return q.kind == "servo" and q.has("part"))
+	var servos := frame.pieces.filter(func(q): return Framing.PUSH.has(q.kind) and q.has("part"))
 	var o := OptionButton.new()
 	o.focus_mode = FOCUS_NONE
 	o.add_item("Nothing moves it", 0)
@@ -758,7 +758,7 @@ func place() -> void:
 
 ## A knuckle or a hinge goes with the first servo, until the player says otherwise.
 func _link_up() -> void:
-	var servos := frame.pieces.filter(func(q): return q.kind == "servo" and q.has("part"))
+	var servos := frame.pieces.filter(func(q): return Framing.PUSH.has(q.kind) and q.has("part"))
 	for p in frame.pieces:
 		if servos and Framing.of(p).has("turns") and not p.has("link") and not p.get("still", false):
 			var free := servos.filter(func(s): return not frame.pieces.any(func(q): return q.get("link", {}).get("servo", 0) == s.id))

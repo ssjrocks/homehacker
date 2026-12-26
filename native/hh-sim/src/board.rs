@@ -322,7 +322,7 @@ fn part_pins(kind: &str) -> &'static [&'static str] {
         "serial" => &["DTR", "RXD", "TXD", "5V", "GND", "3V3"],
         "ap2112" => &["IN", "GND", "EN", "OUT"],
         "crystal" => &["1", "2"],
-        "servo" => &["VCC", "GND", "SIG"],
+        "servo" | "servo_big" => &["VCC", "GND", "SIG"],
         "npn" => &["E", "B", "C"],
         "mosfet" => &["G", "D", "S"],
         "rgbled" => &["R", "K", "G", "B"],
@@ -724,7 +724,7 @@ impl Board {
                     "buck" => [5.0, 0.0, 0.0],
                     _ => [0.0; 3],
                 },
-                angle: if pd.kind == "servo" { 90.0 } else { 0.0 },
+                angle: if pd.kind.starts_with("servo") { 90.0 } else { 0.0 },
                 ..Default::default()
             });
             mem.rebuilt = true;
@@ -1121,7 +1121,7 @@ impl Board {
                 }
             }
             kind if drive::is(kind) => drive::build(c, p),
-            "servo" => {
+            "servo" | "servo_big" => {
                 e.push(c.add(Elem::Resistor { a: n("VCC"), b: n("GND"), ohms: 600.0 }));
                 c.add(Elem::Resistor { a: n("SIG"), b: n("GND"), ohms: 100_000.0 });
             }
@@ -1793,6 +1793,10 @@ impl Board {
             };
             match p.def.kind.as_str() {
                 kind if drive::is(kind) => drive::feed(c, p),
+                // The harder it has to push, the more it takes: 2.2 A when it is held at 2.4 newton metres.
+                "servo_big" => {
+                    c.set_ohms(p.elems[0], 5.0 / (0.01 + 2.2 * p.mem.drive.strain().min(1.0)));
+                }
                 "button" => c.set_ohms(p.elems[0], closed(p.mem.input[0] > 0.5 || p.wear.is("stuck"))),
                 "switch" => {
                     c.set_ohms(p.elems[0], closed(p.mem.input[0] < 0.5));
@@ -2160,15 +2164,17 @@ impl Board {
                         events.push(Event { part: id, what: "battery_short" });
                     }
                 }
-                "servo" => {
+                kind @ ("servo" | "servo_big") => {
                     let v = across("VCC", "GND");
                     p.mem.alive = v > 3.4;
                     let pin = signals.get(&p.nodes["SIG"]);
                     if let Some(pin) = pin.filter(|x| (400.0..2700.0).contains(&x.pulse_us) && p.mem.alive) {
                         let want = ((pin.pulse_us - 544.0) / (2400.0 - 544.0) * 180.0).clamp(0.0, 180.0);
-                        let most = 600.0 * STEP * (v / 5.0); // 0.1 s for 60 degrees at 5 V
+                        // 60 degrees take the small one 0.1 s at 5 V, and the strong one 0.15 s.
+                        let most = if kind == "servo" { 600.0 } else { 400.0 } * STEP * (v / 5.0);
                         p.mem.angle += (want - p.mem.angle).clamp(-most, most);
                     }
+                    p.mem.drive.rest();
                 }
                 "buzzer" => {
                     let pin = signals.get(&p.nodes["+"]).or_else(|| signals.get(&p.nodes["-"]));
@@ -2605,7 +2611,7 @@ impl Board {
                 match p.def.kind.as_str() {
                     kind if drive::is(kind) => drive::look(p, &self.circuit, &mut l),
                     "led" if !p.mem.broken => l.level = glow(p.seen(0), 0.02) * p.wear.left(),
-                    "servo" | "buzzer" | "motor" | "relay" | "switchbox" => l.level = p.mem.angle,
+                    "servo" | "servo_big" | "buzzer" | "motor" | "relay" | "switchbox" => l.level = p.mem.angle,
                     "soil" => l.level = p.mem.input[0],
                     "encoder" => l.level = p.mem.angle / 4.0,
                     "rgbled" | "seg7" => {

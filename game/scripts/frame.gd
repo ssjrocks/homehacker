@@ -206,9 +206,10 @@ static func _q(b: Basis) -> Array:
 
 ## It as the simulation wants it, see CraftDef in craft.rs.
 func definition() -> Dictionary:
-	var out := {"pieces": [], "joints": [], "balls": [], "shafts": [], "wheels": [], "props": [], "wings": [], "arms": []}
+	var out := {"pieces": [], "joints": [], "balls": [], "shafts": [], "wheels": [], "props": [], "wings": [], "arms": [], "blades": []}
 	_index.clear()
 	_numbers.clear()
+	_blade_of.clear()
 	for p in pieces:
 		_index[p.id] = out.pieces.size()
 		if p.kind == "board":
@@ -218,8 +219,11 @@ func definition() -> Dictionary:
 	for i in joints.size():
 		var j: Dictionary = joints[i]
 		var how: Dictionary = Framing.JOINTS[j.how]
+		var much := 1.0  # a screw is as good as the weaker of the two things that it holds together
+		if j.how in ["screw", "press"]:
+			much = minf(Framing.of(find(j.a)).get("tough", 1.0), Framing.of(find(j.b)).get("tough", 1.0))
 		_numbers.append(i)
-		out.joints.append({"a": _index[j.a], "b": _index[j.b], "at": _v(j.at), "out": _v(j.out), "pull": how.pull, "shear": how.shear, "bend": how.bend, "wide": how.get("wide", 0.003)})
+		out.joints.append({"a": _index[j.a], "b": _index[j.b], "at": _v(j.at), "out": _v(j.out), "pull": how.pull * much, "shear": how.shear * much, "bend": how.bend * much, "wide": how.get("wide", 0.003)})
 	var arm_of := {}  # piece to the arm it rides on
 	var turning := pieces.filter(func(p): return Framing.of(p).has("turns") and p.has("link") and find(p.link.servo).has("part"))
 	turning.sort_custom(func(a, b): return riders(a.id).size() > riders(b.id).size())  # those that carry others first
@@ -252,6 +256,14 @@ func definition() -> Dictionary:
 				shaft.inertia += 0.05 * Framing.mass(w) * b.d * b.d
 				on_axle[w.id] = [out.shafts.size(), signf((p.at.basis * ends[0].out).dot(w.at.basis.y)), Vector3.UP]
 				out.props.append({"shaft": out.shafts.size(), "piece": _index[w.id], "at": _v(w.at.origin), "d": b.d, "pitch": b.pitch, "hand": b.hand})
+			if j.how == "press" and Framing.of(w).has("blade"):
+				var b: Dictionary = Framing.of(w).blade
+				var way := signf((p.at.basis * ends[0].out).dot(w.at.basis * b.axis))
+				shaft.inertia += b.inertia
+				on_axle[w.id] = [out.shafts.size(), way, b.axis]
+				if b.has("stops"):  # it is seen to turn by its angle
+					_blade_of[w.id] = [out.blades.size(), -way]
+				out.blades.append(_blade(b, w, out.shafts.size(), -way))
 			if j.how != "press" or not Framing.of(w).has("wheel"):
 				continue
 			var i: Dictionary = Framing.of(w).wheel
@@ -271,12 +283,23 @@ func definition() -> Dictionary:
 	for p in pieces:
 		if arm_of.has(p.id):
 			out.pieces[_index[p.id]].arm = arm_of[p.id]
-		if on_axle.has(p.id) and Framing.of(p).has("wheel"):
-			out.pieces[_index[p.id]].solid = false  # it is round
+		if on_axle.has(p.id) and (Framing.of(p).has("wheel") or Framing.of(p).has("blade")):
+			out.pieces[_index[p.id]].solid = false  # it is round, or turns
 	_wheel_of = on_axle
 	_arm_of = arm_of
 	out.balls = _feelers(on_axle, arm_of)
 	out.drag = _v(_drag())
+	return out
+
+
+## A weapon on a shaft, see BladeDef in craft.rs. `way` is -1 when it swings against the shaft's sense.
+func _blade(b: Dictionary, w: Dictionary, shaft: int, way: float) -> Dictionary:
+	var boxes: Array = b.boxes.map(func(x): return {"at": _v(w.at.basis * x[0]), "size": _v(x[1]), "turn": _q(w.at.basis)})
+	var out := {"shaft": shaft, "piece": _index[w.id], "at": _v(w.at.origin), "boxes": boxes, "r": b.r, "wide": b.wide, "bite": b.bite, "drag": b.drag}
+	if b.has("heavy"):
+		out.merge({"heavy": b.heavy, "off": _v(w.at.basis * b.off)})
+	if b.has("stops"):
+		out.stops = b.stops if way > 0.0 else [-b.stops[1], -b.stops[0]]
 	return out
 
 
@@ -311,6 +334,12 @@ func _drag() -> Vector3:
 
 var _wheel_of := {}
 var _arm_of := {}
+var _blade_of := {}  ## hammers: [which blade it is, its sense]
+
+
+## Something that a hinge moves and that is large enough to reach the ground, unlike a knuckle with its wheel.
+func _reaches(p: Dictionary) -> bool:
+	return Framing.of(p).size.z > 0.05 and not p.has("arm")
 
 
 ## The corners that stick out furthest, each way: that is where it touches things.
@@ -322,7 +351,14 @@ func _feelers(wheels: Dictionary, arms: Dictionary) -> Array:
 		var i := Framing.of(p)
 		if i.has("slides"):
 			out.append({"piece": _index[p.id], "at": _v(p.at * i.slides), "r": 0.006, "grip": 0.08})
-		if wheels.has(p.id) or arms.has(p.id):
+		if wheels.has(p.id):
+			continue
+		if arms.has(p.id):  # what a servo moves touches the ground too, and lifts itself off it
+			if _reaches(p):
+				for x in [-1, 1]:
+					for z in [-1, 1]:
+						var end: Vector3 = Vector3(x, 0, z) * (i.size / 2 - Vector3.ONE * R).max(Vector3.ZERO)
+						out.append({"piece": _index[p.id], "at": _v(p.at * (Framing.middle(p) + end)), "r": R, "arm": arms[p.id], "grip": i.get("grip", 1.0)})
 			continue
 		if i.has("feel"):  # it knows better than its box
 			points.append_array(i.feel.map(func(at): return [p.id, p.at * at]))
@@ -431,7 +467,7 @@ func _draw() -> void:
 			half.transform = p.at
 			_models["half%d" % p.id] = half
 			FrameLook.moving(half, p)
-		if _wheel_of.has(p.id):
+		if _wheel_of.has(p.id) and not _blade_of.has(p.id):
 			_wheels.append([n] + _wheel_of[p.id])
 	for j in joints:
 		var n := FrameLook.joint(self, j, find(j.a), find(j.b))
@@ -460,6 +496,12 @@ func _show_moves(delta: float) -> void:
 	for f in _flaps:
 		var arm: int = f[1].get("arm", -1)
 		f[0].rotation.x = -angles[arm] * f[2] if arm >= 0 and arm < angles.size() else 0.0
+	var blades := sim.blades() if _blade_of else PackedFloat64Array()
+	for id in _blade_of:
+		if _models.has(id) and _blade_of[id][0] < blades.size():
+			var p := find(id)
+			var axis: Vector3 = (p.at.basis * Framing.of(p).blade.axis).normalized()
+			_models[id].transform = Transform3D(Basis(axis, -blades[_blade_of[id][0]] * _blade_of[id][1]) * p.at.basis, p.at.origin)
 	var speeds := sim.shafts()
 	for w in _wheels:
 		if w[1] < speeds.size():

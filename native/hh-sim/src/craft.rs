@@ -233,6 +233,9 @@ pub struct BladeDef {
     /// Radians it can turn, from here to there.
     #[serde(default)]
     pub stops: Option<[f64; 2]>,
+    /// Newton metres that the air takes from it at one radian a second. It grows with the square of the speed.
+    #[serde(default)]
+    pub drag: f64,
 }
 
 #[derive(Deserialize, Clone, Debug)]
@@ -1024,6 +1027,8 @@ impl Craft {
     fn turn_shafts(&mut self, drive: &mut dyn Drive, force: &mut V3, torque: &mut V3) {
         for k in 0..self.def.blades.len() {
             self.swing_weight(k, force, torque);
+            let (d, s) = (&self.def.blades[k], &mut self.shafts[self.def.blades[k].shaft]);
+            s.speed -= d.drag * s.speed * s.speed.abs() / s.inertia.max(1e-7) * DT;
         }
         for i in 0..self.shafts.len() {
             let d = &self.def.shafts[i];

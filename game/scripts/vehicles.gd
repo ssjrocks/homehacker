@@ -28,6 +28,14 @@ const GOODS := {
 		"name": "Plane with an autopilot", "price": 129.0, "mass": 1.6, "box": Vector3(0.62, 0.16, 0.26), "thing": true, "plan": "Plane with an autopilot",
 		"about": "The same plane with an ESP32-C3 on board, and with a transmitter. Upload the sketch plane, and it levels itself when you let go.",
 	},
+	"kit_bot": {
+		"name": "Battle bot with a lifter", "price": 129.0, "mass": 1.5, "box": Vector3(0.34, 0.14, 0.28), "thing": true, "plan": "Battle bot",
+		"about": "A beetle of aluminium, built and wired, with battery and transmitter. Its fork gets under others and tips them over. For the ring in the field.",
+	},
+	"kit_bot_disc": {
+		"name": "Battle bot with a disc", "price": 149.0, "mass": 1.5, "box": Vector3(0.34, 0.14, 0.3), "thing": true, "plan": "Battle bot with a disc",
+		"about": "The same floor with a steel disc in front that throws others into the air. It hits back as hard as it hits. With battery and transmitter.",
+	},
 	"transmitter": {
 		"name": "Transmitter, 6 channels", "price": 26.0, "mass": 0.45, "box": Vector3(0.24, 0.12, 0.22), "thing": true,
 		"about": "Two sticks that reach every receiver within 400 m. F switches it on, and the arrow keys or WASD move the sticks.",
@@ -51,7 +59,11 @@ static func info(goods: String) -> Dictionary:
 
 
 static func shelves() -> Dictionary:
-	return {SHELF: GOODS.keys()}.merged(Framing.shelves())
+	var robots := BotParts.pieces().keys()
+	var out := Framing.shelves()
+	for k in out:
+		out[k] = out[k].filter(func(g): return not g in robots)
+	return {SHELF: GOODS.keys()}.merged(out).merged({BotParts.SHELF: robots})
 
 
 static func of(main_: Node) -> Vehicles:
@@ -138,12 +150,14 @@ func unpack(goods: String) -> Carryable:
 	if not GOODS.has(goods) or not GOODS[goods].has("plan"):
 		return null
 	var f := make(GOODS[goods].plan)
-	if goods in ["kit_car", "kit_drone", "kit_plane", "kit_autopilot"]:
+	if goods in ["kit_car", "kit_drone", "kit_plane", "kit_autopilot", "kit_bot", "kit_bot_disc"]:
 		var t := add_sender()
 		t.global_position = main.player.global_position
 		t.put_down.call_deferred(main.player.global_position + main.player.global_basis * Vector3(0.45, 0.02, -0.35), main.player.rotation.y)
 		main.toast.call_deferred({
 			"kit_car": "RC car: E puts it on the floor. Then take the transmitter next to you and press F.",
+			"kit_bot": "Battle bot: E puts it on the floor. Take the transmitter next to you, press F, and hold Space for the fork.",
+			"kit_bot_disc": "Battle bot: E puts it on the floor. Take the transmitter next to you and press F. Space starts the disc.",
 			"kit_drone": "Drone: put it on the floor with E, plug the USB cable in and upload the sketch drone. The transmitter lies next to you.",
 			"kit_plane": "Plane: carry it to the gravel track behind the launch pad and put it down with E. Then come back for the transmitter.",
 			"kit_autopilot": "Plane: put it on the floor with E, plug the USB cable in and upload the sketch plane. The transmitter lies next to you.",
