@@ -43,6 +43,7 @@ const CRATE_AT := Vector3(1.72, 0, -2.72)
 var frames: Array[Frame] = []
 var senders: Array[Transmitter] = []
 var editor: FrameEditor
+var _gather_in := 0
 
 
 static func info(goods: String) -> Dictionary:
@@ -201,6 +202,14 @@ func prompt(held: Carryable, at: Node3D, text: String) -> String:
 # ---- what breaks off
 
 func _physics_process(_delta: float) -> void:
+	_gather_in -= 1
+	if _gather_in <= 0:
+		_gather_in = 4
+		var free: Array[CraftSim] = []
+		for f in frames:
+			if f.loose():
+				free.append(f.sim)
+		CraftSim.gather(free)  # those that are close push each other
 	for f in frames.duplicate():
 		for g in f.fell:
 			_drop(f, g[0], g[1])

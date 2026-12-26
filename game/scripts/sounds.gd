@@ -19,6 +19,9 @@ func _ready() -> void:
 	# A water rocket: a wet roar for a tenth of a second, then a sharp hiss of air.
 	_clips.whoosh = _make(1.4, func(t, n): return clampf((n * 1.6 * exp(-t * 3.5) + sin(t * 260.0 + n) * 0.6 * exp(-t * 18.0)), -1.0, 1.0), 0.45)
 	_clips.thud = _make(0.4, func(t, n): return (sin(t * 330.0 * exp(-t * 4.0)) * 0.9 + n * 0.35) * exp(-t * 14.0), 0.7)
+	# Steel on something hard, which rings for a moment, and two frames that bump into each other.
+	_clips.clang = _make(0.5, func(t, n): return (n * exp(-t * 90.0) + (sin(t * 11800.0) * 0.4 + sin(t * 18700.0) * 0.3 + sin(t * 27100.0) * 0.2) * exp(-t * 13.0)) * 0.9)
+	_clips.clack = _make(0.12, func(t, n): return (n * 0.7 + sin(t * 2900.0) * 0.4 + sin(t * 5300.0) * 0.2) * exp(-t * 55.0), 0.3)
 	_clips.wrong = _make(0.18, func(t, _n): return sin(t * 900.0) * 0.4 * exp(-t * 8.0))
 	_clips.bell = _make(1.5, func(t, _n):
 		var u: float = t if t < 0.55 else t - 0.55

@@ -155,9 +155,9 @@ fn a_whole_car_drives_on_its_own_battery() {
     let tyre = || TyreDef { grip: [0.95, 0.5, 0.55, 0.8, 0.2], roll: [0.02, 0.08, 0.06, 0.02, 0.02], bite: 9.0, spring: 25.0 };
     let wheel = |shaft: usize, at: [f64; 3]| WheelDef { shaft, piece: 0, at, r: 0.033, w: 0.013, tyre: tyre() };
     let shaft = |part: Option<u32>, x: f64, arm: Option<usize>| ShaftDef { piece: 0, part, axis: [x, 0.0, 0.0], inertia: 5e-5, drag: 0.0005, arm };
-    let arm = |x: f64| ArmDef { part: 5, pivot: hub(x, -0.09), axis: [0.0, 1.0, 0.0], ratio: -0.6, centre: 92.7, arm: None };
+    let arm = |x: f64| ArmDef { part: 5, pivot: hub(x, -0.09), axis: [0.0, 1.0, 0.0], ratio: -0.6, centre: 92.7, ..Default::default() };
     let mut c = Craft::new(CraftDef {
-        pieces: vec![PieceDef { mass: 0.9, at: [0.0, 0.045, 0.0], size: [0.12, 0.04, 0.24], turn: [0.0, 0.0, 0.0, 1.0] }],
+        pieces: vec![PieceDef { mass: 0.9, at: [0.0, 0.045, 0.0], size: [0.12, 0.04, 0.24], ..Default::default() }],
         shafts: vec![shaft(Some(4), -1.0, None), shaft(None, -1.0, Some(0)), shaft(None, 1.0, Some(1))],
         wheels: vec![wheel(0, hub(-0.08, 0.09)), wheel(0, hub(0.08, 0.09)), wheel(1, hub(-0.08, -0.09)), wheel(2, hub(0.08, -0.09))],
         arms: vec![arm(-0.07), arm(0.07)],
