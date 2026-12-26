@@ -108,7 +108,8 @@ builds the simulator, about 5 seconds after a change. After changing scripts or 
 godot --headless --path game --import
 ```
 
-Then test. All of it takes 2.5 to 3.5 minutes, without a window or the graphics card:
+Then test. All of it takes 5 to 8 minutes, without a window or the graphics card. A game test that hangs is stopped after ten minutes and
+counts as failed (`HH_LIMIT`):
 
 ```bash
 tools/test_all.sh
