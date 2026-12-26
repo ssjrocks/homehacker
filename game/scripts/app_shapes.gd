@@ -12,6 +12,13 @@ const HINTS := {
 	"hole": "Click where the hole goes. R turns it.",
 }
 
+const ROLES := {
+	"fin": "Seen from the top: the edge on the left goes on the rocket, and the rocket's nose is up.",
+	"nose": "It stands upright. Its lowest 25 mm slide over the bottle, or into the tube.",
+	"bay": "It stands upright. Its lowest 25 mm slide over the bottle, or into the tube, and the nose goes on top.",
+	"box": "Open at the top. A board goes in if there is room.",
+}
+
 var desk: Desk
 var shape: Shape
 var view := ShapeView.new()
@@ -437,6 +444,12 @@ func _show_values() -> void:
 			if x != null:
 				_change("", _fit_board.bind(x))
 				_show_values.call_deferred())
+	if kind.role == "":
+		_choice(_values, "Use it as", [["Nothing special", ""], ["Rocket fin", "fin"], ["Nose cone", "nose"], ["Electronics bay", "bay"], ["Box for a board", "box"]], shape.role, func(x):
+			_change("", func(): shape.role = x)
+			_show_values.call_deferred())
+		if ROLES.has(shape.role):
+			Ui.wrapped(_values, ROLES[shape.role], 310, 13)
 	_values.add_child(HSeparator.new())
 
 
