@@ -8,7 +8,7 @@ out=build/logs/all; rm -rf "$out" "$out.txt"; mkdir -p "$out"
 all="flight rocketry:at_bench rocketry:bottles rocketry:stages rocketry:nozzles rocketry:motors rocketry:roofs telemetry network server
 start:play start:keep manual:pages manual:code libraries shop_parts more_parts devkits radios:altitude radios:parts radios:doorbell radios:lora radios:lamp radios:module radios:values
 pcb:plans pcb:editor pcb:keep pcb:mistakes pcb:logger pcb:packs pcb:drawn pcb:plugs bare:adapter bare:module bare:buttons bare:gerber
-jobs:mishap jobs:mow jobs:gadgets jobs:repair jobs:greenhouse mining:bill mining:heat mining:old
+jobs:mishap jobs:mow jobs:gadgets jobs:repair jobs:greenhouse jobs:cat mining:bill mining:heat mining:old
 shapes:starts shapes:drawing shapes:files printer:first printer:fails printer:keep
 printed:bench printed:contest printed:cases printed:own
 cameras:onboard cameras:crash cameras:hands cameras:keep cameras:cut cameras:upload cameras:income
