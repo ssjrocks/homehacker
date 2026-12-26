@@ -230,9 +230,41 @@ gives what it can, and the multimeter shows 12 V going down. It is the first thi
 **2026-12-26, collection day and flea market come by minutes played.** Real days would mean waiting, and a game that wants to be
 opened on a Tuesday. The page with the small ads says what comes next, and when.
 
+**2026-12-26, a power bill instead of a running drain.** Before, money for electricity trickled away by the second, and at zero
+everything went off. A bill every five minutes is something one can see coming and plan for. It comes early when it gets large,
+so it can always be paid by selling coins, and there is no interest: mining may be a bad deal, but it never ruins anybody.
+
+**2026-12-26, the fan in the wall has no switch.** With one, nobody would build a thermostat. It hangs there from the start, says
+what it waits for, and in a garage with three rigs a board for $17 brings about $15 a minute.
+
+**2026-12-26, much sold at once is worth less.** With a price that didn't care, a few rigs made every job and every video
+pointless. Now ten coins cost the price 3 %, and 200 about half of it, for a few minutes.
+
+**2026-12-26, noise costs a little goodwill, nothing more.** Two boxes and a few sticks are fine, three hot rigs are not. The
+neighbour says so once, and forgets it after a quiet minute.
+
 **2026-12-26, the manual writes the pages of parts itself.** Wiring that stands in a text goes wrong the first time a ready-made
 board changes. So the table on a part's page is read from the boards that use it, and only what the game can't know is written by
 hand.
 
 **2026-12-26, pages are Markdown files, not code.** Anybody can add one or mend one without knowing the game's code, and several
 people can at the same time. Only a small part of Markdown is understood, and a test says when a link leads nowhere.
+
+**2026-12-26, the scooter's display hears only what is sent.** An arrow to every rocket would make GPS, radio and buzzer
+pointless, and no help at all leaves one searching a field of a square kilometre. So the display is a compass that fits the
+message after the landing, and has a receiver for the flight computer. That one now also sends metres from the launch pad, as
+two short whole numbers, because a message holds 32 letters. Older altitude displays skip them.
+
+**2026-12-26, that receiver never answers.** An nRF24 tells the sender whether anybody got the message, and all boards share one
+address. A scooter that answered would make the doorbell button report a bell that is switched off. Without an answer the
+flight computer asked its module so often that the emulated chip ran late and its GPS had no position at the launch.
+`MakerNrf.h` now pauses for a millisecond between two questions.
+
+**2026-12-26, a scooter that can't leave anybody stranded.** 3 km at full speed is there and back to the farthest place a rocket
+can land, twice over. With an empty battery one pushes with a foot, at walking-to-running speed. It charges in 2.5 minutes and
+without a plug to handle, since plugging in is no fun the tenth time.
+
+**2026-12-26, the rack takes rockets and stages only.** Boards, laptops and boxes are refused. They are small enough to carry,
+and every other thing would need a place of its own on the rack.
+
+**2026-12-26, all trees are solid.** Before, only the five near the house were, and one would have ridden through the rest.

@@ -113,8 +113,8 @@ part `logger`.)
 - Motors, speed controllers, propellers, wheels, control surfaces and flight batteries, driven by real PWM signals.
 - RC transmitter and receiver that a sketch reads as it would a real one.
 - Aerodynamics for wings and propellers, tyres on grass and gravel.
-- A scooter to fetch rockets that came down far away: from the Parts Bin, charged in the garage, with a rack for the rocket and
-  the stages it dropped. It needs nothing else from this version, so it can come sooner.
+- [x] A scooter to fetch rockets that came down far away: from the Parts Bin, charged in the garage, with a rack for the rocket
+  and the stages it dropped. Its display points to a rocket that sends its position.
 
 **Done when** a drone built from parts hovers on a flight controller sketch written in the game.
 **Watch out for** control loops: sensors must reach the chip within a millisecond of physics. The simulator already steps at 1 ms.
@@ -155,6 +155,8 @@ part `logger`.)
   - [x] Four gadgets to mend, with thirteen different faults, and a greenhouse to automate with a board and a sketch
 - **Crypto mining** with the computers you own: heat, noise, power bills and a price that moves. It is a game economy
   with an invented coin and no link to real money.
+  - [x] A meter and power bills, heat that slows machines down, noise the neighbours hear, a market that gives way when much
+    is sold, and a fan in the garage wall for the player's own thermostat
 - **Battle bots**: weight classes, an arena, opponents with their own designs, prize money, and damage that you repair on
   the bench afterwards.
 - **Contraptions**: conveyor belts, catapults, marble runs, home automation, whatever the parts allow.

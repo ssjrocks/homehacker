@@ -189,21 +189,21 @@ func strip() -> void:
 	await desk_free(button(p, "Throw the rest away"))
 	check(main.mode == "walk" and it.gadgets.size() == 1, "the shell goes away")
 	# What came out of this very laptop, in a circuit: its fan on its dead cell, then on a good one.
-	var b: ProtoBoard = main.boards[0]
+	var proto: ProtoBoard = main.boards[0]
 	var ed: BoardEditor = main._editor
 	var good: Dictionary = it.box.items.filter(func(i): return i.kind == "lipo" and i.fault == "" and i.charge > 0.2)[0]
 	var fan: Dictionary = it.box.items.filter(func(i): return i.kind == "motor")[0]
 	var works: bool = fan.fault == ""
-	main.open_bench(b)
+	main.open_bench(proto)
 	await frames(4)
 	var speed := []
 	await lay(ed, fan, 4)
-	var motor: int = b.parts[-1].id
+	var motor: int = proto.parts[-1].id
 	for c in [cell, good]:
 		await lay(ed, c, 3)
 		await wait(1.5)
-		speed.append(absf(b.looks[motor].level))
-		ed._take_off(b.parts[-1].id)
+		speed.append(absf(proto.looks[motor].level))
+		ed._take_off(proto.parts[-1].id)
 	check(speed[0] < 1.0, "in a circuit, the dead cell of the laptop turns nothing")
 	check(works and speed[1] > 100.0, "one of its good cells turns its fan, at %d turns a second" % speed[1])
 	await tap(KEY_ESCAPE)
@@ -601,12 +601,12 @@ func pc() -> void:
 	check(await until(func(): return it.pcs._cables.size() == 2, 3) and c2.lit and c2.desk.visible, "a second screen works on the same PC")
 	main.mint.toggle(c)
 	main.mint.toggle(c2)
-	check(is_equal_approx(main.mint.totals().x, 84.0 * (0.5 if main.mint.too_hot() else 1.0)), "it mines with %.0f MH/s, however many screens it has" % main.mint.totals().x)
+	check(is_equal_approx(main.mint.totals().x, 84.0 * main.mint.speed(c)), "it mines with %.0f MH/s, however many screens it has" % main.mint.totals().x)
 	main.save()
 	await again(JSON.parse_string(FileAccess.get_file_as_string(Paths.save_file())))
 	check(await until(func(): return it.pcs.hosts.size() == 2, 3), "after loading it runs, with both screens")
 	await wait(0.7)
-	check(is_equal_approx(main.mint.totals().x, 84.0 * (0.5 if main.mint.too_hot() else 1.0)), "and mines on")
+	check(is_equal_approx(main.mint.totals().x, 84.0 * main.mint.speed(main.computers.filter(func(o): return o.mining and o.lit)[0])), "and mines on")
 	var again_: Gadget = it.gadgets.filter(func(o): return o.state.model == "pc")[0]
 	again_.switch(false)
 	check(await until(func(): return it.pcs.hosts.is_empty() and it.pcs._cables.is_empty(), 3) and main.computers.filter(func(o): return o.lit).size() == 1, "switched off, its screens go dark")
