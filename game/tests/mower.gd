@@ -220,7 +220,9 @@ func whole() -> void:
 	await tap(KEY_F)
 	await wait(0.5)
 	check(main.mode == "walk", "G, and the transmitter is off")
-	stand(on_lawn(Vector2(0, lawn.size.y / 2 + 1.5)))
+	stand(Arena.AT + Vector3(0, 0, 4))  # off to the robot fights: it earns its money alone
+	await wait(0.2)
+	check(main.player.global_position.distance_to(lawn.global_position) > 20.0, "and off to the robot ring, %d m away" % main.player.global_position.distance_to(lawn.global_position))
 	Engine.time_scale = 3.0
 	var began := Time.get_ticks_msec()
 	var slow := [0]

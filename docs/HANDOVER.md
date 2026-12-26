@@ -53,8 +53,9 @@ be added to `_settings` in `shared.gd`, or it silently stays behind when a board
 
 ### Not checked yet
 
-- **When 0.5.0 came out, nobody had played what is new in it by hand.** All of it was tested by scripts and in pictures: not how steering, scooter,
-  drone and plane feel, not one sound, and not whether money and prices stay in balance over many hours.
+- **Hardly anybody has played what is new since 0.4.5 by hand.** All of it was tested by scripts and in pictures: not how steering, scooter,
+  drone, plane and robot fights feel, not one sound, and not whether money and prices stay in balance over many hours. (The owner has had
+  0.5.0 open for a first look, without errors in its log.)
 - Speed on a modest computer. Everything was measured on one with 24 threads and a fast graphics card.
 - No real factory has made a board from the game's Gerber files. They were compared with KiCad's.
 - Third-party libraries for nRF24, LoRa and MQTT (RF24, LoRa, PubSubClient) were never tried against the game's modules.
@@ -105,10 +106,11 @@ Godot 4.7, Rust (version in `native/rust-toolchain.toml`), arduino-cli. `tools/f
 tools/build_native.sh debug
 ```
 
-builds the simulator, about 5 seconds after a change. After changing scripts or adding a `class_name`, let Godot read them:
+builds the simulator, about 5 seconds after a change. After changing scripts or adding a `class_name`, let Godot read them, with a data
+folder of its own so that it leaves the player's alone (`mkdir -p build/homes/import` once):
 
 ```bash
-godot --headless --path game --import
+XDG_DATA_HOME=$PWD/build/homes/import godot --headless --path game --import
 ```
 
 Then test. All of it takes 5 to 8 minutes, without a window or the graphics card. A game test that hangs is stopped after ten minutes and
