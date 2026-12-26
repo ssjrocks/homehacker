@@ -472,7 +472,7 @@ page what the game can't know, such as a first sketch. `manual:pages` checks tha
 
 ### Sharing builds (`shared.gd`, `sharing.gd`, `shared_page.gd`)
 
-A shared build is one `.homehack` file: JSON with `homehacker` (the version of the format), `what` (`board`, `pcb` or `rocket`),
+A shared build is one `.homehack` file: JSON with `homehacker` (the version of the format), `what` (`board`, `pcb`, `rocket` or `frame`),
 `name`, `note`, the build itself, and the sketches as text. `Shared` makes and reads it, `Sharing` is the window for giving one away
 and takes files dropped on the game, and `SharedPage` shows one in the Data program.
 
@@ -489,8 +489,14 @@ others can't open. **A new setting of a part has to be added to `_settings`**, o
   sections. That is a hurdle and not a wall: what a cleverer sketch could get at would still only reach the emulated chip.
 - What refers to another part does so by its place in the file's list (`LEADS`: what a speed controller drives), because parts
   have other numbers on another board.
-- Parts that were printed for a rocket don't go along: they are the player's own shapes, and `Prints` only knows what came out of
-  its own printer. The usual fins and nose stand in for them, and a file that names a printed part isn't opened.
+- Of what is printed on a rocket or a vehicle the design goes along (`shared_prints.gd`), as `prints` with names `print1`, `print2`: the
+  start, its values and the steps, checked like everything else, and the STL file when the shape began as one. The game that opens it builds
+  the mesh itself, so nobody can send a fin that weighs nothing. The part becomes known to `Prints` without a file and without one in the
+  drawers. "Keep" puts the design among the player's shapes, and whoever prints it gets goods with the same mesh.
+- Two prints of one design are different goods, in another color for a start. `Prints.like` finds what is in the drawers of the same shape. Rocket
+  designs, shared vehicles and repairs take that.
+- A frame is written as its pieces and those joints that were glued or strapped. Screws and axles follow from the holes. Whether it holds
+  together is tried on a frame that nobody sees. One with a circuit board of the player's own can't be shared yet.
 - A sketch can still keep the compiler busy for a long time, or use a lot of memory. Nothing limits that yet.
 - Nothing is overwritten: a sketch, design or file whose name is taken gets a number, unless it is the same to the letter.
 

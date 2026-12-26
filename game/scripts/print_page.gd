@@ -279,9 +279,8 @@ func trouble() -> String:
 func send() -> void:
 	if trouble():
 		return
-	var holes := shape.holes().map(func(h): return [h.at.x, h.at.y, h.at.z, h.out.x, h.out.y, h.out.z, h.wide])
-	printer().send({"name": shape.name, "mesh": Prints.keep(shape.faces()), "role": shape.role, "start": shape.start, "values": shape.values.duplicate(true), "holes": holes,
-		"down": [down.x, down.y, down.z], "spots": spots(), "size": [_size.x, _size.y], "infill": infill, "supports": supports, "brim": brim})
+	printer().send({"name": shape.name, "mesh": Prints.keep(shape.faces()), "role": shape.role, "start": shape.start, "values": shape.values.duplicate(true), "file": shape.file,
+		"steps": shape.steps.duplicate(true), "holes": shape.holes_to_save(), "down": [down.x, down.y, down.z], "spots": spots(), "size": [_size.x, _size.y], "infill": infill, "supports": supports, "brim": brim})
 	var short: float = grams() - printer().spool.grams
 	desk.main.toast("The printer has started on it." + (" There is less filament on it than this needs: it will stop and wait for more." if short > 0.0 and not desk.main.bank.free_parts else ""), 7.0)
 

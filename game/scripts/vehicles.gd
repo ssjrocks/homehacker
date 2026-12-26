@@ -252,10 +252,16 @@ func debris(f: Frame) -> Array:
 func lacks(f: Frame) -> Dictionary:
 	var out := FramePrints.broken(f, debris(f))
 	for g in out.keys():
-		out[g] -= main.bank.count(g)
-		if out[g] <= 0:
+		if _spare(g, out[g]):
 			out.erase(g)
+		else:
+			out[g] -= main.bank.count(g)
 	return out
+
+
+## What there is so many of in the drawers to take the place of a printed part: the same, or one of another color.
+func _spare(goods: String, n: int) -> String:
+	return goods if main.bank.has(goods, n) else Prints.like(goods, main.bank, n)
 
 
 ## Puts everything back where it was before the crash. What lies too far away stays there. A printed part that
@@ -264,8 +270,13 @@ func repair(f: Frame) -> int:
 	var back := 0
 	var bits := debris(f)
 	var need := FramePrints.broken(f, bits)
+	var instead := {}
 	for g in need:
-		main.bank.take(g, need[g])
+		instead[g] = _spare(g, need[g])
+		main.bank.take(instead[g], need[g])
+	for p in (bits.reduce(func(all, d): return all + d.pieces, f.pieces.duplicate())).filter(func(q): return q.get("cut")):
+		for o in f.whole.pieces.filter(func(q): return q.id == p.id and not q.get("cut")):
+			o.kind = instead.get(o.kind, o.kind)
 	var sound := func(p): return not p.get("cut") or f.whole.pieces.any(func(o): return o.id == p.id and o.get("cut"))
 	for p in f.pieces.filter(func(q): return not sound.call(q)):
 		f.pieces.erase(p)

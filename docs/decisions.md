@@ -407,3 +407,10 @@ walking pace lost its wheels. Pressed flat, the rim takes the rest.
 
 **2026-12-26, a servo has a limit when it lifts something.** 0.18 Nm for the small blue one. What it steers or trims (wheels, flaps) moves as before:
 that is light work, and a limit there would only cost time to work out.
+
+**2026-12-27, printed parts are shared as designs, not as things.** A mesh in a file would have to be trusted, for weight and strength follow from it.
+A design is a few numbers that can be checked, it is small, and whoever gets it can change it. They need a printer and plastic of their
+own, as with real files off the internet.
+
+**2026-12-27, the same shape in another color will do.** A design asks for a print by its goods, and those have color and plastic in them. Taken to the
+letter nobody could build a shared rocket, or mend an orange wheel with a white one.

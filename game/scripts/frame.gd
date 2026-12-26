@@ -581,7 +581,7 @@ func _physics_process(delta: float) -> void:
 
 ## It met another frame, or a blade hit it.
 func _hit(speed: float, push: float, at: Vector3, blade: bool) -> void:
-	bumped = maxf(speed if not blade else push / maxf(mass, 0.05), bumped)
+	bumped = push / maxf(mass, 0.05)  # what it does to this one: a light thing may come fast and hardly be felt
 	if board and bumped > 2.0:
 		board.shake(bumped * 8.0)
 	if Time.get_ticks_msec() < _clanged + 60 or speed < 0.4:
