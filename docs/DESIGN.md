@@ -172,6 +172,18 @@ most when it is held. A speed controller reads the length of the pulses at SIG l
 "stop". Packs, strong motors and controllers have plugs of their own that never touch the board (`DriveParts.plugs`). Their bodies lie beside the board, or
 where they are mounted when the board rides on a frame (`ProtoBoard.bodies`).
 
+**Frames hit each other** (`clash.rs`, `meet.rs`). Every piece is a box, a wheel is a round tyre that gives way. `clash.rs` finds
+where the boxes of two frames touch and works out one push for both, with the weight of both, so what one loses the other gets:
+`tests/clash.rs` checks momentum, its turning and energy in 2000 random crashes. A blade that turns fast (`BladeDef`) goes through its
+millisecond in steps of 3 mm and *strikes*: it gives away speed, and its own frame takes the push back. A slow one pushes like
+any other piece. A servo that lifts something has only the strength of `Framing.PUSH`.
+
+For that, frames that are close have to go through each millisecond together, though every board has a thread of its own. `Vehicles`
+sorts all loose frames into groups every four ticks (`CraftSim.gather`). In a group (`meet.rs`) each board waits until the others have
+come as far, the last one works out the pushes for all, and they go on. A board that is 40 ms late is left out and catches up; its
+frame goes along with its motors off. Nothing here may wait on the main thread, and a lock is always taken in the
+order group, then frame. Two cars that push each other cost 11 µs for each millisecond.
+
 ### Things that fly (`craft.rs`, `devices/flow.rs`, `examples/drone`)
 
 **A propeller** is a piece with `"prop": {"d", "pitch", "hand"}` on a motor's shaft. Thrust and torque come from its size, its
