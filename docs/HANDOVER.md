@@ -9,7 +9,7 @@ stand, what is left, and what is good to know before the first change.
 The last release is **0.5.0**. It holds steps 0.5 to 0.7 of the plan, nearly all of 0.8, and parts of 0.9 and 1.0, built by seven sessions side
 by side ([PARALLEL.md](PARALLEL.md)). All seven are finished.
 
-**On `main` and not released yet:** frames that hit each other honestly ([26](https://github.com/ssjrocks/homehacker/pull/26), [30](https://github.com/ssjrocks/homehacker/pull/30)), printed wheels, propellers,
+**On `main` and not released yet:** frames that hit each other honestly ([26](https://github.com/ssjrocks/homehacker/pull/26)), robot fights ([30](https://github.com/ssjrocks/homehacker/pull/30)), printed wheels, propellers,
 motor mounts, brackets and own shapes on vehicles ([27](https://github.com/ssjrocks/homehacker/pull/27)), and sharing whole vehicles together with their
 printed parts ([28](https://github.com/ssjrocks/homehacker/pull/28)). The mower and the battle bots are being built (second round in PARALLEL.md).
 
