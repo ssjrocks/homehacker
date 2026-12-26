@@ -3,6 +3,7 @@
 
 use crate::air::{self, Station};
 use crate::bt;
+use crate::camera::{Camera, Wish};
 use crate::gdb::{Gdb, symbols};
 use crate::mcu::*;
 use crate::ota;
@@ -41,6 +42,8 @@ pub struct EspConfig {
     pub own_usb: bool,
     /// Megabytes of flash on the board.
     pub flash_mb: usize,
+    /// A XIAO Sense: it has a camera, and 8 MB of extra memory for its pictures.
+    pub camera: bool,
 }
 
 /// How often to look at the pin setup registers, in emulated time.
@@ -107,6 +110,7 @@ pub struct EspChip {
     pins: [PinState; PINS],
     wired: Vec<u8>,
     i2c: Vec<I2cLink>,
+    camera: Option<Camera>,
     pulses: Vec<PulseLink>,
     pulses_new: bool,
     spi: Vec<SpiLink>,
@@ -342,6 +346,7 @@ impl EspChip {
             .args(["--cosim-tcp", &format!("127.0.0.1:{bus_port}")])
             .args(["--control-tcp", &format!("127.0.0.1:{ctl_port}")])
             .args(["--gdb", &gdb_port.to_string()])
+            .args(if cfg.camera { &["--psram-size", "8M"][..] } else { &[] })
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(match std::env::var_os("HH_EMU_LOG") {
@@ -413,6 +418,7 @@ impl EspChip {
                 return Err(e);
             }
         };
+        let camera = cfg.camera.then(Camera::new);
         let mut chip = Self {
             stdin: child.stdin.take(),
             child,
@@ -434,7 +440,8 @@ impl EspChip {
             dead: false,
             pins: [PinState::default(); PINS],
             wired: Vec::new(),
-            i2c: Vec::new(),
+            i2c: camera.iter().map(Camera::link).collect(),
+            camera,
             pulses: Vec::new(),
             pulses_new: false,
             spi: Vec::new(),
@@ -687,6 +694,9 @@ impl EspChip {
             .bytes(2, b"homehacker")
             .msg(3, Out::new().msg(23, Out::new()))
             .msg(3, Out::new().msg(1, Out::new().int(2, watch).int(3, mask).int(4, edges)));
+        if let Some(c) = &self.camera {
+            reg = reg.msg(3, Out::new().msg(18, c.claim()));
+        }
         for l in &self.i2c {
             let c = Out::new().int(1, l.addr as u64).int(2, l.scl as u64).int(3, l.sda as u64);
             reg = reg.msg(3, Out::new().msg(2, c));
@@ -766,6 +776,11 @@ impl EspChip {
                     let b = v.bytes();
                     if let Some(p) = self.pins.get_mut(pb::int(b, 1) as usize) {
                         p.pwm = (pb::int(b, 2), pb::int(b, 3));
+                    }
+                }
+                32 => {
+                    if let Some(c) = &mut self.camera {
+                        c.on_format(v.bytes());
                     }
                 }
                 41 => {
@@ -892,12 +907,13 @@ impl EspChip {
                 2 => {
                     let addr = pb::int(body, 2) as u8;
                     let link = self.i2c.iter().find(|l| l.addr == addr).cloned();
+                    let on = link.as_ref().or(self.i2c.first()).map(|l| (l.scl, l.sda));
                     let answer = link.and_then(|l| {
                         let mut s = l.slot.lock().unwrap();
                         s.alive.then(|| i2c_transaction(&mut *s.dev, body))
                     });
                     if self.trace.on
-                        && let Some((scl, sda)) = self.i2c.first().map(|l| (l.scl, l.sda))
+                        && let Some((scl, sda)) = on
                     {
                         self.draw_i2c(t, scl, sda, body, answer.as_deref());
                     }
@@ -1260,6 +1276,9 @@ impl Mcu for EspChip {
         while left > 0 && !self.dead {
             let part = self.pulses.iter().map(|l| l.slot.lock().unwrap().dev.hurry(self.now)).fold(left, u64::min);
             left -= part;
+            if let Some(f) = self.camera.as_mut().and_then(|c| c.frame(self.now)) {
+                self.send(Out::new().msg(33, f));
+            }
             self.send(Out::new().msg(40, Out::new().int(1, part)));
             while let Some(m) = self.recv() {
                 if self.on_message(&m) {
@@ -1366,6 +1385,9 @@ impl Mcu for EspChip {
             return;
         }
         self.powered = on;
+        if let Some(c) = &mut self.camera {
+            c.power_on();
+        }
         // It takes longer than this to start, so there is nothing new to keep. A board that starves
         // can go on and off many times a second.
         let ran = self.now > 100_000_000;
@@ -1390,6 +1412,7 @@ impl Mcu for EspChip {
 
     fn wire(&mut self, pins: &[u8], i2c: Vec<I2cLink>, uart: Option<UartLink>) {
         let pins: Vec<u8> = pins.iter().copied().filter(|&p| !self.model.reserved(p)).collect();
+        let i2c: Vec<I2cLink> = self.camera.iter().map(Camera::link).chain(i2c).collect();
         let key = |v: &[I2cLink]| -> Vec<(u8, u8, u8)> {
             let mut k: Vec<_> = v.iter().map(|l| (l.addr, l.scl, l.sda)).collect();
             k.sort();
@@ -1497,6 +1520,14 @@ impl Mcu for EspChip {
 
     fn updatable(&self) -> bool {
         self.wifi.as_ref().is_some_and(|w| w.knows(UPDATES))
+    }
+
+    fn camera(&mut self) -> Option<&mut Camera> {
+        self.camera.as_mut()
+    }
+
+    fn wish(&self) -> Option<Wish> {
+        self.camera.as_ref().filter(|_| self.powered)?.wish(self.now)
     }
 
     fn save(&mut self) {

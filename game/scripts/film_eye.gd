@@ -106,7 +106,7 @@ func _shoot(to: Film, at: float) -> void:
 		to.add_picture(_plain(_view.get_texture().get_image()), size, at)
 		return
 	rd.texture_get_data_async(RenderingServer.texture_get_rd_texture(_view.get_texture().get_rid()), 0, func(raw: PackedByteArray):
-		if not to.done:
+		if not to.done and is_inside_tree():
 			to.add_picture(raw, size, at))
 
 

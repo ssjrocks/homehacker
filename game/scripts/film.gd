@@ -9,6 +9,7 @@ const LOG_STEP := 0.25  ## seconds between two entries of `high` and `fast`
 const GAP := 0.6  ## what comes back this soon was never gone
 
 static var _open := {}  ## films by id, while anybody needs them
+static var _busy := {}  ## films with pictures that are still being packed
 static var _count := 0  ## so that no two films of the same second share a name
 static var _full := MOST_BYTES  ## a test makes the disk smaller
 
@@ -75,6 +76,7 @@ func add_picture(raw: PackedByteArray, size: Vector2i, at: float) -> void:
 	_asked += 1
 	_waiting[n] = null
 	times.append(at)
+	_busy[self] = true
 	_tasks[n] = WorkerThreadPool.add_task(_pack.bind(n, raw, size), false, "film")
 
 
@@ -85,8 +87,11 @@ func _pack(n: int, raw: PackedByteArray, size: Vector2i) -> void:
 
 
 func _packed(n: int, jpg: PackedByteArray) -> void:
-	WorkerThreadPool.wait_for_task_completion(_tasks[n])
-	_tasks.erase(n)
+	if _tasks.has(n):
+		WorkerThreadPool.wait_for_task_completion(_tasks[n])
+		_tasks.erase(n)
+	if _tasks.is_empty():
+		_busy.erase(self)
 	_waiting[n] = jpg
 	while _waiting.get(_written) != null:
 		_store(_waiting[_written])
@@ -94,6 +99,15 @@ func _packed(n: int, jpg: PackedByteArray) -> void:
 		_written += 1
 	if done and _waiting.is_empty():
 		_close()
+
+
+## Waits for the pictures that are still being packed. A game that closes in the middle of it never ends.
+static func settle() -> void:
+	for f: Film in _busy.keys():
+		for n in f._tasks:
+			WorkerThreadPool.wait_for_task_completion(f._tasks[n])
+		f._tasks.clear()
+	_busy.clear()
 
 
 func _store(jpg: PackedByteArray) -> void:
