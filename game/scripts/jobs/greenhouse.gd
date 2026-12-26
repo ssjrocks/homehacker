@@ -97,23 +97,13 @@ func _physics_process(delta: float) -> void:
 ## Does what the switch boxes of the boards in here say. Their sensors ask by themselves, see Game.climates.
 func _ask_boards() -> void:
 	var was := keeper
-	keeper = null
-	var now := {"fan": false, "heater": false, "pump": false}
-	for b: ProtoBoard in main.boards:
-		if not has_point(b.global_position):
-			continue
-		for d in b.parts:
-			if d.kind == "switchbox" and b.looks.get(d.id, {}).get("powered", false):
-				keeper = b
-				var bits := int(b.looks[d.id].level)
-				now.fan = now.fan or bits & 1 != 0
-				now.heater = now.heater or bits & 2 != 0
-				now.pump = now.pump or bits & 4 != 0
+	var got := SwitchBox.in_room(main.boards, has_point)
+	keeper = got[0]
 	if keeper != was:
 		record.clear()
 		_good = 0.0
 		_part = 0.0
-	on = now
+	on = {"fan": got[1] & SwitchBox.FAN != 0, "heater": got[1] & SwitchBox.HEAT != 0, "pump": got[1] & SwitchBox.PUMP != 0}
 	_cord()
 
 
@@ -303,19 +293,11 @@ func _cord() -> void:
 		return
 	var from := to_local(keeper.global_position) + Vector3(0, 0.02, -0.03)
 	for k in 3:
-		_hang(from + Vector3(0.012 * k, 0, 0), Vector3(0.33 + k * 0.12, 1.12, -SIZE.z / 2 + 0.1), [Color(0.12, 0.3, 0.65), Color(0.7, 0.15, 0.1), Color(0.12, 0.5, 0.25)][k])
+		SwitchBox.cord(_cords, from + Vector3(0.012 * k, 0, 0), Vector3(0.33 + k * 0.12, 1.12, -SIZE.z / 2 + 0.1), [Color(0.12, 0.3, 0.65), Color(0.7, 0.15, 0.1), Color(0.12, 0.5, 0.25)][k])
 	if keeper.parts.any(func(d): return d.kind == "soil"):
 		var pots := _plants.map(func(p): return p.position)
 		pots.sort_custom(func(a, b): return a.distance_to(from) < b.distance_to(from))
-		_hang(from + Vector3(0, 0, 0.02), pots[0] + Vector3(0.05, 0.02, 0.03), Color(0.08, 0.08, 0.09))
-
-
-func _hang(a: Vector3, b: Vector3, color: Color) -> void:
-	var line := PackedVector3Array()
-	for i in 13:
-		var t := i / 12.0
-		line.append(a.lerp(b, t) - Vector3(0, sin(t * PI) * 0.09 * a.distance_to(b), 0) + Vector3(0, 0.05 * sin(t * PI), 0.02 * sin(t * PI)))
-	MeshKit.add(_cords, MeshKit.tube(line, 0.0028, 6), MeshKit.mat(color, 0.6))
+		SwitchBox.cord(_cords, from + Vector3(0, 0, 0.02), pots[0] + Vector3(0.05, 0.02, 0.03), Color(0.08, 0.08, 0.09))
 
 
 func _process(delta: float) -> void:

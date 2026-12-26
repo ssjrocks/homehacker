@@ -221,6 +221,19 @@ the player wants to order parts now. What takes time is the upload, and that dep
 **2026-12-26, sponsors ask once.** One letter at a time, two deals at most, no deadline, and "No, thank you" is final. Their gifts
 point at the next thing to build: a rocket film brings a barometer, the first smoke brings a new chip.
 
+**2026-12-26, a power bill instead of a running drain.** Before, money for electricity trickled away by the second, and at zero
+everything went off. A bill every five minutes is something one can see coming and plan for. It comes early when it gets large,
+so it can always be paid by selling coins, and there is no interest: mining may be a bad deal, but it never ruins anybody.
+
+**2026-12-26, the fan in the wall has no switch.** With one, nobody would build a thermostat. It hangs there from the start, says
+what it waits for, and in a garage with three rigs a board for $17 brings about $15 a minute.
+
+**2026-12-26, much sold at once is worth less.** With a price that didn't care, a few rigs made every job and every video
+pointless. Now ten coins cost the price 3 %, and 200 about half of it, for a few minutes.
+
+**2026-12-26, noise costs a little goodwill, nothing more.** Two boxes and a few sticks are fine, three hot rigs are not. The
+neighbour says so once, and forgets it after a quiet minute.
+
 **2026-12-26, the manual writes the pages of parts itself.** Wiring that stands in a text goes wrong the first time a ready-made
 board changes. So the table on a part's page is read from the boards that use it, and only what the game can't know is written by
 hand.
