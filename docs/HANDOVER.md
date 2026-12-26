@@ -9,7 +9,7 @@ stand, what is left, and what is good to know before the first change.
 The last release is **0.5.0**. It holds steps 0.5 to 0.7 of the plan, nearly all of 0.8, and parts of 0.9 and 1.0, built by seven sessions side
 by side ([PARALLEL.md](PARALLEL.md)). All seven are finished.
 
-**On `main` and not released yet:** frames that hit each other honestly ([26](https://github.com/ssjrocks/homehacker/pull/26)), printed wheels, propellers,
+**On `main` and not released yet:** frames that hit each other honestly ([26](https://github.com/ssjrocks/homehacker/pull/26), [30](https://github.com/ssjrocks/homehacker/pull/30)), printed wheels, propellers,
 motor mounts, brackets and own shapes on vehicles ([27](https://github.com/ssjrocks/homehacker/pull/27)), and sharing whole vehicles together with their
 printed parts ([28](https://github.com/ssjrocks/homehacker/pull/28)). The mower and the battle bots are being built (second round in PARALLEL.md).
 
@@ -21,7 +21,7 @@ printed parts ([28](https://github.com/ssjrocks/homehacker/pull/28)). The mower 
 | 0.6 | An electric scooter; frames from parts, an RC car, a robot, a self-driving car; a drone that a sketch flies; planes, a gravel track, tyres ([9](https://github.com/ssjrocks/homehacker/pull/9), [15](https://github.com/ssjrocks/homehacker/pull/15), [20](https://github.com/ssjrocks/homehacker/pull/20), [21](https://github.com/ssjrocks/homehacker/pull/21)) |
 | 0.7 | Cameras that strap on, cutting, income and sponsors, a board with a live camera ([2](https://github.com/ssjrocks/homehacker/pull/2), [8](https://github.com/ssjrocks/homehacker/pull/8), [19](https://github.com/ssjrocks/homehacker/pull/19)) |
 | 0.8 | Small ads, things that open up, repairing, PCs from parts, flea market, collection day ([6](https://github.com/ssjrocks/homehacker/pull/6), [11](https://github.com/ssjrocks/homehacker/pull/11), [17](https://github.com/ssjrocks/homehacker/pull/17)) |
-| 0.9 | Neighbours, lawns, repairs, a greenhouse, a cat, mining with bills, heat and noise, robot fights ([4](https://github.com/ssjrocks/homehacker/pull/4), [7](https://github.com/ssjrocks/homehacker/pull/7), [13](https://github.com/ssjrocks/homehacker/pull/13), [18](https://github.com/ssjrocks/homehacker/pull/18), [26](https://github.com/ssjrocks/homehacker/pull/26)) |
+| 0.9 | Neighbours, lawns, repairs, a greenhouse, a cat, mining with bills, heat and noise, robot fights ([4](https://github.com/ssjrocks/homehacker/pull/4), [7](https://github.com/ssjrocks/homehacker/pull/7), [13](https://github.com/ssjrocks/homehacker/pull/13), [18](https://github.com/ssjrocks/homehacker/pull/18), [26](https://github.com/ssjrocks/homehacker/pull/26), [30](https://github.com/ssjrocks/homehacker/pull/30)) |
 | 1.0 | First steps, the manual, sharing builds as files ([5](https://github.com/ssjrocks/homehacker/pull/5), [10](https://github.com/ssjrocks/homehacker/pull/10), [16](https://github.com/ssjrocks/homehacker/pull/16)) |
 
 Each pull request says what a player gets, what was checked, what wasn't, and which matters of taste are the owner's to overrule.
