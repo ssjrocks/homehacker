@@ -188,6 +188,35 @@ func strip() -> void:
 	await shot("scrap_7_empty")
 	await desk_free(button(p, "Throw the rest away"))
 	check(main.mode == "walk" and it.gadgets.size() == 1, "the shell goes away")
+	# What came out of this very laptop, in a circuit: its fan on its dead cell, then on a good one.
+	var b: ProtoBoard = main.boards[0]
+	var ed: BoardEditor = main._editor
+	var good: Dictionary = it.box.items.filter(func(i): return i.kind == "lipo" and i.fault == "" and i.charge > 0.2)[0]
+	var fan: Dictionary = it.box.items.filter(func(i): return i.kind == "motor")[0]
+	var works: bool = fan.fault == ""
+	main.open_bench(b)
+	await frames(4)
+	var speed := []
+	await lay(ed, fan, 4)
+	var motor: int = b.parts[-1].id
+	for c in [cell, good]:
+		await lay(ed, c, 3)
+		await wait(1.5)
+		speed.append(absf(b.looks[motor].level))
+		ed._take_off(b.parts[-1].id)
+	check(speed[0] < 1.0, "in a circuit, the dead cell of the laptop turns nothing")
+	check(works and speed[1] > 100.0, "one of its good cells turns its fan, at %d turns a second" % speed[1])
+	await tap(KEY_ESCAPE)
+
+
+## Puts a used part from the crate onto the board, from strip 2 to strip 4 in a row.
+func lay(ed: BoardEditor, item: Dictionary, row: int) -> void:
+	ed._pick_part(item.kind)
+	ed._used_picks[1].picked.emit(item)
+	ed._place(Vector2i(2, row))
+	ed._place(Vector2i(4, row))
+	await frames(2)
+	check(ed.board.parts[-1].kind == item.kind and ed.board.parts[-1].has("used"), "%s goes onto the board" % UsedBox.title(item))
 
 
 ## Clicks a control of the game's own panels.
@@ -399,9 +428,15 @@ func laptop() -> void:
 	var p := it.panel
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5
-	var state := Gadgets.make("laptop", 9, "works", rng)
-	Gadgets.give_fault(state, "B2", "dead")
-	var g := it.add_gadget(state)
+	var ad: Dictionary = it.ads.list.filter(func(a): return a.thing.model == "laptop")[0]
+	ad.thing = Gadgets.make("laptop", 9, "works", rng)
+	Gadgets.give_fault(ad.thing, "B2", "dead")
+	main.bank.money = 300.0
+	it.ads.buy(ad.id, main.bank)
+	it.ads.orders[0].left = 0.1
+	await need(await until(func(): return it.boxes.size() == 1, 3), "a dead laptop from the small ads arrives")
+	it.open_box(it.boxes[0])
+	var g: Gadget = it.gadgets[-1]
 	g.put_down(Vector3(0.9, 0.0, -1.5), 0.0)
 	main.rocket.put_down(Vector3(-2, 0, 1.5), 0.0)
 	main.player.global_position = Vector3(0.9, 0.02, -0.7)
@@ -551,6 +586,14 @@ func pc() -> void:
 	await frames(3)
 	check(not ide.busy and ide._out.get_parsed_text().contains("while you paused"), "Verify is done at once: " + ide._out.get_parsed_text().strip_edges().get_slice("\n", ide._out.get_parsed_text().strip_edges().count("\n")))
 	check(FileAccess.get_file_as_string(ide._path("blink")).contains("typed just now"), "and has saved it, as ever")
+	# Typing on while it compiles.
+	ide._code.text += "// and more\n"
+	check(await until(func(): return ahead._pid > 0 and OS.execute("pgrep", ["-s", str(ahead._pid), "cc1plus"]) == 0, 40), "it compiles again after the next change")
+	var before: int = ahead._pid
+	ide._code.text += "// and still more\n"
+	check(await until(func(): return ahead._pid != before, 3) and OS.execute("pgrep", ["-s", str(before)]) == 1, "whoever types on stops it, and every compiler it started")
+	check(await until(func(): return ahead._pid < 0 and ahead._code == 0, 90) and FileAccess.get_file_as_string(ahead._build().path_join("sketch/blink.ino.cpp")).contains("and still more"), "and then it builds the newest text")
+	ide.save()
 	await tap(KEY_ESCAPE)
 	# A second screen on the same PC, and mining.
 	var c2: Laptop = main.add_computer("monitor")

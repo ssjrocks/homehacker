@@ -79,9 +79,11 @@ func _running() -> bool:
 	return false
 
 
-## Gives up what it is doing.
+## Gives up what it is doing. The compilers it started have to go too: one that lives on would write what
+## was there before into the next build. They share its session, which has the number of the process.
 func stop() -> void:
 	if _running():
+		OS.execute("pkill", ["-KILL", "-s", str(_pid)])
 		OS.kill(_pid)
 		_pid = -1
 	_key = ""
