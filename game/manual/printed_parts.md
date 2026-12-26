@@ -17,4 +17,6 @@ What comes out of the printer weighs, holds and flies as its shape says. Nothing
 
 **Something of your own:** in [Shapes](app:Shapes), draw it from a plate or a block, or bring an STL file, and pick **Use it as**: a fin, a nose, a bay or a box. A line below says which way round it goes.
 
+Wheels, propellers and brackets have [a page of their own](page:printed_wheels).
+
 First to [your own shape](page:shapes), then to [the printer](page:printing), then to [rockets of your own](page:own_rockets).

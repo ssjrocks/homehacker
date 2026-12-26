@@ -147,7 +147,7 @@ together by themselves; an axle (`"shaft"`) takes what has a `"bore"`; and what 
 the two lists, draws them and saves them, `frame_editor.gd` changes them, and `ready_made.gd` has the vehicles of the kits as
 plain data.
 
-**To put something of your own on frames** (a printed part, a cutter, a gripper) add a piece that brings its catalogue entry
+**To put something of your own on frames** (a cutter, a gripper) add a piece that brings its catalogue entry
 along: `frame.add_piece({"kind": "print", "at": Transform3D, "info": {"name", "mass", "size", "holes", "model": Callable}})`. With `"wheel": {"r", "w",
 "tyre"}` in it, it rolls. A `Callable` isn't saved, so whoever adds such pieces gives them their model again after loading.
 `frame.holes()` returns every hole of the whole frame in its own space. `Vehicles.of(main).frames` are all there are.
@@ -171,6 +171,18 @@ frame of its own. It remembers where it belongs, so **Repair it** can put it bac
 most when it is held. A speed controller reads the length of the pulses at SIG like a real one, and only starts after half a second of
 "stop". Packs, strong motors and controllers have plugs of their own that never touch the board (`DriveParts.plugs`). Their bodies lie beside the board, or
 where they are mounted when the board rides on a frame (`ProtoBoard.bodies`).
+
+**Frames hit each other** (`clash.rs`, `meet.rs`). Every piece is a box, a wheel is a round tyre that gives way. `clash.rs` finds
+where the boxes of two frames touch and works out one push for both, with the weight of both, so what one loses the other gets:
+`tests/clash.rs` checks momentum, its turning and energy in 2000 random crashes. A blade that turns fast (`BladeDef`) goes through its
+millisecond in steps of 3 mm and *strikes*: it gives away speed, and its own frame takes the push back. A slow one pushes like
+any other piece. A servo that lifts something has only the strength of `Framing.PUSH`.
+
+For that, frames that are close have to go through each millisecond together, though every board has a thread of its own. `Vehicles`
+sorts all loose frames into groups every four ticks (`CraftSim.gather`). In a group (`meet.rs`) each board waits until the others have
+come as far, the last one works out the pushes for all, and they go on. A board that is 40 ms late is left out and catches up; its
+frame goes along with its motors off. Nothing here may wait on the main thread, and a lock is always taken in the
+order group, then frame. Two cars that push each other cost 11 µs for each millisecond.
 
 ### The robot mower (`robot_mowers.gd`, `mow_parts.gd`, `base_station.gd`, `devices/rtk.rs`, `examples/mower`)
 
@@ -197,6 +209,7 @@ and the wheels turned in the air.
 An ESP chip can have a part on each of its serial lines (here the transmitter's receiver and the RTK receiver): each line has a connection of
 its own to the emulator. On an ATmega only the first one is wired. A compass on a frame gets the Earth's field from `Craft`, turned
 with the body in the same millisecond.
+
 
 ### Things that fly (`craft.rs`, `devices/flow.rs`, `examples/drone`)
 
@@ -326,6 +339,33 @@ What a part is worth is worked out from its mesh, never from the design's number
 
 A printed box is hollow for the player as well: its collision shape is the mesh, except while it falls. Boards in it are found by where they
 lie, and come along when it is carried.
+
+### Printed parts on frames (`wheel.rs`, `blade.rs`, `snap.rs`, `frame_prints.gd`)
+
+On a frame a printed part is a piece whose kind is its goods, `{"kind": "print:...", "at": ...}`. `Framing.of` asks `FramePrints.of` for its
+catalogue entry, which is worked out from the mesh, the plastic and the way it was printed, once for each kind. So nothing about it is
+saved with the frame, and nothing can be out of date.
+
+- **What it is** follows from its hole. One of 5.05 to 5.65 mm goes on an axle; then it is a propeller if its role says so or it has blades
+  that push air, and a wheel otherwise. Holes of 2.9 to 4.6 mm take the M3 screws. A wide hole lets the axle sit to one side of it.
+- **Wheels** (`wheel.rs`): how far flat ground is from the axle at 120 angles (the hull's support, so gaps in the tread are bridged), half the width, how
+  soft the plastic is and how much of the surface is tread. From that come the five numbers of grip and of rolling. `Craft` rolls a
+  wheel that isn't round by its shape: the ground pushes at the point that touches, not below the axle, so an egg climbs over its
+  long side and comes to rest on its flat one.
+- **Propellers** (`blade.rs`): cut at 30 radii, which gives each blade's width, angle and camber there. Blade elements with the wind they draw in
+  give thrust and torque, and the same sum for a bought propeller of the same size gives the two factors `lift` and `brake` that `craft.rs`
+  multiplies its formulas with. A copy of a bought one comes out at 0.996 and 0.995. The pull of the turning blade and the push of
+  the air at the weakest radius give the speed that it flies apart at; soft plastic twists flat before that.
+- **Balance**: the middle of mass off the shaft is a force that goes round with it (`HeavyDef`). The body shakes, and with it what the
+  motion sensor reads.
+- **Strength** (`snap.rs`): up to ten cuts across each axis, the weakest in its stretch, with what each takes in pull, shear and bending. Every
+  millisecond `Craft` adds up what acts beyond each cut: joints, ground, its own weight. The layers' direction, the filling and a factor of 1.5
+  for notches count. Screws hold no more than the plastic round their hole.
+- **What breaks** becomes two pieces of the same kind, each with the plane it broke along (`"cut"`). Their shape, weight, holes and flight are
+  worked out anew, joints go with the side they are on. `FramePrints.why` puts the reason into words. A repair takes a new part from the drawers.
+
+`FramePrints.tell` adds all that to the end of `Frame.definition()`. In `craft.rs` it is `CraftDef.made`, and a frame without printed parts
+computes as before.
 
 ### Cameras, films and the channel (`film*.gd`, `cameras.gd`, `channel.gd`, `uploads.gd`, `sponsors.gd`)
 
@@ -459,7 +499,7 @@ page what the game can't know, such as a first sketch. `manual:pages` checks tha
 
 ### Sharing builds (`shared.gd`, `sharing.gd`, `shared_page.gd`)
 
-A shared build is one `.homehack` file: JSON with `homehacker` (the version of the format), `what` (`board`, `pcb` or `rocket`),
+A shared build is one `.homehack` file: JSON with `homehacker` (the version of the format), `what` (`board`, `pcb`, `rocket` or `frame`),
 `name`, `note`, the build itself, and the sketches as text. `Shared` makes and reads it, `Sharing` is the window for giving one away
 and takes files dropped on the game, and `SharedPage` shows one in the Data program.
 
@@ -476,8 +516,14 @@ others can't open. **A new setting of a part has to be added to `_settings`**, o
   sections. That is a hurdle and not a wall: what a cleverer sketch could get at would still only reach the emulated chip.
 - What refers to another part does so by its place in the file's list (`LEADS`: what a speed controller drives), because parts
   have other numbers on another board.
-- Parts that were printed for a rocket don't go along: they are the player's own shapes, and `Prints` only knows what came out of
-  its own printer. The usual fins and nose stand in for them, and a file that names a printed part isn't opened.
+- Of what is printed on a rocket or a vehicle the design goes along (`shared_prints.gd`), as `prints` with names `print1`, `print2`: the
+  start, its values and the steps, checked like everything else, and the STL file when the shape began as one. The game that opens it builds
+  the mesh itself, so nobody can send a fin that weighs nothing. The part becomes known to `Prints` without a file and without one in the
+  drawers. "Keep" puts the design among the player's shapes, and whoever prints it gets goods with the same mesh.
+- Two prints of one design are different goods, in another color for a start. `Prints.like` finds what is in the drawers of the same shape. Rocket
+  designs, shared vehicles and repairs take that.
+- A frame is written as its pieces and those joints that were glued or strapped. Screws and axles follow from the holes. Whether it holds
+  together is tried on a frame that nobody sees. One with a circuit board of the player's own can't be shared yet.
 - A sketch can still keep the compiler busy for a long time, or use a lot of memory. Nothing limits that yet.
 - Nothing is overwritten: a sketch, design or file whose name is taken gets a number, unless it is the same to the letter.
 

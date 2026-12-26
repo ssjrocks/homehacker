@@ -3,6 +3,7 @@
 
 pub mod air;
 pub mod avr;
+pub mod blade;
 pub mod board;
 pub mod bt;
 pub mod camera;
@@ -25,5 +26,7 @@ pub mod printed;
 pub mod scope;
 pub mod strain;
 pub mod shape;
+pub mod snap;
+pub mod wheel;
 pub mod wifi;
 pub mod worn;

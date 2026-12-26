@@ -458,7 +458,7 @@ func _spoil() -> void:
 
 
 func _finish() -> void:
-	var r := {"name": job.name, "mesh": job.mesh, "role": job.role, "start": job.start, "values": job.values, "holes": job.holes, "down": job.down, "infill": job.infill,
+	var r := {"name": job.name, "mesh": job.mesh, "role": job.role, "start": job.start, "values": job.values, "file": job.get("file", ""), "steps": job.get("steps", []), "holes": job.holes, "down": job.down, "infill": job.infill,
 		"stuff": job.stuff, "bands": job.bands, "grams": snappedf(_plan.part / 1000.0 * Prints.STUFF[job.stuff].dense, 0.1)}
 	var goods := Prints.add(r)
 	var spots: Array = job.spots

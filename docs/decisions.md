@@ -372,6 +372,49 @@ slower, and falls silent when nobody asks for a note. The test `beeps:freed` han
 **2026-12-26, a buzzer sounds only while its pin goes up and down.** When a `tone()` with a length ends, the ESP32 leaves its PWM running with
 nothing in it. The simulated buzzer looked only at how fast it runs, so the parking sensor's short beep and the doorbell never ended.
 
+**2026-12-26, what a printed part is on a frame follows from its hole.** There is no list to choose from: a disc with a 5.2 mm hole is a wheel, one with
+blades is a propeller. That is how it is in a workshop, and it makes cogs, eggs and bars with a hole work without anybody having thought of them.
+
+**2026-12-26, printed propellers are measured against bought ones.** The formulas of `craft.rs` fit real measurements, blade elements alone are
+off by a tenth or two. So the same sum is done for both, and only the ratio is used: a good copy flies exactly like the original, and
+sketches need no new numbers.
+
+**2026-12-26, a broken part is one shape and a list of planes.** Two new meshes for every break would fill the garage with files that
+nobody asked for. A plane is five numbers, and the halves are cut again when they are needed.
+
+**2026-12-26, printed parts that broke in two can't be repaired, only printed again.** Everything else goes back together with a click, for
+screws can be turned in again. With plastic that would make the reason it broke not matter.
+
+**2026-12-26, holes for the 5 mm axle are 5.2 mm.** A printed hole comes out tighter than it was drawn. Below 5.05 mm it doesn't go on, above
+5.65 mm it falls off, and in between it sits off its middle by half of what is left, which makes a wheel hop a little.
+
+**2026-12-26, flexible filament is a spool of its own.** Without it every printed wheel would slide, and there would be nothing to find out. It holds twice
+as well as PLA, still less than the rubber of bought wheels on concrete, and it is useless for anything that has to stay stiff.
+
+**2026-12-26, brackets get their holes 10 mm apart.** They were spread out over each side and met no hole of any plate. Designs from
+before keep theirs.
+
+**2026-12-26, two frames that touch share one push, worked out in one place.** Before, each saw the other as a moving wall: both pushed, nobody
+lost anything, and a light car could shove a heavy one for free. Handing pushes from thread to thread, some milliseconds late, would
+have been simpler, but then energy comes from nowhere, and a spinning weapon is where one would notice. So frames that are close
+wait for each other every millisecond. It costs little, because a chip's millisecond is shorter than a real one.
+
+**2026-12-26, frames in each other are moved apart without a push.** Springs that push them out give them speed they never had. In 2000 random
+crashes this is the one thing that changes what they turn with, by a few millimetres of lever. Everything else stays to nine digits.
+
+**2026-12-26, tyres are soft for other frames too.** As hard as steel they passed on a blow within a millisecond, and a car that was hit at
+walking pace lost its wheels. Pressed flat, the rim takes the rest.
+
+**2026-12-26, a servo has a limit when it lifts something.** 0.18 Nm for the small blue one. What it steers or trims (wheels, flaps) moves as before:
+that is light work, and a limit there would only cost time to work out.
+
+**2026-12-27, printed parts are shared as designs, not as things.** A mesh in a file would have to be trusted, for weight and strength follow from it.
+A design is a few numbers that can be checked, it is small, and whoever gets it can change it. They need a printer and plastic of their
+own, as with real files off the internet.
+
+**2026-12-27, the same shape in another color will do.** A design asks for a print by its goods, and those have color and plastic in them. Taken to the
+letter nobody could build a shared rocket, or mend an orange wheel with a white one.
+
 **2026-12-27, the robot mower gets a receiver of its own, not a better NEO-6M.** The cheap one wanders by more than a metre, and with that nobody
 misses a rose. Real robot mowers use RTK with a base station, so that is what the shop sells, for a price.
 

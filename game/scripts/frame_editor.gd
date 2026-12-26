@@ -39,6 +39,7 @@ var _pan := Vector3.ZERO
 var _buttons := {}
 var _heads := {}
 var _mine: VBoxContainer
+var _printed: VBoxContainer
 var _hint: Label
 var _inspect: VBoxContainer
 var _live: Label
@@ -144,6 +145,9 @@ func _build_ui() -> void:
 	_mine = VBoxContainer.new()
 	_mine.add_theme_constant_override("separation", 4)
 	list.add_child(_mine)
+	_printed = VBoxContainer.new()
+	_printed.add_theme_constant_override("separation", 4)
+	list.add_child(_printed)
 	Ui.label(list, "In your drawers", 13, Ui.DIM)
 	for k in Framing.KINDS:
 		var part: bool = Framing.KINDS[k].get("part", false)
@@ -184,8 +188,16 @@ func _count() -> void:
 		var part: bool = Framing.KINDS[k].get("part", false)
 		_buttons[k].text = (Parts.INFO[k].name if part else Framing.KINDS[k].name) + ("" if bank.free_parts else "   %d" % bank.count(k))
 		_buttons[k].modulate.a = 1.0 if bank.has(k) else 0.5
-	for c in _mine.get_children():
-		c.queue_free()
+	for box in [_mine, _printed]:
+		for c in box.get_children():
+			c.queue_free()
+	var prints := FramePrints.kinds(bank)
+	if prints:
+		Ui.label(_printed, "Out of your printer", 13, Ui.DIM)
+	for k in prints:
+		var b := Ui.button(_printed, "%s   %d" % [Prints.made[k].name, bank.count(k)], func(): _take({"kind": k}), Framing.of({"kind": k}).about)
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	if frame.board == null:
 		return
 	var loose := frame.board.parts.filter(func(d): return Framing.KINDS.get(d.kind, {}).get("part", false) and frame.piece_of(d.id).is_empty())
@@ -284,9 +296,14 @@ func _about_frame() -> void:
 	var bits := vehicles.debris(frame)
 	if bits and frame.whole:
 		Ui.button(_inspect, "Repair it", func():
+			var short := vehicles.lacks(frame)
+			if short:
+				main.toast("A printed part broke in two. Print a new one first: %s." % Goods.amounts(short), 8.0)
+				return
 			_remember()
 			var n := vehicles.repair(frame)
 			main.toast("%s back in place." % Ui.count(n, "piece")), "Puts back what broke off and lies nearby")
+	Ui.button(_inspect, "Share this vehicle", share, "Saves it as a file, with its board and sketch, for somebody else who has the game")
 	Ui.button(_inspect, "Take it all apart", take_apart, "Everything goes back into your drawers, the board into your hands")
 
 
@@ -472,8 +489,10 @@ func _aim() -> void:
 			target = hit
 			_spot = _stuck(hit)
 	else:
-		var bore: bool = i.holes.any(func(h): return h.has("bore"))
-		target = _hole_near(bore)
+		if i.holes.any(func(h): return h.has("bore")):
+			target = _hole_near(true)
+		if target.is_empty() and i.holes.any(func(h): return not h.has("bore")):
+			target = _hole_near(false)
 		if target:
 			_spot = _screwed(target)
 	if _spot:
@@ -664,7 +683,7 @@ func _remember() -> void:
 func _all_goods() -> Dictionary:
 	var out := {}
 	for p in frame.pieces:
-		if p.kind != "board" and (not p.get("part", 0) or p.get("torn", false)):
+		if p.kind != "board" and (not p.get("part", 0) or p.get("torn", false)) and not p.get("cut"):
 			out[p.kind] = out.get(p.kind, 0) + 1
 	if frame.board:
 		for d in frame.board.parts:
@@ -779,7 +798,10 @@ func remove_picked() -> void:
 	frame.remove_piece(p.id)
 	if p.get("part", 0) and not p.get("torn", false) and frame.board:
 		frame.board.remove(p.part)
-	main.bank.give(p.kind)
+	if p.get("cut"):
+		main.toast("That goes in the bin.")
+	else:
+		main.bank.give(p.kind)
 	_after_loss()
 
 
@@ -815,7 +837,7 @@ func move_picked() -> void:
 func take_apart() -> void:
 	_drop_hold()
 	for p in frame.pieces:
-		if p.kind != "board" and (not p.get("part", 0) or p.get("torn", false) or frame.board == null):
+		if p.kind != "board" and (not p.get("part", 0) or p.get("torn", false) or frame.board == null) and not p.get("cut"):
 			main.bank.give(p.kind)
 	var b: ProtoBoard = frame.take_board() if frame.board else null
 	frame.pieces = []
@@ -825,6 +847,19 @@ func take_apart() -> void:
 	close()
 	if b:
 		_hand_back(b)
+
+
+func share() -> void:
+	var why := Shared.not_yet(frame)
+	if why:
+		main.toast(why, 8.0)
+		return
+	var f := frame
+	close()
+	if main.player.held == f:  # a new one is in the player's hands now
+		Sharing.of(main).share_frame(f, func(): main._set_mode("walk"))
+	else:
+		Sharing.of(main).share_frame(f, func(): open(f))
 
 
 ## Builds one of ReadyMade out of what is in the drawers.

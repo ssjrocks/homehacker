@@ -12,6 +12,7 @@ const STUFF := {
 	"pla": {"name": "PLA", "dense": 1.24, "strong": 50.0, "stiff": 1.28, "between": 0.55},
 	"petg": {"name": "PETG", "dense": 1.27, "strong": 45.0, "stiff": 0.75, "between": 0.75},
 	"foam": {"name": "Foaming PLA", "dense": 0.62, "strong": 17.0, "stiff": 0.45, "between": 0.6},
+	"flex": {"name": "Flexible filament", "dense": 1.21, "strong": 30.0, "stiff": 0.012, "between": 0.85},
 }
 const FILAMENT := {
 	"pla_orange": {"stuff": "pla", "name": "PLA filament, orange", "color": Color(1.0, 0.42, 0.06), "price": 9.0},
@@ -21,11 +22,13 @@ const FILAMENT := {
 	"pla_green": {"stuff": "pla", "name": "PLA filament, green", "color": Color(0.2, 0.65, 0.2), "price": 9.0},
 	"petg_grey": {"stuff": "petg", "name": "PETG filament, grey", "color": Color(0.42, 0.45, 0.48), "price": 12.0},
 	"foam_white": {"stuff": "foam", "name": "Foaming PLA, cream", "color": Color(0.9, 0.86, 0.74), "price": 19.0},
+	"flex_black": {"stuff": "flex", "name": "Flexible filament, black", "color": Color(0.05, 0.05, 0.055), "price": 22.0},
 }
 const ABOUT := {
 	"pla": "500 g. Easy to print, stiff, and heavy enough to notice on a rocket. The place to start.",
 	"petg": "500 g. Tougher than PLA: it bends before it breaks. A thin fin of it flutters sooner, though.",
 	"foam": "500 g. Foams up in the hot nozzle, so parts weigh half as much. They break more easily, too: make them thicker.",
+	"flex": "500 g. Soft like rubber when it is printed, so a wheel of it holds on to the ground. Nothing that has to stay in shape, though: no fins, no propellers.",
 }
 const SHADER := "res://shaders/printed.gdshader"
 
@@ -60,18 +63,46 @@ static func add(r: Dictionary) -> String:
 
 ## Keeps a shape in a file of its own, as the design may change or go. Returns its name.
 static func keep(faces: PackedVector3Array) -> String:
-	var bytes := Triangles.write_stl(faces)
-	var hash_ := HashingContext.new()
-	hash_.start(HashingContext.HASH_MD5)
-	hash_.update(bytes)
-	var name_ := hash_.finish().hex_encode()
+	var name_ := lend(faces)
 	var at := Paths.prints().path_join(name_ + ".stl")
 	if not FileAccess.file_exists(at):
 		var f := FileAccess.open(at, FileAccess.WRITE)
 		if f:
-			f.store_buffer(bytes)
+			f.store_buffer(Triangles.write_stl(faces))
+	return name_
+
+
+## The same without a file, for a part that is only looked at. It is gone when the game ends.
+static func lend(faces: PackedVector3Array) -> String:
+	var name_ := name_of(faces)
 	_faces[name_] = faces
 	return name_
+
+
+static func name_of(faces: PackedVector3Array) -> String:
+	return hash_of(Triangles.write_stl(faces))
+
+
+static func hash_of(bytes: PackedByteArray) -> String:
+	var hash_ := HashingContext.new()
+	hash_.start(HashingContext.HASH_MD5)
+	hash_.update(bytes)
+	return hash_.finish().hex_encode()
+
+
+## What is in the drawers of the same shape, in another color or plastic: the most alike. "" when there is none.
+## Two prints of one design are different goods, and a plan is happy with either.
+static func like(goods: String, bank: Bank, least := 1) -> String:
+	var best := ""
+	var most := -1
+	var r: Dictionary = made.get(goods, {})
+	for g in made:
+		if g != goods and r and made[g].mesh == r.mesh and made[g].role == r.role and bank.count(g) >= least:
+			var alike := int(made[g].stuff == r.stuff) * 4 + int(made[g].infill == r.infill) * 2 + int(made[g].down == r.down)
+			if alike > most:
+				most = alike
+				best = g
+	return best
 
 
 static func faces(mesh_: String) -> PackedVector3Array:

@@ -1,6 +1,7 @@
 class_name Shared
 extends RefCounted
-## One build in one file, to give to somebody else: a board with its sketches, or a rocket.
+## One build in one file, to give to somebody else: a board with its sketches, a rocket, or a frame that drives or
+## flies with its board and sketches. The designs of what was printed for it go along (SharedPrints).
 ##
 ## What comes in is a stranger's file, so nothing in it is used as it is. read() looks for what it knows, checks
 ## every number and every name, and puts the build together anew from that. When anything is wrong, `trouble` says
@@ -9,6 +10,7 @@ extends RefCounted
 const END := "homehack"  ## behind the dot of the file's name
 const VERSION := 1
 const LEADS := ["bat", "mot"]  ## what is plugged into a speed controller
+const TIED := ["glue", "strap"]  ## joints that somebody has made by hand
 const MOST_BYTES := 1_000_000
 const MOST_CODE := 100_000  ## characters in one file of a sketch
 const MOST_PARTS := 200
@@ -24,16 +26,19 @@ const UNSEEN := "[\\x{00}-\\x{08}\\x{0b}-\\x{1f}\\x{7f}-\\x{9f}\\x{200b}-\\x{200
 
 static var seen := {}  ## builds with a picture, by the name Photo knows them by
 
-var what := ""  ## "board", "pcb" or "rocket"
+var what := ""  ## "board", "pcb", "rocket" or "frame"
 var name := ""
 var note := ""
 var size := ""  ## a protoboard's, of ProtoBoard.SIZES
 var parts: Array = []  ## as ProtoBoard.add_part takes them; a chip may have "sketch", one of `sketches`
 var wires: Array = []  ## of [c, y, c2, y2, color]
-var design := {}  ## of a circuit board, as Pcb has it, or of a rocket
+var design := {}  ## of a circuit board, as Pcb has it, of a rocket, or the pieces and joints of a frame
+var prints := {}  ## the printed parts in the design, by their goods, as SharedPrints writes them
 var chips := {}  ## on a circuit board: which of the sketches goes into which part, by its ref
 var sketches := {}  ## name to {file name: text}
 var trouble := ""
+var _ids := []  ## the number that each of `parts` has on the board they were laid on last, from place 1 on
+var _goods := {}  ## what printed parts are called in the file, to their goods
 
 
 # ---- making one
@@ -79,15 +84,60 @@ static func from_rocket(design_: Dictionary, name_: String, note_: String) -> Sh
 	s.name = name_
 	s.note = note_
 	s.design = design_.duplicate(true)
-	# What came out of a printer is only there. The usual fins and nose stand in for it.
-	s.design.merge({"nose_part": "", "bay_part": ""}, true)
 	for t in s.design.stages:
-		t.merge({"fin_part": "", "lost": []}, true)
+		t.lost = []
+	s._take_prints(printed_in(s.design))
 	return s
 
 
-static func has_prints(design_: Dictionary) -> bool:
-	return design_.get("nose_part", "") + design_.get("bay_part", "") != "" or design_.stages.any(func(t): return t.get("fin_part", "") != "")
+## The printed parts of a rocket's design.
+static func printed_in(design_: Dictionary) -> Array:
+	var all: Array = [design_.get("nose_part", ""), design_.get("bay_part", "")] + design_.stages.map(func(t): return t.get("fin_part", ""))
+	return all.filter(func(g): return g != "")
+
+
+## `f` is whole, and has no circuit board of the player's own on it.
+static func from_frame(f: Frame, name_: String, note_: String, runs: Dictionary) -> Shared:
+	var s := from_board(f.board, name_, note_, runs) if f.board else Shared.new()
+	s.what = "frame"
+	s.name = name_
+	s.note = note_
+	var ids := f.pieces.map(func(p): return p.id)
+	var pieces := []
+	for p in f.pieces:
+		var n := {"kind": p.kind, "at": Frame._v(p.at.origin) + Frame._q(p.at.basis)}
+		if p.has("part"):  # as in LEADS, both are places in a list, from 1 on
+			n.part = f.board.parts.find_custom(func(d): return d.id == p.part) + 1
+		if p.has("link"):
+			n.link = {"servo": ids.find(p.link.servo) + 1, "back": p.link.get("back", false), "much": p.link.get("much", 0.6), "straight": p.link.get("straight", 90.0)}
+		if p.get("still", false):
+			n.still = true
+		pieces.append(n)
+	# Holes that meet are screwed together again by themselves.
+	var tied := f.joints.filter(func(j): return j.how in TIED).map(func(j): return {"a": ids.find(j.a) + 1, "b": ids.find(j.b) + 1, "how": j.how, "at": Frame._v(j.at), "out": Frame._v(j.out)})
+	s.design = {"pieces": pieces, "joints": tied}
+	s._take_prints(pieces.map(func(p): return p.kind).filter(Prints.is_print))
+	return s
+
+
+## Why a frame can't be shared as it is, or "".
+static func not_yet(f: Frame) -> String:
+	if f.whole or f.pieces.any(func(p): return p.get("cut") or p.get("torn", false)):
+		return "It is broken. Repair it first, or take off what is loose."
+	if f.groups().size() > 1:
+		return "Nothing holds all of it together yet."
+	if f.board is CircuitBoard:
+		return "It runs on a circuit board of your own. Share that at the workbench: a frame can only take a protoboard along."
+	for p in f.pieces:
+		if p.kind != "board" and not Framing.KINDS.has(p.kind) and not Prints.is_print(p.kind):
+			return "The %s on it can't go along in a file." % Framing.title(p)
+	return ""
+
+
+func _take_prints(goods: Array) -> void:
+	for g in goods:
+		if not prints.has(g):
+			prints[g] = SharedPrints.pack(g)
 
 
 ## Puts a sketch of the player's into the file, and returns its name there.
@@ -111,15 +161,41 @@ func to_text() -> String:
 		"board": out.merge({"size": size, "parts": parts, "wires": wires})
 		"pcb": out.merge({"design": design, "chips": chips})
 		"rocket": out.design = design
+		"frame":
+			out.design = design
+			if size:
+				out.merge({"size": size, "parts": parts, "wires": wires})
+	if prints:
+		var called := {}
+		out.prints = {}
+		for g in prints:
+			called[g] = "print%d" % (called.size() + 1)
+			out.prints[called[g]] = prints[g]
+		out.design = _renamed(design, called)
 	if sketches:
 		out.sketches = sketches
 	return JSON.stringify(out, " ", false, true)
+
+
+## The same with other words in it.
+static func _renamed(v: Variant, to: Dictionary) -> Variant:
+	if v is Dictionary:
+		var out := {}
+		for k in v:
+			out[k] = _renamed(v[k], to)
+		return out
+	if v is Array:
+		return v.map(func(e): return _renamed(e, to))
+	return to.get(v, v) if v is String else v
 
 
 ## Writes the file into the downloads. Returns its name, or "" with the reason in `trouble`. Never writes over
 ## another one.
 func save() -> String:
 	var text := to_text()
+	if text.length() > MOST_BYTES:
+		trouble = "This is too much for one file: %d kB, and %d are the most. A printed part from an STL file has too many triangles." % [text.length() / 1000, MOST_BYTES / 1000]
+		return ""
 	trouble = read(text).trouble  # what this game wouldn't open, nobody else's would
 	if trouble:
 		return ""
@@ -181,7 +257,7 @@ func _read(text: String) -> void:
 		return _no(NOT_ONE)
 	if v > VERSION:
 		return _no("This was made with a newer version of the game. Update yours, and it will open.")
-	what = _one(d, "what", ["board", "pcb", "rocket"])
+	what = _one(d, "what", ["board", "pcb", "rocket", "frame"])
 	name = _text(d, "name", 40).lstrip(". ")
 	if name == "":
 		name = "Build"
@@ -189,10 +265,13 @@ func _read(text: String) -> void:
 	if trouble:
 		return
 	_read_sketches(d)
+	if what in ["rocket", "frame"]:
+		_read_prints(d)
 	match what:
 		"board": _read_board(d)
 		"pcb": _read_circuit(d)
 		"rocket": _read_rocket(_dict(d, "design"))
+		"frame": _read_frame(d)
 
 
 func _read_board(d: Dictionary) -> void:
@@ -252,20 +331,20 @@ func _read_board(d: Dictionary) -> void:
 ## Puts all of it on an empty board of its size. False when something doesn't fit.
 func lay(b: ProtoBoard) -> bool:
 	var ok := true
-	var ids := [0]
+	_ids = [0]
 	for p in parts:
 		var n: Dictionary = p.duplicate()
 		n.erase("sketch")  # the chip on the bench is a new one
 		for way in LEADS:
 			n.erase(way)
-		ids.append(b.add_part(n))
-		ok = ids[-1] > 0 and ok
+		_ids.append(b.add_part(n))
+		ok = _ids[-1] > 0 and ok
 	if not ok:
 		return false
 	for i in parts.size():
 		for way in LEADS:
 			if parts[i].has(way):
-				b.find(ids[i + 1])[way] = ids[parts[i][way]]
+				b.find(_ids[i + 1])[way] = _ids[parts[i][way]]
 	b.rebuild()
 	for w in wires:
 		ok = b.add_wire(Vector2i(w[0], w[1]), Vector2i(w[2], w[3]), w[4]) > 0 and ok
@@ -336,7 +415,7 @@ func _read_rocket(d: Dictionary) -> void:
 		n.delay = _whole(t, "delay", 0, 60, usual.delay)
 		n.fins = _whole(t, "fins", 0, 4, usual.fins)
 		n.fin_size = _num(t, "fin_size", 0.5, 1.5, usual.fin_size)
-		n.fin_part = _one(t, "fin_part", [""], "")
+		n.fin_part = _printed(t, "fin_part", "fin")
 		n.lost = []
 		n.wait = _num(t, "wait", 0.0, 5.0, 0.0)
 		n.color = _whole(t, "color", 0, Rocketry.COLORS.size() - 1, 0)
@@ -346,8 +425,134 @@ func _read_rocket(d: Dictionary) -> void:
 	if stages.is_empty():
 		return _no(NONSENSE % "a rocket without a body")
 	design = {"stages": stages, "pressure": 0.0, "nose_cone": _flag(d, "nose_cone", true),
-		"nose_part": _one(d, "nose_part", [""], ""), "bay_part": _one(d, "bay_part", [""], ""), "chute": _one(d, "chute", [""] + Rocketry.CHUTES.keys(), ""), "clay": _whole(d, "clay", 0, 100, 0)}
+		"nose_part": _printed(d, "nose_part", "nose"), "bay_part": _printed(d, "bay_part", "bay"), "chute": _one(d, "chute", [""] + Rocketry.CHUTES.keys(), ""), "clay": _whole(d, "clay", 0, 100, 0)}
+	if trouble == "" and prints:
+		var fits := design.duplicate(true)
+		RocketPrints.settle(fits)
+		if fits != design:
+			_no(NONSENSE % "a printed part that doesn't fit")
 
+
+# ---- printed parts and frames
+
+func _read_prints(d: Dictionary) -> void:
+	var all := _dict(d, "prints", {})
+	if all.size() > SharedPrints.MOST:
+		return _no(NONSENSE % "far too many printed parts")
+	for n in all:
+		if not _matches("^print[0-9]{1,2}\\z", n):
+			return _no(NONSENSE % "names of printed parts")
+		var goods := SharedPrints.unpack(self, _dict(all, n))
+		if trouble:
+			return
+		_goods[n] = goods
+		prints[goods] = SharedPrints.pack(goods)
+
+
+## The goods of a printed part that a design names, or "" where it names none.
+func _printed(d: Dictionary, key: String, role: String) -> String:
+	var goods: String = _goods.get(_one(d, key, [""] + _goods.keys(), ""), "")
+	if goods and Prints.made[goods].role != role:
+		_no(NONSENSE % "a printed part in the wrong place")
+	return goods
+
+
+func _numbers(d: Dictionary, key: String, n: int, far: float) -> Array:
+	var from := _list(d, key, n, TYPE_FLOAT)
+	if from.size() != n or not from.all(func(v): return absf(v) <= far):
+		_no(NONSENSE % key)
+		return range(n).map(func(_i): return 0.0)
+	return from
+
+
+func _read_frame(d: Dictionary) -> void:
+	if d.has("size"):
+		_read_board(d)
+	var from := _dict(d, "design")
+	var pieces := []
+	var used := {}  # parts of its board that have a place already
+	var list := _list(from, "pieces", MOST_PARTS)
+	if trouble:
+		return
+	for p in list:
+		var n := {"kind": _one(p, "kind", Framing.KINDS.keys() + ["board"] + _goods.keys()), "at": _numbers(p, "at", 7, 3.0)}
+		if trouble:
+			return
+		n.kind = _goods.get(n.kind, n.kind)
+		if Quaternion(n.at[3], n.at[4], n.at[5], n.at[6]).length() < 0.5:
+			return _no(NONSENSE % "how a piece is turned")
+		var info := {} if n.kind == "board" else Framing.of(n)
+		if info.get("part", false):
+			n.part = _whole(p, "part", 1, MOST_PARTS)
+			if n.part > parts.size() or used.has(n.part) or parts[n.part - 1].kind != n.kind:
+				return _no(NONSENSE % "a motor or a battery that isn't on its board")
+			used[n.part] = true
+		if info.has("turns"):
+			n.still = _flag(p, "still", false)
+			if p.has("link"):
+				var l := _dict(p, "link")
+				n.link = {"servo": _whole(l, "servo", 1, MOST_PARTS), "back": _flag(l, "back", false), "much": _num(l, "much", 0.0, 3.0, 0.6), "straight": _num(l, "straight", 0.0, 180.0, 90.0)}
+				if trouble == "" and (n.link.servo > list.size() or list[n.link.servo - 1].get("kind") is not String or list[n.link.servo - 1].kind != "servo"):
+					_no(NONSENSE % "a servo")
+		pieces.append(n)
+	var joints := []
+	for j in _list(from, "joints", MOST_PARTS):
+		var n := {"a": _whole(j, "a", 1, pieces.size()), "b": _whole(j, "b", 1, pieces.size()), "how": _one(j, "how", TIED), "at": _numbers(j, "at", 3, 3.0), "out": _numbers(j, "out", 3, 1.01)}
+		if trouble == "" and (n.a == n.b or absf(Vector3(n.out[0], n.out[1], n.out[2]).length() - 1.0) > 0.01):
+			_no(NONSENSE % "joints")
+		joints.append(n)
+	if trouble == "" and (pieces.is_empty() or pieces.filter(func(p): return p.kind == "board").size() != int(size != "")):
+		_no(NONSENSE % "a frame without its board")
+	if trouble:
+		return
+	design = {"pieces": pieces, "joints": joints}
+	var f := Frame.new()  # only to see whether it holds together
+	var b := ProtoBoard.new(size) if size else null
+	if not put_together(f, b) or f.groups().size() > 1:
+		_no(NONSENSE % "a piece that hangs in the air")
+	f.free()  # and the board on it
+
+
+## Builds it on a frame that is still empty, with `b`, an empty board of its size, as its board.
+func put_together(f: Frame, b: ProtoBoard) -> bool:
+	if b and not lay(b):
+		return false
+	f.title = name.left(24)
+	var ids := [0]
+	for p in design.pieces:
+		var at := Transform3D(Basis(Quaternion(p.at[3], p.at[4], p.at[5], p.at[6]).normalized()), Vector3(p.at[0], p.at[1], p.at[2]))
+		if p.kind == "board":
+			f.mount(b, at)
+			ids.append(f.pieces[-1].id)
+			continue
+		var n := {"kind": p.kind, "at": at}
+		if p.has("part"):
+			n.part = _ids[p.part]
+		if p.get("still", false):
+			n.still = true
+		ids.append(f.add_piece(n))
+	for i in design.pieces.size():
+		if design.pieces[i].has("link"):
+			f.find(ids[i + 1]).link = design.pieces[i].link.merged({"servo": ids[design.pieces[i].link.servo]}, true)
+	for j in design.joints:
+		f.hold(ids[j.a], ids[j.b], j.how, Vector3(j.at[0], j.at[1], j.at[2]), Vector3(j.out[0], j.out[1], j.out[2]))
+	return true
+
+
+## Takes what the player has printed already in place of the same shape in another color.
+func use_own(bank: Bank) -> void:
+	var to := {}
+	var need := needs()
+	for g in prints:
+		if not bank.has(g, need.get(g, 1)):
+			var other := Prints.like(g, bank, need.get(g, 1))
+			if other:
+				to[g] = other
+	if to:
+		design = _renamed(design, to)
+		for g in to:
+			prints[to[g]] = prints[g]
+			prints.erase(g)
 
 # ---- sketches
 
@@ -446,7 +651,10 @@ func needs() -> Dictionary:
 		out = Rocketry.parts_of(design)
 		out.merge(Rocketry.liquids_of(design))
 		return out
-	for p in parts if what == "board" else design.parts:
+	for p in design.pieces if what == "frame" else []:
+		if not p.has("part") and p.kind != "board":
+			out[p.kind] = out.get(p.kind, 0) + 1
+	for p in design.parts if what == "pcb" else parts:
 		out[Parts.drawer(p)] = out.get(Parts.drawer(p), 0) + 1
 	return out
 
@@ -458,10 +666,31 @@ func model(n: Node3D) -> void:
 			Photo.lying_rocket(n, design)
 		"pcb":
 			n.add_child(Photo.soldered(Pcb.from_save(design)))
+		"frame":
+			_vehicle(n)
 		_:
 			var b := ProtoBoard.new(size)
 			lay(b)
 			n.add_child(b)
+
+
+func _vehicle(n: Node3D) -> void:
+	var place := func(p): return Transform3D(Basis(Quaternion(p.at[3], p.at[4], p.at[5], p.at[6]).normalized()), Vector3(p.at[0], p.at[1], p.at[2]))
+	for p in design.pieces:
+		if p.kind == "board":
+			var b := ProtoBoard.new(size)
+			b.transform = place.call(p)
+			lay(b)
+			for q in design.pieces:
+				if q.has("part"):
+					b.bodies[_ids[q.part]] = b.transform.affine_inverse() * place.call(q)
+			n.add_child(b)
+			b.rebuild()
+		elif not p.has("part"):
+			var m := Node3D.new()
+			m.transform = place.call(p)
+			n.add_child(m)
+			FrameLook.goods(m, p.kind)
 
 
 ## What Photo.of() takes for a picture of it.

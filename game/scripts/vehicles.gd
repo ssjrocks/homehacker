@@ -51,6 +51,7 @@ const CRATE_AT := Vector3(1.72, 0, -2.72)
 var frames: Array[Frame] = []
 var senders: Array[Transmitter] = []
 var editor: FrameEditor
+var _gather_in := 0
 
 
 static func info(goods: String) -> Dictionary:
@@ -112,6 +113,7 @@ func things() -> Array:
 
 func add_frame() -> Frame:
 	var f := Frame.new()
+	f.told.connect(func(t): main.toast(t, 9.0))
 	main.add_child(f)
 	frames.append(f)
 	return f
@@ -213,6 +215,14 @@ func prompt(held: Carryable, at: Node3D, text: String) -> String:
 # ---- what breaks off
 
 func _physics_process(_delta: float) -> void:
+	_gather_in -= 1
+	if _gather_in <= 0:
+		_gather_in = 4
+		var free: Array[CraftSim] = []
+		for f in frames:
+			if f.loose():
+				free.append(f.sim)
+		CraftSim.gather(free)  # those that are close push each other
 	for f in frames.duplicate():
 		for g in f.fell:
 			_drop(f, g[0], g[1])
@@ -240,7 +250,9 @@ func _drop(from: Frame, pieces: Array, joints: Array) -> void:
 	var at := from.sim.pose(from.sim.clock())
 	f.global_transform = at * Transform3D(Basis(), middle)
 	f.freeze = true
-	f._start(from.sim.velocity() + from.sim.spin().cross(at.basis * middle), from.sim.spin())
+	var flung: Vector3 = pieces.reduce(func(sum, p): return sum + p.get("flung", Vector3.ZERO), Vector3.ZERO)
+	pieces.map(func(p): p.erase("flung"))
+	f._start(from.sim.velocity() + from.sim.spin().cross(at.basis * middle) + at.basis * flung, from.sim.spin())
 
 
 ## The pieces of a frame that lie about near it.
@@ -248,10 +260,42 @@ func debris(f: Frame) -> Array:
 	return frames.filter(func(o): return o.torn_from == f.uid and o.global_position.distance_to(f.global_position) < 6.0)
 
 
-## Puts everything back where it was before the crash. What lies too far away stays there.
+## Printed parts of a frame that broke in two, and that there are no others of in the drawers: goods to number.
+func lacks(f: Frame) -> Dictionary:
+	var out := FramePrints.broken(f, debris(f))
+	for g in out.keys():
+		if _spare(g, out[g]):
+			out.erase(g)
+		else:
+			out[g] -= main.bank.count(g)
+	return out
+
+
+## What there is so many of in the drawers to take the place of a printed part: the same, or one of another color.
+func _spare(goods: String, n: int) -> String:
+	return goods if main.bank.has(goods, n) else Prints.like(goods, main.bank, n)
+
+
+## Puts everything back where it was before the crash. What lies too far away stays there. A printed part that
+## broke in two goes in the bin, and one out of the drawers takes its place.
 func repair(f: Frame) -> int:
 	var back := 0
 	var bits := debris(f)
+	var need := FramePrints.broken(f, bits)
+	var instead := {}
+	for g in need:
+		instead[g] = _spare(g, need[g])
+		main.bank.take(instead[g], need[g])
+	for p in (bits.reduce(func(all, d): return all + d.pieces, f.pieces.duplicate())).filter(func(q): return q.get("cut")):
+		for o in f.whole.pieces.filter(func(q): return q.id == p.id and not q.get("cut")):
+			o.kind = instead.get(o.kind, o.kind)
+	var sound := func(p): return not p.get("cut") or f.whole.pieces.any(func(o): return o.id == p.id and o.get("cut"))
+	for p in f.pieces.filter(func(q): return not sound.call(q)):
+		f.pieces.erase(p)
+		var old: Array = f.whole.pieces.filter(func(o): return o.id == p.id)
+		if old:
+			f.pieces.append(old[0].duplicate(true))
+			back += 1
 	var here := f.pieces.map(func(p): return p.id)
 	for d in bits:
 		for p in d.pieces:

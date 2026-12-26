@@ -53,6 +53,43 @@ const STARTS := {
 			["port", "Opening for a plug", [["None", ""], ["USB-C", "usb_c"], ["Micro USB", "usb_micro"]], "usb_c"],
 		],
 	},
+	"wheel": {
+		"name": "Wheel", "role": "wheel", "about": "Goes on the axle of a gear motor or of a knuckle. Printed lying down, it needs no supports.",
+		"values": [
+			["wide", "Diameter", "mm", 20, 200, 0.5, 66],
+			["high", "Width", "mm", 3, 80, 0.5, 24],
+			["tread", "Tread", [["Smooth", "smooth"], ["Bars", "bars"]], "bars"],
+			["deep", "How deep the tread is", "mm", 0.5, 8, 0.5, 2.5],
+			["rim", "Rim", "mm", 0.8, 20, 0.2, 3],
+			["spokes", "Spokes", [["None, all solid", 0], ["3", 3], ["4", 4], ["5", 5], ["6", 6]], 5],
+			["thick", "Thickness of a spoke", "mm", 0.8, 20, 0.2, 3],
+			["hole", "Hole", "mm", 2, 30, 0.1, 5.2],
+			["off", "Hole off the middle", "mm", 0, 15, 0.5, 0],
+		],
+	},
+	"prop": {
+		"name": "Propeller", "role": "prop", "supports": true, "about": "For a drone's motor. A drone needs two that turn left and two that turn right. The pitch is how far it would screw itself ahead in one turn.",
+		"values": [
+			["wide", "Diameter", "mm", 40, 280, 1, 254],
+			["pitch", "Pitch", "mm", 0, 400, 1, 114],
+			["blades", "Blades", [["2", 2], ["3", 3], ["4", 4]], 2],
+			["hand", "Turns, seen from above", [["To the left", 1], ["To the right", -1]], 1],
+			["chord", "Width of a blade", "mm", 4, 60, 0.5, 24],
+			["thick", "Thickness near the hub", "mm", 0.8, 10, 0.2, 3.6],
+			["hub", "Hub", "mm", 8, 40, 0.5, 14],
+			["hole", "Hole", "mm", 2, 20, 0.1, 5.2],
+		],
+	},
+	"mount": {
+		"name": "Gear motor mount", "role": "", "about": "Hangs a gear motor below a plate, as far down as you like. Its holes are 20 mm apart, as those of the motor.",
+		"values": [
+			["high", "Room between the feet", "mm", 5, 100, 1, 20],
+			["deep", "Length of the feet", "mm", 10, 60, 1, 16],
+			["wide", "Width", "mm", 26, 80, 1, 30],
+			["thick", "Thickness", "mm", 1.2, 12, 0.2, 4],
+			["fits", "Holes for", [["M3", "m3"], ["M4", "m4"]], "m3"],
+		],
+	},
 	"bracket": {
 		"name": "Bracket", "role": "", "about": "Holds one thing at a right angle to another.",
 		"values": [
@@ -62,6 +99,7 @@ const STARTS := {
 			["thick", "Thickness", "mm", 1.2, 12, 0.2, 4],
 			["fits", "Holes for", [["M3", "m3"], ["M4", "m4"], ["M5", "m5"]], "m3"],
 			["count", "Holes a side", [["1", 1], ["2", 2], ["3", 3]], 2],
+			["grid", "Holes stand", [["10 mm apart, as on frames", 1], ["Spread out", 0]], 1],
 			["ribs", "Ribs", [["No", 0], ["Yes", 1]], 1],
 		],
 	},
@@ -90,6 +128,9 @@ const STARTS := {
 	"": {"name": "Nothing", "role": "", "about": "An empty bed. Draw an outline and give it a height.", "values": []},
 }
 
+## What a design has that was saved before there was a choice.
+const BEFORE := {"bracket": {"grid": 0}}
+
 ## Holes for real things, with the room that a printed hole needs. `line` gives the outline, `deep` a pocket
 ## that doesn't go through, `screw` that something can be bolted on there.
 const FITS := {
@@ -98,6 +139,7 @@ const FITS := {
 	"m3": {"name": "M3 screw", "wide": 3.4, "screw": true},
 	"m4": {"name": "M4 screw", "wide": 4.5, "screw": true},
 	"m5": {"name": "M5 screw", "wide": 5.5, "screw": true},
+	"axle": {"name": "Axle of a wheel or a motor, 5 mm", "wide": 5.2, "screw": true, "about": "Goes tightly on the axles of motors, knuckles and landing gear."},
 	"m3_tap": {"name": "M3 screw, held by the plastic", "wide": 2.7, "deep": 8.0, "about": "A little too narrow, so the screw cuts its own thread."},
 	"m3_nut": {"name": "M3 nut, sunk in", "nut": 5.8, "deep": 2.6, "about": "Six-sided, so that the nut can't turn. Put an M3 hole at the same place."},
 	"m3_insert": {"name": "M3 brass insert", "wide": 4.1, "deep": 6.0, "about": "Pushed in with a hot soldering iron, for a thread that lasts."},
@@ -129,7 +171,7 @@ static func values(kind: String) -> Dictionary:
 
 ## Values from a file: unknown ones go, missing ones get what they start with, and all keep to their limits.
 static func checked(kind: String, from: Dictionary) -> Dictionary:
-	var out := values(kind)
+	var out := values(kind).merged(BEFORE.get(kind, {}) if from else {}, true)
 	for v in start(kind).values:
 		var x: Variant = from.get(v[0])
 		if x == null:
@@ -187,6 +229,9 @@ static func build(kind: String, v: Dictionary) -> Dictionary:
 		"nose": return {"parts": _nose(v), "holes": []}
 		"bay": return {"parts": _bay(v), "holes": []}
 		"box": return _box(v)
+		"wheel": return _wheel(v)
+		"prop": return _prop(v)
+		"mount": return _mount(v)
 		"bracket": return _bracket(v)
 		"plate": return _plate(v)
 		"disc":
@@ -201,6 +246,7 @@ static func build(kind: String, v: Dictionary) -> Dictionary:
 static func lay(kind: String, v: Dictionary) -> Vector3:
 	match kind:
 		"bay": return Vector3(0, 0, 1)
+		"mount": return Vector3(-1, 0, 0)
 		"bracket": return Vector3(0, 0, -1) if v.ribs else Vector3(-1, 0, 0)
 	return Vector3(0, 0, -1)
 
@@ -342,6 +388,89 @@ static func _box(v: Dictionary) -> Dictionary:
 	return {"parts": parts, "holes": holes}
 
 
+static func _wheel(v: Dictionary) -> Dictionary:
+	var r: float = v.wide / 2
+	var line := Solid.ring(v.wide, Vector2.ZERO, 128)
+	if v.tread == "bars":
+		line.clear()
+		var many := maxi(roundi(PI * v.wide / 14.0), 6)
+		var low := maxf(r - v.deep, r * 0.5)
+		for i in many:
+			for k in [[0.0, r], [0.25, r], [0.5, r], [0.56, low], [0.75, low], [0.94, low]]:
+				line.append(Vector2.from_angle(TAU * (i + k[0]) / many) * k[1])
+		r = low
+	var parts := [[Solid.prism(line, 0, v.high), false]]
+	var hub: float = v.hole / 2 + 3.4 + v.off
+	var inner: float = r - v.rim
+	if v.spokes and inner > hub + 1.0:
+		parts.append([Solid.prism(Solid.ring(inner * 2, Vector2.ZERO, 96), -1, v.high + 1), true])
+		parts.append([Solid.prism(Solid.ring(hub * 2), 0, v.high), false])
+		for i in int(v.spokes):
+			var bar := Solid.rect(inner - hub + 2.0, v.thick, 0.0, Vector2((inner + hub) / 2, 0))
+			parts.append([Transform3D(Basis(UPWARDS, TAU * i / v.spokes + 0.013), Vector3.ZERO) * Solid.prism(bar, 0, v.high), false])
+	var at := Vector2(v.off, 0)
+	parts.append([Solid.prism(Solid.ring(v.hole, at, 40), -1, v.high + 1), true])
+	return {"parts": parts, "holes": [[Vector3(at.x, at.y, 0), UPWARDS, v.hole]]}
+
+
+## How wide a blade is, as a share of its greatest width, and how thick, as a share of its thickness at the
+## root, so far out.
+static func _blade(x: float) -> Vector2:
+	var wide := 1.0 - 1.16 * (x - 0.4) ** 2
+	wide *= lerpf(0.55, 1.0, smoothstep(0.05, 0.35, x))  # narrow where it is steepest
+	if x > 0.93:
+		wide *= sqrt(maxf(1.0 - ((x - 0.93) / 0.075) ** 2, 0.0))
+	return Vector2(wide, 1.0 - 0.75 * x)
+
+
+static func _prop(v: Dictionary) -> Dictionary:
+	const MANY := 18
+	const ROUND := 20
+	var tip: float = v.wide / 2
+	var from: float = minf(v.hub / 2 - 1.5, tip * 0.5)
+	var layers := []
+	var low := 0.0
+	for i in MANY + 1:
+		var r := lerpf(from, tip, 1.0 - (1.0 - i / float(MANY)) ** 1.4)
+		var size := _blade(r / tip) * Vector2(v.chord, v.thick)
+		var steep := atan(v.pitch / (TAU * r))
+		var line := PackedVector2Array()
+		for k in ROUND:
+			var a := TAU * k / ROUND
+			var share := (1.0 - cos(a)) / 2  # from its back edge to its front one
+			var p := Vector2((share - 0.5) * size.x, size.y / 2 * -sin(a) + 0.16 * size.x * share * (1.0 - share))
+			p = p.rotated(steep)
+			line.append(Vector2(p.x * v.hand, p.y))
+			low = minf(low, p.y)
+		if v.hand < 0:
+			line.reverse()
+		layers.append([line, r])
+	var blade := Solid.seen(Solid.stack(layers), "side")
+	var up := maxf(-low, v.hub / 4 + 1.0)
+	var half: float = v.hub / 4 + 1.0
+	var parts := [[Solid.prism(Solid.ring(v.hub), 0, up + half), false]]  # down to the bed, to stand on
+	for i in int(v.blades):  # the first one goes to a corner of the bed, where there is the most room
+		parts.append([Transform3D(Basis(UPWARDS, PI / 4 + TAU * i / v.blades), Vector3(0, 0, up)) * blade, false])
+	parts.append([Solid.prism(Solid.ring(v.hole, Vector2.ZERO, 40), -1, up * 2 + v.hub), true])
+	return {"parts": parts, "holes": [[Vector3.ZERO, UPWARDS, v.hole]]}
+
+
+static func _mount(v: Dictionary) -> Dictionary:
+	var t: float = v.thick
+	var top: float = v.high + 2 * t
+	var side := PackedVector2Array([Vector2(0, 0), Vector2(v.deep, 0), Vector2(v.deep, t), Vector2(t, t), Vector2(t, top - t), Vector2(v.deep, top - t), Vector2(v.deep, top), Vector2(0, top)])
+	var parts := [[Solid.seen(Solid.prism(side, 0, v.wide), "side"), false]]
+	var holes := []
+	var d: float = FITS[v.fits].wide
+	var y: float = maxf((v.deep + t) / 2, t + d / 2 + 0.5)
+	for x in [-10, 10]:
+		var at := Vector2(v.wide / 2 + x, y)
+		parts.append([Solid.prism(Solid.ring(d, at, 40), -1, top + 1), true])
+		for z in [0.0, top - t]:  # one in each foot
+			holes.append([Vector3(at.x, at.y, z + t / 2), UPWARDS, d, t])
+	return {"parts": parts, "holes": holes}
+
+
 static func _bracket(v: Dictionary) -> Dictionary:
 	var t: float = v.thick
 	var side := PackedVector2Array([Vector2(0, 0), Vector2(v.a, 0), Vector2(v.a, t), Vector2(t, t), Vector2(t, v.b), Vector2(0, v.b)])
@@ -357,6 +486,9 @@ static func _bracket(v: Dictionary) -> Dictionary:
 		var share: float = (i + 0.5) / v.count
 		var y: float = t + (v.a - t) * share
 		var z: float = t + (v.b - t) * share
+		if v.grid:
+			y = (t + v.a) / 2 + (i - (v.count - 1) / 2.0) * 10.0
+			z = (t + v.b) / 2 + (i - (v.count - 1) / 2.0) * 10.0
 		parts.append([Solid.prism(Solid.ring(d, Vector2(v.wide / 2, y), 40), -1, t + 1), true])
 		parts.append([Solid.seen(Solid.prism(Solid.ring(d, Vector2(v.wide / 2, z), 40), -1, t + 1), "front"), true])
 		holes.append([Vector3(v.wide / 2, y, 0), UPWARDS, d])

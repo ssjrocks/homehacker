@@ -5,6 +5,7 @@ extends Carryable
 ## The board on it is one of the pieces, of the kind "board".
 
 signal changed
+signal told(text: String)  ## something the player should know, such as why a printed part broke
 
 const BEHIND := 25.0  ## milliseconds that the picture is late, so that it moves evenly
 const SNAPS := 45.0  ## metres a second of a propeller's tips: touching something faster than that breaks it off
@@ -38,11 +39,13 @@ var _on_table := false  ## that somebody carries
 var _shown := 0.0  ## milliseconds of the simulation that the picture shows
 var _look_in := 0
 var _ticked := 0  ## when a propeller last scraped something
+var _clanged := 0  ## when it last made a noise by hitting something
 var _seen := -1
 var _known := {}  ## solids that never move, by what they are
 var _walker := Vector3.INF
 var _index := {}  ## piece to its number in the simulation
 var _numbers := []  ## of the joints in the simulation, their places in `joints`
+var _cuts := []  ## where its printed pieces could break: [piece, cut], see FramePrints.tell
 
 
 func _init() -> void:
@@ -213,7 +216,7 @@ func definition() -> Dictionary:
 		if p.kind == "board":
 			p.info = _board_info()
 			out.board = {"at": _v(p.at.origin), "turn": _q(p.at.basis)}
-		out.pieces.append({"mass": Framing.mass(p), "at": _v(p.at * Framing.middle(p)), "size": _v(Framing.of(p).size), "turn": _q(p.at.basis)})
+		out.pieces.append({"mass": Framing.mass(p), "at": _v(p.at * Framing.middle(p)), "size": _v(Framing.of(p).size), "turn": _q(p.at.basis), "grip": Framing.of(p).get("grip", 1.0)})
 	for i in joints.size():
 		var j: Dictionary = joints[i]
 		var how: Dictionary = Framing.JOINTS[j.how]
@@ -229,6 +232,7 @@ func definition() -> Dictionary:
 			arm.arm = arm_of[p.id]
 		for r in riders(p.id):
 			arm_of[r] = out.arms.size()
+		_hold_back(arm, p)
 		out.arms.append(arm)
 		p.arm = out.arms.size() - 1
 	var on_axle := {}
@@ -266,11 +270,33 @@ func definition() -> Dictionary:
 			if arm_of.has(p.id):
 				wing.arm = arm_of[p.id]
 			out.wings.append(wing)
+	for p in pieces:
+		if arm_of.has(p.id):
+			out.pieces[_index[p.id]].arm = arm_of[p.id]
+		if on_axle.has(p.id) and Framing.of(p).has("wheel"):
+			out.pieces[_index[p.id]].solid = false  # it is round
 	_wheel_of = on_axle
 	_arm_of = arm_of
 	out.balls = _feelers(on_axle, arm_of)
 	out.drag = _v(_drag())
+	_cuts = FramePrints.tell(self, out)
 	return out
+
+
+## How hard a servo can push what hangs on its hinge. Wheels that it steers and flaps are light work.
+func _hold_back(arm: Dictionary, p: Dictionary) -> void:
+	var on := riders(p.id).map(func(id): return find(id)).filter(func(r): return not Framing.of(r).has("wheel"))
+	var servo := find(p.link.servo)
+	if on.is_empty() or not Framing.PUSH.has(servo.kind):
+		return
+	var pivot: Vector3 = p.at * Framing.of(p).turns.pivot
+	var axis: Vector3 = (p.at.basis * Framing.of(p).turns.axis).normalized()
+	var weighs := 2e-5
+	for r in on:
+		var from: Vector3 = r.at * Framing.middle(r) - pivot
+		weighs += Framing.mass(r) * ((from - axis * from.dot(axis)).length_squared() + Framing.of(r).size.length_squared() / 18.0)
+	var gear := maxf(absf(arm.ratio), 0.05)  # half the way, twice the push
+	arm.merge({"strength": Framing.PUSH[servo.kind] / gear, "inertia": weighs, "quick": 12.0 * gear, "piece": _index[p.id]})
 
 
 ## Square metres that the wind pushes on, from each side: of all pieces together, but no more than of the
@@ -379,14 +405,15 @@ func _draw() -> void:
 		_arms.append(n)
 	for p in pieces:
 		var i := Framing.of(p)
-		var c := CollisionShape3D.new()
-		var b := BoxShape3D.new()
-		b.size = i.size
-		c.shape = b
-		c.transform = p.at * Transform3D(Basis(), Framing.middle(p))
-		c.set_meta("piece", p.id)
-		add_child(c)
-		_shapes.append(c)
+		for box: AABB in Framing.boxes(p):
+			var c := CollisionShape3D.new()
+			var b := BoxShape3D.new()
+			b.size = box.size
+			c.shape = b
+			c.transform = p.at * Transform3D(Basis(), box.get_center())
+			c.set_meta("piece", p.id)
+			add_child(c)
+			_shapes.append(c)
 		var n := Node3D.new()
 		n.transform = p.at
 		_models[p.id] = n
@@ -409,7 +436,7 @@ func _draw() -> void:
 			_models["half%d" % p.id] = half
 			FrameLook.moving(half, p)
 		if _wheel_of.has(p.id):
-			_wheels.append([n] + _wheel_of[p.id])
+			_wheels.append([n] + _wheel_of[p.id] + [p.at])
 	for j in joints:
 		var n := FrameLook.joint(self, j, find(j.a), find(j.b))
 		if n:
@@ -438,10 +465,12 @@ func _show_moves(delta: float) -> void:
 		var arm: int = f[1].get("arm", -1)
 		f[0].rotation.x = -angles[arm] * f[2] if arm >= 0 and arm < angles.size() else 0.0
 	var speeds := sim.shafts()
+	var turned := sim.angles()
 	for w in _wheels:
 		if w[1] < speeds.size():
 			var speed := 0.0 if held or editing or _on_table else speeds[w[1]]
-			w[0].rotate_object_local(w[3], fposmod(speed * w[2] * delta, TAU))
+			# As far as it had turned at the moment that the picture shows: one sees a wheel that isn't round hop.
+			w[0].transform = w[4] * Transform3D(Basis(w[3], fposmod((turned[w[1]] - speed * clampf(sim.clock() - _shown, 0.0, 90.0) / 1000.0) * w[2], TAU)), Vector3.ZERO)
 			if w[3] == Vector3.UP:
 				FrameLook.blur(w[0], absf(speed))
 
@@ -487,8 +516,15 @@ func _start(velocity: Vector3, spin := Vector3.ZERO) -> void:
 		sim.put(global_transform, velocity, spin)
 		_shown = sim.clock()
 		_look_in = 0
+	else:
+		sim.leave()
 	if board:
 		board.sim.carry(sim if free else null)
+
+
+## Whether the simulation moves it. Such frames push each other there.
+func loose() -> bool:
+	return is_inside_tree() and not held and not editing and not _on_table and not pieces.is_empty()
 
 
 func moving() -> bool:
@@ -510,11 +546,19 @@ func _physics_process(delta: float) -> void:
 	if board == null and (sim.still() < 1500 or _walker.distance_to(global_position) < 0.6):
 		sim.advance(roundi(delta * 1000.0))
 	var broken := []
+	var snapped := []
+	var burst := []
 	for e in sim.events():
 		match e[0]:
 			"broke": broken.append(_numbers[e[1]])
+			"snapped":
+				if e[1] < _cuts.size():
+					snapped = _cuts[e[1]]
+			"burst": burst = [_on_shaft(e[1]), e[2]]
 			"strike":  # a propeller hits something
-				if e[2] > SNAPS:
+				if e[2] > SNAPS and FramePrints.is_print(find(_on_shaft(e[1]))):
+					burst = [_on_shaft(e[1]), e[2] / Framing.of(find(_on_shaft(e[1]))).prop.d * 2.0, true]
+				elif e[2] > SNAPS:
 					var it: int = _on_shaft(e[1])
 					broken.append_array(range(joints.size()).filter(func(i): return joints[i].how == "press" and it in [joints[i].a, joints[i].b]))
 				elif Time.get_ticks_msec() > _ticked + 150:
@@ -526,8 +570,27 @@ func _physics_process(delta: float) -> void:
 					Sounds.play("thud", global_position, -26.0 + minf(bumped * 5.0, 16.0), 1.5)
 				if board and bumped > 2.0:
 					board.shake(bumped * 8.0)
+			"hit": _hit(e[1], e[2], e[3], e[4])
 	if broken:
 		_break(broken)
+	elif snapped:
+		FramePrints.snap(self, snapped[0], snapped[1])
+	elif burst:
+		FramePrints.burst.callv([self] + burst)
+
+
+## It met another frame, or a blade hit it.
+func _hit(speed: float, push: float, at: Vector3, blade: bool) -> void:
+	bumped = push / maxf(mass, 0.05)  # what it does to this one: a light thing may come fast and hardly be felt
+	if board and bumped > 2.0:
+		board.shake(bumped * 8.0)
+	if Time.get_ticks_msec() < _clanged + 60 or speed < 0.4:
+		return
+	_clanged = Time.get_ticks_msec()
+	if blade and push > 0.05:
+		Sounds.play("clang", at, -20.0 + minf(push * 9.0, 18.0), clampf(1.5 - push * 0.2, 0.7, 1.5))
+	elif not blade:
+		Sounds.play("clack", at, -24.0 + minf(speed * 6.0, 18.0), 1.2)
 
 
 func _process(delta: float) -> void:
@@ -601,7 +664,7 @@ func _look_around(delta: float) -> void:
 
 
 func _solid(on: Object, shape: int) -> Dictionary:
-	if not on is CollisionObject3D or on == board:
+	if not on is CollisionObject3D or on == board or on is Frame and on.loose():
 		return {}
 	var key := on.get_instance_id() * 64 + shape
 	if _known.has(key):
@@ -623,8 +686,6 @@ func _solid(on: Object, shape: int) -> Dictionary:
 		if on.physics_material_override and on.physics_material_override.friction < 0.1:
 			out.ground = 4
 		_known[key] = out
-	elif on is Frame:
-		out.vel = on.sim.velocity()
 	return out
 
 
@@ -674,7 +735,7 @@ func from_save(s: Dictionary, b: ProtoBoard) -> void:
 func _read_pieces(from: Array) -> Array:
 	var out := []
 	for p in from:
-		if not Framing.KINDS.has(p.kind) and p.kind != "board" and not p.has("info") or p.kind == "board" and board == null:
+		if not Framing.KINDS.has(p.kind) and p.kind != "board" and not p.has("info") and not Prints.made.has(p.kind) or p.kind == "board" and board == null:
 			continue
 		var a: Array = p.at
 		p.at = Transform3D(Basis(Quaternion(a[3], a[4], a[5], a[6]).normalized()), Vector3(a[0], a[1], a[2]))
