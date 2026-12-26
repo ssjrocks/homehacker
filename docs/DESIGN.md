@@ -105,6 +105,11 @@ changing the firmware:
   the game then looks up in the flash which program runs now.
 - **The home server** (`mqtt.rs`) is an MQTT broker inside the library. A chip's connection to it is accepted like any other.
 
+- **Pictures on a page** (`page_pictures.gd`): the Browser shows `<img>`, as a JPEG or PNG file or as a stream
+  (`multipart/x-mixed-replace`), which is how camera boards show live pictures. It closes the line while nobody looks. A line that broke is
+  tried again every two seconds, and `sendPictures()` on the board lets go of a visitor who doesn't take a whole picture: the
+  driver waits up to ten seconds for each one that is gone.
+
 What differs from reality: a chip sees its router as the sender of what other chips send; only the usual ports are open
 (TCP 23, 80, 81, 5000, 8080; UDP 4210, 5005, 8888); UDP broadcast isn't carried; all networks share one channel.
 
@@ -196,6 +201,12 @@ what FAN, HEAT and PUMP say is what the machines do. Every five seconds it notes
 minutes of those notes are the result that is paid for. The simulator knows a `soil` sensor (2.5 V dry, 1 V in water) and a
 `switchbox` (three inputs that pull in at 2 V and let go below 1); both are ordinary parts that work anywhere.
 
+Ohm (`cat.gd`) walks from his flap to his bowl and back. `Game.creatures` lists whatever runs about, and a motion sensor sees it
+from four metres. While the player has that job (`job_cat.gd`), Priya's own router and MQTT server are on. They are ordinary
+network boxes that stand in her house, listed in `Network.theirs`, so nobody can carry or save them. Her phone is whatever
+arrives there under "cat", from any sketch. A visit counts when a message came between his first step and four seconds after
+his last one, and any other message is a false alarm.
+
 ### Mining (`mint.gd`, `power.gd`)
 
 `mint.gd` has the coins and their price, `power.gd` what it costs. Each machine that mines has a speed from 40 to 100 %, which
@@ -284,6 +295,13 @@ full value when they are the channel's best so far.
 Uploading (`uploads.gd`) sends 0.15 MB for a second of film at 0.08 to 0.6 MB/s, depending on the computer's Wi-Fi bars. It
 stops while the network has no internet and goes on by itself, also after loading. The ads pay when a video is online.
 
+**A camera on a board** (`camera.rs`, `board_cams.gd`, `board_eye.gd`) is the part `xiao_sense`. The emulator models the camera port of the
+ESP32-S3 and takes whole pictures over its co-simulation socket; `camera.rs` is the OV2640 on the other end, with the registers
+the driver looks for and writes to. From them the simulator knows the size and format the sketch wants (`Wish`), and `poll` hands
+that to the game while pictures are being taken. The game draws the world from the lens ten times a second, packs it as a JPEG file and gives it
+back with `show_camera`. The sketch uses Espressif's own `esp_camera.h`; `MakerCamera.h` only knows the pins and how to keep
+a web page's line open.
+
 Sponsors (`sponsors.gd`) are a table: what a company likes, how many videos of it make it write, what it sends, and what the next
 video has to show for a bonus. A new one is one more entry there.
 
@@ -293,7 +311,7 @@ pushes on it, so a phone on one side makes a bottle rocket lean and takes half i
 survives. A rocket's landing speed becomes a push in g over 6 cm of give, which breaks a phone at 13 m/s and an action camera
 at 47 m/s.
 
-### Second-hand things (`scrap.gd`, `gadget*.gd`, `ads.gd`, `used_*.gd`, `wear.gd`, `worn.rs`)
+### Second-hand things (`scrap.gd`, `gadget*.gd`, `repair.gd`, `own_pcs.gd`, `ads.gd`, `street.gd`, `used_*.gd`, `wear.gd`, `worn.rs`)
 
 An old appliance is a circuit like one on a protoboard. `gadgets.gd` has a table for each model: which parts are in it, where
 they sit, what holds them, and to which nets their pins go. `Trial` (`worn.rs`) solves that circuit once, for a second of
@@ -319,6 +337,18 @@ size fit within limits, and the circuit then has that value. While a device is o
 to life at the moment the last fault is gone. A mended laptop with its lid on can become one of the player's computers. Anything
 else runs where it stands or goes into the ads: a buyer tries it first, and how long that takes depends on the price against
 what it is worth (`Ads.wait_for`).
+
+A PC of the player's own (`own_pcs.gd`) is the case itself, with its lid on or off. A screen is a computer without a case: it is
+lit while a PC that runs stands within 2.5 m, and its programs are its own, so two screens show two things. The number of cores
+sets `--jobs` for arduino-cli up to what all other computers use. Two cores get half of
+that, which took 15 s instead of 13 s for a sketch with Wi-Fi, and 6 s instead of 5 s for blink (five pairs of runs on 24 threads).
+Twice as many jobs didn't help. So a PC with 6 cores or more compiles ahead instead (`compile_ahead.gd`): when the player pauses for
+1.5 s, a copy of the sketch is built at a low priority, and Verify or Upload finds it done. The graphics card sets what the first
+screen mines. The card is a load on the 12 V line. One that draws more than its supply can give pulls the line down, and the PC goes off.
+
+Outside (`street.gd`) a quiet stretch, collection day, another quiet stretch and the flea market follow one another, by minutes of
+play, since the clock in the game has no days. What there is comes from the number of the day, so a save only keeps that number and
+what has been taken.
 
 A new model is an entry in `MODELS`, with its case in `gadget_look.gd`. `tools/test_game.sh scrap:models` checks that it
 works when whole, that each fault in `culprits` stops it, and that nothing in it overlaps.
@@ -367,6 +397,32 @@ worked out from the ready-made boards that use it, their sketches, and its price
 page what the game can't know, such as a first sketch. `manual:pages` checks that every link and picture leads somewhere, and
 `manual:code` compiles every sketch in the pages.
 
+### Sharing builds (`shared.gd`, `sharing.gd`, `shared_page.gd`)
+
+A shared build is one `.homehack` file: JSON with `homehacker` (the version of the format), `what` (`board`, `pcb` or `rocket`),
+`name`, `note`, the build itself, and the sketches as text. `Shared` makes and reads it, `Sharing` is the window for giving one away
+and takes files dropped on the game, and `SharedPage` shows one in the Data program.
+
+**The file is somebody else's**, so `Shared.read` takes nothing over that it hasn't checked: it builds a new dictionary out of known
+keys, kinds, colors and values, with numbers in their limits, and lays the build out on a board of its own to see whether it fits.
+A file with anything odd in it isn't opened at all, and says why. `save` reads its own file back, so the game never makes one that
+others can't open. **A new setting of a part has to be added to `_settings`**, or it stays behind.
+
+- Names of sketches and their files are letters, digits, `_` and `-`, because they become folders and end up in the command line of
+  the compiler's build steps. Only `.ino`, `.h` and `.cpp` come along: the ESP32 core takes `build_opt.h` as options for the
+  compiler, and with those it can be made to start any program.
+- Sketches run on emulated chips that have no way out of the game (`sandbox.rs`), but a real compiler reads them. `_harmless` refuses
+  what makes it read other files: includes with a path that leads away or that is hidden in a macro, `#embed`, assembler, names of
+  sections. That is a hurdle and not a wall: what a cleverer sketch could get at would still only reach the emulated chip.
+- What refers to another part does so by its place in the file's list (`LEADS`: what a speed controller drives), because parts
+  have other numbers on another board.
+- Parts that were printed for a rocket don't go along: they are the player's own shapes, and `Prints` only knows what came out of
+  its own printer. The usual fins and nose stand in for them, and a file that names a printed part isn't opened.
+- A sketch can still keep the compiler busy for a long time, or use a lot of memory. Nothing limits that yet.
+- Nothing is overwritten: a sketch, design or file whose name is taken gets a number, unless it is the same to the letter.
+
+`share:bad` in `game/tests/share.gd` has a list of files that must not open. Whoever extends the format adds to it.
+
 ## Files
 
 | | |
@@ -379,7 +435,7 @@ page what the game can't know, such as a first sketch. `manual:pages` checks tha
 | `tools/check_gerber.py` | reads factory files without the game's help; `tests/bare.gd` runs it on every ready-made board |
 | `third_party/` | the emulator's protocol file and one register header |
 
-The garage is saved in `~/.local/share/godot/app_userdata/Homehacker`: `save.json`, `sketches/`, `downloads/`, and one
+The garage is saved in `~/.local/share/godot/app_userdata/Homehacker`: `save.json`, `sketches/`, `downloads/` (with shared builds, `*.homehack`), and one
 flash image per chip in `chips/`. Circuit board designs are JSON files in `circuits/`, shapes in `shapes/`, with STL files in `shapes/stl/`.
 
 ## Adding a feature

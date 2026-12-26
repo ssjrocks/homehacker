@@ -2,7 +2,7 @@
 title: Old things full of parts
 chapter: The garage
 order: 35
-find: mend fix sell volts scrap attic used second hand broken laptop toy printer radio television repair desolder crate multimeter seller
+find: bins collection day flea market haggle free mend fix sell volts scrap attic used second hand broken laptop toy printer radio television repair desolder crate multimeter seller
 ---
 Dead laptops, toys, printers and radios are full of parts that still work. The page **Attic** in the laptop's [Browser](app:Browser) has small ads for them.
 
@@ -20,3 +20,13 @@ A first radio waits on the television: something in it has come unplugged.
 - Take the bad part off and click its empty place: a new one from your drawers goes in, or the used one you have picked on the left
 
 A mended laptop can be your second computer. Everything else can go into the small ads, under **Sell**: buyers try it before they pay.
+
+## Flea market and collection day
+
+Now and then a flea market sets up on the grass by the drive. **E** haggles, once for each thing, and **F** buys. Nobody has tried what lies there, so the price is all you know.
+
+On collection day the bins stand by the drive. What is next to them is free, and sometimes there is something good inside. Hold an old thing and press **F** at a bin to throw it away.
+
+The Attic page says what comes next, and when.
+
+[A PC from parts](page:own_pc)

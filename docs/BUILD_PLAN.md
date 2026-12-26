@@ -129,7 +129,7 @@ checked by `printed:contest`: 61 to 63 m against 53 to 56 m with the same bottle
 
 - [x] Cameras from the shop strap to anything and record what they really see, on their own storage and battery; a player for
   the films in the Camera program
-- ESP32-CAM streams to a page.
+- [x] A board with a camera (XIAO ESP32-S3 Sense, not the ESP32-CAM, see the decisions) streams to a page.
 - [x] A simple editor on the laptop. Uploads take time over your internet connection.
 - [x] Views and income follow what is in the film: height, speed, crashes, a first success, something nobody has shown yet.
   Repeating the same video earns less.
@@ -145,8 +145,9 @@ checked by `printed:contest`: 61 to 63 m against 53 to 56 m with the same bottle
 - [x] Laptops, phones, PCs, printers, toys and radios that open up, with boards, motors, screens and batteries inside
 - [x] Desoldering, testing and sorting; harvested parts have an age and may be faulty, and work in every circuit
 - [x] Repairing: measuring inside an opened device, fitting other parts, using or selling what runs again
-- Flea market; bins on collection day.
-- PCs built from parts, which then really are your computers: more screens, faster compiling, mining.
+- [x] Flea market; bins on collection day
+- [x] PCs built from parts, which then really are your computers: more screens, faster compiling, mining
+- A robot entirely from scrap (with 0.5 and 0.7 it has wheels and printed parts to use)
 
 **Done when** a robot can be built entirely from scrap.
 
@@ -156,6 +157,7 @@ checked by `printed:contest`: 61 to 63 m against 53 to 56 m with the same bottle
   a cat with a camera, automate a greenhouse. They pay by result, and remember a flower bed.
   - [x] Three neighbours with moods and memories, their page in the Browser, and lawns to mow by hand
   - [x] Four gadgets to mend, with thirteen different faults, and a greenhouse to automate with a board and a sketch
+  - [x] A cat to watch, in a first form: a motion sensor by his bowl and a message over Wi-Fi. With a camera it comes later
 - **Crypto mining** with the computers you own: heat, noise, power bills and a price that moves. It is a game economy
   with an invented coin and no link to real money.
   - [x] A meter and power bills, heat that slows machines down, noise the neighbours hear, a market that gives way when much
@@ -171,7 +173,8 @@ checked by `printed:contest`: 61 to 63 m against 53 to 56 m with the same bottle
 - **Done:** a gentle start for people who have never seen an LED's long leg.
 - **Done:** a manual on the laptop, in short pages with pictures and a search.
 - Workshop upgrades: more benches, a shed, a bigger field.
-- Sharing builds and sketches as files. Windows version. Controller support. Translations.
+- **Done:** sharing builds and sketches as files: a protoboard or a circuit board with its sketch, or a rocket.
+- Windows version. Controller support. Translations.
 
 ## Open questions
 

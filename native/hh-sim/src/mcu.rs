@@ -1,5 +1,6 @@
 //! What every emulated chip looks like to the circuit.
 
+use crate::camera::{Camera, Wish};
 use crate::devices::{I2cSlot, LogicSlot, PulseSlot, SpiSlot};
 
 /// How a chip's pin is set up, and what it is doing.
@@ -272,6 +273,14 @@ pub trait Mcu: Send {
     /// True when the sketch in it looks out for a new one over the air.
     fn updatable(&self) -> bool {
         false
+    }
+    /// The camera on its board, if it has one.
+    fn camera(&mut self) -> Option<&mut Camera> {
+        None
+    }
+    /// What the sketch wants its camera to see, while it takes pictures.
+    fn wish(&self) -> Option<Wish> {
+        None
     }
     /// Writes what must survive power-off to disk.
     fn save(&mut self) {}

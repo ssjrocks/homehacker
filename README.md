@@ -67,6 +67,9 @@ in plain words what is wrong. You can skip steps or leave at any time. The Manua
 the rest in short pages with pictures and a search: the flight logger, circuit boards, radio, earning money. Every part has a page
 of its own there, with what it does, how to wire it and which example uses it.
 
+What you built fits into a file: **Share** at the workbench or the rocket workbench saves a board with its sketch, or a rocket.
+Somebody else drops the file on their game, sees what is in it and what it takes, and builds the same thing.
+
 ### Money
 
 You start with $100 and a few parts in the drawers. The Parts Bin, a web shop on the laptop, sells the rest, and brings it
@@ -116,6 +119,8 @@ Both also have a gadget now and then that has stopped working: a reading lamp, a
 it to the bench, find the one thing that is wrong with it, and bring it back. Priya grows chillies in a greenhouse that is an oven
 in the sun and cold under a cloud. A board of yours with a climate sensor, a soil sensor and a switch box can run its fan, heater
 and pump. She watches it for two minutes, pays by how much of that time was right, and shares the harvest while it keeps working.
+She also wonders how often her cat Ohm really eats: stand a board with a motion sensor next to his bowl, and it sends her a message
+over her own Wi-Fi whenever he comes.
 
 ### Networks
 
@@ -154,7 +159,7 @@ same boards; no board has been made from them yet.
 ### What is on the bench
 
 - **Dev boards:** ESP32-C3 SuperMini, XIAO ESP32-C3, ESP32 DevKit V1, ESP32-C6 DevKitC-1, ESP32-S3 DevKitC-1, XIAO
-  ESP32-S3, Arduino Nano, Arduino Uno
+  ESP32-S3, XIAO ESP32-S3 Sense with a camera that streams to a web page, Arduino Nano, Arduino Uno
 - **Sensors:** BMP280, MPU-6050, DHT22, SHT31, DS18B20, BH1750, QMC5883L, MLX90614, HC-SR04, PIR, MQ-2, soil moisture, TMP36, light
   resistor, thermistor, NEO-6M GPS
 - **Input:** push button, slide switch, touch button, potentiometer, joystick, rotary encoder, 4x4 keypad

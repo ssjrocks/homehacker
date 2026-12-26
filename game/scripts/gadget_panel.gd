@@ -157,6 +157,8 @@ func _show_info() -> void:
 		_show_meter()
 	if g.lid and gadget.on and gadget.now.runs and Scrap.USES.has(g.model):
 		Ui.button(_info, "Use it as a computer", use_it, "It takes its place among your computers, for good")
+	if g.model == "pc" and gadget.on and gadget.now.runs:
+		Ui.wrapped(_info, OwnPcs.sentence(g), 280, 15, Ui.GOOD)
 	if not g.lid:
 		Ui.button(_info, "Put the lid back on", close_lid)
 		Ui.button(_info, "Throw the rest away" if not _sure else "Yes, away with it", throw_away)
@@ -167,7 +169,7 @@ func _show_info() -> void:
 ## What to do next, in a sentence.
 func _next() -> String:
 	if gadget.state.lid and gadget.on and gadget.now.runs:
-		return "It works. Keep it, or sell it in the small ads."
+		return "It works. Leave it on and stand a screen next to it, or sell it in the small ads." if gadget.state.model == "pc" else "It works. Keep it, or sell it in the small ads."
 	if gadget.state.lid:
 		var n := gadget.screws_left()
 		return "%s its lid. Take the screwdriver and hold it on %s." % ["One screw holds" if n == 1 else "%d screws hold" % n, "it" if n == 1 else "each of them"] if n else "The lid is free. Lift it off by hand."
@@ -440,7 +442,7 @@ func _choice(ref: String) -> Dictionary:
 
 func _none(ref: String) -> String:
 	var b: Dictionary = Gadgets.MODELS[gadget.state.model].bits[ref]
-	return "You have no %s. %s" % [Gadgets.bit_title(gadget.state, ref).get_slice(", ", 1), "Another old thing may have one." if Gadgets.PIECES.has(b.kind) else "The Parts Bin sells them."]
+	return "You have no %s. %s" % [Gadgets.bit_title(gadget.state, ref).get_slice(", ", 1), "Another old thing may have one, or the flea market." if Gadgets.PIECES.has(b.kind) else "The Parts Bin sells them."]
 
 
 ## Puts the part that is picked in the crate into an empty place, or a new one from the drawers.
@@ -453,7 +455,7 @@ func put_in(ref: String) -> void:
 		UsedBox.here.take(item.uid)
 	gadget.put_in(ref, item)
 	Sounds.play("click", gadget.global_position, -10.0, 0.8)
-	main.toast("%s is in, %s." % [Gadgets.bit_title(gadget.state, ref), "new from the drawers" if item.from == "" else UsedBox.story(item)], 4.0)
+	main.toast("%s is in, %s." % [Gadgets.bit_title(gadget.state, ref), "new from the drawers" if item.age == 0 else UsedBox.story(item)], 4.0)
 	_changed()
 
 

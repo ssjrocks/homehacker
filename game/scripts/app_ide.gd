@@ -3,9 +3,9 @@ extends VBoxContainer
 ## Sketchbook: edits real Arduino sketches on disk, compiles them with arduino-cli and flashes
 ## the result into whichever board is on the USB cable.
 
-const EXAMPLES := ["blink", "beeper", "web_switch", "night_light", "parking_sensor", "burglar_alarm", "weather_station", "greenhouse", "thermostat", "strip_rainbow", "fan_speed", "code_lock", "color_thermometer", "data_logger", "running_lights", "second_hand", "strong_motor", "remote_lamp", "robot", "self_driving_car", "drone", "rocket_logger", "rocket_live", "rocket_radio", "ground_station", "flight_computer", "altitude_display", "rocket_lora", "ground_lora", "doorbell_button", "doorbell_bell", "bluetooth_lamp", "bluetooth_module", "mqtt_weather"]
+const EXAMPLES := ["blink", "beeper", "web_switch", "night_light", "parking_sensor", "burglar_alarm", "weather_station", "greenhouse", "thermostat", "cat_watch", "strip_rainbow", "fan_speed", "code_lock", "color_thermometer", "data_logger", "running_lights", "second_hand", "strong_motor", "remote_lamp", "robot", "self_driving_car", "drone", "rocket_logger", "rocket_live", "rocket_radio", "ground_station", "flight_computer", "altitude_display", "rocket_lora", "ground_lora", "doorbell_button", "doorbell_bell", "bluetooth_lamp", "bluetooth_module", "mqtt_weather", "live_camera"]
 const EXTRA_FILES := {"rocket_logger": ["rocket_tools.h"], "flight_computer": ["rocket_tools.h", "telemetry.h"], "altitude_display": ["digits.h"]}  # besides the sketch itself
-const LIBRARY := ["library.properties", "src/MakerParts.h", "src/MakerParts.cpp", "src/MakerRadio.h", "src/MakerNrf.h", "src/MakerLora.h", "src/MakerBluetooth.h", "src/MakerUpdates.h", "src/MakerMqtt.h"]
+const LIBRARY := ["library.properties", "src/MakerParts.h", "src/MakerParts.cpp", "src/MakerRadio.h", "src/MakerNrf.h", "src/MakerLora.h", "src/MakerBluetooth.h", "src/MakerUpdates.h", "src/MakerCamera.h", "src/MakerMqtt.h"]
 ## Why a serial adapter or a USB socket has no chip, by what the simulation calls it.
 const PORTS := {
 	"no_chip": "The adapter's TXD goes to the chip's RXD, its RXD to the chip's TXD, and GND to GND.",
@@ -13,7 +13,7 @@ const PORTS := {
 	"one_line": "Only one of the two lines arrives at the chip. It takes both, and GND.",
 	"no_ground": "The two lines are right, but the adapter and the chip don't share a GND.",
 }
-const KINDS := ["esp32c3", "xiao_c3", "esp32", "esp32c6", "esp32s3", "xiao_s3", "nano", "uno", "atmega", "c3wroom", "wroom32"]
+const KINDS := ["esp32c3", "xiao_c3", "esp32", "esp32c6", "esp32s3", "xiao_s3", "xiao_sense", "nano", "uno", "atmega", "c3wroom", "wroom32"]
 
 var desk: Desk
 var busy := false
@@ -38,6 +38,7 @@ var _going := {}  ## the target of an upload that is on its way
 var _libraries := LibraryPage.new()
 var _saved := ""
 var _thread: Thread
+var _ahead := CompileAhead.new()
 var _begun := 0
 var _watching := {}  ## the board and chip the monitor shows
 var _shown := -1
@@ -90,6 +91,8 @@ func _ready() -> void:
 	_code.scroll_smooth = true
 	_code.syntax_highlighter = _highlighter()
 	_code.text_changed.connect(func(): _title())
+	_ahead.ide = self
+	add_child(_ahead)
 	right.add_child(_code)
 	_tabs.custom_minimum_size.y = 180
 	_tabs.tab_focus_mode = FOCUS_NONE
@@ -217,13 +220,17 @@ func _path(name_: String) -> String:
 	return Paths.sketches().path_join(name_).path_join(name_ + ".ino")
 
 
+## The names of the player's sketches.
+static func sketches() -> Array:
+	return Array(DirAccess.get_directories_at(Paths.sketches())).filter(func(d): return FileAccess.file_exists(Paths.sketches().path_join(d).path_join(d + ".ino")))
+
+
 func _list() -> void:
 	_files.clear()
-	for d in DirAccess.get_directories_at(Paths.sketches()):
-		if FileAccess.file_exists(_path(d)):
-			_files.add_item(d)
-			if d == sketch:
-				_files.select(_files.item_count - 1)
+	for d in sketches():
+		_files.add_item(d)
+		if d == sketch:
+			_files.select(_files.item_count - 1)
 
 
 func open(name_: String) -> void:
@@ -424,8 +431,14 @@ func compile(then_upload: bool) -> void:
 	_upload.disabled = true
 	_begun = Time.get_ticks_msec()
 	var dir := Paths.builds().path_join(sketch + "-" + t.kind)
-	var args := ["compile", "--no-color", "--fqbn", Parts.INFO[t.kind].fqbn, "--library", Paths.library(), "--libraries", LibraryPage.folder(), "--build-path", dir, "--jobs", str(maxi(2, OS.get_processor_count() / 3)), Paths.sketches().path_join(sketch)]
+	var args := arguments(t.kind, dir, Paths.sketches().path_join(sketch))
 	_say("Compiling %s for %s..." % [sketch, Parts.INFO[t.kind].name], Ui.DIM)
+	var name_ := sketch
+	var early: Dictionary = await _ahead.finish()
+	if early:
+		_say("This PC did it while you paused.", Ui.DIM)
+		_compiled(0, early.text, t, name_, early.dir, then_upload)
+		return
 	_thread = Thread.new()
 	_thread.start(func():
 		var out := []
@@ -433,8 +446,14 @@ func compile(then_upload: bool) -> void:
 		_compiled.call_deferred(code, out[0] if out else "", t, sketch, dir, then_upload))
 
 
+## What the compiler is told: for which board, where to build, and from which folder.
+func arguments(kind: String, dir: String, from: String) -> Array:
+	return ["compile", "--no-color", "--fqbn", Parts.INFO[kind].fqbn, "--library", Paths.library(), "--libraries", LibraryPage.folder(), "--build-path", dir, "--jobs", str(Scrap.it.pcs.jobs(desk.laptop, maxi(2, OS.get_processor_count() / 3))), from]
+
+
 func _compiled(code: int, text: String, t: Dictionary, name_: String, dir: String, then_upload: bool) -> void:
-	_thread.wait_to_finish()
+	if _thread:
+		_thread.wait_to_finish()
 	_thread = null
 	for line in text.replace(Paths.sketches().path_join(name_) + "/", "").split("\n", false):
 		var bad := line.contains("error:") or line.begins_with("Error")

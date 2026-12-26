@@ -332,6 +332,10 @@ func _design(name_: String, about: String, d: Dictionary, own := false) -> void:
 				bank().want(out)
 				main.toast("In your basket at the Parts Bin: %s in all. Order it at a laptop." % Bank.dollars(bank().basket_total())))
 	if own:
+		Ui.button(row, "Share", func():
+			var at := bench
+			close()
+			Sharing.of(main).share_rocket(d, name_, func(): main.open_workshop(at)), "Saves it as a file, for somebody else who has the game")
 		Ui.button(row, "Forget it", func():
 			bank().designs.erase(name_)
 			_fill())

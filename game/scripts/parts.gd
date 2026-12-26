@@ -20,7 +20,7 @@ const LED_COLORS := {
 ## costs in dollars and how many are in it.
 const SHELVES := {
 	"Dev boards": {
-		"esp32c3": [4.5, 1], "xiao_c3": [6.0, 1], "esp32": [7.0, 1], "esp32c6": [9.0, 1], "esp32s3": [11.0, 1], "xiao_s3": [9.5, 1],
+		"esp32c3": [4.5, 1], "xiao_c3": [6.0, 1], "esp32": [7.0, 1], "esp32c6": [9.0, 1], "esp32s3": [11.0, 1], "xiao_s3": [9.5, 1], "xiao_sense": [14.0, 1],
 		"nano": [5.0, 1], "uno": [14.0, 1],
 	},
 	"Bare chips": {
@@ -210,6 +210,12 @@ static var INFO := {
 		"about": "Thumbnail size, but with the fast dual-core chip. Use its pins by their names: D0, D1 and so on. LED_BUILTIN lights when it is LOW.",
 		"pins": _two_rows(["5V", "GND", "3V3", "D10", "D9", "D8", "D7"], ["D0", "D1", "D2", "D3", "D4", "D5", "D6"], 6),
 		"fqbn": "esp32:esp32:XIAO_ESP32S3:USBMode=hwcdc", "port": "ttyACM",
+	},
+	"xiao_sense": {
+		"name": "XIAO ESP32-S3 Sense", "wide": true, "size": Vector2(7, 7), "chip": true, "mass": 0.006, "power": "5V", "cover": [0, 0, 3, 0],
+		"about": "The XIAO with a camera on its end. The example live_camera shows what it sees on a web page, also from a flying rocket. The slider tilts it.",
+		"pins": _two_rows(["5V", "GND", "3V3", "D10", "D9", "D8", "D7"], ["D0", "D1", "D2", "D3", "D4", "D5", "D6"], 6),
+		"fqbn": "esp32:esp32:XIAO_ESP32S3:USBMode=hwcdc,PSRAM=opi", "port": "ttyACM",
 	},
 	"uno": {
 		"name": "Arduino Uno", "wide": true, "size": Vector2(14, 7), "chip": true, "mass": 0.030, "beside": true,
