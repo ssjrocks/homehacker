@@ -101,9 +101,11 @@ part `logger`.)
 - [x] A printer that takes time, filament and power, and can fail for reasons you can fix: a bed that isn't level, a part that hangs
   in the air or stands on too little, an empty spool. Seven filaments of three kinds. What is printed can be carried, put down and
   kept in the drawers.
-- Printed parts have true weight, strength and drag: nose cones, fins, brackets, cases, wheels, propellers.
+- [x] Printed parts have true weight, strength and drag: nose cones, fins and electronics bays on rockets, cases for boards. (Brackets have
+  their holes, wheels and propellers follow: both belong to the vehicles of 0.6.)
 
-**Done when** a rocket with printed fins and a printed electronics bay beats the stock one, and a badly designed fin snaps off.
+**Done when** a rocket with printed fins and a printed electronics bay beats the stock one, and a badly designed fin snaps off. Both are
+checked by `printed:contest`: 61 to 63 m against 53 to 56 m with the same bottle, water and pressure.
 
 ## 0.6 Things that drive and fly
 
