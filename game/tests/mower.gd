@@ -202,10 +202,11 @@ func kit() -> void:
 
 
 
-## The whole of a lawn, for its owner's money.
+## The whole of a lawn, for its owner's money. HH_WHO=greta does the larger one with three beds.
 func whole() -> void:
-	await set_up("mo")
-	var j := hood.job("mow", "mo")
+	var who := OS.get_environment("HH_WHO") if OS.get_environment("HH_WHO") else "mo"
+	await set_up(who)
+	var j := hood.job("mow", who)
 	await need(await until(func(): return look_of("rtk").level == 4.0 and says().contains("Exact"), 30.0), "it knows its place to a centimetre")
 	await take_transmitter()
 	await tap(KEY_F)
@@ -225,7 +226,7 @@ func whole() -> void:
 	var slow := [0]
 	var done := await until(func():
 		slow[0] += int(look_of("deck").trouble == "blades_slow")
-		return says().contains("Done"), 420.0)
+		return says().contains("Done"), 540.0)
 	Engine.time_scale = 1.0
 	var took := (Time.get_ticks_msec() - began) * 3 / 1000.0
 	check(done, "done after about %d minutes, with %d %% left in the battery" % [roundi(took / 60.0), roundi(look_of("lipo2s").level * 100)])
@@ -235,15 +236,15 @@ func whole() -> void:
 	if lawn.mown() < j.GOOD:
 		print_map()
 	check(lawn.mown() > j.GOOD, "%.1f %% of the lawn is mown" % (lawn.mown() * 100))
-	check(lawn.alive() == lawn.blooms.size(), "and all %d sunflowers stand" % lawn.alive())
-	check(j.on, "Mo knew")
+	check(lawn.alive() == lawn.blooms.size(), "and all %d flowers stand" % lawn.alive())
+	check(j.on, "its owner knew")
 	await shot("mower_4_whole")
 	var before: float = main.bank.money
 	var price := hood.price(j)
 	main.player.put_down()
 	await wait(0.3)
-	var door := Neighbourhood.house("mo") * Neighbourhood.DOOR
-	stand(door + Neighbourhood.house("mo").basis.z * 1.5)
+	var door := Neighbourhood.house(who) * Neighbourhood.DOOR
+	stand(door + Neighbourhood.house(who).basis.z * 1.5)
 	await wait(0.2)
 	face(door + Vector3(0, 1.5, 0))
 	await wait(0.15)

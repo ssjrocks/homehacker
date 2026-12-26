@@ -40,7 +40,7 @@ fn electronics(n: &mut Nets) -> BoardDef {
 /// The frame of the kit. Its front is at -z, and y = 0 is the ground.
 fn frame() -> Craft {
     let straight = [0.0, 0.0, 0.0, 1.0];
-    let piece = |mass, at, size| PieceDef { mass, at, size, turn: straight };
+    let piece = |mass, at, size| PieceDef { mass, at, size, turn: straight, ..Default::default() };
     let tyre = || TyreDef { grip: [0.7, 0.85, 0.8, 0.65, 0.2], roll: [0.04, 0.05, 0.045, 0.04, 0.03], bite: 7.0, spring: 18.0 };
     // Seen from the end of its shaft a motor turns to the left, so the one on the right has its wires swapped.
     let wheel = |i: usize, side: f64| WheelDef { shaft: i, piece: 3 + i, at: [side * 0.197, 0.035, 0.0], r: 0.035, w: 0.013, tyre: tyre() };

@@ -1,7 +1,7 @@
 ## How to wire it
 
 | GND | GND |
-| 5V | 5 V for your chip, up to 1 A |
+| 5V | 5 V for your chip, up to 3 A |
 | VBAT | the voltage of the battery, for a motor driver |
 | BLADE | any pin. HIGH turns the blades |
 | STOP | any pin with INPUT_PULLUP |
