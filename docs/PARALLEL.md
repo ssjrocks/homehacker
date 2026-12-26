@@ -18,9 +18,21 @@ a branch of its own, and lands its work on `main` through pull requests. This pa
 
 **2026-12-26:** all of these have landed and are finished.
 
-What needs several of these comes after them: a mower that follows GPS, battle bots, contraptions, a robot from scrap, printed wheels
-and propellers on vehicles, controller support, a bigger field, translations, a Windows version. Leave those alone for now, and
-say in your pull request what would make them easier.
+All of it came out as release 0.5.0.
+
+## The second round, from 2026-12-26
+
+| Session | From the plan | Its own ground |
+|---|---|---|
+| `mower` | the mower of 0.9 that follows GPS | `jobs/` (lawns, `job_mow.gd`), a mowing deck, GPS and compass in `hh-sim/src/devices`, its kit and sketch |
+| `bots` | battle bots of 0.9 | `craft.rs`, `strain.rs`, `frame.gd` (what frames do to each other), weapons, the arena, opponents, prizes |
+| `wheels` | printed wheels, propellers and brackets, left over from 0.5 and 0.6 | `framing.gd`, `frame_editor.gd`, `shape_kit.gd`, `printed.rs`, `printed_part.gd` |
+
+What stands in the same file as somebody else's ground (a new kind of piece in `Framing.KINDS`, a kit in `ready_made.gd`) goes in one block of your
+own, with nothing around it changed. Need more than that there? Tell the session that owns it, or do it your own way and write it down.
+
+Left for later: contraptions, a robot entirely from scrap, the cat watched by a camera, controller support, a bigger field, translations, a Windows
+version. Leave those alone for now, and say in your pull request what would make them easier.
 
 ## Set up
 
@@ -52,7 +64,7 @@ After merging `main`, the compiled example sketches can be older than their sour
 
 ## On this computer
 
-Seven sessions share one computer, and its owner may be playing on it.
+All sessions share one computer, and its owner may be playing on it.
 
 - Tests wait for a place in a queue that all copies share, so they can take longer than you expect. That is no hang. Run what
   you need while you work, and `tools/test_all.sh` before you land.
@@ -60,6 +72,7 @@ Seven sessions share one computer, and its owner may be playing on it.
 - **Only stop what you started, by its process id.** `pkill godot` or `pkill esp-emu` would end the tests of all others.
 - Before each run that draws: `tools/gpu_free.sh`, and no windows, ever (`tools/offscreen.sh`). While the owner plays, work without pictures.
 - The owner's garage is only read: `tools/copy_save.sh DIR` makes a copy to try things on.
+- Never use an `AudioStreamGenerator`: it can freeze the whole game (`decisions.md`, 2026-12-26). `Beeper` makes beeps and hums.
 - No new downloads (libraries, models, sounds, textures) without the owner's OK. Everything so far is made by code.
 
 ## Landing
