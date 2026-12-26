@@ -349,15 +349,15 @@ static func _harmless(code: String) -> bool:
 	# Words glued together from pieces, and pragmas that open files.
 	if RegEx.create_from_string("(?:#|%:|\\?\\?=)\\s*define\\b").search(code) and RegEx.create_from_string("(?<![#\"])##(?![#\"])").search(code):
 		return false
-	if RegEx.create_from_string("\\bpragma\\b[^\\n]*\\b(?:dependency|pch_preprocess)\\b").search(code):
+	if RegEx.create_from_string("\\bpragma\\b[^\\n]{0,40}\\b(?:dependency|pch_preprocess)\\b").search(code):
 		return false
 	# The name of a section goes to the assembler as it is. Of all attributes only the everyday ones are left.
 	const PLAIN := "_*(?:packed|unused|used|always_inline|noinline|noreturn|weak|aligned)_*"
 	if RegEx.create_from_string("\\bdefine[ \\t]*(?:/|%s\\b)" % PLAIN).search(code):
 		return false
-	var plain := RegEx.create_from_string("^\\s*\\(\\(\\s*%s\\s*(?:\\(\\s*[0-9]+\\s*\\)\\s*)?\\)\\)" % PLAIN)
+	var plain := RegEx.create_from_string("\\G\\s*\\(\\(\\s*%s\\s*(?:\\(\\s*[0-9]+\\s*\\)\\s*)?\\)\\)" % PLAIN)
 	for m in RegEx.create_from_string("\\b_*attribute_*\\b").search_all(code):
-		if m.get_string().begins_with("_") and plain.search(code.substr(m.get_end())) == null:
+		if m.get_string().begins_with("_") and plain.search(code, m.get_end()) == null:
 			return false
 	for m in RegEx.create_from_string("(?:#|%:|\\?\\?=)\\s*(?:include_next|include|import|embed)\\b[ \\t]*([^\\n]*)").search_all(code):
 		var of := RegEx.create_from_string("^(?:<([A-Za-z0-9_./+-]+)>|\"([A-Za-z0-9_./+-]+)\")").search(m.get_string(1))

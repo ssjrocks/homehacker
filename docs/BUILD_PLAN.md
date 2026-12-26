@@ -165,7 +165,8 @@ part `logger`.)
 - **Done:** a gentle start for people who have never seen an LED's long leg.
 - **Done:** a manual on the laptop, in short pages with pictures and a search.
 - Workshop upgrades: more benches, a shed, a bigger field.
-- Sharing builds and sketches as files. Windows version. Controller support. Translations.
+- **Done:** sharing builds and sketches as files: a protoboard or a circuit board with its sketch, or a rocket.
+- Windows version. Controller support. Translations.
 
 ## Open questions
 

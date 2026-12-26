@@ -227,3 +227,12 @@ hand.
 
 **2026-12-26, pages are Markdown files, not code.** Anybody can add one or mend one without knowing the game's code, and several
 people can at the same time. Only a small part of Markdown is understood, and a test says when a link leads nowhere.
+
+**2026-12-26, a shared file with one thing wrong isn't opened at all.** Leaving out what isn't understood would be friendlier, but
+then nobody knows what they got. The message says what is wrong, and a file from a newer game says that an update helps.
+
+**2026-12-26, a shared build brings no parts.** It is a plan: the parts come out of the player's drawers, or the page says what is
+missing and puts it into the basket. Otherwise a file would be worth money.
+
+**2026-12-26, circuit boards and rockets are shared as designs, protoboards as they are.** Somebody who gets a circuit board has it
+made, like the one who drew it. Tracks that were cut and wires added later aren't in the design, and the window says so.

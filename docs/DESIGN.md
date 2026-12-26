@@ -290,6 +290,28 @@ worked out from the ready-made boards that use it, their sketches, and its price
 page what the game can't know, such as a first sketch. `manual:pages` checks that every link and picture leads somewhere, and
 `manual:code` compiles every sketch in the pages.
 
+### Sharing builds (`shared.gd`, `sharing.gd`, `shared_page.gd`)
+
+A shared build is one `.homehack` file: JSON with `homehacker` (the version of the format), `what` (`board`, `pcb` or `rocket`),
+`name`, `note`, the build itself, and the sketches as text. `Shared` makes and reads it, `Sharing` is the window for giving one away
+and takes files dropped on the game, and `SharedPage` shows one in the Data program.
+
+**The file is somebody else's**, so `Shared.read` takes nothing over that it hasn't checked: it builds a new dictionary out of known
+keys, kinds, colors and values, with numbers in their limits, and lays the build out on a board of its own to see whether it fits.
+A file with anything odd in it isn't opened at all, and says why. `save` reads its own file back, so the game never makes one that
+others can't open. **A new setting of a part has to be added to `_settings`**, or it stays behind.
+
+- Names of sketches and their files are letters, digits, `_` and `-`, because they become folders and end up in the command line of
+  the compiler's build steps. Only `.ino`, `.h` and `.cpp` come along: the ESP32 core takes `build_opt.h` as options for the
+  compiler, and with those it can be made to start any program.
+- Sketches run on emulated chips that have no way out of the game (`sandbox.rs`), but a real compiler reads them. `_harmless` refuses
+  what makes it read other files: includes with a path that leads away or that is hidden in a macro, `#embed`, assembler, names of
+  sections. That is a hurdle and not a wall: what a cleverer sketch could get at would still only reach the emulated chip.
+- A sketch can still keep the compiler busy for a long time, or use a lot of memory. Nothing limits that yet.
+- Nothing is overwritten: a sketch, design or file whose name is taken gets a number, unless it is the same to the letter.
+
+`share:bad` in `game/tests/share.gd` has a list of files that must not open. Whoever extends the format adds to it.
+
 ## Files
 
 | | |
@@ -302,7 +324,7 @@ page what the game can't know, such as a first sketch. `manual:pages` checks tha
 | `tools/check_gerber.py` | reads factory files without the game's help; `tests/bare.gd` runs it on every ready-made board |
 | `third_party/` | the emulator's protocol file and one register header |
 
-The garage is saved in `~/.local/share/godot/app_userdata/Homehacker`: `save.json`, `sketches/`, `downloads/`, and one
+The garage is saved in `~/.local/share/godot/app_userdata/Homehacker`: `save.json`, `sketches/`, `downloads/` (with shared builds, `*.homehack`), and one
 flash image per chip in `chips/`. Circuit board designs are JSON files in `circuits/`, shapes in `shapes/`, with STL files in `shapes/stl/`.
 
 ## Adding a feature

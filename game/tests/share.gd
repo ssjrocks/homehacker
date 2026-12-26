@@ -467,6 +467,13 @@ func bad() -> void:
 	for why in reasons:
 		print("  %s\n        %s" % [why, ", ".join(reasons[why])])
 	check(opened.is_empty(), "%d broken and malicious files, none of them opened%s" % [files.size(), "" if opened.is_empty() else ", but: %s" % [opened]])
+	# The check itself can't be kept busy.
+	var slowest := 0
+	for piece in ["#", "# ", "\\ ", "pragma ", "#define ", "__attribute__((packed)) ", "_", "[[", "\"##", "#include <a.h> ", "/*", "\n"]:
+		var began := Time.get_ticks_msec()
+		Shared.read(sketch.call(piece.repeat(int(99000.0 / piece.length()))))
+		slowest = maxi(slowest, Time.get_ticks_msec() - began)
+	check(slowest < 1500, "the longest look at a sketch full of oddities takes %d ms" % slowest)
 	write(away.path_join("evil.homehack"), files["orders for the compiler"])
 	await drop(away.path_join("evil.homehack"))
 	check(main.mode == "walk" and main._toast.visible and main._toast.text.contains("build_opt.h"), "dropped on the window, such a file is refused in plain words: " + main._toast.text)
