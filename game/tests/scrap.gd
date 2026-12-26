@@ -592,7 +592,7 @@ func pc() -> void:
 	var before: int = ahead._pid
 	ide._code.text += "// and still more\n"
 	check(await until(func(): return ahead._pid != before, 3) and OS.execute("pgrep", ["-s", str(before)]) == 1, "whoever types on stops it, and every compiler it started")
-	check(await until(func(): return ahead._pid < 0 and ahead._code == 0, 90) and FileAccess.get_file_as_string(ahead._build().path_join("sketch/blink.ino.cpp")).contains("and still more"), "and then it builds the newest text")
+	check(await until(func(): return not ahead._running() and ahead._code == 0, 90) and FileAccess.get_file_as_string(ahead._build().path_join("sketch/blink.ino.cpp")).contains("and still more"), "and then it builds the newest text")
 	ide.save()
 	await tap(KEY_ESCAPE)
 	# A second screen on the same PC, and mining.
