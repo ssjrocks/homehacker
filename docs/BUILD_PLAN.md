@@ -105,7 +105,7 @@ part `logger`.)
   their holes, wheels and propellers follow: both belong to the vehicles of 0.6.)
 
 **Done when** a rocket with printed fins and a printed electronics bay beats the stock one, and a badly designed fin snaps off. Both are
-checked by `printed:contest`: 61 to 63 m against 54 to 56 m with the same bottle, water and pressure.
+checked by `printed:contest`: 61 to 63 m against 53 to 56 m with the same bottle, water and pressure.
 
 ## 0.6 Things that drive and fly
 
