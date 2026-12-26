@@ -5,7 +5,11 @@ extends Carryable
 ## where it is left only on things that fly.
 
 const REACH := 400.0
-const EASE := {"steer": 0.10, "gas": 0.22}  ## seconds a stick takes to follow a key
+const EASE := {"steer": 0.10, "gas": 0.22, "fly": 0.12}  ## seconds a stick takes to follow a key
+const KEYS := {
+	"car": "W S  gas      A D  steer      Shift  full power      C  camera      Tab  next receiver      F  switch off",
+	"drone": "Space  motors      W S  up and down      A D  turn      Arrows  lean and fly      Shift  faster      C  camera      Tab  next      F  switch off",
+}
 
 var on := false
 var sticks := [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]  ## the channels, from -1 to 1
@@ -16,6 +20,7 @@ var _by: Vehicles
 var _eye := Camera3D.new()
 var _knobs := []
 var _said: Label
+var _keys_are: Label
 var _layer: CanvasLayer
 var _full := false
 var _seen := Vector3.INF
@@ -57,7 +62,7 @@ func receivers() -> Array:
 	var out := []
 	for b in _by.main.boards:
 		for d in b.parts:
-			if d.kind == "rc_rx" and b.global_position.distance_to(global_position) < REACH:
+			if d.kind in DriveParts.RECEIVERS and b.global_position.distance_to(global_position) < REACH:
 				out.append([b, d.id])
 	out.sort_custom(func(a, b): return a[0].global_position.distance_to(global_position) < b[0].global_position.distance_to(global_position))
 	return out
@@ -73,7 +78,7 @@ func switch_on(by: Vehicles) -> void:
 		board = all[0][0]
 		receiver = all[0][1]
 	on = true
-	sticks.fill(0.0)
+	_rest()
 	_seen = Vector3.INF
 	by.main._set_mode("pilot")
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -112,6 +117,9 @@ func _unhandled_input(e: InputEvent) -> void:
 				_eye.make_current()
 		KEY_TAB:
 			_next()
+		KEY_SPACE when flies() != "car":
+			sticks[4] = -sticks[4]
+			Sounds.play("click", global_position)
 		_:
 			return
 	get_viewport().set_input_as_handled()
@@ -124,8 +132,24 @@ func _next() -> void:
 	var to: Array = all[(now + 1) % all.size()] if all else [board, receiver]
 	board = to[0]
 	receiver = to[1]
-	sticks.fill(0.0)
+	_rest()
 	_seen = Vector3.INF
+
+
+## All sticks in the middle, and the switch off.
+func _rest() -> void:
+	sticks.fill(0.0)
+	sticks[4] = -1.0
+
+
+## "drone" when a propeller pushes it up, otherwise "car".
+func flies() -> String:
+	var it := rides()
+	if it is Frame:
+		for p in it.pieces:
+			if Framing.of(p).has("prop") and absf(p.at.basis.y.y) > 0.7:
+				return "drone"
+	return "car"
 
 
 ## What the sticks move: the frame, or the board alone.
@@ -152,16 +176,28 @@ func _process(delta: float) -> void:
 		switch_off()
 		return
 	_full = Input.is_physical_key_pressed(KEY_SHIFT)
-	var steer := _keys([KEY_A, KEY_LEFT], [KEY_D, KEY_RIGHT])
-	var gas := _keys([KEY_S, KEY_DOWN], [KEY_W, KEY_UP]) * (1.0 if _full else 0.55)
-	sticks[0] = move_toward(sticks[0], steer, delta / EASE.steer)
-	sticks[1] = move_toward(sticks[1], gas, delta / EASE.gas)
+	var kind := flies()
+	if kind == "drone":
+		var much := 1.0 if _full else 0.6
+		var want := [_keys([KEY_LEFT], [KEY_RIGHT]) * much, _keys([KEY_DOWN], [KEY_UP]) * much, _keys([KEY_S], [KEY_W]), _keys([KEY_A], [KEY_D]) * much]
+		for i in 4:
+			sticks[i] = move_toward(sticks[i], want[i], delta / EASE.fly)
+	else:
+		var steer := _keys([KEY_A, KEY_LEFT], [KEY_D, KEY_RIGHT])
+		var gas := _keys([KEY_S, KEY_DOWN], [KEY_W, KEY_UP]) * (1.0 if _full else 0.55)
+		sticks[0] = move_toward(sticks[0], steer, delta / EASE.steer)
+		sticks[1] = move_toward(sticks[1], gas, delta / EASE.gas)
 	var near := board.global_position.distance_to(global_position) < REACH
 	board.set_axis(receiver, 7, 1.0 if near else 0.0)
 	for i in 6:
 		board.set_axis(receiver, i, sticks[i])
-	_knobs[1].rotation = Vector3(0, 0, -sticks[0] * 0.5)
-	_knobs[0].rotation = Vector3(-sticks[1] * 0.5, 0, 0)
+	if kind == "car":
+		_knobs[1].rotation = Vector3(0, 0, -sticks[0] * 0.5)
+		_knobs[0].rotation = Vector3(-sticks[1] * 0.5, 0, 0)
+	else:
+		_knobs[1].rotation = Vector3(-sticks[1] * 0.5, 0, -sticks[0] * 0.5)
+		_knobs[0].rotation = Vector3(-sticks[2] * 0.5, 0, -sticks[3] * 0.5)
+	_keys_are.text = KEYS[kind]
 	_watch(delta)
 	_said.text = state()
 
@@ -174,7 +210,8 @@ func _watch(delta: float) -> void:
 	if _eye.current:
 		var back := it.global_basis.z
 		back.y = 0.0
-		var want := at + (back.normalized() if back.length() > 0.1 else Vector3.BACK) * 0.85 + Vector3(0, 0.38, 0)
+		var far := maxf(0.85, it.bounds().size.length() * 2.2) if it is Frame else 0.85
+		var want := at + (back.normalized() if back.length() > 0.1 else Vector3.BACK) * far + Vector3(0, far * 0.45, 0)
 		if not _seen.is_finite():
 			_eye.global_position = want
 		_eye.global_position = _eye.global_position.lerp(want, 1.0 - exp(-delta * 4.0))
@@ -204,7 +241,8 @@ func _show_panel() -> void:
 	var bar := Ui.panel(all, Control.PRESET_CENTER_BOTTOM)
 	_said = Ui.label(bar, "", 18)
 	_said.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	Ui.label(bar, "W S  gas      A D  steer      Shift  full power      C  camera      Tab  next receiver      F  switch off", 14, Ui.DIM)
+	_keys_are = Ui.label(bar, KEYS.car, 14, Ui.DIM)
+	_keys_are.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 
 ## One line about what is being steered.
@@ -215,6 +253,8 @@ func state() -> String:
 		return out + ":  its receiver has no power"
 	if it is Frame:
 		out += "   %.1f km/h" % (it.sim.velocity().length() * 3.6)
+		if flies() != "car":
+			out += "   %.1f m up   motors %s" % [maxf(it.global_position.y - it.stand, 0.0), "on" if sticks[4] > 0.0 else "off"]
 	for d in board.parts:
 		if d.kind in DriveParts.BATTERIES and board.looks.has(d.id):
 			out += "   battery %d %%" % roundi(board.looks[d.id].level * 100)

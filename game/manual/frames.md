@@ -11,6 +11,7 @@ Next to the workbench stands a crate with FRAMES on it. F opens an empty stand, 
 - Pick a piece on the left and click where it should go. **Holes that meet are screwed together** by themselves
 - R turns the piece, T takes another of its holes, G glues it, Del takes one off, Ctrl+Z goes back
 - The more screws hold a piece, the more it can bear. Glue holds anywhere, but breaks sooner
+- What goes on a slanting tube lies along it by itself
 
 ## A board on the frame
 

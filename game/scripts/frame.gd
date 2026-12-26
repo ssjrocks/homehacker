@@ -7,6 +7,7 @@ extends Carryable
 signal changed
 
 const BEHIND := 25.0  ## milliseconds that the picture is late, so that it moves evenly
+const SNAPS := 45.0  ## metres a second of a propeller's tips: touching something faster than that breaks it off
 const LOOK := 0.35  ## metres around it, at least, where it looks for things to run into
 ## Concrete in the garden: middle and size. Everything else at the height of the lawn is grass.
 const PAVED := [[Vector3(0, 0, 0), Vector3(7.4, 0, 6.4)], [Vector3(0, 0, 9.1), Vector3(3.6, 0, 12.2)], [Vector3(5.3, 0, 3.65), Vector3(3.0, 0, 1.7)], [Vector3(2.82, 0, 4.03), Vector3(2.1, 0, 0.8)]]
@@ -30,11 +31,12 @@ var bumped := 0.0  ## metres a second of the last blow
 
 var _models := {}  ## by piece
 var _arms := []  ## nodes that a servo turns, in the order of the simulation
-var _wheels := []  ## of [node, shaft, 1 or -1]
+var _wheels := []  ## and propellers, of [node, shaft, 1 or -1, its axis]
 var _shapes := []
 var _on_table := false  ## that somebody carries
 var _shown := 0.0  ## milliseconds of the simulation that the picture shows
 var _look_in := 0
+var _ticked := 0  ## when a propeller last scraped something
 var _seen := -1
 var _known := {}  ## solids that never move, by what they are
 var _walker := Vector3.INF
@@ -166,7 +168,11 @@ func mount(b: ProtoBoard, at: Transform3D, on := 0) -> void:
 
 
 func _board_info() -> Dictionary:
-	return {"name": board.title.capitalize(), "mass": board.payload_mass(), "size": Vector3(board.size.x, 0.014, board.size.z), "middle": Vector3(0, 0.007, 0), "strap": true, "holes": []}
+	var weighs := board.payload_mass()
+	for d in board.parts:
+		if d.get("away", false) or piece_of(d.id):  # it counts as a piece, or lies somewhere else
+			weighs -= Parts.of(d).mass
+	return {"name": board.title.capitalize(), "mass": weighs, "size": Vector3(board.size.x, 0.014, board.size.z), "middle": Vector3(0, 0.007, 0), "strap": true, "holes": []}
 
 
 ## Takes the board off again. Bodies that it drives stay where they are only as long as it is there.
@@ -198,7 +204,7 @@ static func _q(b: Basis) -> Array:
 
 ## It as the simulation wants it, see CraftDef in craft.rs.
 func definition() -> Dictionary:
-	var out := {"pieces": [], "joints": [], "balls": [], "shafts": [], "wheels": [], "arms": []}
+	var out := {"pieces": [], "joints": [], "balls": [], "shafts": [], "wheels": [], "props": [], "arms": []}
 	_index.clear()
 	_numbers.clear()
 	for p in pieces:
@@ -238,19 +244,36 @@ func definition() -> Dictionary:
 			shaft.arm = p.arm
 		for j in joints_at(p.id):
 			var w := find(j.b if j.a == p.id else j.a)
+			if j.how == "press" and Framing.of(w).has("prop"):
+				var b: Dictionary = Framing.of(w).prop
+				shaft.inertia += 0.05 * Framing.mass(w) * b.d * b.d
+				on_axle[w.id] = [out.shafts.size(), signf((p.at.basis * ends[0].out).dot(w.at.basis.y)), Vector3.UP]
+				out.props.append({"shaft": out.shafts.size(), "piece": _index[w.id], "at": _v(w.at.origin), "d": b.d, "pitch": b.pitch, "hand": b.hand})
 			if j.how != "press" or not Framing.of(w).has("wheel"):
 				continue
 			var i: Dictionary = Framing.of(w).wheel
 			shaft.inertia += 0.6 * Framing.mass(w) * i.r * i.r
-			on_axle[w.id] = [out.shafts.size(), signf((p.at.basis * ends[0].out).dot(w.at.basis.x))]
+			on_axle[w.id] = [out.shafts.size(), signf((p.at.basis * ends[0].out).dot(w.at.basis.x)), Vector3.RIGHT]
 			out.wheels.append({"shaft": out.shafts.size(), "piece": _index[w.id], "at": _v(w.at.origin), "r": i.r, "w": i.w, "tyre": i.tyre})
 		out.shafts.append(shaft)
 	_wheel_of = on_axle
 	_arm_of = arm_of
 	out.balls = _feelers(on_axle, arm_of)
-	var box := bounds().size * 0.6
-	out.drag = [box.y * box.z, box.x * box.z, box.x * box.y]
+	out.drag = _v(_drag())
 	return out
+
+
+## Square metres that the wind pushes on, from each side: of all pieces together, but no more than of the
+## box around them.
+func _drag() -> Vector3:
+	var box := bounds().size * 0.6
+	var most := Vector3(box.y * box.z, box.x * box.z, box.x * box.y)
+	var sum := Vector3.ZERO
+	for p in pieces.filter(func(q): return not Framing.of(q).has("prop")):
+		var s: Vector3 = Framing.of(p).size
+		var b: Basis = p.at.basis
+		sum += (b.x.abs() * s.y * s.z + b.y.abs() * s.x * s.z + b.z.abs() * s.x * s.y) * 1.1
+	return sum.min(most)
 
 
 var _wheel_of := {}
@@ -369,7 +392,7 @@ func _draw() -> void:
 			_models["half%d" % p.id] = half
 			FrameLook.moving(half, p)
 		if _wheel_of.has(p.id):
-			_wheels.append([n, _wheel_of[p.id][0], _wheel_of[p.id][1]])
+			_wheels.append([n] + _wheel_of[p.id])
 	for j in joints:
 		var n := FrameLook.joint(self, j, find(j.a), find(j.b))
 		if n:
@@ -397,7 +420,9 @@ func _show_moves(delta: float) -> void:
 	var speeds := sim.shafts()
 	for w in _wheels:
 		if w[1] < speeds.size():
-			w[0].rotate_object_local(Vector3.RIGHT, fposmod(speeds[w[1]] * w[2] * delta, TAU))
+			w[0].rotate_object_local(w[3], fposmod(speeds[w[1]] * w[2] * delta, TAU))
+			if w[3] == Vector3.UP:
+				FrameLook.blur(w[0], absf(speeds[w[1]]))
 
 
 # ---- moving
@@ -455,6 +480,13 @@ func _physics_process(delta: float) -> void:
 	for e in sim.events():
 		match e[0]:
 			"broke": broken.append(_numbers[e[1]])
+			"strike":  # a propeller hits something
+				if e[2] > SNAPS:
+					var it: int = _on_shaft(e[1])
+					broken.append_array(range(joints.size()).filter(func(i): return joints[i].how == "press" and it in [joints[i].a, joints[i].b]))
+				elif Time.get_ticks_msec() > _ticked + 150:
+					_ticked = Time.get_ticks_msec()
+					Sounds.play("tap", global_position, -14.0, 1.4)
 			"bump":
 				bumped = e[1]
 				if bumped > 0.4:
@@ -473,6 +505,13 @@ func _process(delta: float) -> void:
 		var a := sim.pose(int(_shown))
 		global_transform = a.interpolate_with(sim.pose(int(_shown) + 1), fposmod(_shown, 1.0))
 	_show_moves(delta)
+
+
+## The piece that is propeller number `n` of the simulation.
+func _on_shaft(n: int) -> int:
+	var blades := pieces.filter(func(p): return Framing.of(p).has("prop") and _wheel_of.has(p.id))
+	blades.sort_custom(func(a, b): return _wheel_of[a.id][0] < _wheel_of[b.id][0])
+	return blades[n].id if n < blades.size() else 0
 
 
 ## Takes joints away that gave in, and parts with what no longer hangs on it.

@@ -327,3 +327,24 @@ missing and puts it into the basket. Otherwise a file would be worth money.
 
 **2026-12-26, circuit boards and rockets are shared as designs, protoboards as they are.** Somebody who gets a circuit board has it
 made, like the one who drew it. Tracks that were cut and wires added later aren't in the design, and the window says so.
+
+**2026-12-26, the drone has an eye that looks down.** With a motion sensor and a barometer alone a drone keeps level and holds its
+height, and the wind of this yard carries it 24 m away in 12 seconds. GPS is too coarse and too slow for hovering. A flow
+sensor is what real small drones use, and it is one more part whose sketch one can read. Without it the sketch still flies: the
+sticks then tell how far to lean, not how fast to fly.
+
+**2026-12-26, the sticks of the drone command speeds, not angles.** With keys instead of sticks nobody can hold an angle against the
+wind. Letting go means "stay here", and that is the most forgiving thing it can mean.
+
+**2026-12-26, when the transmitter goes off, the drone lands.** Falling would be honest, but walking away from it to look
+something up on the laptop happens all the time.
+
+**2026-12-26, the first joint that gives way takes the blow off the others.** Before, a crash broke every joint that was over its
+limit in the same millisecond, and a drone burst into all its pieces. Now those over their limit only follow when they carry three
+times of what breaks them. A crash costs propellers and perhaps a motor.
+
+**2026-12-26, frames no longer weigh their motors and batteries twice.** They were counted as pieces and again as parts of the board:
+the RC car weighed 1087 g instead of 562 g. It is quicker now, and straps hold more, or it would lose its battery at every kerb.
+
+**2026-12-26, an example brings along whatever lies in its folder.** There was a list of extra files by hand, and it was forgotten for
+three sketches.

@@ -7,7 +7,7 @@ func steps() -> void:
 	main.add_child(cam)
 	cam.fov = 40
 	var all := []
-	for w in ReadyMade.LIST:
+	for w in ReadyMade.LIST.keys().filter(func(k): return ReadyMade.plan(k).size and not k in ["Drone"]):  # see drone.gd
 		var f := v.make(w)
 		f.put_down(Vector3(-0.35 + i * 0.35, 0, 9.0), PI + 0.5)
 		all.append(f)
@@ -76,7 +76,7 @@ func shop() -> void:
 		await shot("v_shop_" + n.split(" ")[0].to_lower())
 	desk.show_app("Manual")
 	await wait(0.3)
-	for a in ["page:cars", "page:frames", "part:esc_car", "part:rc_rx"]:
+	for a in ["page:cars", "page:drones", "page:frames", "part:esc", "part:motor2212", "part:rc_ibus", "part:flow"]:
 		desk.manual.open(a)
 		await wait(2.0)
 		await shot("v_manual_" + a.get_slice(":", 1))

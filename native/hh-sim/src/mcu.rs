@@ -240,6 +240,8 @@ pub trait Mcu: Send {
     fn trace(&mut self, on: bool);
     /// What happened on the pins in the last run, in order. Times count from its start.
     fn edges(&mut self) -> Vec<Edge>;
+    /// Something outside makes a pin high for so many nanoseconds, from now on.
+    fn pulse_in(&mut self, gpio: u8, ns: u32);
     /// The voltage the circuit puts on a pin the chip isn't driving.
     fn set_volts(&mut self, gpio: u8, volts: f64);
     /// Power on or off. Power on boots the chip.

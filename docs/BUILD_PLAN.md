@@ -114,9 +114,12 @@ checked by `printed:contest`: 61 to 63 m against 53 to 56 m with the same bottle
 - [x] A building system for frames: tubes, plates, screws, hinges, glue. Joints break under load. Printed parts fit on later.
 - [x] Motors, speed controllers, wheels and flight batteries, driven by real PWM signals: an RC car, a robot and a self-driving car,
   from a kit or from nothing, and a transmitter to drive with
-- Propellers and control surfaces.
-- RC transmitter and receiver that a sketch reads as it would a real one.
-- Aerodynamics for wings and propellers, tyres on grass and gravel.
+- [x] An RC transmitter and receivers that a sketch reads as it would real ones: pulses on each channel, or all of them over one
+  wire (iBUS)
+- [x] Propellers with real aerodynamics, brushless motors and their controllers, a flow sensor, and a drone that holds its height
+  and its place in the wind by a sketch
+- Wings and control surfaces: a plane.
+- Tyres that behave differently on grass and gravel.
 - [x] A scooter to fetch rockets that came down far away: from the Parts Bin, charged in the garage, with a rack for the rocket
   and the stages it dropped. Its display points to a rocket that sends its position.
 

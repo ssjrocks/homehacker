@@ -2,7 +2,7 @@ class_name FrameLook
 ## How the pieces of frames look, and what holds them together.
 
 const MM := 0.001
-const BODIES := ["gearmotor", "motor380", "lipo2s", "esc_car"]  ## parts that the shop shows without a board
+const BODIES := ["gearmotor", "motor380", "lipo2s", "esc_car", "motor2212", "esc", "lipo3s", "flow"]  ## parts that the shop shows without a board
 
 
 static func _wood() -> Material:
@@ -55,6 +55,8 @@ static func piece(n: Node3D, p: Dictionary) -> void:
 		MeshKit.ball(n, 6 * MM, MeshKit.mat(Color(0.85, 0.86, 0.88), 0.12, 1.0), Vector3(0, -7.5, 0) * MM)
 	elif i.has("wheel"):
 		_wheel(n, i.wheel, kind)
+	elif i.has("prop"):
+		_prop(n, i.prop)
 	else:
 		MeshKit.box(n, i.size, _dark(), Framing.middle(p))
 
@@ -98,6 +100,60 @@ static func _wheel(n: Node3D, w: Dictionary, kind: String) -> void:
 		for s in [-1, 1]:
 			MeshKit.cyl(n, hub * 0.24, 0.6 * MM, MeshKit.mat(Color(0.1, 0.1, 0.11), 0.8), Vector3(s * half * 0.76, cos(a) * hub * 0.6, sin(a) * hub * 0.6), Vector3(0, 0, 90), -1, 14)
 	MeshKit.cyl(n, 4.5 * MM, half * 1.8, _dark(), Vector3.ZERO, Vector3(0, 0, 90))
+
+
+## Two blades, thick and steep near the middle, and the disc they become when they spin.
+static func _prop(n: Node3D, i: Dictionary) -> void:
+	var grey := MeshKit.mat(Color(0.09, 0.095, 0.1), 0.35)
+	var blades := Node3D.new()
+	blades.name = "blades"
+	n.add_child(blades)
+	const STEPS := 14
+	var r: float = i.d / 2
+	for side in 2:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for k in STEPS + 1:
+			var f := float(k) / STEPS
+			var at := lerpf(0.05, 1.0, f) * r
+			var wide := r * 0.2 * (0.45 + 1.4 * f - 1.35 * f * f) * (1.0 if k < STEPS else 0.5)
+			var steep: float = minf(atan(i.pitch / (TAU * at)), 0.62) * i.hand
+			var way := Vector3(0, -sin(steep), cos(steep))  # across the blade
+			var out := Vector3(at, 0, 0)
+			var up := Vector3(0, cos(steep), sin(steep)) * lerpf(1.6, 0.5, f) * MM
+			for v in [out - way * wide * 0.4, out + up, out + way * wide * 0.6, out - up * 0.4]:
+				st.add_vertex(v)
+		for k in STEPS:
+			for q in 4:
+				var a := k * 4 + q
+				var b := k * 4 + (q + 1) % 4
+				for v in [a, b, a + 4, b, b + 4, a + 4]:
+					st.add_index(v)
+		for v in [0, 1, 2, 0, 2, 3]:
+			st.add_index(STEPS * 4 + v)
+		st.generate_normals()
+		var m := MeshKit.add(blades, st.commit(), grey, Vector3.ZERO, Vector3(0, side * 180, 0))
+		(m.material_override as StandardMaterial3D).cull_mode = BaseMaterial3D.CULL_DISABLED
+	MeshKit.cyl(n, 6.5 * MM, 8 * MM, grey)
+	MeshKit.cyl(n, 4 * MM, 7 * MM, _alu(), Vector3(0, 7, 0) * MM, Vector3.ZERO, 2.5 * MM)
+	var disc := MeshKit.cyl(n, r, 1.5 * MM, _haze(), Vector3.ZERO, Vector3.ZERO, -1, 48)
+	disc.name = "disc"
+	disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	disc.visible = false
+
+
+static func _haze() -> Material:
+	var m := MeshKit.mat(Color(0.16, 0.17, 0.18, 0.2), 0.6)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return m
+
+
+## A propeller at `speed` radians a second, as the eye sees it.
+static func blur(n: Node3D, speed: float) -> void:
+	var fast := speed > 70.0
+	n.get_node("disc").visible = fast
+	n.get_node("blades").visible = not fast
 
 
 ## A dark spot for each hole that opens to the outside.
@@ -222,7 +278,7 @@ static func _vehicle(n: Node3D, which: String) -> void:
 
 static func _charger(n: Node3D) -> void:
 	MeshKit.slab(n, Vector3(76, 24, 48) * MM, 4 * MM, _dark(), Vector3.ZERO)
-	MeshKit.label(n, "2S\nCHARGER", Vector3(-12, 24.3, 0) * MM, 8.0, Color(0.95, 0.95, 0.95))
+	MeshKit.label(n, "2S 3S\nCHARGER", Vector3(-12, 24.3, 0) * MM, 8.0, Color(0.95, 0.95, 0.95))
 	for i in 3:
 		MeshKit.ball(n, 2.2 * MM, MeshKit.mat([Color(0.1, 0.8, 0.2), Color(0.95, 0.6, 0.1), Color(0.8, 0.1, 0.08)][i], 0.3), Vector3(26, 24, (i - 1) * 9) * MM)
 	MeshKit.add(n, MeshKit.tube(PackedVector3Array([Vector3(36, 10, 0) * MM, Vector3(60, 14, 8) * MM, Vector3(84, 3, 24) * MM]), 2 * MM, 6), _dark())

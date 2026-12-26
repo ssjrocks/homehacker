@@ -16,6 +16,8 @@ pub trait SpiDevice: Send {
     fn select(&mut self, _on: bool) {}
     /// A moment passes. `on`: it has power.
     fn step(&mut self, _on: bool, _dt: f64) {}
+    /// The same, for those that sense something.
+    fn feel(&mut self, _env: &crate::devices::Env, _dt: f64) {}
     /// A display's picture: two bytes a pixel, 5 bits red, 6 green, 5 blue, low byte first.
     fn frame(&self) -> Option<Vec<u8>> {
         None

@@ -93,6 +93,10 @@ the crate of frame parts next to the bench opens an empty stand, and plates, tub
 together hole by hole. A board from the bench goes on it with F, and its motors and servos hang on that board, driven by the
 pulses your sketch or a receiver sends. Crash it hard enough and pieces break off. Look at it, press F, and **Repair it** puts them back.
 
+A drone comes ready to fly, too, or as single parts: four brushless motors with propellers, speed controllers, a motion
+sensor, a barometer, a sensor that watches the ground, and a receiver. Its flight controller is a sketch you can read and
+change. It holds its height and its place in the wind, and lands by itself when the transmitter goes off.
+
 The shop also has furniture for the yard and the garage: tables, benches, chairs, shelves, a parasol and a work light. Work
 on them, sit at them, and move a table with everything on it.
 

@@ -170,6 +170,29 @@ most when it is held. A speed controller reads the length of the pulses at SIG l
 "stop". Packs, strong motors and controllers have plugs of their own that never touch the board (`DriveParts.plugs`). Their bodies lie beside the board, or
 where they are mounted when the board rides on a frame (`ProtoBoard.bodies`).
 
+### Things that fly (`craft.rs`, `devices/flow.rs`, `examples/drone`)
+
+**A propeller** is a piece with `"prop": {"d", "pitch", "hand"}` on a motor's shaft. Thrust and torque come from its size, its
+pitch and how fast it turns and moves through the air (`blow`). Near the ground it lifts a little more, and flown sideways it drags.
+The torque turns the frame the other way, so a drone needs two of each hand, and a spinning propeller resists being tilted. One that
+touches something with fast tips comes off (`Happened::Strike`, `SNAPS` in `frame.gd`).
+
+**The sketch does all the flying.** Nothing in the game helps it: `examples/drone` reads an MPU-6050, a BMP280, a flow sensor and the
+receiver, and sends pulses to four controllers, 250 times a second. Its sensors feel the frame at the place where the board
+sits, with its shaking and its own weight not quite in the middle. The sticks command a speed over the ground, so without a key it stays
+where it is. When the receiver says that the transmitter is gone, it sinks and stops.
+
+**The flow sensor** (`devices/flow.rs`, an ADNS-3080 on SPI) counts how the picture of the ground moves, by the frame's speed, its height
+and its turning. It can't tell the one from the other, as in reality: the sketch takes the turning off with the gyroscope and
+multiplies the rest by the height from the barometer.
+
+**Two kinds of receivers.** `rc_rx` gives each channel a pin with servo pulses, for cars without a chip, and for `pulseIn` (see
+`examples/remote_lamp`). `rc_ibus` sends all channels over one wire, which leaves a small chip enough pins.
+
+**Speed.** An emulated chip has to keep up with real time while it flies. So a sketch must rest between its rounds (`delay(1)`), and
+the emulator only opens network ports for programs that have Wi-Fi in them (`uses_wifi` in `esp.rs`): serving five ports that
+nobody used cost a fifth of a core. A flying drone runs at 1.00 of real time here, with room to spare.
+
 ### The scooter (`scooter*.gd`)
 
 `scooters.gd` is the addon: parcel, charger, radio, saving. `scooter.gd` rides by a simple model of its own, not by forces on

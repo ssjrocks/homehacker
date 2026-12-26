@@ -302,6 +302,7 @@ fn module(kind: &str) -> Option<Module> {
         // Both on a small adapter that makes 3.3 V of whatever it gets.
         "hc05" => (125.0, 3.5, 6.5),
         "nrf24" => (110.0, 3.0, 6.0),
+        "flow" => (110.0, 3.1, 6.0),
         "lora" => (300.0, 3.0, 6.0),
         _ => return None,
     };
@@ -344,6 +345,7 @@ fn part_pins(kind: &str) -> &'static [&'static str] {
         "stepper" => &["VCC", "GND", "IN1", "IN2", "IN3", "IN4"],
         "a4988" => &["VCC", "GND", "GND2", "VMOT", "STEP", "DIR", "ENABLE", "MS1", "MS2", "MS3", "RESET", "SLEEP", "1A", "1B", "2A", "2B"],
         "hc05" => &["STATE", "RXD", "TXD", "GND", "VCC", "EN"],
+        "flow" => &["VCC", "GND", "SCK", "MOSI", "MISO", "CS"],
         "nrf24" => &["VCC", "GND", "CE", "CSN", "SCK", "MOSI", "MISO", "IRQ"],
         "lora" => &["VCC", "GND", "SCK", "MISO", "MOSI", "CS", "RST", "DIO0"],
         "nema17" => &["A+", "A-", "B+", "B-"],
@@ -744,6 +746,7 @@ impl Board {
                 "ws2812" if mem.pulse.is_none() => mem.pulse = Some(pulse_slot(Ws2812::new(8))),
                 "esp32s3" | "esp32c6" if mem.pulse.is_none() => mem.pulse = Some(pulse_slot(Ws2812::new(1))),
                 "ds18b20" if mem.warm.is_none() => mem.warm = Some(Arc::new(Mutex::new(Ds18b20::new(seed)))),
+                "flow" if mem.spi.is_none() => mem.spi = Some(spi_slot(flow::Flow::default())),
                 "tft" if mem.spi.is_none() => mem.spi = Some(spi_slot(Tft::default())),
                 "sdcard" if mem.spi.is_none() => mem.spi = Some(spi_slot(SdCard::new(card_file(&self.cfg.save_dir, pd.id)))),
                 "hc595" if mem.logic.is_none() => mem.logic = Some(Logic::slot(LogicChip::Shift(Shift::default()))),
@@ -1268,7 +1271,7 @@ impl Board {
             match p.def.kind.as_str() {
                 "ds18b20" => warm.entry(p.nodes["DATA"]).or_default().extend(p.mem.warm.clone()),
                 "tft" => spi.extend(p.mem.spi.clone().map(|s| (s, [select, n("SCK"), n("SDA"), None, n("DC")]))),
-                "sdcard" | "nrf24" | "lora" => spi.extend(p.mem.spi.clone().map(|s| (s, [select, n("SCK"), n("MOSI"), n("MISO"), None]))),
+                "sdcard" | "nrf24" | "lora" | "flow" => spi.extend(p.mem.spi.clone().map(|s| (s, [select, n("SCK"), n("MOSI"), n("MISO"), None]))),
                 "hc595" => {
                     let first = |s: &Logic| matches!(&s.chip, LogicChip::Shift(Shift { feed: None, .. }));
                     if p.mem.logic.as_ref().is_some_and(|l| first(&l.lock().unwrap())) {
@@ -1310,6 +1313,9 @@ impl Board {
             }
             if p.mem.gps.is_some() && p.nodes.contains_key("TX") {
                 uarts.push((p.def.id, p.nodes["TX"], p.nodes.get("RX").copied(), 9600));
+            }
+            if p.def.kind == "rc_ibus" {
+                uarts.push((p.def.id, p.nodes["IBUS"], None, 115_200));
             }
             if let Some(b) = &p.mem.bt {
                 uarts.push((p.def.id, p.nodes["TXD"], Some(p.nodes["RXD"]), b.baud()));
@@ -1976,8 +1982,7 @@ impl Board {
                 }
             }
         }
-        self.drive_on(&mut signals, &mut events);
-        let mut uart_bytes: Vec<(u32, Vec<u8>)> = Vec::new();
+        let mut uart_bytes = self.drive_on(&mut signals, &mut events);
         let (mut from_chips, mut relink) = (BTreeMap::new(), false);
         for p in &mut self.parts {
             if let (Some(id), Some(chip)) = (p.mem.serial, &mut p.mem.chip) {
@@ -2282,6 +2287,9 @@ impl Board {
                         }
                         s.alive = on && !held;
                         s.dev.step(on, STEP);
+                        if on {
+                            s.dev.feel(env, STEP);
+                        }
                     }
                     if let Some(s) = &p.mem.logic {
                         let mut s = s.lock().unwrap();
@@ -2387,7 +2395,7 @@ impl Board {
     /// One of the inputs of a part that has several: a joystick's x, y and press.
     pub fn set_axis(&mut self, id: u32, axis: usize, value: f64) {
         let Some(p) = self.part(id) else { return };
-        let list = if p.def.kind == "rc_rx" { &mut p.mem.drive.sticks[..] } else { &mut p.mem.input[..] };
+        let list = if drive::hears(&p.def.kind) { &mut p.mem.drive.sticks[..] } else { &mut p.mem.input[..] };
         if let Some(v) = list.get_mut(axis) {
             *v = value;
         }

@@ -31,6 +31,8 @@ pub struct State {
     armed: bool,
     /// A driver's four outputs, as a share of its supply.
     outs: [f64; 4],
+    /// The receiver's clock in milliseconds, from one round of its channels to the next.
+    beat: u8,
     /// What the receiver hears: channels from -1 to 1.
     pub sticks: [f64; 8],
 }
@@ -70,6 +72,7 @@ pub fn pins(kind: &str) -> &'static [&'static str] {
         "esc" | "esc_car" => &["GND", "5V", "SIG", "BAT+", "BAT-", "A", "B", "C"],
         "drv8833" => &["IN1", "IN2", "IN3", "IN4", "VM", "GND", "OUT1", "OUT2", "OUT3", "OUT4"],
         "rc_rx" => &["GND", "5V", "CH1", "CH2", "CH3", "CH4", "CH5", "CH6"],
+        "rc_ibus" => &["GND", "5V", "IBUS"],
         _ => &[],
     }
 }
@@ -122,6 +125,10 @@ pub(super) fn build(c: &mut Circuit, p: &mut Part) {
                 c.add(Elem::Resistor { a: n(pin), b: n("GND"), ohms: 100_000.0 });
             }
         }
+        "rc_ibus" => {
+            e.push(c.add(Elem::Resistor { a: n("5V"), b: n("GND"), ohms: 160.0 }));
+            e.push(c.add(Elem::Source { p: n("IBUS"), n: n("GND"), volts: 0.0, ohms: 300.0 }));
+        }
         "rc_rx" => {
             e.push(c.add(Elem::Resistor { a: n("5V"), b: n("GND"), ohms: 160.0 }));
             for i in 1..=CHANNELS {
@@ -167,6 +174,7 @@ pub(super) fn feed(c: &mut Circuit, p: &mut Part) {
             let last = c.current(p.elems[0]);
             c.set_amps(p.elems[0], if on { (last + takes) / 2.0 } else { 0.0 });
         }
+        "rc_ibus" => c.set_source(p.elems[1], if p.mem.alive { 3.3 } else { 0.0 }, 300.0),
         "rc_rx" => {
             let on = p.mem.alive && s.sticks[LINKED] > 0.5;
             for i in 0..CHANNELS {
@@ -175,6 +183,24 @@ pub(super) fn feed(c: &mut Circuit, p: &mut Part) {
         }
         _ => {}
     }
+}
+
+/// Whether it is a receiver that a transmitter can move.
+pub fn hears(kind: &str) -> bool {
+    matches!(kind, "rc_rx" | "rc_ibus")
+}
+
+/// All channels in 32 bytes, as FlySky's receivers send them: two bytes to begin with, 14 channels
+/// in microseconds, low byte first, and what is missing from 65535.
+fn ibus(sticks: &[f64]) -> Vec<u8> {
+    let mut out = vec![0x20, 0x40];
+    for i in 0..14 {
+        let us = if i < CHANNELS { micros(sticks[i]) as u16 } else { 1500 };
+        out.extend(us.to_le_bytes());
+    }
+    let sum = out.iter().fold(0xFFFFu16, |s, b| s - *b as u16);
+    out.extend(sum.to_le_bytes());
+    out
 }
 
 /// How long a channel's pulse is, for a stick from -1 to 1.
@@ -192,16 +218,34 @@ fn way(out: &[Node], leads: &[Node]) -> Option<f64> {
 
 impl Board {
     /// After each solving. Adds the pulses of the receiver to those of the chips, and turns motors.
-    pub(super) fn drive_on(&mut self, signals: &mut HashMap<Node, Pin>, events: &mut Vec<Event>) {
+    /// Returns what receivers send to chips over a serial line.
+    pub(super) fn drive_on(&mut self, signals: &mut HashMap<Node, Pin>, events: &mut Vec<Event>) -> Vec<(u32, Vec<u8>)> {
+        let mut says = Vec::new();
         if !self.parts.iter().any(|p| is(&p.def.kind)) {
-            return;
+            return says;
         }
         let c = &self.circuit;
         // What each controller does with its motor: volts, and how long they are on.
         let mut pushed: Vec<([Node; 3], f64, f64, usize)> = Vec::new();
-        for p in self.parts.iter_mut().filter(|p| p.def.kind == "rc_rx") {
+        // Pulses for the pins of chips, which are too short for the circuit's steps.
+        let mut pulses: Vec<(Node, f64)> = Vec::new();
+        for p in self.parts.iter_mut().filter(|p| hears(&p.def.kind)) {
             p.mem.alive = c.v(p.nodes["5V"]) - c.v(p.nodes["GND"]) > 3.5;
-            if p.mem.alive && p.mem.drive.sticks[LINKED] > 0.5 {
+            let s = &mut p.mem.drive;
+            s.beat = if s.beat + 1 < if p.def.kind == "rc_ibus" { 7 } else { 20 } { s.beat + 1 } else { 0 };
+            if !p.mem.alive || s.sticks[LINKED] < 0.5 {
+                continue;
+            }
+            if p.def.kind == "rc_ibus" {
+                if s.beat == 0 {
+                    says.push((p.def.id, ibus(&s.sticks)));
+                }
+            } else {
+                // One channel after the other, so that a sketch can measure them in turn.
+                if s.beat % 3 == 0 && s.beat < 18 {
+                    let i = s.beat as usize / 3;
+                    pulses.push((p.nodes[&format!("CH{}", i + 1)], micros(s.sticks[i])));
+                }
                 for i in 0..CHANNELS {
                     let us = micros(p.mem.drive.sticks[i]);
                     let pin = Pin { mode: PinMode::Output, duty: us / FRAME_US, pulse_us: us, period_us: FRAME_US, ..Default::default() };
@@ -298,6 +342,15 @@ impl Board {
                 self.parts[i].mem.trouble = "no_motor";
             }
         }
+        for (node, us) in pulses {
+            for p in self.parts.iter_mut().filter(|p| p.mem.alive) {
+                let gpio = p.pins.iter().find(|x| x.node == node).map(|x| x.gpio);
+                if let (Some(gpio), Some(chip)) = (gpio, &mut p.mem.chip) {
+                    chip.pulse_in(gpio, (us * 1000.0) as u32);
+                }
+            }
+        }
+        says
     }
 
     /// The same without any power anywhere.
@@ -335,7 +388,7 @@ pub(super) fn look(p: &Part, c: &Circuit, l: &mut super::Look) {
             l.powered = s.armed;
         }
         "drv8833" => l.volts = across("VM", "GND"),
-        "rc_rx" => l.level = (p.mem.alive && s.sticks[LINKED] > 0.5) as u8 as f64,
+        "rc_rx" | "rc_ibus" => l.level = (p.mem.alive && s.sticks[LINKED] > 0.5) as u8 as f64,
         _ => (l.level, l.amps) = (s.speed / std::f64::consts::TAU, s.amps),
     }
 }

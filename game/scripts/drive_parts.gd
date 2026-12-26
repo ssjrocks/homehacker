@@ -7,12 +7,13 @@ const P := Parts.P
 const MM := 0.001
 const STEEL := Color(0.78, 0.79, 0.81)
 const BLACK := Color(0.05, 0.05, 0.06)
-const PACKS := ["lipo2s"]
-const BATTERIES := ["lipo", "batt9v", "lipo2s"]  ## those with a switch and a charge
-const CONTROLLERS := ["esc_car"]
+const PACKS := ["lipo2s", "lipo3s"]
+const BATTERIES := ["lipo", "batt9v", "lipo2s", "lipo3s"]  ## those with a switch and a charge
+const CONTROLLERS := {"esc_car": "motor380", "esc": "motor2212"}  ## and the motor that fits
+const RECEIVERS := ["rc_rx", "rc_ibus"]
 ## These have plugs of their own that go into a speed controller, and touch no hole of the board.
-const PLUGS := {"lipo2s": ["+", "-"], "motor380": ["A", "B"]}
-const MOTORS := ["gearmotor", "motor380"]
+const PLUGS := {"lipo2s": ["+", "-"], "lipo3s": ["+", "-"], "motor380": ["A", "B"], "motor2212": ["A", "B", "C"]}
+const MOTORS := ["gearmotor", "motor380", "motor2212"]
 const WHY := {
 	"no_battery": "It gets no power. Its battery is empty, switched off or not plugged in.",
 	"no_motor": "No motor is plugged into it.",
@@ -42,6 +43,29 @@ static func info() -> Dictionary:
 		"lipo2s": {
 			"name": "Flight pack 2S, 2200 mAh", "size": Vector2(1, 1), "mass": 0.122, "pins": [], "value": 2200.0,
 			"about": "Two lithium cells in a row: 6.0 to 8.4 V and a lot of current. Plugs into a speed controller, which also feeds the board. Needs a charger when it is empty.",
+		},
+		"motor2212": {
+			"name": "Brushless motor 2212", "size": Vector2(1, 1), "mass": 0.053, "pins": [],
+			"about": "Turns a propeller: 920 turns a minute for each volt. Has three wires, which go into a speed controller for brushless motors. Swap any two and it turns the other way.",
+		},
+		"esc": {
+			"name": "Speed controller, brushless, 30 A", "size": Vector2(3, 1), "mass": 0.025,
+			"about": "Drives one brushless motor by the pulses at SIG: 1 ms is off, 2 ms is everything. Wants to see 1 ms first. Makes 5 V for your board.",
+			"pins": [["GND", 0, 0], ["5V", 1, 0], ["SIG", 2, 0]],
+		},
+		"flow": {
+			"name": "Flow sensor ADNS-3080", "size": Vector2(6, 1), "mass": 0.006,
+			"about": "Looks down from a drone and sees how the ground moves by, like an optical mouse. With it a drone stays in its place when the wind blows. Speaks SPI. 3.3 or 5 V.",
+			"pins": [["VCC", 0, 0], ["GND", 1, 0], ["SCK", 2, 0], ["MISO", 3, 0], ["MOSI", 4, 0], ["CS", 5, 0]],
+		},
+		"lipo3s": {
+			"name": "Flight pack 3S, 2200 mAh", "size": Vector2(1, 1), "mass": 0.180, "pins": [], "value": 2200.0,
+			"about": "Three lithium cells in a row: 9.0 to 12.6 V and a lot of current, enough to fly for some ten minutes. Plugs into speed controllers, as many as you like. Needs a charger when it is empty.",
+		},
+		"rc_ibus": {
+			"name": "Small receiver, iBUS", "size": Vector2(3, 1), "mass": 0.002,
+			"about": "Hears your transmitter and tells a chip all channels over a single wire, as serial data, 140 times a second. For everything that flies by a sketch. Runs on 5 V.",
+			"pins": [["GND", 0, 0], ["5V", 1, 0], ["IBUS", 2, 0]],
 		},
 		"rc_rx": {
 			"name": "Receiver, 6 channels", "size": Vector2(8, 1), "mass": 0.007,
@@ -74,7 +98,7 @@ static func join_up(b: ProtoBoard) -> void:
 static func candidates(b: ProtoBoard, d: Dictionary, way: String) -> Array:
 	var out := []
 	for o in b.parts:
-		if PLUGS.has(o.kind) and (o.kind in PACKS) == (way == "bat"):
+		if o.kind in PACKS if way == "bat" else o.kind == CONTROLLERS[d.kind]:
 			if way == "bat" or not b.parts.any(func(c): return c.id != d.id and c.get("mot", 0) == o.id):
 				out.append(o)
 	return out
@@ -137,19 +161,21 @@ static func charge(b: ProtoBoard) -> void:
 ## What a part is doing, for the panel on the right. Empty for parts of other files.
 static func words(b: ProtoBoard, d: Dictionary, l: Dictionary) -> String:
 	match d.kind:
-		"gearmotor", "motor380":
+		"gearmotor", "motor380", "motor2212":
 			return "%.1f turns a second   %.2f A" % [absf(l.level), absf(l.amps)]
-		"lipo2s":
+		"lipo2s", "lipo3s":
 			return "%.2f V   %.1f A   %d %% charged" % [l.volts, l.amps, roundi(l.level * 100)] + ("\nOn the charger" if d.get("charging", false) else "")
-		"rc_rx":
+		"rc_rx", "rc_ibus":
 			return "No power: it wants 5 V." if not l.powered else "Hears the transmitter" if l.level > 0.5 else "Waits for its transmitter"
+		"flow":
+			return "No power" if not l.powered else "Looks at the ground"
 		"drv8833":
 			return "No power at VM" if l.volts < 2.7 else "%.2f V at VM" % l.volts
-		"esc_car":
+		"esc_car", "esc":
 			match l.get("trouble", ""):
 				"": return "%d %%   %.1f A   %.1f V" % [roundi(l.level * 100.0), l.amps, l.volts]
 				"no_signal": return "No pulses at SIG. A receiver or a sketch has to send them."
-				"not_armed": return "It waits for half a second of stop: 1.5 ms at SIG."
+				"not_armed": return "It waits for half a second of stop: 1.5 ms at SIG." if d.kind == "esc_car" else "It waits for a moment of off: 1 ms at SIG."
 				var why: return WHY.get(why, "")
 	return ""
 
@@ -203,7 +229,7 @@ static func places(b: ProtoBoard) -> Dictionary:
 	for d in b.parts:
 		if b.bodies.has(d.id):
 			out[d.id] = b.bodies[d.id]
-		elif d.kind in MOTORS or d.kind in PACKS or d.kind in CONTROLLERS:
+		elif d.kind in MOTORS or d.kind in PACKS or d.kind in CONTROLLERS or d.kind == "flow":
 			var k: Dictionary = Framing.KINDS[d.kind]
 			var at := b.room_beside(d, Vector3(k.size.x, 0, k.size.z))
 			out[d.id] = Transform3D(Basis(), Vector3(at.x, k.size.y / 2 - Framing.middle(d).y, at.y))
@@ -232,22 +258,33 @@ static func draw(b: ProtoBoard, m: Node3D, d: Dictionary, at: Dictionary) -> boo
 		"gearmotor":
 			for i in 2:
 				_wire(m, on.call(Vector3(-2 + 4 * i, 0, 34)), hole.call("+-"[i]), ProtoBoard.WIRE_COLORS[["red", "black"][i]], 0.7)
+		"flow":
+			for i in 6:
+				_wire(m, on.call(Vector3(-6.35 + 2.54 * i, 2, -12)), hole.call(["VCC", "GND", "SCK", "MISO", "MOSI", "CS"][i]), ProtoBoard.WIRE_COLORS[["red", "black", "yellow", "green", "blue", "white"][i]], 0.45)
 		"lipo", "batt9v":
 			for i in 2:
 				_wire(m, on.call(Vector3(-9 + 2 * i, 0, -11)), hole.call("+-"[i]), ProtoBoard.WIRE_COLORS[["red", "black"][i]], 0.7)
 		_:
 			if d.kind in CONTROLLERS:
+				var small: bool = d.kind == "esc"
+				var end := 24 if small else 17
 				for i in 3:
-					_wire(m, on.call(Vector3((i - 1) * 1.3, 2, -17)), hole.call(["GND", "5V", "SIG"][i]), ProtoBoard.WIRE_COLORS[["black", "red", "white"][i]], 0.6)
+					_wire(m, on.call(Vector3((i - 1) * 1.3 + (8 if small else 0), 2, -end)), hole.call(["GND", "5V", "SIG"][i]), ProtoBoard.WIRE_COLORS[["black", "red", "white"][i]], 0.6)
 				if at.has(d.get("bat", 0)):
 					var pack: Transform3D = back * at[d.bat]
 					for i in 2:
-						_wire(m, on.call(Vector3(-8 + 3 * i, 0, 17)), pack * (Vector3(-10 + 4 * i, 3, -52) * MM), ProtoBoard.WIRE_COLORS[["red", "black"][i]], 1.3)
+						_wire(m, on.call(Vector3(-8 + 3 * i, 0, -end if small else end)), pack * (Vector3(-10 + 4 * i, 3, -52) * MM), ProtoBoard.WIRE_COLORS[["red", "black"][i]], 1.3)
 				if at.has(d.get("mot", 0)):
 					var motor: Transform3D = back * at[d.mot]
 					var to := [Vector3(-6, 6, 32), Vector3(6, 6, 32)]
+					if small:  # out of the motor's foot, on the side of the controller
+						var side := (motor.affine_inverse() * (body.transform * Vector3.ZERO) * Vector3(1, 0, 1)).normalized()
+						to = [-1, 0, 1].map(func(k): return (side * 13 + side.cross(Vector3.UP) * k * 3.5) + Vector3(0, 3, 0))
+					if d.get("swap", false):
+						to = [to[1], to[0]] + to.slice(2)
 					for i in to.size():
-						_wire(m, on.call(Vector3(5 + 3 * i, 0, 17)), motor * (to[to.size() - 1 - i if d.get("swap", false) else i] * MM), ProtoBoard.WIRE_COLORS[["yellow", "blue"][i]], 1.2)
+						var from := Vector3(-4 + 4 * i, 0, end) if small else Vector3(5 + 3 * i, 0, end)
+						_wire(m, on.call(from), motor * (to[i] * MM), ProtoBoard.WIRE_COLORS[["yellow", "blue", "black"][i]], 0.9 if small else 1.2)
 	return true
 
 
@@ -288,6 +325,27 @@ static func body(n: Node3D, kind: String) -> void:
 				MeshKit.box(n, Vector3(1.4, 5, 26) * MM, steel, Vector3(-10.5 + i * 3.5, 4.5, 0) * MM)
 			MeshKit.label(n, "40A", Vector3(0, 0, 17.2) * MM, 5.0, Color.WHITE, Vector3.ZERO)
 			Parts._led_smd(n, "power", Vector3(11, 2.2, -15.5) * MM, Color(0.2, 1.0, 0.3))
+		"flow":  # its lens is on the far side from what it sticks to
+			Parts._pcb(n, Vector2(20, 24), Color(0.05, 0.25, 0.12), Vector3(0, -3.5, 0) * MM)
+			MeshKit.box(n, Vector3(11, 4, 11) * MM, black, Vector3(0, -0.5, 1) * MM)
+			MeshKit.cyl(n, 5 * MM, 4 * MM, black, Vector3(0, 2.5, 1) * MM)
+			MeshKit.cyl(n, 3.4 * MM, 0.4 * MM, MeshKit.mat(Color(0.12, 0.14, 0.3), 0.05, 0.6), Vector3(0, 4.5, 1) * MM)
+		"esc":
+			MeshKit.slab(n, Vector3(24, 8, 46) * MM, 2 * MM, MeshKit.mat(Color(0.75, 0.55, 0.05), 0.35), Vector3(0, -4.5, 0) * MM)
+			MeshKit.label(n, "30A  BEC 5V", Vector3(0, 3.7, 0) * MM, 5.0, BLACK, Vector3(-90, 90, 0))
+		"motor2212":
+			MeshKit.cyl(n, 13 * MM, 4 * MM, steel, Vector3(0, 2, 0) * MM)
+			MeshKit.cyl(n, 11.5 * MM, 5 * MM, MeshKit.mat(Color(0.65, 0.33, 0.12), 0.35, 0.8), Vector3(0, 6, 0) * MM)
+			MeshKit.cyl(n, 14 * MM, 14 * MM, black, Vector3(0, 15.5, 0) * MM, Vector3.ZERO, -1, 36)
+			MeshKit.cyl(n, 14 * MM, 3.5 * MM, black, Vector3(0, 24.2, 0) * MM, Vector3.ZERO, 8 * MM, 36)
+			for k in 12:
+				var a := TAU * k / 12
+				MeshKit.box(n, Vector3(0.6, 12, 2.4) * MM, steel, Vector3(cos(a) * 13.9, 15.5, -sin(a) * 13.9) * MM, Vector3(0, rad_to_deg(a), 0))
+			MeshKit.cyl(n, 2.5 * MM, 17 * MM, steel, Vector3(0, 33, 0) * MM)
+		"lipo3s":
+			MeshKit.slab(n, Vector3(34, 24, 105) * MM, 3 * MM, MeshKit.mat(Color(0.1, 0.11, 0.13), 0.35), Vector3(0, -12, 0) * MM)
+			MeshKit.box(n, Vector3(34.3, 22, 34) * MM, MeshKit.mat(Color(0.1, 0.45, 0.75), 0.5), Vector3(0, 0, 25) * MM)
+			MeshKit.label(n, "3S  11.1 V\n2200 mAh", Vector3(0, 12.2, -16) * MM, 6.5, Color(0.95, 0.95, 0.95))
 		"lipo2s":
 			MeshKit.slab(n, Vector3(34, 16, 105) * MM, 3 * MM, MeshKit.mat(Color(0.1, 0.11, 0.13), 0.35), Vector3(0, -8, 0) * MM)
 			MeshKit.box(n, Vector3(34.3, 14, 34) * MM, MeshKit.mat(Color(0.95, 0.5, 0.05), 0.5), Vector3(0, 0, 25) * MM)
@@ -304,6 +362,10 @@ static func body(n: Node3D, kind: String) -> void:
 			s.free()
 
 
+static func steel_() -> Material:
+	return MeshKit.mat(STEEL, 0.3, 0.9)
+
+
 ## What sits on the board itself, around the first pin.
 static func build(n: Node3D, kind: String) -> void:
 	match kind:
@@ -314,7 +376,19 @@ static func build(n: Node3D, kind: String) -> void:
 			Parts._pcb(n, Vector2(17, 16.5), Color(0.55, 0.07, 0.08), mid)
 			MeshKit.box(n, Vector3(5, 1, 6.4) * MM, MeshKit.mat(BLACK, 0.4), mid + Vector3(0.5, 1.7, 0) * MM)
 			Parts._pin_labels(n, kind, 3.75 * MM, 2.0)
-		"esc_car":
+		"rc_ibus":
+			Parts._header(n, 3, 0)
+			var mid := Vector3(P, 2.5 * MM, -7 * MM)
+			Parts._pcb(n, Vector2(12, 19), Color(0.06, 0.07, 0.09), mid)
+			MeshKit.box(n, Vector3(8, 1.6, 8) * MM, steel_(), mid + Vector3(0, 2, -2) * MM)
+			Parts._pin_labels(n, kind, 2.7 * MM, 1.6)
+			for x in [-1, 1]:
+				MeshKit.add(n, MeshKit.tube(PackedVector3Array([mid + Vector3(x * 4, 2, -9) * MM, mid + Vector3(x * 6, 10, -15) * MM, mid + Vector3(x * 12, 24, -18) * MM]), 0.45 * MM, 6), MeshKit.mat(BLACK, 0.6))
+			Parts._led_smd(n, "power", mid + Vector3(-3.5, 1.8, 5) * MM, Color(1.0, 0.15, 0.05))
+		"flow":
+			Parts._header(n, 6, 0)
+			MeshKit.box(n, Vector3(6 * 2.54, 9, 2.6) * MM, MeshKit.mat(Color(0.1, 0.1, 0.11), 0.5), Vector3(2.5 * P, 5 * MM, 0))
+		"esc_car", "esc":
 			Parts._header(n, 3, 0)
 			MeshKit.box(n, Vector3(3 * 2.54, 9, 2.6) * MM, MeshKit.mat(Color(0.1, 0.1, 0.11), 0.5), Vector3(P, 5 * MM, 0))
 		"rc_rx":
@@ -334,5 +408,6 @@ static func animate(b: ProtoBoard, m: Node3D, d: Dictionary, l: Dictionary) -> v
 	match d.kind:
 		"gearmotor": b._buzz(d.id, m, absf(l.level) * 95.0, -30.0)
 		"motor380": b._buzz(d.id, m, absf(l.level) * 28.0, -20.0)
-		"rc_rx": b._glow(d.id, "power", 4.0 if l.powered and (l.level > 0.5 or fmod(Time.get_ticks_msec() / 1000.0, 0.4) < 0.2) else 0.0)
+		"motor2212": b._buzz(d.id, m, absf(l.level) * 2.0, -15.0)  # two blades pass
+		"rc_rx", "rc_ibus": b._glow(d.id, "power", 4.0 if l.powered and (l.level > 0.5 or fmod(Time.get_ticks_msec() / 1000.0, 0.4) < 0.2) else 0.0)
 		_: b._glow(d.id, "power", 3.0 if l.powered else 0.0)

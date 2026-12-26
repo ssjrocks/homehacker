@@ -9,6 +9,9 @@ use serde::Deserialize;
 const STIFF: f64 = 2e5;
 /// A blow is spread over some milliseconds by what a real frame bends.
 const SMOOTH: f64 = 0.25;
+/// What gives way first takes the blow off the rest: those only follow when they carry this many
+/// times what breaks them.
+const ANYWAY: f64 = 3.0;
 
 #[derive(Deserialize, Clone, Debug)]
 pub struct JointDef {
@@ -45,6 +48,8 @@ pub struct Strain {
     pub now: Vec<(V3, V3)>,
     /// The most any joint has been loaded, as a share of what breaks it.
     pub most: Vec<f64>,
+    /// Which have broken. A frame is put together anew after that, so it only counts until then.
+    gone: Vec<bool>,
 }
 
 impl Strain {
@@ -94,12 +99,12 @@ impl Strain {
             x.iter_mut().for_each(|v| *v *= stiff(r));
         }
         let count = joints.len();
-        Self { joints, pieces: middles.len(), ways, now: vec![([0.0; 3], [0.0; 3]); count], most: vec![0.0; count] }
+        Self { joints, pieces: middles.len(), ways, now: vec![([0.0; 3], [0.0; 3]); count], most: vec![0.0; count], gone: vec![false; count] }
     }
 
     /// Takes in the loads of a millisecond, and gives the joints that broke under them.
     pub fn bear(&mut self, loads: &Loads) -> Vec<usize> {
-        let mut out = Vec::new();
+        let mut bears = vec![0.0; self.joints.len()];
         let n = self.pieces * 6;
         for (j, def) in self.joints.iter().enumerate() {
             let mut got = [0.0; 6];
@@ -115,11 +120,13 @@ impl Strain {
             let along = dot(*f, def.out);
             let side = len(sub(*f, mul(def.out, along)));
             let load = ((along.max(0.0) / def.pull).powi(2) + (side / def.shear).powi(2) + (len(*t) / def.bend).powi(2)).sqrt();
-            if load > 1.0 && self.most[j] <= 1.0 {
-                out.push(j);
-            }
+            bears[j] = if self.gone[j] { 0.0 } else { load };
             self.most[j] = self.most[j].max(load);
         }
+        let least = if self.gone.contains(&true) { ANYWAY } else { 1.0 };
+        let top = bears.iter().copied().fold(0.0, f64::max);
+        let out: Vec<usize> = (0..bears.len()).filter(|&j| bears[j] > least.max((0.8 * top).min(ANYWAY))).collect();
+        out.iter().for_each(|&j| self.gone[j] = true);
         out
     }
 }

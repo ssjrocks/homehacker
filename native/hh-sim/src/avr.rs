@@ -489,6 +489,13 @@ impl Mcu for AvrChip {
         out
     }
 
+    fn pulse_in(&mut self, gpio: u8, ns: u32) {
+        // SAFETY: only reads the cycle counter.
+        let now = unsafe { hh_avr_cycle(self.shim) };
+        self.plan(now, gpio, true);
+        self.plan(now + ns as u64 * 2 / 125, gpio, false);
+    }
+
     fn set_volts(&mut self, gpio: u8, volts: f64) {
         if self.due.iter().any(|d| d.1 == gpio) {
             return; // a device is in the middle of an answer on it

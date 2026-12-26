@@ -612,16 +612,30 @@ impl Craft {
         };
         let (at, vel) = (add(self.at, r), add(self.vel, cross(self.spin, r)));
         let speed = vel[0].hypot(vel[2]);
+        let (gyro, by, far) = (on_board(self.spin), on_board(vel), self.above(at));
         Env {
+            flow: if far > 0.03 { [by[0] / far - gyro[1], by[1] / far + gyro[0], far] } else { [0.0; 3] },
             altitude: at[1],
             accel: on_board(mul(felt, 1.0 / G)),
-            gyro: on_board(self.spin).map(f64::to_degrees),
+            gyro: gyro.map(f64::to_degrees),
             east: at[0],
             north: -at[2],
             speed,
             heading: if speed > 0.3 { vel[0].atan2(-vel[2]).to_degrees().rem_euclid(360.0) } else { base.heading },
             ..*base
         }
+    }
+
+    /// Metres from a point down to the ground, or to a box that lies under it.
+    fn above(&self, p: V3) -> f64 {
+        let under = self.solids.iter().filter_map(|s| match s.shape {
+            Shape::Box(half) => {
+                let q = s.turn.unrotate(sub(p, s.at));
+                (q[0].abs() < half[0] && q[2].abs() < half[2] && q[1] > half[1]).then(|| q[1] - half[1])
+            }
+            _ => None,
+        });
+        under.fold(p[1], f64::min).max(0.0)
     }
 
     // ---- small helpers

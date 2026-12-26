@@ -67,12 +67,53 @@ static func plan(which: String) -> Dictionary:
 				[0, 4, 0, 0, "red"], [1, 4, 1, 1, "black"], [10, 4, 10, 0, "red"], [11, 4, 11, 1, "black"], [20, 13, 20, 0, "red"], [23, 13, 23, 1, "black"],
 				[3, 4, 12, 4, "yellow"], [4, 3, 13, 3, "orange"], [6, 4, 14, 5, "blue"], [7, 5, 15, 5, "white"], [1, 13, 21, 13, "green"], [2, 14, 22, 13, "purple"],
 			]}
+		"Drone":
+			return {"size": "half", "at": Vector3(0, 11.5, 0), "turn": 0.0, "pieces": _cross(), "parts": [
+				{"kind": "esp32c3", "c": 0, "y": 6, "rot": 0},
+				{"kind": "esc", "c": 9, "y": 4, "rot": 0, "swap": true},  # front left, front right, back left, back right
+				{"kind": "esc", "c": 13, "y": 4, "rot": 0},
+				{"kind": "esc", "c": 17, "y": 4, "rot": 0},
+				{"kind": "esc", "c": 21, "y": 4, "rot": 0, "swap": true},
+				{"kind": "rc_ibus", "c": 25, "y": 4, "rot": 0},
+				{"kind": "mpu6050", "c": 9, "y": 14, "rot": 0},
+				{"kind": "bmp280", "c": 18, "y": 14, "rot": 0},
+				{"kind": "flow", "c": 24, "y": 14, "rot": 0},
+				{"kind": "motor2212", "c": 0, "y": 3},
+				{"kind": "motor2212", "c": 0, "y": 3},
+				{"kind": "motor2212", "c": 0, "y": 3},
+				{"kind": "motor2212", "c": 0, "y": 3},
+				{"kind": "lipo3s", "c": 0, "y": 3, "value": 2200.0},
+			], "wires": [
+				[0, 4, 0, 0, "red"], [1, 4, 1, 1, "black"], [2, 4, 2, 16, "orange"], [28, 1, 28, 17, "black"],
+				[9, 5, 9, 1, "black"], [13, 5, 13, 1, "black"], [17, 5, 17, 1, "black"], [21, 5, 21, 1, "black"], [10, 5, 10, 0, "red"],  # one of them feeds the board
+				[3, 4, 11, 5, "white"], [4, 3, 15, 5, "white"], [6, 4, 19, 5, "white"], [7, 3, 23, 5, "white"],
+				[25, 5, 25, 1, "black"], [26, 5, 26, 0, "red"], [5, 13, 27, 5, "yellow"],
+				[9, 13, 8, 16, "orange"], [10, 13, 8, 17, "black"], [2, 13, 11, 13, "blue"], [1, 14, 12, 13, "green"],
+				[18, 13, 17, 16, "orange"], [19, 13, 17, 17, "black"], [11, 12, 20, 13, "blue"], [12, 12, 21, 13, "green"],
+				[24, 13, 23, 16, "orange"], [25, 13, 23, 17, "black"], [6, 13, 26, 13, "yellow"], [0, 13, 27, 13, "green"], [7, 13, 28, 13, "blue"], [4, 13, 29, 13, "white"],
+			]}
 	return {}
+
+
+## A drone's frame: four tubes like an X on a plate, with a motor at the end of each.
+static func _cross() -> Array:
+	var out := [["plate_drone", Vector3.ZERO, Vector3.ZERO, {}], ["lipo3s", Vector3(0, -13.5, 0), Vector3.ZERO, {"on": 0}], ["flow", Vector3(33, -6, 0), Vector3(0, 0, 180), {"on": 0}]]
+	for k in 4:
+		var way: Vector3 = Vector3([-1, 1, -1, 1][k], 0, [-1, -1, 1, 1][k]).normalized()
+		var yaw: float = [45, -45, -45, 45][k]  # of the tube
+		var tube := out.size()
+		out.append(["tube_200", way * 110 + Vector3(0, 6.5, 0), Vector3(0, yaw, 0), {}])
+		out.append(["motor2212", way * 195 + Vector3(0, 11.5, 0), Vector3(0, yaw - 90, 0), {}])
+		out.append(["prop_10l" if k in [1, 2] else "prop_10r", way * 195 + Vector3(0, 49.5, 0), Vector3(0, 20 + 50 * k, 0), {}])
+		out.append(["esc", way * 115 + Vector3(0, 16, 0), Vector3(0, [-135, 135, -45, 45][k], 0), {"on": tube}])
+		out.append(["standoff_40", way * 180 + Vector3(0, -18.5, 0), Vector3.ZERO, {}])
+	return out
 
 
 const LIST := {
 	"RC car": "Steering, a strong motor and a receiver. No chip and no sketch needed: switch the transmitter on and drive.",
 	"Robot": "Two gear motors, an ESP32-C3 and a distance sensor. Finds its own way round obstacles. Sketch: robot.",
+	"Drone": "Four motors, an ESP32-C3 that keeps it level, and a receiver. Sketch: drone.",
 	"Self-driving car": "The RC car with an ESP32-C3 in place of the receiver. Sketch: self_driving_car.",
 }
 

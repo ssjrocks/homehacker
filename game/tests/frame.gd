@@ -1,7 +1,7 @@
 extends "res://tests/kit.gd"
 ## Builds a robot from nothing in the frame editor, with the mouse and the keys. Then undo, a crash that
 ## breaks a car, its repair, and all of it in a saved garage.
-## Parts: build (default), crash, save, table.
+## Parts: build (default), arm (a drone's, at 45 degrees), crash, save, table.
 var v: Vehicles
 var ed: FrameEditor
 
@@ -21,6 +21,8 @@ func build() -> void:
 				if a.id < b.id and Framing.clash(a, b):
 					bad.append([a.kind, b.kind])
 		check(bad.is_empty() and f.groups().size() == 1, "%s: nothing in the way %s, groups: %d" % [w, bad, f.groups().size()])
+		var alone: float = f.pieces.reduce(func(sum, p): return sum + (Framing.mass(p) if p.kind != "board" else 0.0), 0.0)
+		check(f.sim.mass() - alone < 0.06, "%s weighs %.0f g, of that its board %.0f g" % [w, f.sim.mass() * 1000, (f.sim.mass() - alone) * 1000])
 		check(f.pieces.all(func(p): return not Framing.of(p).get("part", false) or f.board.find(p.part)), w + ": its parts are on the board")
 		v.drop_frame(f)
 
@@ -101,6 +103,64 @@ func build() -> void:
 	await wait(1.5)
 	check(main.mode == "walk" and f.global_position.y < 0.1, "it stands on the floor: %.3f" % f.global_position.y)
 	await shot("frame_floor")
+
+
+## One arm of a drone, out of the drawers: the tube goes out from a corner, and what sits on it lies along it.
+## Then the whole drone by the menu.
+func arm() -> void:
+	var bank: Bank = main.bank
+	bank.free_parts = false
+	bank.stock.clear()
+	for k in ["plate_drone", "tube_200", "standoff_40", "motor2212", "prop_10r", "esc", "lipo3s"]:
+		bank.give(k, 1)
+	var f := v.add_frame()
+	ed.open(f)
+	await wait(0.3)
+	await _from_drawer("plate_drone")
+	await _on(Vector3.ZERO)
+	var b: ProtoBoard = main.add_board("half")
+	f.mount(b, Transform3D(Basis(), Vector3(0, 0.0115, 0.0)), f.pieces[0].id)
+	f.rebuild()
+	var way := Vector3(1, 0, 1).normalized()
+	ed._pitch = 0.9
+	ed._dist = 0.95
+	ed._place_cam()
+	await _from_drawer("tube_200")
+	await _on(way * 0.05 + Vector3(0, 0.0015, 0))
+	var tube: Dictionary = f.pieces[-1]
+	if not await need(tube.kind == "tube_200", "a tube on the plate's corner"):
+		return
+	var along: Vector3 = tube.at.basis.z
+	check(absf(along.dot(way)) > 0.999, "it lies at 45 degrees: %s" % along)
+	await tap(KEY_ESCAPE)
+	var tip: Vector3 = tube.at * Vector3(0, 0.005, 0.08 * signf(along.dot(way)))
+	await _from_drawer("motor2212")
+	await _on(tip)
+	var motor: Dictionary = f.pieces[-1]
+	var screws := f.joints.filter(func(j): return motor.id in [j.a, j.b])
+	check(motor.kind == "motor2212" and screws.size() == 2, "the motor sits on it with two screws: %d" % screws.size())
+	await _from_drawer("prop_10r")
+	await _on(motor.at * Vector3(0, 0.034, 0))
+	check(f.pieces[-1].kind == "prop_10r" and f.joints[-1].how == "press", "a propeller on its shaft")
+	await _from_drawer("esc")
+	await _on(way * 0.075 + Vector3(0, 0.0115, 0))
+	var esc: Dictionary = f.pieces[-1]
+	check(esc.kind == "esc" and absf(esc.at.basis.z.dot(way)) > 0.999 or absf(esc.at.basis.x.dot(way)) > 0.999, "the controller lies along the tube")
+	check(b.find(esc.part).get("mot", 0) == motor.part, "and drives that motor")
+	check(f.sim.build(JSON.stringify(f.definition())) == "" and f.definition().props.size() == 1, "the simulation knows its propeller")
+	await shot("frame_arm")
+	for k in ReadyMade.bill("Drone"):
+		bank.give(k, 4)
+	f.board.parts = []
+	ed.close()
+	v.drop_frame(main.player.held if main.player.held is Frame else f)
+	main.player.held = null
+	var g := v.add_frame()
+	ed.open(g)
+	await wait(0.2)
+	ed.build_ready("Drone")
+	await wait(0.3)
+	check(g.pieces.size() == 24 and g.definition().props.size() == 4, "the menu builds a whole one from the drawers: %d pieces" % g.pieces.size())
 
 
 func crash() -> void:

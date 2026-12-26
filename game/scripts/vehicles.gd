@@ -16,16 +16,20 @@ const GOODS := {
 		"name": "Self-driving car", "price": 74.0, "mass": 1.5, "box": Vector3(0.36, 0.16, 0.24), "thing": true, "plan": "Self-driving car",
 		"about": "The RC car with an ESP32-C3 and a distance sensor in place of the receiver. Upload the sketch self_driving_car and stand back.",
 	},
+	"kit_drone": {
+		"name": "Drone with four motors", "price": 149.0, "mass": 1.7, "box": Vector3(0.36, 0.18, 0.3), "thing": true, "plan": "Drone",
+		"about": "Built and wired, with battery and transmitter, but its chip is empty: upload the sketch drone, and it holds its place, even in the wind.",
+	},
 	"transmitter": {
 		"name": "Transmitter, 6 channels", "price": 26.0, "mass": 0.45, "box": Vector3(0.24, 0.12, 0.22), "thing": true,
 		"about": "Two sticks that reach every receiver within 400 m. F switches it on, and the arrow keys or WASD move the sticks.",
 	},
 	"charger": {
 		"name": "Charger for flight packs", "price": 12.0, "mass": 0.3,
-		"about": "Charges the 2S packs in less than a minute. Click a pack at the bench and put it on. The small cells charge from a USB cable and need none.",
+		"about": "Charges 2S and 3S packs in less than a minute. Click a pack at the bench and put it on. The small cells charge from a USB cable and need none.",
 	},
 }
-const SHELF := "Cars and robots"
+const SHELF := "Cars, robots, drones"
 const CRATE_AT := Vector3(1.72, 0, -2.72)
 
 var frames: Array[Frame] = []
@@ -125,11 +129,12 @@ func unpack(goods: String) -> Carryable:
 	if not GOODS.has(goods) or not GOODS[goods].has("plan"):
 		return null
 	var f := make(GOODS[goods].plan)
-	if goods == "kit_car":
+	if goods in ["kit_car", "kit_drone"]:
 		var t := add_sender()
 		t.global_position = main.player.global_position
 		t.put_down.call_deferred(main.player.global_position + main.player.global_basis * Vector3(0.45, 0.02, -0.35), main.player.rotation.y)
-		main.toast.call_deferred("RC car: E puts it on the floor. Then take the transmitter next to you and press F.", 9.0)
+		main.toast.call_deferred("RC car: E puts it on the floor. Then take the transmitter next to you and press F." if goods == "kit_car" else \
+			"Drone: put it on the floor with E, plug the USB cable in and upload the sketch drone. The transmitter lies next to you.", 9.0)
 	else:
 		main.toast.call_deferred("%s: put it on the floor with E. Its board shows up in the Sketch program when the cable is plugged in." % GOODS[goods].name, 9.0)
 	return f
@@ -237,7 +242,7 @@ func repair(f: Frame) -> int:
 		f.whole = {}
 	if f.board:
 		for d in f.board.parts:
-			if d.get("away", false) and f.piece_of(d.id):
+			if f.piece_of(d.id):  # torn off, or its plug shaken out
 				d.erase("away")
 				d.loose = false
 	f.rebuild()
