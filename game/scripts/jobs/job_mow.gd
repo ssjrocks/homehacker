@@ -117,7 +117,7 @@ func robot(from: Vector3, to: Vector3) -> float:
 		return 0.0
 	_where = to
 	var off := lawn.cut(Vector2(a.x, a.z), Vector2(b.x, b.z), MowParts.WIDE)
-	if off > 0.0 and not on and Engine.get_physics_frames() % 15 == 0:
+	if off > 0.0:
 		_picked()
 	return off * Lawn.CELL * Lawn.CELL * 1000.0
 

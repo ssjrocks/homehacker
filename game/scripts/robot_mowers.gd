@@ -92,7 +92,8 @@ func _mow(f: Frame, id: int, piece: Dictionary, delta: float) -> void:
 ## Whether something touches the bumper: a wall, a shoe, a chair.
 func _pushed(f: Frame, at: Transform3D) -> bool:
 	var hoop := at * Vector3(0, MowParts.HOOP_UP, 0)
-	if Vector2(Game.walker.x - hoop.x, Game.walker.z - hoop.z).length() < MowParts.HOOP + 0.2 + CLOSE:
+	var flat := func(p: Vector3): return Vector2(p.x - hoop.x, p.z - hoop.z).length() - MowParts.HOOP - CLOSE
+	if flat.call(Game.walker) < 0.2 or Game.creatures.any(func(c): return flat.call(c.global_position) < 0.12):
 		return true
 	var ring := CylinderShape3D.new()
 	ring.radius = MowParts.HOOP + CLOSE

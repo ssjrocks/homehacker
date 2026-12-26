@@ -154,7 +154,7 @@ func kit() -> void:
 	await tap(KEY_E)
 	await need(main.player.held == base, "E takes the base station")
 	stand(on_lawn(Vector2(1.5, lawn.size.y / 2 + 0.2)))
-	main.player.look(lawn.global_rotation.y + PI, -0.6)
+	face(on_lawn(Vector2(1.5, lawn.size.y / 2 + 1.1)))
 	await wait(0.2)
 	await tap(KEY_E)
 	await wait(0.6)
@@ -221,10 +221,18 @@ func whole() -> void:
 	stand(on_lawn(Vector2(0, lawn.size.y / 2 + 1.5)))
 	Engine.time_scale = 3.0
 	var began := Time.get_ticks_msec()
-	var done := await until(func(): return says().contains("Done"), 420.0)
+	var slow := [0]
+	var done := await until(func():
+		slow[0] += int(look_of("deck").trouble == "blades_slow")
+		return says().contains("Done"), 420.0)
 	Engine.time_scale = 1.0
 	var took := (Time.get_ticks_msec() - began) * 3 / 1000.0
 	check(done, "done after about %d minutes, with %d %% left in the battery" % [roundi(took / 60.0), roundi(look_of("lipo2s").level * 100)])
+	print("  %d bumps, %d times too slow, and it says: %s" % [says().count("Bump!"), slow[0], ", ".join(says().strip_edges().split("\n", false)).right(150)])
+	if OS.has_environment("SAYS"):
+		print(says())
+	if lawn.mown() < j.GOOD:
+		print_map()
 	check(lawn.mown() > j.GOOD, "%.1f %% of the lawn is mown" % (lawn.mown() * 100))
 	check(lawn.alive() == lawn.blooms.size(), "and all %d sunflowers stand" % lawn.alive())
 	check(j.on, "Mo knew")
@@ -240,6 +248,14 @@ func whole() -> void:
 	await wait(0.15)
 	await tap(KEY_F)
 	check(is_equal_approx(main.bank.money - before, price), "and pays %s: %s" % [Bank.dollars(main.bank.money - before), main._toast.text])
+
+
+## The lawn from above: # is high, . is mown.
+func print_map() -> void:
+	for y in range(0, lawn.high.size() / lawn.cols, 2):
+		print("  m " + "".join(range(lawn.cols).map(func(x):
+			var i: int = y * lawn.cols + x
+			return " " if lawn.most[i] <= 0.0 else "." if lawn.height(i) <= Lawn.MOWN else "#")))
 
 
 ## What stops the blades. Without a lawn that it knows, G only turns them on.
@@ -363,31 +379,35 @@ func keep() -> void:
 
 func look() -> void:
 	await set_up("greta")
-	Engine.time_scale = 1.0
-	main.player.look(0.0, 0.0)
-	f.board.sim.set_usb(f.board.chips()[0].id, false)
-	await from("mower_look_kit", f, Vector3(-0.42, 0.42, -0.62), Vector3(0, 0.02, 0))
-	await from("mower_look_side", f, Vector3(0.75, 0.10, 0.1), Vector3(0, 0.02, 0))
-	await from("mower_look_board", f, Vector3(0.06, 0.26, 0.13), Vector3(0.0, 0.0, 0.0))
-	await from("mower_look_rtk", f, Vector3(0.05, 0.10, 0.0), Vector3(0.02, 0.02, -0.01))
-	f.freeze = true
-	f.put_down(on_lawn(Vector2(-2, 5.0)) + Vector3(0, 0.6, 0), 0.3)
-	f.global_transform = Transform3D(Basis(Vector3(1, 0, 0), 1.9), on_lawn(Vector2(0, 5.2)) + Vector3(0, 0.6, 0))
-	await from("mower_look_below", f, Vector3(0.1, -0.7, 0.25), Vector3.ZERO)
-	f.put_down(on_lawn(Vector2(1.2, 0)), lawn.global_rotation.y)
+	f.put_down(on_lawn(Vector2(0.1, 1.5)), lawn.global_rotation.y)  # on the path, where the grass hides nothing
+	await wait(6.0)
+	await from("mower_look_kit", f, Vector3(-0.42, 0.42, -0.62), Vector3(0, 0.0, 0))
+	await from("mower_look_side", f, Vector3(0.75, 0.05, 0.1), Vector3(0, -0.02, 0))
+	await from("mower_look_board", f, Vector3(0.02, 0.24, 0.10), Vector3(0.0, 0.0, 0.0))
+	await from("mower_look_rtk", f, Vector3(0.10, 0.09, 0.02), Vector3(0.02, 0.02, -0.01))
+	var alone := Node3D.new()
+	main.add_child(alone)
+	alone.global_position = on_lawn(Vector2(0, 5.2)) + Vector3(0, 1.4, 0)
+	alone.rotation = Vector3(2.2, 0.3, 0)
+	MowParts.body(alone)
+	await from("mower_look_below", alone, Vector3(0.1, -0.62, 0.2), Vector3.ZERO)
+	alone.queue_free()
 	await until(func(): return base.ready_, 20.0)
 	await from("mower_look_base", base, Vector3(0.35, 0.65, 0.95), Vector3(0, 0.32, 0))
-	await until(func(): return look_of("rtk").level == 4.0, 20.0)
+	print("  " + MowParts.words({"kind": "rtk"}, look_of("rtk")))
+	check(await until(func(): return look_of("rtk").level == 4.0, 30.0), "it knows its place")
+	f.put_down(on_lawn(Vector2(1.6, 2.0)), lawn.global_rotation.y)
+	await wait(1.0)
 	await take_transmitter()
 	await tap(KEY_F)
 	await wait(0.6)
 	await tap(KEY_G)
 	await wait(1.0)
 	press(KEY_W)
-	await wait(2.5)
+	await wait(4.0)
 	await shot("mower_look_mows")
 	press(KEY_W, false)
-	await from("mower_look_grass", f, Vector3(-0.8, 0.6, 0.9), Vector3(0, 0, 0.1))
+	await from("mower_look_grass", f, Vector3(-0.8, 0.8, 0.9), Vector3(0, 0, 0.1))
 	main.player.put_down()
 
 

@@ -63,12 +63,16 @@ func use(main: Node) -> void:
 		ready_ = false
 	Sounds.play("click", global_position)
 	if on:
-		main.toast("It looks for its place in the world for a few seconds. Leave it where it is from now on." if Game.open_sky(global_position) else "It needs a view of the sky. Take it outside.", 6.0)
+		main.toast("It needs a view of the sky. Take it outside." if not Game.open_sky(global_position) else "It has to stand on its legs." if not _stands() else "It looks for its place in the world for a few seconds. Leave it where it is from now on.", 6.0)
+
+
+func _stands() -> bool:
+	return global_basis.y.y > 0.97
 
 
 func _physics_process(delta: float) -> void:
-	# Whoever moves it has to wait until it knows its new place. Put back or switched off and on, it remembers.
-	if held or not on or not Game.open_sky(global_position):
+	# Moved, it has to find out its new place. Switched off and on in the same one it remembers.
+	if held or not on or not _stands() or ready_ and _knows.distance_to(global_position) > 0.01 or not Game.open_sky(global_position):
 		ready_ = false
 		_heard = 0.0
 		return

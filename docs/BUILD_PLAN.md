@@ -162,6 +162,8 @@ checked by `printed:contest`: 61 to 63 m against 53 to 56 m with the same bottle
 - **Jobs** for the neighbours: mow lawns by hand, by RC, or with a mower you programmed to follow GPS; fix gadgets, watch
   a cat with a camera, automate a greenhouse. They pay by result, and remember a flower bed.
   - [x] Three neighbours with moods and memories, their page in the Browser, and lawns to mow by hand
+  - [x] A robot mower: a kit with an RTK receiver, a base station and a mowing deck. Its sketch learns a lawn by being driven
+    around it, and mows it by itself for the usual pay
   - [x] Four gadgets to mend, with thirteen different faults, and a greenhouse to automate with a board and a sketch
   - [x] A cat to watch, in a first form: a motion sensor by his bowl and a message over Wi-Fi. With a camera it comes later
 - **Crypto mining** with the computers you own: heat, noise, power bills and a price that moves. It is a game economy
