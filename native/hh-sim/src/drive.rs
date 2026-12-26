@@ -311,7 +311,7 @@ impl Board {
                     s.amps = 0.0;
                     let out = [p.nodes["A"], p.nodes["B"], p.nodes["C"]];
                     // The brushless one eases a heavy blade into turning, or a robot would throw itself over.
-                    pushed.push((out, if s.armed { volts } else { 0.0 }, s.throttle, i, if kind == "esc" { 20.0 } else { 60.0 }));
+                    pushed.push((out, if s.armed { volts } else { 0.0 }, s.throttle, i, match kind { "esc" => 20.0, "esc_bot" => 10.0, _ => 60.0 }));
                 }
                 "drv8833" => {
                     let on = across("VM", "GND") > 2.7;
@@ -340,8 +340,8 @@ impl Board {
                 pushed.iter().find_map(|&(out, volts, on, esc, most)| {
                     let on = on * way(&out[..leads.len()], &leads)?;
                     turned.push(esc);
-                    // Switched off, it lets the motor run out.
-                    let amps = if volts * on == 0.0 { 0.0 } else { ((on * volts - s.speed * m.volts) / m.ohms).clamp(-most, most) };
+                    // Switched off, it lets the motor run out. The one for robots, with a limit of 10 A, brakes.
+                    let amps = if volts == 0.0 || on == 0.0 && most != 10.0 { 0.0 } else { ((on * volts - s.speed * m.volts) / m.ohms).clamp(-most, most) };
                     takes.push((esc, on * amps));
                     Some(amps)
                 }).unwrap_or(0.0)

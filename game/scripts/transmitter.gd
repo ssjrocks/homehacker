@@ -20,6 +20,9 @@ var sticks := [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]  ## the channels, from -1 to 1
 var board: ProtoBoard  ## with the receiver that it steers
 var receiver := 0
 
+var view := Callable()  ## where to look instead of at what drives: gives [place, metres that have to be in sight], or []
+var waits := false  ## its sticks stay at rest, whatever the keys say
+
 var _by: Vehicles
 var _eye := Camera3D.new()
 var _knobs := []
@@ -235,6 +238,8 @@ func _process(delta: float) -> void:
 		var gas := _keys([KEY_S, KEY_DOWN], [KEY_W, KEY_UP]) * (1.0 if _full else 0.55)
 		sticks[0] = move_toward(sticks[0], steer, delta / EASE.steer)
 		sticks[1] = move_toward(sticks[1], gas, delta / EASE.gas)
+	if waits:
+		_rest()
 	var near := board.global_position.distance_to(global_position) < REACH
 	board.set_axis(receiver, 7, 1.0 if near else 0.0)
 	for i in 6:
@@ -269,13 +274,18 @@ func _watch(delta: float) -> void:
 		_eye.look_at(at + Vector3(0, 0.06, 0))
 	else:
 		var eye: Camera3D = _by.main.player.cam
+		var seen: Array = view.call() if view.is_valid() else []
+		var wide := 1.1
+		if seen:
+			at = seen[0]
+			wide = seen[1]
 		var to := at - eye.global_position
 		var yaw := atan2(-to.x, -to.z)
 		var pitch := atan2(to.y, Vector2(to.x, to.z).length())
 		var p: Player = _by.main.player
 		p.look(lerp_angle(p.rotation.y, yaw, smooth), lerpf(p.cam.rotation.x, clampf(pitch, -1.3, 1.3), smooth))
 		# The eyes narrow on what is far away, as people's do.
-		eye.fov = lerpf(eye.fov, clampf(rad_to_deg(2.0 * atan(1.1 / to.length())), 12.0, 58.0), 1.0 - exp(-delta * 3.0))
+		eye.fov = lerpf(eye.fov, clampf(rad_to_deg(2.0 * atan(wide / to.length())), 12.0, 58.0), 1.0 - exp(-delta * 3.0))
 	_seen = at
 
 

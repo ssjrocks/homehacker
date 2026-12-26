@@ -217,7 +217,9 @@ static func build(f: Frame, b: ProtoBoard, which: String) -> void:
 			d.link = {"servo": made[q[3].servo], "back": q[3].get("back", true), "much": q[3].get("much", 0.42), "straight": q[3].get("straight", 92.7)}  # 1.5 ms on its wire
 		var id := f.add_piece(d)
 		if q[3].has("on"):
-			f.hold(made[q[3].on], id, "strap", d.at.origin, Vector3.UP)
+			var n: int = q[3].get("straps", 1)
+			for k in n:
+				f.hold(made[q[3].on], id, "strap", d.at.origin + d.at.basis.z * (k - (n - 1) / 2.0) * 45 * MM, Vector3.UP)
 		made.append(id)
 	f.mount(b, Transform3D(Basis(Vector3.UP, deg_to_rad(p.turn)), p.at * MM), made[0])
 	f.rebuild()

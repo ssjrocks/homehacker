@@ -281,12 +281,11 @@ func _about_frame() -> void:
 		Ui.wrapped(_inspect, "It is in %d parts that nothing holds together. They fall apart when you are done." % apart, 270, 14, ORANGE)
 	if frame.board == null:
 		Ui.wrapped(_inspect, "It has no board yet. Take one from the bench, look at the frame and press F. Motors and batteries are wired to it.", 270, 13)
-	var bits := vehicles.debris(frame)
-	if bits and frame.whole:
+	if vehicles.can_repair(frame):
 		Ui.button(_inspect, "Repair it", func():
 			_remember()
 			var n := vehicles.repair(frame)
-			main.toast("%s back in place." % Ui.count(n, "piece")), "Puts back what broke off and lies nearby")
+			main.toast("%s back in place." % Ui.count(n, "piece")), "Puts back what broke off and lies nearby or in its bag. New parts from your drawers take the place of what is bent or gone.")
 	Ui.button(_inspect, "Take it all apart", take_apart, "Everything goes back into your drawers, the board into your hands")
 
 

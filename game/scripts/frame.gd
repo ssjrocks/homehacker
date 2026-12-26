@@ -8,6 +8,7 @@ signal changed
 
 const BEHIND := 25.0  ## milliseconds that the picture is late, so that it moves evenly
 const SNAPS := 45.0  ## metres a second of a propeller's tips: touching something faster than that breaks it off
+const BENDS := 2.5  ## times what a joint can take: what breaks off then is bent, and can't be put back
 const LOOK := 0.35  ## metres around it, at least, where it looks for things to run into
 ## Concrete in the garden: middle and size. Everything else at the height of the lawn is grass.
 const PAVED := [[Vector3(0, 0, 0), Vector3(7.4, 0, 6.4)], [Vector3(0, 0, 9.1), Vector3(3.6, 0, 12.2)], [Vector3(5.3, 0, 3.65), Vector3(3.0, 0, 1.7)], [Vector3(2.82, 0, 4.03), Vector3(2.1, 0, 0.8)]]
@@ -20,6 +21,8 @@ var joints: Array = []  ## of {a, b, how, at, out, on_a, on_b}, see Framing.join
 var next_id := 1
 var board: ProtoBoard
 var whole := {}  ## {pieces, joints} from before something broke off
+var club := ""  ## the name of a robot that belongs to somebody else: it can't be taken, and isn't saved
+var bag := {}  ## pieces that broke off and hang on it in a bag, by id: is it bent?
 var torn_from := 0  ## the uid of the frame that this broke off from
 var sim := CraftSim.new()
 var editing := false:
@@ -582,9 +585,17 @@ func _physics_process(delta: float) -> void:
 	if board == null and (sim.still() < 1500 or _walker.distance_to(global_position) < 0.6):
 		sim.advance(roundi(delta * 1000.0))
 	var broken := []
+	var loads := PackedFloat64Array()
+	var bent := []
 	for e in sim.events():
 		match e[0]:
-			"broke": broken.append(_numbers[e[1]])
+			"broke":
+				broken.append(_numbers[e[1]])
+				if loads.is_empty():
+					loads = sim.worst()
+				if loads[e[1]] > BENDS:
+					var j: Dictionary = joints[_numbers[e[1]]]
+					bent.append(j.b if Framing.of(find(j.a)).get("tough", 1.0) >= Framing.of(find(j.b)).get("tough", 1.0) else j.a)
 			"strike":  # a propeller hits something
 				if e[2] > SNAPS:
 					var it: int = _on_shaft(e[1])
@@ -600,7 +611,7 @@ func _physics_process(delta: float) -> void:
 					board.shake(bumped * 8.0)
 			"hit": _hit(e[1], e[2], e[3], e[4])
 	if broken:
-		_break(broken)
+		_break(broken, bent)
 
 
 ## It met another frame, or a blade hit it.
@@ -635,7 +646,7 @@ func _on_shaft(n: int) -> int:
 
 
 ## Takes joints away that gave in, and parts with what no longer hangs on it.
-func _break(which: Array) -> void:
+func _break(which: Array, bent := []) -> void:
 	if whole.is_empty():
 		whole = {"pieces": pieces.duplicate(true), "joints": joints.duplicate(true)}
 	joints = range(joints.size()).filter(func(i): return not i in which).map(func(i): return joints[i])
@@ -648,6 +659,10 @@ func _break(which: Array) -> void:
 		var off := pieces.filter(func(p): return p.id in g)
 		fell.append([off.duplicate(true), joints.filter(func(j): return j.a in g)])
 		for p in off:
+			if p.id in bent and p.kind != "board":
+				for q in fell[-1][0]:
+					if q.id == p.id:
+						q.bent = true
 			remove_piece(p.id)
 			if p.has("part") and board:  # its wires tear out
 				var d := board.find(p.part)
@@ -696,7 +711,12 @@ func _solid(on: Object, shape: int) -> Dictionary:
 	var owner_ := on.shape_find_owner(shape) as int
 	var s: Shape3D = on.shape_owner_get_shape(owner_, 0)
 	var out := {"key": key, "at": on.global_transform * on.shape_owner_get_transform(owner_), "ground": 3 if on is Furniture else 0}
-	if s is BoxShape3D:
+	if on.has_meta("floor"):  # several shapes that are one floor
+		if shape > 0:
+			return {}
+		out.merge(on.get_meta("floor"), true)
+		out.at = on.global_transform * Transform3D(Basis(), out.from)
+	elif s is BoxShape3D:
 		out.merge({"shape": "box", "size": s.size})
 	elif s is ConvexPolygonShape3D:
 		out.merge({"shape": "hull", "points": s.points})
@@ -731,6 +751,8 @@ func to_save() -> Dictionary:
 	var tied := func(of: Array) -> Array:
 		return of.map(func(j): return j.merged({"at": _v(j.at), "out": _v(j.out)}, true))
 	var out := {"uid": uid, "title": title, "pieces": list.call(pieces), "joints": tied.call(joints), "torn_from": torn_from}
+	if bag:
+		out.bag = bag
 	if whole:
 		out.whole = {"pieces": list.call(whole.pieces), "joints": tied.call(whole.joints)}
 	return out
@@ -742,6 +764,8 @@ func from_save(s: Dictionary, b: ProtoBoard) -> void:
 	next_uid = maxi(next_uid, uid + 1)
 	title = s.get("title", "frame")
 	torn_from = int(s.get("torn_from", 0))
+	for id in s.get("bag", {}):
+		bag[int(id)] = bool(s.bag[id])
 	if b:
 		board = b
 		b.get_parent().remove_child(b)

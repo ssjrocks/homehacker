@@ -14,6 +14,7 @@ const ADDONS := [
 	preload("res://scripts/cameras.gd"),
 	preload("res://scripts/track.gd"),
 	preload("res://scripts/scooters.gd"),
+	preload("res://scripts/bots/arena.gd"),
 ]
 
 var world: World

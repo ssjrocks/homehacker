@@ -112,7 +112,12 @@ func _crate(at: Vector3) -> void:
 
 
 func things() -> Array:
-	return frames + senders
+	return own() + senders
+
+
+## The player's frames, without those of others who are here for a fight.
+func own() -> Array:
+	return frames.filter(func(f): return f.club == "")
 
 
 func add_frame() -> Frame:
@@ -181,7 +186,16 @@ func piece_at(f: Frame) -> Dictionary:
 	return f.find(shape.get_meta("piece", 0))
 
 
+func grab(_held: Carryable, at: Node3D) -> bool:
+	if at is Frame and at.club:
+		main.toast("That isn't yours: it belongs to %s." % Rivals.LIST[at.club].who)
+		return true
+	return false
+
+
 func interact(held: Carryable, at: Node3D) -> bool:
+	if at is Frame and at.club and not held is Transmitter:
+		return grab(held, at)
 	if held is Transmitter:
 		held.switch_on(self)
 		return true
@@ -205,6 +219,8 @@ func interact(held: Carryable, at: Node3D) -> bool:
 func prompt(held: Carryable, at: Node3D, text: String) -> String:
 	if held is Transmitter:
 		return text + "      F  switch it on"
+	if at is Frame and at.club:
+		return at.title
 	if at is Frame:
 		if held is ProtoBoard:
 			return text + ("" if at.board else "      F  mount it on the %s" % at.title)
@@ -234,6 +250,7 @@ func _drop(from: Frame, pieces: Array, joints: Array) -> void:
 	var f := add_frame()
 	f.title = "piece of the " + from.title if not from.title.begins_with("piece") else from.title
 	f.torn_from = from.torn_from if from.torn_from else from.uid
+	f.club = from.club
 	var middle := Vector3.ZERO
 	for p in pieces:
 		middle += p.at.origin / pieces.size()
@@ -259,22 +276,62 @@ func debris(f: Frame) -> Array:
 	return frames.filter(func(o): return o.torn_from == f.uid and o.global_position.distance_to(f.global_position) < 6.0)
 
 
-## Puts everything back where it was before the crash. What lies too far away stays there.
+## The pieces that a frame has lost.
+func missing(f: Frame) -> Array:
+	return [] if f.whole.is_empty() else f.whole.pieces.filter(func(o): return f.find(o.id).is_empty())
+
+
+## A new one of a piece, from the drawers.
+func _spare(p: Dictionary) -> bool:
+	return p.kind != "board" and main.bank.has(p.kind)
+
+
+func can_repair(f: Frame) -> bool:
+	return not f.whole.is_empty() and (f.bag or debris(f) or missing(f).any(_spare))
+
+
+## Puts the pieces that `near` finds into a bag that hangs on their frame, and says how many. They go where it goes.
+func gather_up(f: Frame, near: Callable) -> int:
+	var n := 0
+	for d in frames.duplicate():
+		if d.torn_from == f.uid and not d.held and near.call(d.global_position):
+			for p in d.pieces:
+				f.bag[p.id] = p.get("bent", false)
+				n += 1
+			drop_frame(d)
+	return n
+
+
+## Puts everything back where it was before the crash. What lies too far away stays there. For what is bent or gone
+## it takes a new one from the drawers, if there is one.
 func repair(f: Frame) -> int:
 	var back := 0
-	var bits := debris(f)
 	var here := f.pieces.map(func(p): return p.id)
-	for d in bits:
-		for p in d.pieces:
-			var old: Array = f.whole.pieces.filter(func(o): return o.id == p.id)
-			if old:
-				f.pieces.append(old[0].duplicate(true))
-				here.append(p.id)
-				back += 1
-		drop_frame(d)
+	gather_up(f, func(at): return at.distance_to(f.global_position) < 6.0)
+	var short := {}  # what it takes that isn't in the drawers, by kind: how many are missing
+	var fresh := {}
+	for old in missing(f):
+		var good: bool = f.bag.has(old.id) and not f.bag[old.id]
+		if not good and not _spare(old):
+			short[old.kind] = short.get(old.kind, 0) + 1
+			continue
+		if not good:
+			main.bank.take(old.kind)
+			fresh[old.kind] = fresh.get(old.kind, 0) + 1
+		f.bag.erase(old.id)
+		f.pieces.append(old.duplicate(true))
+		here.append(old.id)
+		back += 1
+	var list := func(of: Dictionary) -> String:
+		return ", ".join(of.keys().map(func(k): return ("%d x " % of[k] if of[k] > 1 else "") + Goods.title(k)))
+	if short:
+		main.toast.call_deferred("%s back in place. Bent or gone, and not in your drawers: %s." % [Ui.count(back, "piece"), list.call(short)], 10.0)
+	elif fresh:
+		main.toast.call_deferred("%s back in place. New from your drawers: %s." % [Ui.count(back, "piece"), list.call(fresh)], 8.0)
 	f.joints = f.whole.joints.filter(func(j): return j.a in here and j.b in here).duplicate(true)
 	if f.pieces.size() == f.whole.pieces.size():
 		f.whole = {}
+		f.bag = {}
 	if f.board:
 		for d in f.board.parts:
 			if f.piece_of(d.id):  # torn off, or its plug shaken out
@@ -290,7 +347,7 @@ func repair(f: Frame) -> int:
 # ---- saving
 
 func to_save() -> Variant:
-	return {"frames": frames.map(func(f):
+	return {"frames": own().map(func(f):
 		var d: Dictionary = f.to_save()
 		d.xf = main._xf(f)
 		d.board = main.boards.find(f.board) if f.board else -1

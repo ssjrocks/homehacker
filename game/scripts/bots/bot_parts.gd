@@ -70,6 +70,12 @@ static func pieces() -> Dictionary:
 			"model": _arm,
 			"about": "Holds a weapon motor in front of a plate, on its side, so that what is on it turns like a wheel. Leaves room for the disc of 90 mm.",
 		},
+		"wheel_bot": {
+			"name": "Wheel for robots, 66 mm", "price": 9.0, "pack": 2, "mass": 0.052, "tough": 3.0, "size": Vector3(26, 66, 66) * MM, "holes": Framing._bore(13),
+			"wheel": {"r": 33.0 * MM, "w": 13.0 * MM, "tyre": {"grip": [0.9, 0.5, 0.55, 0.8, 0.2], "roll": [0.03, 0.08, 0.06, 0.03, 0.02], "bite": 9.0, "spring": 25.0}},
+			"model": _wheel,
+			"about": "Solid rubber on a hub of aluminium with a steel screw through the shaft. It takes three blows of the kind that knock a car's wheel off.",
+		},
 		"disc_90": {
 			"name": "Disc with two teeth, 90 mm", "price": 12.0, "pack": 1, "mass": 0.110, "tough": 8.0, "size": Vector3(64, 8, 64) * MM, "holes": Framing._nut(),
 			"blade": {"axis": Vector3.UP, "r": 0.046, "wide": 0.0025, "bite": 0.7, "inertia": 1.1e-4, "drag": 4e-9,
@@ -190,6 +196,22 @@ static func _plate(size: Vector3, color := Color(0.72, 0.73, 0.76)) -> Node3D:
 	var n := Node3D.new()
 	MeshKit.slab(n, size * MM, 3 * MM, MeshKit.mat(color, 0.38, 0.85), Vector3(0, -size.y / 2, 0) * MM)
 	FrameLook._dots(n, Framing._plate(int(size.x / 10) - 1, int(size.z / 10) - 1), 1.6)
+	return n
+
+
+static func _wheel() -> Node3D:
+	var n := Node3D.new()
+	var rubber := MeshKit.mat(Color(0.75, 0.2, 0.1), 0.9)
+	var side := Vector3(0, 0, 90)
+	MeshKit.cyl(n, 0.033, 0.022, rubber, Vector3.ZERO, side, -1, 40)
+	MeshKit.cyl(n, 0.0315, 0.026, rubber, Vector3.ZERO, side, -1, 40)
+	for s in [-1, 1]:
+		MeshKit.cyl(n, 0.019, 0.001, _steel(), Vector3(s * 0.0132, 0, 0), side, -1, 32)
+		for k in 5:
+			var a := TAU * k / 5
+			MeshKit.cyl(n, 0.0032, 0.0012, _dark(), Vector3(s * 0.0134, cos(a) * 0.0125, sin(a) * 0.0125), side, -1, 12)
+			MeshKit.cyl(n, 0.0032, 0.0012, _dark(), Vector3(s * 0.0132, cos(a + 0.6) * 0.0262, sin(a + 0.6) * 0.0262), side, -1, 12)
+		MeshKit.cyl(n, 0.006, 0.006, _steel(), Vector3(s * 0.0135, 0, 0), side)
 	return n
 
 

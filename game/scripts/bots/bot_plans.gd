@@ -54,7 +54,7 @@ static func _drive(z: float, wheel: String) -> Array:
 static func _ant(o: Dictionary) -> Dictionary:
 	var pieces := [[o.get("base", "base_100"), Vector3.ZERO, Vector3.ZERO, {}]] + _drive(30, o.get("wheel", "wheel_65"))
 	pieces += [
-		["lipo2s", Vector3(0, 9.5, -2), Vector3(0, 90, 0), {"on": 0}],
+		["lipo2s", Vector3(0, 9.5, -2), Vector3(0, 90, 0), {"on": 0, "straps": 2}],
 		["esc_bot", Vector3(-25, 30, 30), Vector3.ZERO, {"on": 1}],
 		["esc_bot", Vector3(25, 30, 30), Vector3.ZERO, {"on": 2}],
 		["wedge_80", BotParts.wedge_at("wedge_80") + Vector3(0, 0, -40), Vector3(-BotParts.LEAN, 0, 0), {}],
@@ -86,7 +86,7 @@ static func _large(o: Dictionary) -> Dictionary:
 	]
 	var wires := [[0, 4, 9, 4, "black"], [1, 4, 10, 4, "red"], [2, 5, 11, 5, "yellow"], [3, 5, 15, 5, "white"], [9, 6, 13, 6, "black"]]
 	pieces += [
-		["lipo3s", Vector3(0, 13.5, -26 if bar else -18), Vector3(0, 90, 0), {"on": 0}],
+		["lipo3s", Vector3(0, 13.5, -26 if bar else -18), Vector3(0, 90, 0), {"on": 0, "straps": 3}],
 		["esc_bot", Vector3(-25, 30, axle), Vector3.ZERO, {"on": 1}],
 		["esc_bot", Vector3(25, 30, axle), Vector3.ZERO, {"on": 2}],
 	]
@@ -133,8 +133,8 @@ static func _roof(kind: String, z: float) -> Array:
 
 ## Four motors, and a hammer on the roof.
 static func _four(o: Dictionary) -> Dictionary:
-	var pieces := [[o.get("base", "base_160"), Vector3.ZERO, Vector3.ZERO, {}]] + _drive(50, "wheel_rc") + _drive(-50, "wheel_rc") + [
-		["lipo3s", Vector3(0, 13.5, -19), Vector3(0, 90, 0), {"on": 0}],
+	var pieces := [[o.get("base", "base_160"), Vector3.ZERO, Vector3.ZERO, {}]] + _drive(50, "wheel_bot") + _drive(-50, "wheel_bot") + [
+		["lipo3s", Vector3(0, 13.5, -19), Vector3(0, 90, 0), {"on": 0, "straps": 3}],
 		["esc_bot", Vector3(-25, 30, 50), Vector3.ZERO, {"on": 1}],
 		["esc_bot", Vector3(25, 30, 50), Vector3.ZERO, {"on": 2}],
 		["esc_bot", Vector3(-25, 30, -50), Vector3.ZERO, {"on": 5}],

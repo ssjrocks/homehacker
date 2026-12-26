@@ -24,11 +24,11 @@ const LIST := {
 		"about": "A fork and a strong servo. It wants you upside down.",
 	},
 	"Ceiling Fan": {
-		"who": "Mr. Osei, retired", "built": {"front": "bar"}, "way": "wild", "slow": 0.3, "sure": 0.6, "pays": 55.0,
+		"who": "Mr. Osei, retired", "built": {"front": "bar", "wheel": "wheel_bot"}, "way": "wild", "slow": 0.3, "sure": 0.6, "pays": 55.0,
 		"about": "A steel bar that sweeps around the whole robot. Whatever sticks out comes off.",
 	},
 	"Tin Opener": {
-		"who": "Ruth, a welder", "built": {"front": "disc", "base": "plate_steel", "roof": "base_160"}, "way": "patient", "slow": 0.22, "sure": 0.85, "pays": 70.0,
+		"who": "Ruth, a welder", "built": {"front": "disc", "base": "plate_steel", "roof": "base_160", "wheel": "wheel_bot"}, "way": "patient", "slow": 0.22, "sure": 0.85, "pays": 70.0,
 		"about": "A disc with two teeth that throws others into the air. Ruth always keeps it pointed at you.",
 	},
 	"Woodpecker": {
@@ -36,10 +36,24 @@ const LIST := {
 		"about": "Four motors, two plates of steel, and a hammer that hits until time is up.",
 	},
 	"Last Orders": {
-		"who": "Hanneke, champion for six years", "built": {"front": "disc", "base": "plate_steel", "roof": "plate_steel"}, "way": "wild", "slow": 0.18, "sure": 0.9, "pays": 120.0,
+		"who": "Hanneke, champion for six years", "built": {"front": "disc", "base": "plate_steel", "roof": "plate_steel", "wheel": "wheel_bot"}, "way": "wild", "slow": 0.18, "sure": 0.9, "pays": 120.0,
 		"about": "Steel above, steel below, and a disc in front. Hanneke has never had to collect pieces of it.",
 	},
 }
+
+
+## What the drivers look like, see Person.
+static func looks(which: String) -> Dictionary:
+	var shirts := [Color(0.72, 0.2, 0.16), Color(0.16, 0.34, 0.55), Color(0.85, 0.82, 0.75), Color(0.9, 0.88, 0.86), Color(0.33, 0.4, 0.27), Color(0.2, 0.2, 0.23), Color(0.86, 0.6, 0.16), Color(0.36, 0.14, 0.3)]
+	var skins := [Color(0.88, 0.7, 0.6), Color(0.84, 0.64, 0.52), Color(0.86, 0.68, 0.58), Color(0.42, 0.28, 0.2), Color(0.36, 0.24, 0.18), Color(0.8, 0.6, 0.48), Color(0.76, 0.56, 0.43), Color(0.88, 0.7, 0.6)]
+	var hairs := [Color(0.62, 0.42, 0.2), Color(0.3, 0.18, 0.1), Color(0.8, 0.66, 0.42), Color(0.04, 0.03, 0.03), Color(0.75, 0.75, 0.76), Color(0.5, 0.16, 0.08), Color(0.1, 0.07, 0.05), Color(0.82, 0.82, 0.83)]
+	var i := LIST.keys().find(which)
+	var out := {"top": shirts[i], "legs": Color(0.17, 0.19, 0.26), "skin": skins[i], "hair": hairs[i], "style": ["long", "beard", "bun", "short", "beard", "bun", "long", "bun"][i]}
+	if which == "Pancake Day" or which == "Doorstop":
+		out.apron = Color(0.93, 0.92, 0.88)
+	if which == "Ceiling Fan" or which == "Last Orders":
+		out.glasses = true
+	return out
 
 
 ## Kilograms that one of them weighs.

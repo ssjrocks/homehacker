@@ -23,7 +23,6 @@ func steer(f: Frame) -> Transmitter:
 
 ## Pictures of them all, and of the pieces in the shop.
 func look() -> void:
-	main.hud.visible = false if "hud" in main else true
 	var eye := Camera3D.new()
 	main.add_child(eye)
 	eye.fov = 40.0
@@ -40,6 +39,48 @@ func look() -> void:
 			await shot("bot_%s_%s" % [which.to_lower().replace(" ", "_"), side[0]])
 		v.drop_frame(f)
 		await frames(2)
+
+
+## Lets two of them fight by themselves, to see how it goes: HH_PART=duel HH_DUEL="Doorstop|Tin Opener".
+func duel() -> void:
+	var arena: Arena = main.addons.filter(func(a): return a is Arena)[0]
+	var who := OS.get_environment("HH_DUEL").split("|")
+	main.player.global_position = arena.ring.global_position + Vector3(0, 0.1, -2.2)
+	var a := arena._bring(who[0])
+	var b := arena._bring(who[1])
+	arena.ring.place(a, 0)
+	arena.ring.place(b, 1)
+	var f := Fight.new(arena.ring, a, b, Rivals.LIST[who[1]])
+	var other := BotPilot.new(a, b, Rivals.LIST[who[0]])
+	other.pit = f.pilot.pit
+	other.middle = f.pilot.middle
+	arena.add_child(f)
+	var at := Time.get_ticks_msec()
+	var next := 0.0
+	var late := 0.0
+	var hits := 0
+	while f.result.is_empty() and Time.get_ticks_msec() < at + 45000:
+		await physics_frame
+		other.step(1.0 / 60, f.going())
+		if is_instance_valid(a) and is_instance_valid(b):
+			for one in [a, b]:
+				if one.board:
+					late = maxf(late, one.board.sim.backlog_ms())
+				if one.bumped > 0.4:
+					hits += 1
+					one.bumped = 0.0
+		var t := (Time.get_ticks_msec() - at) / 1000.0
+		if t > next and is_instance_valid(a) and is_instance_valid(b):
+			next += 6.0
+			print("  %3.0f s  %s %s %d pieces up %.1f | %s %s %d pieces up %.1f | %.1f : %.1f  %s %s  gap %.2f" % [t, who[0], arena.ring.to_local(a.global_position).snapped(Vector3.ONE * 0.01), a.pieces.size(), a.global_basis.y.y, who[1], arena.ring.to_local(b.global_position).snapped(Vector3.ONE * 0.01), b.pieces.size(), b.global_basis.y.y, f.points[0], f.points[1], other._way, f.pilot._way, a.global_position.distance_to(b.global_position)])
+	print("  RESULT %s: %s after %.0f s, %.0f:%.0f, %d frames with hits, at most %.0f ms late" % ["draw" if f.result.get("won", -1) < 0 else who[f.result.won], f.result.get("why", "?"), Fight.LONG - f.left, f.points[0], f.points[1], hits, late])
+	for one in [a, b]:
+		if is_instance_valid(one) and one.whole:
+			print("    %s lost %s" % [one.title, v.missing(one).map(func(p): return p.kind)])
+	for l in v.frames.filter(func(x): return x.torn_from):
+		for p in l.pieces:
+			if p.get("bent", false):
+				print("    bent: %s of %s" % [p.kind, l.club])
 
 
 func kits() -> void:
