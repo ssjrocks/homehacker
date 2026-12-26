@@ -115,7 +115,7 @@ static func tube(points: PackedVector3Array, r: float, sides := 8) -> ArrayMesh:
 	for i in points.size() - 1:
 		for s in sides:
 			var t := (s + 1) % sides
-			for v in [[i, s], [i + 1, t], [i + 1, s], [i, s], [i, t], [i + 1, t]]:
+			for v in [[i, s], [i + 1, s], [i + 1, t], [i, s], [i + 1, t], [i, t]]:
 				var nrm: Vector3 = rings[v[0]][v[1]]
 				st.set_normal(nrm)
 				st.add_vertex(points[v[0]] + nrm * r)

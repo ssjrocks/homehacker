@@ -69,7 +69,8 @@ func holes() -> Array:
 	for h in _holes:
 		var beside: Vector3 = h[1].cross(Vector3(0.3, 0.5, 0.8)).normalized() * (h[2] / 2 + 0.2)
 		for s in [-1, 1]:
-			var from: Vector3 = h[0] + beside + h[1] * s * FAR
+			# From far away, or from just outside of a wall that is as thick as it says.
+			var from: Vector3 = h[0] + beside + h[1] * s * (FAR if h.size() < 4 else h[3] / 2 + 0.5)
 			var hit := Triangles.hit(skin, from, h[1] * -s)
 			if hit:
 				out.append({"at": h[0] + h[1] * (hit.at - h[0]).dot(h[1]), "out": h[1] * s, "wide": h[2]})

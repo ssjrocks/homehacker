@@ -147,7 +147,7 @@ together by themselves; an axle (`"shaft"`) takes what has a `"bore"`; and what 
 the two lists, draws them and saves them, `frame_editor.gd` changes them, and `ready_made.gd` has the vehicles of the kits as
 plain data.
 
-**To put something of your own on frames** (a printed part, a cutter, a gripper) add a piece that brings its catalogue entry
+**To put something of your own on frames** (a cutter, a gripper) add a piece that brings its catalogue entry
 along: `frame.add_piece({"kind": "print", "at": Transform3D, "info": {"name", "mass", "size", "holes", "model": Callable}})`. With `"wheel": {"r", "w",
 "tyre"}` in it, it rolls. A `Callable` isn't saved, so whoever adds such pieces gives them their model again after loading.
 `frame.holes()` returns every hole of the whole frame in its own space. `Vehicles.of(main).frames` are all there are.
@@ -312,6 +312,33 @@ What a part is worth is worked out from its mesh, never from the design's number
 
 A printed box is hollow for the player as well: its collision shape is the mesh, except while it falls. Boards in it are found by where they
 lie, and come along when it is carried.
+
+### Printed parts on frames (`wheel.rs`, `blade.rs`, `snap.rs`, `frame_prints.gd`)
+
+On a frame a printed part is a piece whose kind is its goods, `{"kind": "print:...", "at": ...}`. `Framing.of` asks `FramePrints.of` for its
+catalogue entry, which is worked out from the mesh, the plastic and the way it was printed, once for each kind. So nothing about it is
+saved with the frame, and nothing can be out of date.
+
+- **What it is** follows from its hole. One of 5.05 to 5.65 mm goes on an axle; then it is a propeller if its role says so or it has blades
+  that push air, and a wheel otherwise. Holes of 2.9 to 4.6 mm take the M3 screws. A wide hole lets the axle sit to one side of it.
+- **Wheels** (`wheel.rs`): how far flat ground is from the axle at 120 angles (the hull's support, so gaps in the tread are bridged), half the width, how
+  soft the plastic is and how much of the surface is tread. From that come the five numbers of grip and of rolling. `Craft` rolls a
+  wheel that isn't round by its shape: the ground pushes at the point that touches, not below the axle, so an egg climbs over its
+  long side and comes to rest on its flat one.
+- **Propellers** (`blade.rs`): cut at 30 radii, which gives each blade's width, angle and camber there. Blade elements with the wind they draw in
+  give thrust and torque, and the same sum for a bought propeller of the same size gives the two factors `lift` and `brake` that `craft.rs`
+  multiplies its formulas with. A copy of a bought one comes out at 0.996 and 0.995. The pull of the turning blade and the push of
+  the air at the weakest radius give the speed that it flies apart at; soft plastic twists flat before that.
+- **Balance**: the middle of mass off the shaft is a force that goes round with it (`HeavyDef`). The body shakes, and with it what the
+  motion sensor reads.
+- **Strength** (`snap.rs`): up to ten cuts across each axis, the weakest in its stretch, with what each takes in pull, shear and bending. Every
+  millisecond `Craft` adds up what acts beyond each cut: joints, ground, its own weight. The layers' direction, the filling and a factor of 1.5
+  for notches count. Screws hold no more than the plastic round their hole.
+- **What breaks** becomes two pieces of the same kind, each with the plane it broke along (`"cut"`). Their shape, weight, holes and flight are
+  worked out anew, joints go with the side they are on. `FramePrints.why` puts the reason into words. A repair takes a new part from the drawers.
+
+`FramePrints.tell` adds all that to the end of `Frame.definition()`. In `craft.rs` it is `CraftDef.made`, and a frame without printed parts
+computes as before.
 
 ### Cameras, films and the channel (`film*.gd`, `cameras.gd`, `channel.gd`, `uploads.gd`, `sponsors.gd`)
 

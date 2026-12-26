@@ -12,4 +12,5 @@ crate-type = ["cdylib"]
 [dependencies]
 hh-sim.workspace = true
 godot.workspace = true
+serde.workspace = true
 serde_json.workspace = true

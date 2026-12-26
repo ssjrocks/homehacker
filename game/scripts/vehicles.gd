@@ -105,6 +105,7 @@ func things() -> Array:
 
 func add_frame() -> Frame:
 	var f := Frame.new()
+	f.told.connect(func(t): main.toast(t, 9.0))
 	main.add_child(f)
 	frames.append(f)
 	return f
@@ -237,7 +238,9 @@ func _drop(from: Frame, pieces: Array, joints: Array) -> void:
 	var at := from.sim.pose(from.sim.clock())
 	f.global_transform = at * Transform3D(Basis(), middle)
 	f.freeze = true
-	f._start(from.sim.velocity() + from.sim.spin().cross(at.basis * middle), from.sim.spin())
+	var flung: Vector3 = pieces.reduce(func(sum, p): return sum + p.get("flung", Vector3.ZERO), Vector3.ZERO)
+	pieces.map(func(p): p.erase("flung"))
+	f._start(from.sim.velocity() + from.sim.spin().cross(at.basis * middle) + at.basis * flung, from.sim.spin())
 
 
 ## The pieces of a frame that lie about near it.
@@ -245,10 +248,31 @@ func debris(f: Frame) -> Array:
 	return frames.filter(func(o): return o.torn_from == f.uid and o.global_position.distance_to(f.global_position) < 6.0)
 
 
-## Puts everything back where it was before the crash. What lies too far away stays there.
+## Printed parts of a frame that broke in two, and that there are no others of in the drawers: goods to number.
+func lacks(f: Frame) -> Dictionary:
+	var out := FramePrints.broken(f, debris(f))
+	for g in out.keys():
+		out[g] -= main.bank.count(g)
+		if out[g] <= 0:
+			out.erase(g)
+	return out
+
+
+## Puts everything back where it was before the crash. What lies too far away stays there. A printed part that
+## broke in two goes in the bin, and one out of the drawers takes its place.
 func repair(f: Frame) -> int:
 	var back := 0
 	var bits := debris(f)
+	var need := FramePrints.broken(f, bits)
+	for g in need:
+		main.bank.take(g, need[g])
+	var sound := func(p): return not p.get("cut") or f.whole.pieces.any(func(o): return o.id == p.id and o.get("cut"))
+	for p in f.pieces.filter(func(q): return not sound.call(q)):
+		f.pieces.erase(p)
+		var old: Array = f.whole.pieces.filter(func(o): return o.id == p.id)
+		if old:
+			f.pieces.append(old[0].duplicate(true))
+			back += 1
 	var here := f.pieces.map(func(p): return p.id)
 	for d in bits:
 		for p in d.pieces:

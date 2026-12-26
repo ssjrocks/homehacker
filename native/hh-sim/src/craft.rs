@@ -5,6 +5,7 @@
 
 use crate::devices::Env;
 use crate::rocket::{Quat, V3, add, cross, dot, len, mul, sub};
+use crate::snap::Cut;
 use crate::strain::{JointDef, Loads, Strain};
 use serde::Deserialize;
 use std::collections::{HashMap, VecDeque};
@@ -70,6 +71,9 @@ pub struct CraftDef {
     pub board: Option<SeatDef>,
     /// Square metres of drag seen from the side, from above and from the front.
     pub drag: V3,
+    /// What is printed on it, and so neither round nor strong for certain.
+    #[serde(flatten)]
+    pub made: MadeDef,
 }
 
 #[derive(Deserialize, Clone, Debug)]
@@ -298,6 +302,45 @@ pub struct SeatDef {
     pub turn: [f64; 4],
 }
 
+/// Printed wheels, propellers and brackets, on top of what the other lists say about them.
+#[derive(Deserialize, Clone, Debug, Default)]
+#[serde(default)]
+pub struct MadeDef {
+    pub rims: Vec<RimDef>,
+    pub airs: Vec<AirDef>,
+    pub heavy: Vec<HeavyDef>,
+    pub cuts: Vec<Cut>,
+}
+
+/// A wheel that may not be round.
+#[derive(Deserialize, Clone, Debug)]
+pub struct RimDef {
+    pub wheel: usize,
+    /// How far flat ground is from the axle, for angles that go from `up` towards `ahead`, evenly round.
+    pub shape: Vec<f64>,
+    pub up: V3,
+    pub ahead: V3,
+}
+
+/// How a propeller compares with a bought one of its size, and what it takes, see `blade::Blade`.
+#[derive(Deserialize, Clone, Debug)]
+pub struct AirDef {
+    pub prop: usize,
+    pub lift: f64,
+    pub brake: f64,
+    pub burst: f64,
+    pub soft: f64,
+}
+
+/// Something on a shaft whose weight isn't in the middle: kilograms times metres, as it stands at the start.
+#[derive(Deserialize, Clone, Debug)]
+pub struct HeavyDef {
+    pub shaft: usize,
+    pub piece: usize,
+    pub at: V3,
+    pub off: V3,
+}
+
 // ---- what is around it
 
 /// Kinds of ground, in the order of a tyre's numbers.
@@ -516,6 +559,10 @@ pub enum Happened {
     Bump(f64),
     /// A spinning propeller touched something: which, and how fast its tips were.
     Strike(usize, f64),
+    /// A printed piece broke in two at one of its cuts.
+    Snapped(usize),
+    /// A printed propeller flew apart: which, and at how many radians a second.
+    Burst(usize, f64),
     /// It met another craft, or a fast blade hit something: how fast, with how many newton seconds, where,
     /// and whether it was a blade.
     Hit { speed: f64, push: f64, at: V3, blade: bool },
@@ -609,6 +656,10 @@ pub struct Craft {
     pub wind: V3,
     kept: HashMap<(usize, u64), [f64; 3]>,
     strain: Strain,
+    /// For each cut the joints beyond it, with 1 for those its piece is the first of; and how close it is to
+    /// breaking, evened out, now and at most.
+    beyond: Vec<Vec<(usize, f64)>>,
+    snaps: Vec<(f64, f64)>,
     loads: Loads,
     events: Vec<Happened>,
     /// What belongs to the millisecond that is being worked out.
@@ -650,6 +701,10 @@ impl Craft {
             }
         }
         let shafts = def.shafts.iter().map(|s| Shaft { inertia: s.inertia, hold: s.drag, ..Default::default() }).collect();
+        let beyond = def.made.cuts.iter().map(|c| {
+            let far = |j: &JointDef| dot(sub(j.at, c.at), c.out) > 0.0;
+            def.joints.iter().enumerate().filter(|(_, j)| (j.a == c.piece || j.b == c.piece) && far(j)).map(|(i, j)| (i, if j.a == c.piece { 1.0 } else { -1.0 })).collect()
+        }).collect();
         let strain = Strain::new(&def.pieces.iter().map(|p| p.at).collect::<Vec<_>>(), def.joints.clone());
         let far = |arm: Option<usize>, at: V3, big: f64| arm.map_or(len(sub(at, middle)), |a| len(sub(def.arms[a].pivot, middle)) + len(sub(at, def.arms[a].pivot))) + big;
         let size = def.pieces.iter().map(|p| far(p.arm, p.at, len(p.size) / 2.0))
@@ -681,6 +736,8 @@ impl Craft {
             wind: [0.0; 3],
             kept: HashMap::new(),
             strain,
+            beyond,
+            snaps: vec![(0.0, 0.0); def.made.cuts.len()],
             loads: vec![([0.0; 3], [0.0; 3]); def.pieces.len()],
             events: Vec::new(),
             pull: [0.0; 3],
@@ -774,6 +831,11 @@ impl Craft {
         self.shafts.iter().map(|s| s.speed)
     }
 
+    /// How far each shaft has turned in what holds it, in radians.
+    pub fn shaft_angles(&self) -> impl Iterator<Item = f64> + '_ {
+        self.shafts.iter().map(|s| s.angle)
+    }
+
     /// Radians that each blade has turned against the motor that holds it.
     pub fn blade_angles(&self) -> impl Iterator<Item = f64> + '_ {
         self.def.blades.iter().map(|b| self.shafts[b.shaft].angle)
@@ -811,6 +873,11 @@ impl Craft {
     /// The share of its strength that each joint has been loaded with, at most.
     pub fn worst(&self) -> &[f64] {
         &self.strain.most
+    }
+
+    /// The same for each cut through a printed piece.
+    pub fn snaps(&self) -> impl Iterator<Item = f64> + '_ {
+        self.snaps.iter().map(|s| s.1)
     }
 
     /// What its board feels, on top of what the garage says about the air and the light.
@@ -922,6 +989,7 @@ impl Craft {
         let mut torque = [0.0; 3];
         self.turn_shafts(drive, &mut force, &mut torque);
         self.fly(&mut force, &mut torque);
+        self.shake(&mut force, &mut torque);
         self.drag(&mut force, &mut torque);
         self.vel = add(self.vel, mul(force, DT / self.mass));
         self.spin = add(self.spin, mul(self.ease(torque), DT));
@@ -1092,7 +1160,7 @@ impl Craft {
     /// Propellers and wings.
     fn fly(&mut self, force: &mut V3, torque: &mut V3) {
         for i in 0..self.def.props.len() {
-            let p = self.def.props[i].clone();
+            let (p, lift, takes) = self.blades(i);
             let sd = &self.def.shafts[p.shaft];
             let (axis, at) = (self.pointed(sd.arm, sd.axis), self.moved(sd.arm, p.at));
             let wind = self.breeze(at);
@@ -1102,7 +1170,7 @@ impl Craft {
             let (thrust, brake) = blow(&p, speed, dot(wind, axis));
             // Close to the ground its air can't get away as quickly, which holds it up better.
             let near = (p.d / 8.0 / height).powi(2).min(0.35) * up.max(0.0);
-            let thrust = thrust * (1.0 + near / (1.0 - near));
+            let (thrust, brake) = (thrust * lift * (1.0 + near / (1.0 - near)), brake * takes);
             let side = sub(wind, mul(axis, dot(wind, axis)));
             // Moving sideways, the blade that goes ahead meets more air than the other.
             let f = sub(mul(axis, thrust), mul(side, thrust.abs() * 0.018 + 1e-4 * speed.abs() * p.d));
@@ -1126,6 +1194,7 @@ impl Craft {
                 let covers = ((along + w.b / 2.0).min(wide) - (along - w.b / 2.0).max(-wide)) / w.b;
                 if behind > 0.0 && covers > 0.0 && len(sub(aside, mul(span, along))) < wide {
                     let (t, _) = blow(p, s.speed, dot(air, axis));
+                    let t = t * self.def.made.airs.iter().find(|b| self.def.props[b.prop].shaft == p.shaft).map_or(1.0, |b| b.lift);
                     let v = dot(air, axis).max(0.0);
                     let wash = v * v + 2.0 * t.max(0.0) / (AIR * std::f64::consts::PI * p.d * p.d / 4.0);
                     // Only that part of the wing lies in it.
@@ -1174,6 +1243,7 @@ impl Craft {
                 let local = self.moved(arm, at);
                 let hub = add(self.at, self.turn.rotate(sub(local, self.middle)));
                 let (n, dist) = s.nearest(hub);
+                let (r, ahead) = self.rim(i.wrapping_sub(balls), n).unwrap_or((r, [0.0; 3]));
                 if dist > r + w + 0.01 {
                     continue;
                 }
@@ -1184,7 +1254,7 @@ impl Craft {
                     Some(a) => {
                         let lean = dot(down, a);
                         let flat = sub(down, mul(a, lean));
-                        add(mul(unit(flat), if len(flat) > 1e-3 { r } else { 0.0 }), mul(a, w * (lean / 0.1).clamp(-1.0, 1.0)))
+                        add(add(mul(unit(flat), if len(flat) > 1e-3 { r } else { 0.0 }), ahead), mul(a, w * (lean / 0.1).clamp(-1.0, 1.0)))
                     }
                 };
                 let p = add(hub, reach);
@@ -1413,6 +1483,112 @@ impl Craft {
         }
         for j in self.strain.bear(&self.loads) {
             self.events.push(Happened::Broke(j));
+        }
+        self.snap(pull, twist, spin);
+    }
+
+    // ---- what is printed
+
+    /// How a wheel that isn't round stands on ground with the normal `n`: how far that is from its axle, and
+    /// the way from the spot under the axle to the one it stands on.
+    fn rim(&self, wheel: usize, n: V3) -> Option<(f64, V3)> {
+        let rim = self.def.made.rims.iter().find(|r| r.wheel == wheel)?;
+        let s = self.def.wheels[wheel].shaft;
+        let d = &self.def.shafts[s];
+        let [up, ahead] = [rim.up, rim.ahead].map(|v| self.turn.rotate(self.pointed(d.arm, swing(v, d.axis, self.shafts[s].angle))));
+        let turned = (-dot(n, ahead)).atan2(-dot(n, up)).rem_euclid(std::f64::consts::TAU);
+        let many = rim.shape.len();
+        let at = turned / std::f64::consts::TAU * many as f64;
+        let (i, k) = (at as usize % many, at.fract());
+        let h = |j: usize| rim.shape[(i + many + j - 1) % many];
+        let step = std::f64::consts::TAU / many as f64;
+        // Where a flat ground touches a round thing is where its height above it changes with the turning.
+        let rise = ((h(2) - h(0)) * (1.0 - k) + (h(3) - h(1)) * k) / (2.0 * step);
+        let (sin, cos) = turned.sin_cos();
+        Some((h(1) * (1.0 - k) + h(2) * k, mul(sub(mul(ahead, cos), mul(up, sin)), rise)))
+    }
+
+    /// A propeller as the air meets it, with its thrust and its torque against a bought one's. Soft blades
+    /// twist themselves flat, and any fly apart when they turn too fast.
+    fn blades(&mut self, i: usize) -> (PropDef, f64, f64) {
+        let mut p = self.def.props[i].clone();
+        let Some(b) = self.def.made.airs.iter().find(|b| b.prop == i) else { return (p, 1.0, 1.0) };
+        let speed = self.shafts[p.shaft].speed.abs();
+        let (lift, brake) = (b.lift, b.brake);
+        p.pitch /= 1.0 + (speed / b.soft).powi(2);
+        if speed > b.burst && !self.events.iter().any(|e| matches!(e, Happened::Burst(k, _) if *k == i)) {
+            self.events.push(Happened::Burst(i, speed));
+        }
+        (p, lift, brake)
+    }
+
+    /// What is heavier on one side pulls at its shaft as it goes round, and wants to hang down when it is still.
+    fn shake(&mut self, force: &mut V3, torque: &mut V3) {
+        for i in 0..self.def.made.heavy.len() {
+            let h = self.def.made.heavy[i].clone();
+            let d = &self.def.shafts[h.shaft];
+            let s = self.shafts[h.shaft];
+            let off = self.pointed(d.arm, swing(h.off, d.axis, s.angle));
+            let (axis, at) = (self.pointed(d.arm, d.axis), self.moved(d.arm, h.at));
+            let hangs = dot(self.turn.rotate(axis), cross(self.turn.rotate(off), [0.0, -G, 0.0]));
+            self.shafts[h.shaft].speed += hangs / s.inertia * DT;
+            self.shove(h.piece, at, mul(off, s.speed * s.speed), [0.0; 3], force, torque);
+        }
+    }
+
+    /// Turns a direction of the craft back to how it lay on a wheel when that stood as it was put on.
+    fn stood(&self, piece: usize) -> M3 {
+        let one: M3 = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
+        let Some(w) = self.def.wheels.iter().find(|w| w.piece == piece) else { return one };
+        let d = &self.def.shafts[w.shaft];
+        // Where each of its own directions is now: turned on its shaft, and with the arms that carries it.
+        one.map(|v| self.pointed(d.arm, swing(v, d.axis, self.shafts[w.shaft].angle)))
+    }
+
+    /// Looks whether a printed piece holds together: every cut through it carries what acts beyond it.
+    fn snap(&mut self, pull: V3, twist: V3, spin: V3) {
+        let mut worst: Option<(usize, f64)> = None;
+        let (mut piece, mut on, mut rows) = (None, None, [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]);
+        for (i, c) in self.def.made.cuts.iter().enumerate() {
+            // What goes round with a shaft is looked at as it stood at the start, and the loads turned back to it.
+            if piece != Some(c.piece) {
+                piece = Some(c.piece);
+                on = self.def.wheels.iter().find(|w| w.piece == c.piece).map(|w| w.at);
+                rows = self.stood(c.piece);
+            }
+            let back = |v: V3| apply(&rows, v);
+            let (mut f, mut t) = ([0.0; 3], [0.0; 3]);
+            let mut acts = |at: V3, push: V3, bend: V3| {
+                f = add(f, push);
+                t = add(t, add(cross(sub(at, c.at), push), bend));
+            };
+            for &(j, way) in &self.beyond[i] {
+                let (jf, jt) = self.strain.now[j];
+                acts(self.def.joints[j].at, back(mul(jf, way)), back(mul(jt, way)));
+            }
+            for q in self.blows.iter().filter(|q| q.piece == c.piece) {
+                let at = match on {
+                    Some(hub) => add(hub, back(self.turn.unrotate(sub(q.at, q.hub)))),
+                    None => add(self.middle, self.turn.unrotate(sub(q.at, self.at))),
+                };
+                if dot(sub(at, c.at), c.out) > 0.0 {
+                    acts(at, back(self.turn.unrotate(mul(q.push, 1.0 / DT))), [0.0; 3]);
+                }
+            }
+            let r = sub(c.far, self.middle);
+            let a = add(pull, add(cross(twist, r), cross(spin, cross(spin, r))));
+            acts(c.far, back(mul(a, -c.mass)), [0.0; 3]);
+            let s = &mut self.snaps[i];
+            s.0 += (c.load(f, t) - s.0) * 0.25;
+            s.1 = s.1.max(s.0);
+            if s.0 > 1.0 && worst.is_none_or(|w| s.0 > w.1) {
+                worst = Some((i, s.0));
+            }
+        }
+        if let Some((i, _)) = worst {
+            self.events.push(Happened::Snapped(i));
+            // It is put together anew after that; until then it says so only once.
+            self.snaps.iter_mut().for_each(|s| s.0 = -1e6);
         }
     }
 }

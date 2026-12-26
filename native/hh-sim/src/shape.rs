@@ -215,6 +215,78 @@ pub fn normal(t: &Tri) -> V3 {
     unit(face(t))
 }
 
+// ---- roughly
+
+/// A few boxes, from corner to corner, that fill about what a shape does. Flat sides are met exactly.
+pub fn blocks(tris: &[Tri]) -> Vec<(V3, V3)> {
+    let (lo, hi) = bounds(tris);
+    if tris.is_empty() {
+        return Vec::new();
+    }
+    let marks = [0, 1, 2].map(|a| {
+        let side = (hi[(a + 1) % 3] - lo[(a + 1) % 3]) * (hi[(a + 2) % 3] - lo[(a + 2) % 3]);
+        let mut flat: HashMap<i64, f64> = HashMap::new();
+        for t in tris {
+            let n = face(t);
+            if n[a].abs() > 0.999 * dot(n, n).sqrt() {
+                *flat.entry((t[0][a] * 10.0).round() as i64).or_default() += n[a].abs() / 2.0;
+            }
+        }
+        let mut at: Vec<f64> = flat.iter().filter(|f| *f.1 > side * 0.04).map(|f| *f.0 as f64 / 10.0).filter(|v| *v > lo[a] + 0.5 && *v < hi[a] - 0.5).collect();
+        at.extend([lo[a], hi[a]]);
+        at.sort_by(f64::total_cmp);
+        at.dedup_by(|b, a| *b - *a < 0.3);
+        let most = (hi[a] - lo[a]) / 5.0;
+        let mut out = vec![at[0]];
+        for w in at.windows(2) {
+            let n = ((w[1] - w[0]) / most).ceil().max(1.0);
+            out.extend((1..=n as usize).map(|i| w[0] + (w[1] - w[0]) * i as f64 / n));
+        }
+        out
+    });
+    let mid = |a: usize| marks[a].windows(2).map(|w| (w[0] + w[1]) / 2.0 + 0.013).collect::<Vec<_>>();
+    let (ys, zs) = (mid(1), mid(2));
+    let mut full: Vec<Vec<Vec<bool>>> = slices(tris, 0, &mid(0)).iter()
+        .map(|cut| zs.iter().map(|z| { let s = spans(cut, true, *z); ys.iter().map(|y| s.iter().any(|s| s.0 < *y && *y < s.1)).collect() }).collect())
+        .collect();
+    let (nx, ny, nz) = (full.len(), ys.len(), zs.len());
+    let mut out = Vec::new();
+    for x in 0..nx {
+        for z in 0..nz {
+            for y in 0..ny {
+                if !full[x][z][y] {
+                    continue;
+                }
+                // As far as it goes along y, then z, then x.
+                let y1 = (y..ny).find(|k| !full[x][z][*k]).unwrap_or(ny);
+                let row = |f: &Vec<Vec<Vec<bool>>>, x: usize, z: usize| (y..y1).all(|k| f[x][z][k]);
+                let z1 = (z..nz).find(|k| !row(&full, x, *k)).unwrap_or(nz);
+                let x1 = (x..nx).find(|i| !(z..z1).all(|k| row(&full, *i, k))).unwrap_or(nx);
+                for f in &mut full[x..x1] {
+                    for r in &mut f[z..z1] {
+                        r[y..y1].fill(false);
+                    }
+                }
+                out.push(([marks[0][x], marks[1][y], marks[2][z]], [marks[0][x1], marks[1][y1], marks[2][z1]]));
+            }
+        }
+    }
+    out
+}
+
+/// The corners that stick out furthest, each way.
+pub fn corners(tris: &[Tri]) -> Vec<V3> {
+    let mut out: Vec<V3> = Vec::new();
+    for i in 0..27 {
+        let way = [i % 3, i / 3 % 3, i / 9].map(|k| k as f64 - 1.0);
+        let best = tris.iter().flatten().max_by(|a, b| dot(**a, way).total_cmp(&dot(**b, way)));
+        if let Some(p) = best.filter(|p| way != [0.0; 3] && !out.contains(p)) {
+            out.push(*p);
+        }
+    }
+    out
+}
+
 // ---- slices
 
 /// A cut across a shape: pieces of its outline, each with the solid on its left.
@@ -336,6 +408,18 @@ pub mod tests {
         for (n, t) in shade(&b, 30.0).chunks(3).zip(&b) {
             assert!(n.iter().all(|n| dot(*n, normal(t)) > 0.999));
         }
+    }
+
+    #[test]
+    fn an_angle_is_two_boxes() {
+        // An L: the lower side 40 long and 4 thick, the upright one 30 high.
+        let mut l = block([0.0, 0.0, 0.0], [20.0, 40.0, 4.0]);
+        l.extend(block([0.0, 0.0, 4.0], [20.0, 4.0, 30.0]));
+        let b = blocks(&l);
+        assert_eq!(b.len(), 2, "{b:?}");
+        let full: f64 = b.iter().map(|(a, b)| (0..3).map(|i| b[i] - a[i]).product::<f64>()).sum();
+        assert!((full - (20.0 * 40.0 * 4.0 + 20.0 * 4.0 * 26.0)).abs() < 1e-6, "{b:?}");
+        assert!(corners(&l).contains(&[20.0, 40.0, 0.0]) && corners(&l).contains(&[0.0, 0.0, 30.0]));
     }
 
     #[test]
