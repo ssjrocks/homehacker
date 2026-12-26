@@ -30,7 +30,7 @@ static var KINDS := {
 		"about": "Plywood, 3 mm thick, with holes every 10 mm. The floor of a car.",
 	},
 	"plate_drone": {
-		"name": "Centre plate, 100 x 100 mm", "price": 4.0, "pack": 1, "mass": 0.016, "size": Vector3(100, 3, 100) * MM, "holes": _plate(5, 5) + _corners(),
+		"name": "Drone plate, 100 mm", "price": 4.0, "pack": 1, "mass": 0.016, "size": Vector3(100, 3, 100) * MM, "holes": _plate(5, 5) + _corners(),
 		"about": "Plywood, 3 mm thick. The holes in its corners stand at 45 degrees, for four tubes that go out like an X. The middle of a drone.",
 	},
 	"tube_100": {
@@ -95,14 +95,14 @@ static var KINDS := {
 		"about": "Soft rubber on a white rim, for speed on tarmac.",
 	},
 	"prop_10l": {
-		"name": "Propeller 10 x 4.5, turns left", "price": 3.0, "pack": 2, "mass": 0.011, "size": Vector3(180, 10, 180) * MM, "holes": _nut(),
+		"name": "Propeller, turns left", "price": 3.0, "pack": 2, "mass": 0.011, "size": Vector3(180, 10, 180) * MM, "holes": _nut(),
 		"prop": {"d": 0.254, "pitch": 0.114, "hand": 1.0},
-		"about": "Blows down when it turns to the left, seen from above. 254 mm across. A drone needs two of these and two of the others.",
+		"about": "10 x 4.5 inches. Blows down when it turns to the left, seen from above. A drone needs two of these and two of the others.",
 	},
 	"prop_10r": {
-		"name": "Propeller 10 x 4.5, turns right", "price": 3.0, "pack": 2, "mass": 0.011, "size": Vector3(180, 10, 180) * MM, "holes": _nut(),
+		"name": "Propeller, turns right", "price": 3.0, "pack": 2, "mass": 0.011, "size": Vector3(180, 10, 180) * MM, "holes": _nut(),
 		"prop": {"d": 0.254, "pitch": 0.114, "hand": -1.0},
-		"about": "Blows down when it turns to the right, seen from above. Its motor needs two of its wires swapped.",
+		"about": "10 x 4.5 inches. Blows down when it turns to the right, seen from above. Its motor needs two of its wires swapped.",
 	},
 
 	# What is on the circuit's side of things: see DriveParts.
@@ -166,14 +166,14 @@ static func _plate(nx: int, nz: int) -> Array:
 	return out
 
 
-## Three holes in a row towards each corner of a plate. "turn" says how they lie.
+## Three holes in a row towards each corner of a plate. "turn" is the way they go, seen from above.
 static func _corners() -> Array:
 	var out := []
 	for k in 4:
+		var turn := PI / 4 + k * PI / 2
 		for r in [40, 50, 60]:
-			var at := Vector3(r, 0, 0).rotated(Vector3.UP, PI / 4 + k * PI / 2)
 			for up in [Vector3.UP, Vector3.DOWN]:
-				out.append(_hole(at + up * 1.5, up, 3).merged({"turn": PI / 4}))
+				out.append(_hole(Vector3(0, 0, r).rotated(Vector3.UP, turn) + up * 1.5, up, 3).merged({"turn": turn}))
 	return out
 
 
@@ -239,13 +239,16 @@ static func moved(hole: Dictionary, by: Transform3D) -> Dictionary:
 	return hole.merged({"at": by * hole.at, "out": by.basis * hole.out}, true)
 
 
-## How far something lies turned away from right angles, seen from above. What goes on it lies the same way.
-static func askew(at: Basis, more := 0.0) -> Basis:
+## How something lies that goes into the hole `to` of a piece: like that piece, when it is turned away from
+## right angles, or the way the hole says.
+static func askew(at: Basis, to := {}) -> Basis:
+	if to.has("turn"):
+		return at * Basis(Vector3.UP, to.turn)
 	var level := at.x
 	for v in [at.y, at.z]:
 		if absf(v.y) < absf(level.y) - 0.01:
 			level = v
-	var over := fposmod(atan2(-level.z, level.x) + more + 0.01, PI / 2) - 0.01
+	var over := fposmod(atan2(-level.z, level.x) + 0.01, PI / 2) - 0.01
 	return Basis(Vector3.UP, over) if over > 0.01 else Basis.IDENTITY
 
 

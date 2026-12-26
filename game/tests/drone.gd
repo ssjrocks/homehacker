@@ -1,6 +1,6 @@
 extends "res://tests/vehicles.gd"
 ## The drone from the shop. Parts: hover (default) uploads the sketch, takes off, holds its height, flies
-## with the keys and lands; lost switches the transmitter off in the air; crash flies it into the wall.
+## with the keys and lands; lost switches the transmitter off in the air; crash flies it into the wall; look takes pictures.
 const PAD := Vector3(0, 0, 9.0)
 
 func steps() -> void:
@@ -150,3 +150,46 @@ func crash() -> void:
 	var all: int = f.whole.pieces.size() if f.whole else 0
 	v.repair(f)
 	check(f.pieces.size() == all, "the repair puts everything back: %d of %d" % [f.pieces.size(), all])
+
+
+func look() -> void:
+	var f: Frame = await ready_to_fly()
+	v.senders[0].switch_off()
+	var cam := Camera3D.new()
+	main.add_child(cam)
+	cam.fov = 40
+	cam.make_current()
+	for p in [["above", Vector3(0.35, 0.45, 0.6)], ["side", Vector3(-0.55, 0.1, 0.35)], ["board", Vector3(0.0, 0.32, 0.12)], ["below", Vector3(0.25, -0.25, 0.3)]]:
+		if p[0] == "below":
+			f._start(Vector3.ZERO)
+			f.held = true
+			f.global_position.y += 0.5
+		cam.global_position = f.global_position + p[1]
+		cam.look_at(f.global_position + Vector3(0, 0.01, 0))
+		await wait(0.2)
+		await shot("d_" + p[0])
+	f.held = false
+	f.put_down(PAD, PI)
+	main.player.cam.make_current()
+	var ed := v.editor
+	ed.open(f)
+	await wait(0.5)
+	await shot("d_editor")
+	ed.close()
+	await wait(5.0)
+	face(f.global_position)
+	await tap(KEY_F)
+	await tap(KEY_SPACE)
+	await wait(0.5)
+	await hold(KEY_W, 1.8)
+	await wait(1.0)
+	await shot("d_pilot")
+	await tap(KEY_C)
+	press(KEY_UP)
+	await wait(0.9)
+	await shot("d_chase")
+	press(KEY_UP, false)
+	cam.make_current()
+	cam.global_position = f.global_position + Vector3(0.5, 0.25, 0.7)
+	cam.look_at(f.global_position)
+	await shot("d_flying")

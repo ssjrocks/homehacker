@@ -507,11 +507,35 @@ func _screwed(to: Dictionary) -> Dictionary:
 		fits = fits.filter(func(k): return mine[k].out.dot(mine[fits[0]].out) > 0.99)
 	else:
 		return {}
-	fits.sort_custom(func(a, b): return mine[a].at.length_squared() < mine[b].at.length_squared() - 1e-9)
+	var on := frame.find(to.piece)
+	var from := Vector3.ZERO  # the place on it that goes there first: its middle, or so that it reaches outwards
+	if to.has("turn"):
+		from.z = -Framing.of(_hold).size.z / 2 + (on.at.affine_inverse() * (to.at as Vector3) as Vector3).length() - Framing.GRID
+	fits.sort_custom(func(a, b): return mine[a].at.distance_squared_to(from) < mine[b].at.distance_squared_to(from) - 1e-9)
 	var first: int = fits[0]
 	fits.sort()
 	var k: int = fits[posmod(fits.find(first) + _which, fits.size())]
-	return {"at": Framing.meet(_hold, k, to, _quarter, Framing.askew(frame.find(to.piece).at.basis, to.get("turn", 0.0)))}
+	var lies := Framing.askew(on.at.basis, to)
+	var turns := _quarter
+	if not to.has("shaft"):
+		turns += _most_screws(k, to, lies)
+	return {"at": Framing.meet(_hold, k, to, turns, lies)}
+
+
+var _tried := []  ## what the last answer was for, and the answer
+
+## The turn in which most of its holes meet others; the one it has by itself if that is as good.
+func _most_screws(k: int, to: Dictionary, lies: Basis) -> int:
+	var what := [_hold.kind, k, to.piece, to.at, frame.joints.size()]
+	if _tried.is_empty() or _tried[0] != what:
+		var best := [0, 0]
+		for q in 4:
+			var p := _hold.merged({"id": -1, "at": Framing.meet(_hold, k, to, q, lies)}, true)
+			var n := Framing.joints_of(p, frame.pieces).size()
+			if n > best[1]:
+				best = [q, n]
+		_tried = [what, best[0]]
+	return _tried[1]
 
 
 # ---- showing it

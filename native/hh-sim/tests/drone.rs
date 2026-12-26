@@ -122,3 +122,31 @@ fn a_drone_hovers_by_its_sketch() {
     println!("between {low:.2} and {high:.2} m, {off:.2} m from its place, tilt up to {most:.1}, 13 s of flight took {:.1} s", fly.elapsed().as_secs_f64());
     assert!(low > 1.0 && high - low < 0.4 && most < 6.0 && off < 0.6);
 }
+
+#[test]
+fn a_sketch_measures_the_receivers_pulses() {
+    let mut n = Nets::default();
+    let parts = vec![
+        n.chip("esp32c3", &[("5V", "5v"), ("GND", "gnd"), ("4", "stick"), ("3", "lamp")]),
+        n.part(RX, "rc_rx", 0.0, &[("GND", "gnd"), ("5V", "5v"), ("CH1", "1"), ("CH2", "stick"), ("CH3", "3"), ("CH4", "4"), ("CH5", "5"), ("CH6", "6")]),
+    ];
+    let mut b = board("remote_lamp");
+    b.rewire(BoardDef { parts, wires: vec![] });
+    b.set_usb(1, true);
+    run(&mut b, 300, &Env::default());
+    if let Some(r) = b.upload(1, &root().join("build/examples/remote_lamp"), "remote_lamp", &boot_app0()) {
+        r.unwrap();
+    }
+    run(&mut b, 1500, &Env::default());
+    let said = String::from_utf8_lossy(&b.serial_take(1)).into_owned();
+    assert!(said.contains("No pulses"), "{said}");
+    b.set_axis(RX, 7, 1.0);
+    for stick in [0.0, 1.0, -0.5] {
+        b.set_axis(RX, 1, stick);
+        run(&mut b, 600, &Env::default());
+        let said = String::from_utf8_lossy(&b.serial_take(1)).into_owned();
+        let last: i32 = said.trim().lines().last().and_then(|l| l.trim().parse().ok()).unwrap_or_else(|| panic!("{said}"));
+        println!("stick {stick}: {last}");
+        assert!((last as f64 - stick * 100.0).abs() < 4.0, "stick {stick}, but it reads {last}");
+    }
+}

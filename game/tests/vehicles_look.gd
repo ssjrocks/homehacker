@@ -7,7 +7,7 @@ func steps() -> void:
 	main.add_child(cam)
 	cam.fov = 40
 	var all := []
-	for w in ReadyMade.LIST:
+	for w in ReadyMade.LIST.keys().filter(func(k): return ReadyMade.plan(k).size and not k in ["Drone"]):  # see drone.gd
 		var f := v.make(w)
 		f.put_down(Vector3(-0.35 + i * 0.35, 0, 9.0), PI + 0.5)
 		all.append(f)
