@@ -473,6 +473,7 @@ func cat() -> void:
 	check(j.on, "yes")
 	await wait(1.0)
 	check(net.sources.any(func(s): return s.ssid == "priya") and net.servers(900001).has("server"), "her guest Wi-Fi and her server are on")
+	check(not net.gear().any(func(g): return g.ssid == "priya"), "but her boxes aren't among those the player can plug cables into")
 	# The ready-made board with the real sketch.
 	var b: ProtoBoard = main.add_board()
 	b.put_down(World.BENCH_AT + Vector3(0, World.BENCH_TOP + 0.003, 0), 0.0)
