@@ -152,6 +152,7 @@ part `logger`.)
   a cat with a camera, automate a greenhouse. They pay by result, and remember a flower bed.
   - [x] Three neighbours with moods and memories, their page in the Browser, and lawns to mow by hand
   - [x] Four gadgets to mend, with thirteen different faults, and a greenhouse to automate with a board and a sketch
+  - [x] A cat to watch, in a first form: a motion sensor by his bowl and a message over Wi-Fi. With a camera it comes later
 - **Crypto mining** with the computers you own: heat, noise, power bills and a price that moves. It is a game economy
   with an invented coin and no link to real money.
   - [x] A meter and power bills, heat that slows machines down, noise the neighbours hear, a market that gives way when much

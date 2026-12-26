@@ -23,6 +23,7 @@ const FLOOR := 0.012  ## where cables lie
 static var walls: Array = []  ## of [AABB, dB it takes away]
 
 var main: Node
+var theirs := []  ## what the neighbours have, which nobody can carry and nobody saves
 var cables: Array[Dictionary] = []  ## of {a, b: the gear at its ends, kind, mesh, from, to}
 var sources: Array[Dictionary] = []  ## access points on the air: ssid, password, bssid, channel, lan, at, gain...
 var chips := {}  ## running chips by number: what BoardSim.radio_state says, and at, gain, board, part
@@ -96,7 +97,7 @@ func hear(me: Dictionary, id: int) -> Array:
 
 
 func gear() -> Array:
-	return main.furniture.filter(func(f): return f is NetGear)
+	return main.furniture.filter(func(f): return f is NetGear) + theirs
 
 
 func find_gear(uid: int) -> NetGear:

@@ -41,6 +41,15 @@ static func climate(p: Vector3) -> Node3D:
 	return null
 
 
+## Whatever else runs about: nodes with a `speed` in metres a second.
+static var creatures: Array[Node3D] = []
+
+
+## Whether something small and warm moves close by. A motion sensor sees it from four metres.
+static func prowls(p: Vector3) -> bool:
+	return creatures.any(func(c): return c.speed > 0.2 and c.global_position.distance_to(p) < 4.0)
+
+
 ## Warmth of the air at a place.
 static func air(p: Vector3) -> float:
 	var c := climate(p)
