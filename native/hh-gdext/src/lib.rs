@@ -275,6 +275,15 @@ impl BoardSim {
         bluetooth().tick(dt);
     }
 
+    /// What a receiver that belongs to no board has heard since the last call, see `Ether::listen`:
+    /// {said: the messages as text, signal: of the last one, in dBm}.
+    #[func]
+    fn radio_listen(id: i64) -> VarDictionary {
+        let (said, signal) = radio::ether().listen(id as u32);
+        let said: PackedStringArray = said.iter().map(|m| GString::from(&*String::from_utf8_lossy(m))).collect();
+        vdict! { "said" => &said, "signal" => signal }
+    }
+
     /// What a computer sees over Bluetooth, the strongest first: {addr, name, rssi, le, open}. Its
     /// Bluetooth is switched on by this.
     #[func]

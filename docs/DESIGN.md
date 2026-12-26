@@ -165,6 +165,19 @@ most when it is held. A speed controller reads the length of the pulses at SIG l
 "stop". Packs, strong motors and controllers have plugs of their own that never touch the board (`DriveParts.plugs`). Their bodies lie beside the board, or
 where they are mounted when the board rides on a frame (`ProtoBoard.bodies`).
 
+### The scooter (`scooter*.gd`)
+
+`scooters.gd` is the addon: parcel, charger, radio, saving. `scooter.gd` rides by a simple model of its own, not by forces on
+wheels: a motor that pulls up to a set speed, bends no tighter than 5.5 m/s2 to the side, and a low lying capsule that slides
+along what it hits. The battery holds 110 Wh and pays for rolling (0.05 of the weight on grass, 0.02 on concrete), the wind
+and every start. While `Player.ride` is set the player's own steps are off, and the scooter moves the player and the camera.
+It draws itself in between two steps of the physics, so the picture runs smoothly at any frame rate.
+
+`scooter_rack.gd` holds a rocket and two stages. They stay the same things as before, just not solid, and whoever picks one up
+takes it off. `scooter_dash.gd` is the display. Its receiver is a real one: `BoardSim.radio_listen` puts an nRF24 without a
+board into the ether, set like `MakerNrf.h`. It never answers, so a sketch can't take it for the board it is looking for. The
+flight computer's sketch sends metres from the launch pad after the height, and that is all the scooter knows.
+
 ### Neighbours and their jobs (`jobs/`)
 
 `neighbourhood.gd` is an addon: three people, each with a mood from 0 to 1 and a short memory of what the player did to them.
@@ -354,7 +367,7 @@ flash image per chip in `chips/`. Circuit board designs are JSON files in `circu
 ## Adding a feature
 
 A script that extends `Addon` (`addon.gd`) and one line in `ADDONS` of `main.gd`. It starts with the garage, keeps its own data in the
-save under its own key, can hand programs to the laptop and pages to the Browser (`sites`), and what the player carries of it is back in their hands after loading.
+save under its own key, can hand programs to the laptop and pages to the Browser (`sites`), unpack goods of its own (`unpack` for what one carries, `set_up` for what is too large), put radio modules on the air (`antennas`), and what the player carries of it is back in their hands after loading.
 
 ## Adding a job
 

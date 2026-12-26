@@ -110,6 +110,13 @@ const FURNITURE := {
 		"about": "Your boards send their readings here and hear from each other (MQTT). Its page on the laptop shows it all as numbers and curves, and has the buttons. By cable or Wi-Fi.",
 	},
 }
+## Things that an addon brings to life when their parcel is opened, see Addon.unpack().
+const VEHICLES := {
+	"scooter": {
+		"name": "Electric scooter", "price": 120.0, "box": Vector3(1.24, 0.24, 0.5),
+		"about": "45 km/h, and a rack for the rocket and the stages it dropped. Its display points to a rocket that radios where it is. Comes with a charger.",
+	},
+}
 ## They go into the drawers like parts do.
 const CABLES := {
 	"cable_10": {"name": "Network cable, 10 m", "price": 5.0, "metres": 10.0, "color": Color(0.15, 0.35, 0.75), "about": "Joins a router to an access point or a switch close by."},
@@ -142,6 +149,7 @@ const CAMERAS := {
 const SHELVES := {
 	"Cameras": ["cam_phone", "cam_action", "cam_stick"],
 	"Network": ["router", "ap_mast", "repeater", "switch", "server", "cable_10", "cable_20", "cable_60"],
+	"Vehicles": ["scooter"],
 	"Computers": ["laptop_silver", "desktop", "workstation"],
 	"Mining": ["miner_stick", "miner_box", "miner_rig"],
 	"Bench tools": ["scope", "hotair"],
@@ -160,7 +168,7 @@ static func is_machine(goods: String) -> bool:
 
 ## True for what stands about in the world. Everything else goes into the drawers.
 static func is_thing(goods: String) -> bool:
-	return MACHINES.has(goods) or FURNITURE.has(goods) or CAMERAS.has(goods) or Vehicles.info(goods).has("thing")
+	return MACHINES.has(goods) or FURNITURE.has(goods) or CAMERAS.has(goods) or VEHICLES.has(goods) or Vehicles.info(goods).has("thing")
 
 
 ## True for circuit boards made of the player's design.
@@ -172,7 +180,7 @@ static func is_pcb(goods: String) -> bool:
 static func _own(goods: String) -> Dictionary:
 	if Pcb.frozen.has(goods):
 		return {"name": "%s, bare board" % Pcb.frozen[goods].name, "price": 0.0, "about": "A circuit board of your own."}
-	return MACHINES.get(goods, FURNITURE.get(goods, CABLES.get(goods, TOOLS.get(goods, CAMERAS.get(goods, Prints.info(goods).merged(Vehicles.info(goods)).merged(Rocketry.info(goods)))))))
+	return MACHINES.get(goods, FURNITURE.get(goods, CABLES.get(goods, TOOLS.get(goods, CAMERAS.get(goods, VEHICLES.get(goods, Prints.info(goods).merged(Vehicles.info(goods)).merged(Rocketry.info(goods))))))))
 
 
 static func title(goods: String) -> String:

@@ -18,6 +18,8 @@ func _init(what := {}) -> void:
 	for g in goods:
 		if Goods.FURNITURE.has(g):
 			size = Goods.FURNITURE[g].box
+		elif Goods.VEHICLES.has(g):
+			size = Goods.VEHICLES[g].box
 		elif Goods.CAMERAS.has(g):
 			size = Vector3(1.32, 0.1, 0.12) if g == "cam_stick" else Vector3(0.2, 0.08, 0.14)
 		elif Vehicles.info(g).has("box"):

@@ -56,6 +56,8 @@ missing if it can't.
 | C | fly along with the rocket |
 | WASD or arrows, Shift, Tab | with the transmitter switched on (F): steer, full power, the next receiver. C looks from behind |
 | R, T, G, Del | building a frame: turn the piece, use another of its holes, glue instead of screws, take it off |
+| on the scooter: W, Shift, S | ride, ride faster, brake and then go backwards |
+| on the scooter: A and D, F | steer, get off. The mouse looks around without steering |
 | Esc | leave, menu |
 | 1 to 9, R, Del | on a board: tools, rotate, remove |
 | Ctrl+Z, Ctrl+Y | on the protoboard: undo and redo |
@@ -90,6 +92,15 @@ pulses your sketch or a receiver sends. Crash it hard enough and pieces break of
 
 The shop also has furniture for the yard and the garage: tables, benches, chairs, shelves, a parasol and a work light. Work
 on them, sit at them, and move a table with everything on it.
+
+### The scooter
+
+A rocket with a motor can come down 500 metres away. The Parts Bin sells an electric scooter, up to 45 km/h fast. Point at it
+with the rocket or a stage it dropped in your hands, and F or E straps it on the rack: one rocket on top, a stage on either
+side. One charge is good for about 3 km. Park it in the garage and it charges by itself, in two and a half minutes. If the
+battery runs out you push with one foot. The display on the handlebar is a compass, and it listens to rockets: when a flight
+computer sends its GPS position, an arrow points there, and when it only hears the radio it shows how strong the signal is.
+A camera strapped to the scooter films the ride.
 
 ### Neighbours
 
