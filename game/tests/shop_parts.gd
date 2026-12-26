@@ -105,6 +105,7 @@ func try_parking_sensor(b: ProtoBoard, chip: int) -> void:
 	check(not await until(func(): return level(b, "buzzer") > 0.0, 1.5), "parking sensor: silent with nothing near: %s" % b.logs[chip].right(20).c_escape())
 	b.hand = "hcsr04"
 	check(await until(func(): return level(b, "buzzer") > 1500.0, 6), "parking sensor: beeps at a hand: %s" % b.logs[chip].right(20).c_escape())
+	check(await until(func(): return level(b, "buzzer") == 0.0, 0.5), "parking sensor: and the beep is short")
 	b.hand = ""
 	# And by walking up to it.
 	await wait(1.0)
