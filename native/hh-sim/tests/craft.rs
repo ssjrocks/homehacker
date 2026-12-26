@@ -238,3 +238,147 @@ fn an_oval_track_is_gravel_all_along_and_nothing_inside() {
         assert_eq!(zone.holds([p[0], 0.0, p[1]]), on, "{p:?}");
     }
 }
+
+// ---- what is printed
+
+/// The car on wheels from a printer: rounds, eggs, and one with its hole off centre.
+fn printed(out: impl Fn(f64) -> f64, off: f64) -> CraftDef {
+    let mut d = car();
+    let many = 120;
+    for i in 0..4 {
+        let shape = (0..many).map(|k| k as f64 / many as f64 * std::f64::consts::TAU).map(|a| out(a) - off * a.cos()).collect();
+        d.made.rims.push(RimDef { wheel: i, shape, up: [0.0, 1.0, 0.0], ahead: [0.0, 0.0, 1.0] });
+        d.made.heavy.push(HeavyDef { shaft: d.wheels[i].shaft, piece: 0, at: d.wheels[i].at, off: [0.0, -0.04 * off, 0.0] });
+    }
+    d
+}
+
+/// Drives for a while: how fast it was at the end, how much its board was shaken on the way, in g, and how far
+/// its middle rose and fell.
+fn ride(def: CraftDef) -> (f64, f64, f64) {
+    let mut c = Craft::new(def);
+    c.solids.push(ground(Ground::Hard));
+    let mut h = Hands { torque: vec![(1, 0.0)], servo: vec![(2, 90.0)], ..Default::default() };
+    run(&mut c, &mut h, 500);
+    h.torque[0].1 = 0.03;
+    let (mut shook, mut low, mut high) = (0.0, f64::MAX, f64::MIN);
+    for i in 0..1500 {
+        c.step(&mut h);
+        if i > 500 {
+            shook += (c.env(&Env::default()).accel[2] - 1.0).powi(2);
+            (low, high) = (low.min(c.at[1]), high.max(c.at[1]));
+        }
+    }
+    (-c.vel[2], (shook / 1000.0f64).sqrt(), high - low)
+}
+
+#[test]
+fn a_round_printed_wheel_rolls_like_any_and_an_egg_hops() {
+    let bought = ride(car());
+    let round = ride(printed(|_| 0.033, 0.0));
+    let egg = ride(printed(|a| 0.033 + 0.0015 * (2.0 * a).cos(), 0.0));
+    let off = ride(printed(|_| 0.033, 0.002));
+    println!("bought {bought:.3?}\nround {round:.3?}\negg {egg:.3?}\noff {off:.3?}");
+    assert!((round.0 / bought.0 - 1.0).abs() < 0.01 && (round.1 - bought.1).abs() < 0.02, "{bought:?} {round:?}");
+    assert!(egg.1 > bought.1 + 0.1 && egg.2 > 0.0015, "{egg:?}");
+    assert!(off.1 > bought.1 + 0.03 && off.2 > 0.0015, "{off:?}");
+    // Rolling out from three metres a second, hopping costs it speed.
+    let coast = |def: CraftDef| {
+        let mut c = Craft::new(def);
+        c.solids.push(ground(Ground::Hard));
+        c.put([0.0; 3], Quat([0.0, 0.0, 0.0, 1.0]), [0.0, 0.0, -3.0], [0.0; 3]);
+        run(&mut c, &mut Hands { torque: vec![(1, 0.0)], servo: vec![(2, 90.0)], ..Default::default() }, 1500);
+        -c.vel[2]
+    };
+    let (round, egg) = (coast(printed(|_| 0.033, 0.0)), coast(printed(|a| 0.033 + 0.0015 * (2.0 * a).cos(), 0.0)));
+    assert!(egg < round * 0.85 && egg > round * 0.3, "{egg} {round}");
+}
+
+#[test]
+fn an_egg_comes_to_rest_and_stays_there() {
+    let mut c = Craft::new(printed(|a| 0.033 + 0.002 * (2.0 * a).cos(), 0.0));
+    c.solids.push(ground(Ground::Hard));
+    c.put([0.0, 0.03, 0.0], Quat([0.0, 0.0, 0.0, 1.0]), [0.0, 0.0, -0.4], [0.0; 3]);
+    let mut h = Hands { torque: vec![(1, 0.0)], servo: vec![(2, 90.0)], ..Default::default() };
+    run(&mut c, &mut h, 8000);
+    let a = c.origin();
+    run(&mut c, &mut h, 4000);
+    let b = c.origin();
+    assert!(c.still() > 1000 && (0..3).all(|i| (a[i] - b[i]).abs() < 3e-4), "{a:?} {b:?} {:?} {:?}", c.vel, c.shaft_speeds().collect::<Vec<_>>());
+}
+
+#[test]
+fn a_printed_bracket_breaks_where_it_is_thin() {
+    use hh_sim::printed::Made;
+    use hh_sim::snap;
+    // A block of 300 g on the end of a printed bar of 60 mm, which is screwed to another block at its other end.
+    let drop = |thick: f64, high: f64, down: V3| {
+        let made = Made { strong: 50.0, between: 0.55, stiff: 1.28, infill: 0.2, down };
+        let (l, w, h) = (60.0, 12.0, thick);
+        let p = |i: usize| [if i & 1 > 0 { l } else { 0.0 }, if i & 2 > 0 { h } else { 0.0 }, if i & 4 > 0 { w } else { 0.0 }];
+        let bar: Vec<[V3; 3]> = [[0, 2, 3, 1], [4, 5, 7, 6], [0, 1, 5, 4], [2, 6, 7, 3], [0, 4, 6, 2], [1, 3, 7, 5]].iter()
+            .flat_map(|q| [[p(q[0]), p(q[1]), p(q[2])], [p(q[0]), p(q[2]), p(q[3])]]).collect();
+        let mut d = CraftDef { pieces: vec![piece(0.3, [-0.02, 0.0, 0.006], [0.04, 0.03, 0.04]), piece(0.003, [0.03, thick / 2e3, 0.006], [l / 1e3, h / 1e3, w / 1e3]), piece(0.3, [0.08, 0.0, 0.006], [0.04, 0.03, 0.04])], ..Default::default() };
+        for (a, b, x) in [(0, 1, 0.005), (0, 1, 0.012), (1, 2, 0.048), (1, 2, 0.055)] {
+            d.joints.push(JointDef { a, b, at: [x, 0.0, 0.006], out: [0.0, 1.0, 0.0], pull: 420.0, shear: 520.0, bend: 1.6, wide: 0.003 });
+        }
+        for (k, x) in [(0, -0.04), (2, 0.1)] {
+            d.balls.extend([-0.014, 0.026].map(|z| ball(k, [x, -0.01, z])));
+        }
+        d.made.cuts = snap::cuts(&bar, 0.003, &made).into_iter().map(|c| snap::Cut { piece: 1, ..c }).collect();
+        let mut c = Craft::new(d);
+        c.solids.push(ground(Ground::Hard));
+        c.put([0.0, high + 0.02, 0.0], Quat([0.0, 0.0, 0.0, 1.0]), [0.0; 3], [0.0; 3]);
+        run(&mut c, &mut Loose, 1500);
+        let broke = c.events().iter().find_map(|e| if let Happened::Snapped(i) = e { Some(c.def.made.cuts[*i].clone()) } else { None });
+        (broke, c.snaps().fold(0.0, f64::max))
+    };
+    let flat = [0.0, -1.0, 0.0];
+    let (good, thin) = (drop(8.0, 0.03, flat), drop(2.0, 0.03, flat));
+    assert!(good.0.is_none() && good.1 > 0.05 && good.1 < 0.8, "{good:?}");
+    let at = thin.0.expect("a thin one breaks");
+    assert!(at.out[0] == 1.0 && at.at[0] > 0.004 && at.at[0] < 0.056, "across its length: {at:?}");
+    assert!(drop(8.0, 1.5, flat).1 > good.1 * 3.0);
+    // The same bar with its layers across it takes about half.
+    let across = drop(8.0, 0.03, [-1.0, 0.0, 0.0]);
+    assert!(across.1 > good.1 * 1.5, "{} {}", across.1, good.1);
+}
+
+#[test]
+fn printed_propellers_push_shake_and_fly_apart() {
+    let def = |blade: Option<BladeDef>, off: f64| {
+        let mut d = CraftDef { pieces: vec![piece(0.25, [0.0; 3], [0.1, 0.03, 0.1])], ..Default::default() };
+        d.shafts.push(ShaftDef { piece: 0, part: Some(1), axis: [0.0, 1.0, 0.0], inertia: 5e-5, drag: 0.0, arm: None });
+        d.props.push(PropDef { shaft: 0, piece: 0, at: [0.0, 0.03, 0.0], d: 0.254, pitch: 0.114, hand: 1.0 });
+        d.made.heavy.push(HeavyDef { shaft: 0, piece: 0, at: [0.0, 0.03, 0.0], off: [off, 0.0, 0.0] });
+        d.made.blades.extend(blade);
+        d
+    };
+    let own = |lift: f64, burst: f64, soft: f64| Some(BladeDef { prop: 0, lift, brake: 1.0, burst, soft });
+    let fly = |d: CraftDef| {
+        let mut c = Craft::new(d);
+        c.put([0.0, 5.0, 0.0], Quat([0.0, 0.0, 0.0, 1.0]), [0.0; 3], [0.0; 3]);
+        let mut h = Hands { torque: vec![(1, 0.15)], ..Default::default() };
+        let (mut shook, mut apart) = (0.0, None);
+        for i in 0..1200 {
+            c.step(&mut h);
+            apart = apart.or(c.events().iter().find_map(|e| if let Happened::Burst(_, v) = e { Some(*v) } else { None }));
+            if i > 1000 {
+                let e = c.env(&Env::default());
+                shook += e.accel[0].powi(2) + e.accel[1].powi(2);
+            }
+        }
+        (c.vel[1], (shook / 199.0f64).sqrt(), apart)
+    };
+    let bought = fly(def(None, 0.0));
+    let same = fly(def(own(1.0, 1e5, 1e5), 0.0));
+    let weak = fly(def(own(0.6, 1e5, 1e5), 0.0));
+    let soft = fly(def(own(1.0, 1e5, 400.0), 0.0));
+    // A gram on one tip of ten: off the middle by 11 mm.
+    let shaky = fly(def(own(1.0, 1e5, 1e5), 0.001 * 0.11));
+    println!("bought {bought:.3?}\nweak {weak:.3?}\nsoft {soft:.3?}\nshaky {shaky:.3?}");
+    assert!((same.0 - bought.0).abs() < 0.01 && weak.0 < bought.0 - 0.5 && soft.0 < bought.0 - 0.5);
+    assert!(shaky.1 > bought.1 + 0.5 && bought.2.is_none(), "{shaky:?}");
+    let v = fly(def(own(1.0, 300.0, 1e5), 0.0)).2.expect("it flies apart");
+    assert!((300.0..310.0).contains(&v), "{v}");
+}

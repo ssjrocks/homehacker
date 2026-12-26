@@ -157,7 +157,7 @@ const SHELVES := {
 	"Computers": ["laptop_silver", "desktop", "workstation", "monitor"],
 	"Mining": ["miner_stick", "miner_box", "miner_rig"],
 	"Bench tools": ["scope", "hotair"],
-	"3D printing": ["printer", "pla_orange", "pla_white", "pla_black", "pla_blue", "pla_green", "petg_grey", "foam_white"],
+	"3D printing": ["printer", "pla_orange", "pla_white", "pla_black", "pla_blue", "pla_green", "petg_grey", "foam_white", "flex_black"],
 	"Furniture": ["table_fold", "table_picnic", "bench_work", "bench_steel", "bench_garden", "stool", "chair_camp", "shelf_steel", "parasol", "light_work"],
 }
 

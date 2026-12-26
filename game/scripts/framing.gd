@@ -269,9 +269,9 @@ static func _bore(half: float) -> Array:
 
 # ---- asking about pieces
 
-## What there is to know about a piece: of KINDS, or what it brought along.
+## What there is to know about a piece: of KINDS, of a printed part, or what it brought along.
 static func of(piece: Dictionary) -> Dictionary:
-	return piece.info if piece.has("info") else KINDS[piece.kind]
+	return piece.info if piece.has("info") else FramePrints.of(piece) if FramePrints.is_print(piece) else KINDS[piece.kind]
 
 
 static func info(goods: String) -> Dictionary:
@@ -342,15 +342,26 @@ static func meet(piece: Dictionary, h: int, to: Dictionary, quarter: float, upri
 
 ## Whether two pieces are in each other's way: their boxes, a little smaller than they are, overlap.
 static func clash(a: Dictionary, b: Dictionary) -> bool:
-	const LESS := 0.0005
 	if of(a).has("prop") and of(b).has("prop"):  # their tips would meet
 		var gap: Vector3 = a.at.basis.inverse() * (b.at.origin - a.at.origin)
 		return absf(gap.y) < 0.012 and Vector2(gap.x, gap.z).length() < (of(a).prop.d + of(b).prop.d) / 2
-	var ha: Vector3 = of(a).size / 2 - Vector3.ONE * LESS
-	var hb: Vector3 = of(b).size / 2 - Vector3.ONE * LESS
-	var ba: Basis = a.at.basis
-	var bb: Basis = b.at.basis
-	var off: Vector3 = b.at * middle(b) - a.at * middle(a)
+	if of(a).has("boxes") or of(b).has("boxes"):  # an angle has room in its corner
+		return boxes(a).any(func(m): return boxes(b).any(func(n): return _overlap(a.at, m, b.at, n)))
+	return _overlap(a.at, boxes(a)[0], b.at, boxes(b)[0])
+
+
+## The boxes that a piece fills, in its own axes.
+static func boxes(piece: Dictionary) -> Array:
+	return of(piece).get("boxes", [AABB(middle(piece) - of(piece).size / 2, of(piece).size)])
+
+
+static func _overlap(at_a: Transform3D, a: AABB, at_b: Transform3D, b: AABB) -> bool:
+	const LESS := 0.0005
+	var ha := a.size / 2 - Vector3.ONE * LESS
+	var hb := b.size / 2 - Vector3.ONE * LESS
+	var ba := at_a.basis
+	var bb := at_b.basis
+	var off := at_b * b.get_center() - at_a * a.get_center()
 	if off.length() > ha.length() + hb.length():
 		return false
 	var ways := [ba.x, ba.y, ba.z, bb.x, bb.y, bb.z]

@@ -147,6 +147,11 @@ func _used() -> Dictionary:
 		out[g] = true
 	for p in parts:
 		out[p.goods] = true
+	var vehicles := Vehicles.of(main)
+	for f in vehicles.frames if vehicles else []:
+		for p in f.pieces + f.whole.get("pieces", []):
+			if Prints.is_print(p.kind):
+				out[p.kind] = true
 	var designs: Array = main.bank.designs.values() + main.spent.map(func(s): return {"stages": [s.stage]})
 	for r in main.rockets + [main.rocket]:
 		designs.append_array([r.design, r.plan])
