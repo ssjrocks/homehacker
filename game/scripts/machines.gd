@@ -92,7 +92,9 @@ static func _monitor(n: Node3D, m: Dictionary) -> void:
 	n.add_child(lid)
 	_panel(lid, Vector2(m.wide - 0.025, (m.wide - 0.025) / 1.6), black, 12.0)
 	MeshKit.slab(n, Vector3(0.24, 0.012, 0.18), 0.02, black, Vector3(0, 0, -0.08))
-	MeshKit.box(n, Vector3(0.05, 0.26, 0.02), black, Vector3(0, 0.13, -0.082))
+	# The screen leans back, so its post stands clear of it and holds it by a plate.
+	MeshKit.box(n, Vector3(0.05, 0.26, 0.02), black, Vector3(0, 0.13, -0.097))
+	MeshKit.box(lid, Vector3(0.08, 0.08, 0.02), black, Vector3(0, 0.12, -0.016))
 	MeshKit.slab(n, Vector3(0.34, 0.014, 0.13), 0.01, black, Vector3(-0.03, 0, 0.13))
 	_keys(n, Vector3(-0.03, 0.0155, 0.085), 1.1)
 	MeshKit.slab(n, Vector3(0.06, 0.028, 0.1), 0.025, black, Vector3(0.2, 0, 0.13))

@@ -10,6 +10,7 @@ func steps() -> void:
 	check(is_equal_approx(bank.money, 100.0), "a new garage starts with %s" % Bank.dollars(bank.money))
 	check(bank.count("esp32c3") == 1 and bank.count("bmp280") == 0, "and with a few parts in the drawers")
 	await prices()
+	screens()
 	await order_parts()
 	await fetch()
 	await drawers()
@@ -36,6 +37,28 @@ func prices() -> void:
 		if not all.values().any(func(l): return k in l):
 			check(false, "%s is for sale" % k)
 	check(n > 45, "%d things for sale, each with a price, a text and a model" % n)
+
+
+## Nothing of a computer stands between its screen and whoever sits at it.
+func screens() -> void:
+	for model in Goods.MACHINES:
+		var n := Node3D.new()
+		Machines.build(n, model)
+		var glass: MeshInstance3D = n.find_child("glass", true, false)
+		if glass:
+			main.add_child(n)
+			var size := Machines.screen(model)
+			var eye := glass.to_global(Vector3(0, 0, size.y * 1.52))
+			var things := n.find_children("*", "MeshInstance3D", true, false).filter(func(t): return t != glass)
+			var hidden := 0
+			for i in 41 * 41:
+				var at := glass.to_global(Vector3((i % 41) / 40.0 - 0.5, (i / 41) / 40.0 - 0.5, 0) * Vector3(size.x, size.y, 0))
+				for t: MeshInstance3D in things:
+					if t.mesh.generate_triangle_mesh().intersect_segment(t.to_local(eye), t.to_local(at)):
+						hidden += 1
+						break
+			check(hidden == 0, "nothing stands in front of the screen of the %s%s" % [model, "" if hidden == 0 else ", but %d of 1681 points are hidden" % hidden])
+		n.free()
 
 
 func order_parts() -> void:
