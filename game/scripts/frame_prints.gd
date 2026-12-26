@@ -301,7 +301,7 @@ static func dress(n: Node3D, p: Dictionary) -> void:
 ## stand for: [the piece's id, the cut in the piece's own axes].
 static func tell(f: Frame, out: Dictionary) -> Array:
 	var cuts := []
-	out.merge({"rims": [], "blades": [], "heavy": [], "cuts": []})
+	out.merge({"rims": [], "airs": [], "heavy": [], "cuts": []})
 	for k in out.joints.size():
 		var j: Dictionary = f.joints[f._numbers[k]]
 		for id in [j.a, j.b]:
@@ -328,7 +328,7 @@ static func tell(f: Frame, out: Dictionary) -> Array:
 				out.shafts[shaft].inertia += it.inertia - 0.05 * i.mass * it.d * it.d
 				for w in out.props.size():
 					if out.props[w].piece == num:
-						out.blades.append({"prop": w, "lift": it.lift, "brake": it.brake, "burst": it.burst, "soft": it.soft})
+						out.airs.append({"prop": w, "lift": it.lift, "brake": it.brake, "burst": it.burst, "soft": it.soft})
 		for c in i.get("cuts", []):
 			var there: Dictionary = c.duplicate()
 			there.piece = num

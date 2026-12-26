@@ -197,6 +197,8 @@ const JOINTS := {
 	"strap": {"name": "Strap", "pull": 260.0, "shear": 230.0, "bend": 2.8, "wide": 0.03, "about": "A band around a battery or a board. Comes off again easily."},
 	"press": {"name": "On its axle", "pull": 200.0, "shear": 400.0, "bend": 2.2, "wide": 0.01, "about": "Pushed onto its axle, with a nut in front."},
 }
+## Newton metres that each kind of servo can push with, see Frame.
+const PUSH := {"servo": 0.18}
 ## How far from each other two holes may be to count as meeting.
 const MEET := 0.0008
 

@@ -31,7 +31,7 @@ fn ground(kind: Ground) -> Solid {
 }
 
 fn piece(mass: f64, at: V3, size: V3) -> PieceDef {
-    PieceDef { mass, at, size, turn: [0.0, 0.0, 0.0, 1.0] }
+    PieceDef { mass, at, size, ..Default::default() }
 }
 
 fn ball(piece: usize, at: V3) -> BallDef {
@@ -67,8 +67,8 @@ fn car() -> CraftDef {
         ],
         wheels: vec![wheel(0, hub(-0.08, 0.09)), wheel(0, hub(0.08, 0.09)), wheel(1, hub(-0.08, -0.09)), wheel(2, hub(0.08, -0.09))],
         arms: vec![
-            ArmDef { part: 2, pivot: hub(-0.07, -0.09), axis: [0.0, 1.0, 0.0], ratio: 1.0, centre: 90.0, arm: None },
-            ArmDef { part: 2, pivot: hub(0.07, -0.09), axis: [0.0, 1.0, 0.0], ratio: 1.0, centre: 90.0, arm: None },
+            ArmDef { part: 2, pivot: hub(-0.07, -0.09), axis: [0.0, 1.0, 0.0], ..Default::default() },
+            ArmDef { part: 2, pivot: hub(0.07, -0.09), axis: [0.0, 1.0, 0.0], ..Default::default() },
         ],
         drag: [0.01, 0.02, 0.01],
         ..Default::default()
@@ -346,15 +346,15 @@ fn a_printed_bracket_breaks_where_it_is_thin() {
 
 #[test]
 fn printed_propellers_push_shake_and_fly_apart() {
-    let def = |blade: Option<BladeDef>, off: f64| {
+    let def = |blade: Option<AirDef>, off: f64| {
         let mut d = CraftDef { pieces: vec![piece(0.25, [0.0; 3], [0.1, 0.03, 0.1])], ..Default::default() };
         d.shafts.push(ShaftDef { piece: 0, part: Some(1), axis: [0.0, 1.0, 0.0], inertia: 5e-5, drag: 0.0, arm: None });
         d.props.push(PropDef { shaft: 0, piece: 0, at: [0.0, 0.03, 0.0], d: 0.254, pitch: 0.114, hand: 1.0 });
         d.made.heavy.push(HeavyDef { shaft: 0, piece: 0, at: [0.0, 0.03, 0.0], off: [off, 0.0, 0.0] });
-        d.made.blades.extend(blade);
+        d.made.airs.extend(blade);
         d
     };
-    let own = |lift: f64, burst: f64, soft: f64| Some(BladeDef { prop: 0, lift, brake: 1.0, burst, soft });
+    let own = |lift: f64, burst: f64, soft: f64| Some(AirDef { prop: 0, lift, brake: 1.0, burst, soft });
     let fly = |d: CraftDef| {
         let mut c = Craft::new(d);
         c.put([0.0, 5.0, 0.0], Quat([0.0, 0.0, 0.0, 1.0]), [0.0; 3], [0.0; 3]);

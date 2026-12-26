@@ -28,7 +28,7 @@ const YAW: usize = 2;
 
 /// A stick with a wing on top, 1 m by 0.18 m, whose halves are bent up a little. The front is at -z.
 fn plane() -> Craft {
-    let piece = |mass: f64, at: V3, size: V3| PieceDef { mass, at, size, turn: [0.0, 0.0, 0.0, 1.0] };
+    let piece = |mass: f64, at: V3, size: V3| PieceDef { mass, at, size, ..Default::default() };
     let bent = 5.0f64.to_radians();
     let half = |s: f64, from: f64, to: f64, flap: Option<usize>| WingDef {
         piece: 1,
@@ -44,7 +44,7 @@ fn plane() -> Craft {
         way: s,
         arm: None,
     };
-    let arm = |part| ArmDef { part, pivot: [0.0; 3], axis: [1.0, 0.0, 0.0], ratio: 0.5, centre: 90.0, arm: None };
+    let arm = |part| ArmDef { part, pivot: [0.0; 3], axis: [1.0, 0.0, 0.0], ratio: 0.5, ..Default::default() };
     let mut tail = half(1.0, 0.0, 0.36, Some(NOSE));
     (tail.piece, tail.at, tail.span, tail.c, tail.aspect, tail.camber, tail.share) = (2, [0.0, 0.01, 0.42], [-1.0, 0.0, 0.0], 0.1, 3.5, -0.035, 0.35);
     let fin = WingDef { piece: 3, at: [0.0, 0.09, 0.43], span: [0.0, 1.0, 0.0], b: 0.15, c: 0.12, aspect: 1.5, camber: 0.0, flap: Some(YAW), share: 0.4, ..tail.clone() };
