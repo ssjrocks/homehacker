@@ -17,6 +17,6 @@ Put the lid on, leave it switched on, and stand a screen within 2.5 m of it. The
 
 ## What makes it better
 
-- **Processor:** four cores compile a sketch faster than two. With six or more, the PC compiles whenever you stop typing for a moment, so an upload starts at once
+- **Processor:** four cores compile a sketch a little faster than two. With six or more, the PC compiles whenever you stop typing for a moment, so an upload starts at once
 - **Graphics card:** it does the [mining](page:mining). There are cards for 10, 30 and 80 megahashes a second
 - **Power supply:** the strongest card needs one of 10 A, the middle one 5 A. With less, the PC starts and goes off again. The multimeter shows why: the 12 V drop as soon as the card draws its share

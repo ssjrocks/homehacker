@@ -273,8 +273,9 @@ what it is worth (`Ads.wait_for`).
 
 A PC of the player's own (`own_pcs.gd`) is the case itself, with its lid on or off. A screen is a computer without a case: it is
 lit while a PC that runs stands within 2.5 m, and its programs are its own, so two screens show two things. The number of cores
-sets `--jobs` for arduino-cli up to what all other computers use. More didn't help: a sketch took 22 to 27 s with 2 jobs, 17 s with
-4, and 10 to 19 s with 8 or 16. So a PC with 6 cores or more compiles ahead instead (`compile_ahead.gd`): when the player pauses for
+sets `--jobs` for arduino-cli up to what all other computers use. Two cores get half of
+that, which took 15 s instead of 13 s for a sketch with Wi-Fi, and 6 s instead of 5 s for blink (five pairs of runs on 24 threads).
+Twice as many jobs didn't help. So a PC with 6 cores or more compiles ahead instead (`compile_ahead.gd`): when the player pauses for
 1.5 s, a copy of the sketch is built at a low priority, and Verify or Upload finds it done. The graphics card sets what the first
 screen mines. The card is a load on the 12 V line. One that draws more than its supply can give pulls the line down, and the PC goes off.
 

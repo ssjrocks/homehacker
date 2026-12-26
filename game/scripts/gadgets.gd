@@ -210,7 +210,7 @@ const PIECES := {
 	"supply": {"name": "Mains power supply, 12 V", "about": "Sealed, and better left so: its large capacitor bites long after it was unplugged. What comes out at the plug is a harmless 12 V. More amps feed a stronger graphics card.", "worth": 9.0, "worths": {3.0: 9.0, 5.0: 18.0, 10.0: 38.0}, "says": "%.0f A"},
 	"disk": {"name": "Hard drive", "about": "Spinning rust with somebody's holiday pictures on it.", "worth": 8.0},
 	"memory": {"name": "Memory module", "about": "A strip of memory. It either works or it doesn't, and nearly always does.", "worth": 7.0},
-	"cpu": {"name": "Processor with cooler", "about": "The heart of a desktop computer, under a lump of aluminium. Four cores compile a sketch faster than two, and one with six or more does it while you pause.", "worth": 9.0, "worths": {2.0: 9.0, 4.0: 22.0, 6.0: 40.0, 8.0: 70.0}, "says": "%.0f cores"},
+	"cpu": {"name": "Processor with cooler", "about": "The heart of a desktop computer, under a lump of aluminium. Four cores compile a sketch a little faster than two, and one with six or more does it while you pause.", "worth": 9.0, "worths": {2.0: 9.0, 4.0: 22.0, 6.0: 40.0, 8.0: 70.0}, "says": "%.0f cores"},
 	"gpu": {"name": "Graphics card", "about": "Made for games, and good at mining coins. It is hungry: the strongest ones want a supply of 10 A.", "worth": 25.0, "worths": {10.0: 25.0, 30.0: 70.0, 80.0: 190.0}, "says": "%.0f MH/s"},
 	"screen": {"name": "14 inch laptop screen", "about": "A screen without a computer. Another laptop of the same size takes it.", "worth": 22.0},
 	"tuner": {"name": "Tuner", "about": "A little tin box full of coils that nobody dares to touch."},
