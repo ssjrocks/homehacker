@@ -2,8 +2,9 @@
 // Keeps itself level, at its height and in its place, 250 times a second. The sticks only tell it
 // where to go.
 //
-// Put it down flat and plug in the battery. It measures for two seconds: don't touch it.
-// Then switch the transmitter on. Space starts the motors, W lets it rise, the arrows fly it.
+// Upload it while the drone stands flat next to the laptop, and don't touch it for two seconds: it
+// measures. Then pull the cable, carry it outside and switch the transmitter on. Space starts the
+// motors, W lets it rise, the arrows fly it.
 //
 // The hard parts are in sensors.h, flow.h, receiver.h and motors.h.
 
@@ -55,7 +56,8 @@ void loop() {
 
   if (!switchedOn) {
     motorsOff();
-    goal = height;
+    thisIsTheGround();
+    goal = 0;
     lift = 30;
     windRight = windForward = trimRight = trimNose = 0;
     return;

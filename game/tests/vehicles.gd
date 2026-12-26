@@ -104,6 +104,37 @@ func auto() -> void:
 	await _by_itself("Self-driving car", "self_driving_car", Vector3(0, 0, 7.5), 12.0, 0.5)
 
 
+## The sketches that come with the vehicles, out of the player's own folder.
+func sketches() -> void:
+	for e in AppIde.EXAMPLES:
+		var dir := Paths.sketches().path_join(e)
+		for m in RegEx.create_from_string("#include \"([^\"]+)\"").search_all(FileAccess.get_file_as_string(dir.path_join(e + ".ino"))):
+			if not FileAccess.file_exists(dir.path_join(m.get_string(1))):
+				check(false, "%s has no %s" % [e, m.get_string(1)])
+	var f := v.make("Self-driving car")
+	f.put_down(main.laptop.global_position * Vector3(1, 0, 1) + Vector3(0, 0, 1), PI)
+	await wait(0.5)
+	await from_laptop(f.board, ["robot", "self_driving_car"])
+
+
+## Opens sketches on the laptop, and compiles and uploads them with a cable.
+func from_laptop(b: ProtoBoard, which: Array) -> void:
+	var chip: int = b.parts.filter(func(p): return p.kind == "esp32c3")[0].id
+	b.plug(chip, main.laptop)
+	main.open_laptop()
+	var ide: AppIde = main.laptop.desk.ide
+	main.laptop.desk.show_app("Sketchbook")
+	for e in which:
+		ide.open(e)
+		await frames(5)
+		ide.compile(true)
+		await until(func(): return not ide.busy, 110)
+		var said := ide._out.get_parsed_text()
+		check(said.contains("Uploaded"), "%s compiles on the laptop and goes onto the board%s" % [e, "" if said.contains("Uploaded") else ": " + said.right(600)])
+	main.close_laptop()
+	b.unplug(chip)
+
+
 func _by_itself(which: String, sketch: String, at: Vector3, time: float, fast: float) -> void:
 	var f := v.make(which)
 	f.put_down(World.BENCH_AT + Vector3(0.0, World.BENCH_TOP, 0.15), 0.0)

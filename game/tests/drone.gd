@@ -1,5 +1,5 @@
 extends "res://tests/vehicles.gd"
-## The drone from the shop. Parts: hover (default) uploads the sketch, takes off, holds its height, flies
+## The drone from the shop. Parts: laptop does all of it as a player would; hover (default) uploads the sketch, takes off, holds its height, flies
 ## with the keys and lands; lost switches the transmitter off in the air; crash flies it into the wall; look takes pictures.
 const PAD := Vector3(0, 0, 9.0)
 
@@ -10,12 +10,45 @@ func steps() -> void:
 	await call(OS.get_environment("HH_PART") if OS.get_environment("HH_PART") else "hover")
 
 
+## The way a player does it: the sketch is opened on the laptop, compiled and uploaded with a cable, and flies.
+func laptop() -> void:
+	var at: Vector3 = main.laptop.global_position * Vector3(1, 0, 1) + Vector3(0, 0, 1.1)
+	var t: Furniture = main.add_furniture("table_fold")
+	t.put_down(at, 0.0)
+	await wait(0.3)
+	var f := v.make("Drone")
+	f.put_down(at + Vector3(0, t._foot.end.y, 0), 0.0)
+	await wait(0.5)
+	await from_laptop(f.board, ["drone"])
+	await wait(4.0)
+	check(f.global_position.y > 0.6, "it has started on a table, %.2f m up" % f.global_position.y)
+	main.player.pick_up(f)
+	await wait(1.0)
+	main.player.put_down(PAD)
+	await wait(0.5)
+	await take(f)
+	await tap(KEY_SPACE)
+	await wait(0.5)
+	await hold(KEY_W, 2.0)
+	await wait(1.5)
+	var from := f.global_position
+	var seen: Array = await watch(f, 6.0)
+	check(seen[0] > 1.0 and seen[1] - seen[0] < 0.5 and seen[2] < 8.0, "and the drone flies with it: %.2f to %.2f m up, %.1f degrees at most" % seen)
+	check(from.distance_to(f.global_position) < 0.8, "and keeps its place: %.2f m off" % from.distance_to(f.global_position))
+
+
 ## A drone on the path outside with the sketch on its chip, and the transmitter in hand, switched on.
 func ready_to_fly() -> Frame:
 	var f := v.make("Drone")
 	f.put_down(PAD, PI)
 	await wait(0.5)
 	await upload(f.board, "drone")
+	await take(f)
+	return f
+
+
+## The transmitter in hand, switched on.
+func take(f: Frame) -> void:
 	main.player.global_position = Vector3(-1.4, 0.02, 5.5)
 	var t := v.add_sender()
 	main.player.pick_up(t)
@@ -23,7 +56,6 @@ func ready_to_fly() -> Frame:
 	face(f.global_position)
 	await tap(KEY_F)
 	await wait(0.4)
-	return f
 
 
 func height(f: Frame) -> float:

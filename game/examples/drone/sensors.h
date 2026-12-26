@@ -6,7 +6,9 @@
 //
 //     leanRight, noseUp                angles in degrees
 //     spinRight, spinNose, spinLeft    how fast they change, in degrees a second
-//     height, climb                    metres above the start, and metres a second
+//     height, climb                    metres above the ground, and metres a second
+//
+//   thisIsTheGround()        while it stands somewhere: the height counts from here
 //
 // A gyroscope is quick, but its angle drifts away over minutes. An accelerometer knows where down is,
 // but every shake upsets it. So it follows the gyroscope and lets the other one correct it slowly. The
@@ -20,7 +22,7 @@ const float ROUND = 0.004;   // seconds
 float leanRight, noseUp, spinRight, spinNose, spinLeft, height, climb;
 
 const int BMP = 0x76, MPU = 0x68;   // their addresses on the two wires
-float restX, restY, restZ, restPressure;
+float restX, restY, restZ, restPressure, nowPressure;
 
 void put(int chip, int reg, int value) {
   Wire.beginTransmission(chip);
@@ -54,7 +56,7 @@ void startBarometer() {
 
 float pressure() {
   uint8_t d[6];
-  if (!get(BMP, 0xF7, d, 6)) return restPressure;
+  if (!get(BMP, 0xF7, d, 6)) return nowPressure;
   float rawP = (d[0] << 12) | (d[1] << 4) | (d[2] >> 4);
   float rawT = (d[3] << 12) | (d[4] << 4) | (d[5] >> 4);
   float a = (rawT / 16384 - T1 / 1024.0f) * T2;
@@ -65,7 +67,7 @@ float pressure() {
   v2 = v2 / 4 + P4 * 65536.0;
   v1 = (P3 * v1 * v1 / 524288 + P2 * v1) / 524288;
   v1 = (1 + v1 / 32768) * P1;
-  if (v1 == 0) return restPressure;
+  if (v1 == 0) return nowPressure;
   double p = (1048576 - rawP - v2 / 4096) * 6250 / v1;
   return p + (P9 * p * p / 2147483648.0 + p * P8 / 32768 + P7) / 16;
 }
@@ -102,7 +104,12 @@ void sensorsBegin(int sda, int scl) {
     p += pressure() / 300;
     delay(5);
   }
-  restX = x; restY = y; restZ = z; restPressure = p;
+  restX = x; restY = y; restZ = z; restPressure = nowPressure = p;
+}
+
+void thisIsTheGround() {
+  restPressure += (nowPressure - restPressure) * 0.01f;
+  height = climb = 0;
 }
 
 void waitForNextRound() {
@@ -129,7 +136,10 @@ void readSensors() {
   height += climb * ROUND;
   static int round = 0;
   static float off = 0;
-  if (++round % 8 == 0) off = (1 - powf(pressure() / restPressure, 0.1903f)) * 44330 - height;
+  if (++round % 8 == 0) {
+    nowPressure = pressure();
+    off = (1 - powf(nowPressure / restPressure, 0.1903f)) * 44330 - height;
+  }
   height += off * 1.6f * ROUND;
   climb  += off * 0.8f * ROUND;
 }

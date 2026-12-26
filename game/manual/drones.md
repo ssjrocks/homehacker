@@ -10,9 +10,9 @@ A drone has no wings: four propellers hold it up, and a sketch keeps it level, 2
 
 ## The first flight
 
-- Press F on the box to unpack it, and put it down flat outside with E
-- Plug in a USB cable, upload the sketch [drone](sketch:drone), and pull the cable
-- Leave it alone for a few seconds. It finds out what "level" and "not turning" look like
+- Press F on the box to unpack it, and put the drone down flat, close to the laptop: a USB cable reaches 1.8 m
+- Plug the cable in, upload the sketch [drone](sketch:drone), and leave it alone for a few seconds. It finds out what "not turning" looks like
+- Pull the cable, carry the drone outside and put it down with E
 - Take the transmitter and press F. **Space** starts the motors, W lets it rise
 - The arrows fly it ahead, back and to the sides, A and D turn it, S brings it down. Space again stops the motors
 - C looks from behind the drone. When you switch the transmitter off, it comes down by itself
