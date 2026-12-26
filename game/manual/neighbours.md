@@ -17,3 +17,7 @@ Both also have a gadget now and then that has stopped working: a reading lamp, a
 Priya grows chillies in a greenhouse that is an oven in the sun and cold under a cloud. A board of yours with a climate sensor, a [soil sensor](part:soil) and a [switch box](part:switchbox) can run its fan, heater and pump: [Greenhouse keeper](board:Greenhouse keeper) shows how, with the sketch [greenhouse](sketch:greenhouse).
 
 She watches it for two minutes, pays by how much of that time was right, and shares the harvest while it keeps working.
+
+## What they mind
+
+Flowers under the mower, and loud machines: see [Mining](page:mining). They say so once, and it can always be made good.

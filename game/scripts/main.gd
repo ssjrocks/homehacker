@@ -8,6 +8,7 @@ const ADDONS := [
 	preload("res://scripts/first_steps.gd"),
 	preload("res://scripts/sharing.gd"),
 	preload("res://scripts/jobs/neighbourhood.gd"),
+	preload("res://scripts/power.gd"),
 	preload("res://scripts/printing.gd"),
 	preload("res://scripts/cameras.gd"),
 ]
