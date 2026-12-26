@@ -267,7 +267,7 @@ static func piece(m: Node3D, what: String, value := 0.0) -> void:
 		"supply":
 			MeshKit.box(m, Vector3(110, 60, 100) * MM, tin, Vector3(0, 30, 0) * MM)
 			MeshKit.box(m, Vector3(70, 0.4, 50) * MM, MeshKit.mat(Color(0.98, 0.85, 0.1), 0.6), Vector3(0, 60.1, 8) * MM)
-			MeshKit.label(m, "12 V  90 W\nDANGER INSIDE\nDO NOT OPEN", Vector3(0, 60.5, 8) * MM, 8.0, Color(0.05, 0.05, 0.05))
+			MeshKit.label(m, "12 V  %.0f A\nDANGER INSIDE\nDO NOT OPEN" % maxf(value, 3.0), Vector3(0, 60.5, 8) * MM, 8.0, Color(0.05, 0.05, 0.05))
 			for i in 6:
 				MeshKit.box(m, Vector3(60, 0.4, 2) * MM, dark, Vector3(0, 60.1, -42 + i * 4) * MM)
 		"disk":
@@ -284,8 +284,8 @@ static func piece(m: Node3D, what: String, value := 0.0) -> void:
 		"cpu":
 			MeshKit.box(m, Vector3(44, 3, 44) * MM, dark, Vector3(0, 1.5, 0) * MM)
 			for i in 11:
-				MeshKit.box(m, Vector3(2, 34, 70) * MM, tin, Vector3(-35 + i * 7, 23, 0) * MM)
-			MeshKit.box(m, Vector3(76, 6, 70) * MM, tin, Vector3(0, 6, 0) * MM)
+				MeshKit.box(m, Vector3(2, 34, 70) * MM, MeshKit.mat(Color(0.42, 0.43, 0.46), 0.5, 0.4), Vector3(-35 + i * 7, 23, 0) * MM)
+			MeshKit.box(m, Vector3(76, 6, 70) * MM, MeshKit.mat(Color(0.42, 0.43, 0.46), 0.5, 0.4), Vector3(0, 6, 0) * MM)
 		"gpu":  # stands on its edge, like in its slot
 			var long: float = {10.0: 110.0, 30.0: 140.0}.get(value, 165.0)
 			MeshKit.box(m, Vector3(long, 66, 1.6) * MM, green, Vector3(0, 39, -9) * MM)

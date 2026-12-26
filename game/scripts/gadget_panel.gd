@@ -455,7 +455,7 @@ func put_in(ref: String) -> void:
 		UsedBox.here.take(item.uid)
 	gadget.put_in(ref, item)
 	Sounds.play("click", gadget.global_position, -10.0, 0.8)
-	main.toast("%s is in, %s." % [Gadgets.bit_title(gadget.state, ref), "new from the drawers" if item.from == "" else UsedBox.story(item)], 4.0)
+	main.toast("%s is in, %s." % [Gadgets.bit_title(gadget.state, ref), "new from the drawers" if item.age == 0 else UsedBox.story(item)], 4.0)
 	_changed()
 
 

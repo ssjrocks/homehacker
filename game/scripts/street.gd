@@ -3,10 +3,11 @@ extends Node3D
 ## What goes on outside from time to time. On collection day the bins stand at the drive, with old
 ## things beside them that anybody may take. On other days a flea market comes by.
 
-const BINS_AT := Vector3(-4.6, 0, 5.4)
-const STALL_AT := Vector3(-6.6, 0, 8.2)
+const BINS_AT := Vector3(-3.25, 0, 5.0)  ## the first one. The others stand further along the drive
+const STALL_AT := Vector3(-5.6, 0, 9.6)
 ## What comes after what, and for how many seconds of play.
 const PLAN := [["", 420.0], ["bins", 420.0], ["", 420.0], ["market", 540.0]]
+const WIDE := 2.1  ## metres of table
 const FINN := {"top": Color(0.24, 0.34, 0.22), "legs": Color(0.25, 0.22, 0.2), "skin": Color(0.8, 0.62, 0.5), "hair": Color(0.42, 0.24, 0.1), "style": "beard"}
 
 var main: Node
@@ -74,7 +75,7 @@ func set_up() -> void:
 
 func _bins() -> void:
 	for i in 3:
-		_bin(i, BINS_AT + Vector3(-i * 0.72, 0, 0.05 * (i % 2)), [Color(0.08, 0.09, 0.1), Color(0.1, 0.25, 0.5), Color(0.12, 0.33, 0.16)][i])
+		_bin(i, BINS_AT + Vector3(0.05 * (i % 2), 0, i * 0.72), [Color(0.08, 0.09, 0.1), Color(0.1, 0.25, 0.5), Color(0.12, 0.33, 0.16)][i])
 	for i in 2 + _rng.randi() % 2:
 		var m: String = ["pc", "printer", "laptop", "radio", "buggy", "phone"][_rng.randi() % 6]
 		var years: Array = Gadgets.MODELS[m].years
@@ -85,17 +86,17 @@ func _bins() -> void:
 		state.street = i
 		var g := Gadget.new(state)
 		main.add_child(g)
-		g.put_down(BINS_AT + Vector3(0.62 + i * 0.55, 0, 0.1 - 0.1 * i), turn)
+		g.put_down(BINS_AT + Vector3(1.45 + 0.1 * (i % 2), 0, 0.1 + i * 0.75), PI / 2 + turn)
 		lying.append(g)
 
 
 func _bin(i: int, at: Vector3, color: Color) -> void:
 	var u := Usable.make(_set, "bin", "look what is in it", Vector3(0.56, 1.02, 0.66), at, rummage.bind(i))
+	u.rotation.y = PI / 2
 	var m := MeshKit.mat(color, 0.55)
 	var body := Node3D.new()
 	u.add_child(body)
-	var shell := MeshKit.cyl(body, 0.33, 0.86, m, Vector3(0, 0.51, 0), Vector3(0, 45, 0), 0.39, 4)
-	shell.scale = Vector3(1.0, 1.0, 1.0)
+	MeshKit.cyl(body, 0.33, 0.86, m, Vector3(0, 0.51, 0), Vector3(0, 45, 0), 0.39, 4)
 	MeshKit.slab(body, Vector3(0.6, 0.05, 0.66), 0.03, m, Vector3(0, 0.94, 0.01))
 	MeshKit.box(body, Vector3(0.44, 0.035, 0.04), m, Vector3(0, 0.93, -0.35))
 	for s in [-1, 1]:
@@ -142,44 +143,54 @@ func _market() -> void:
 	var wood := MeshKit.shader_mat("res://shaders/wood.gdshader", {"plank": 0.14})
 	var cloth := MeshKit.mat(Color(0.2, 0.36, 0.42), 0.95)
 	for t in 2:
-		var z := t * 0.86
-		var top := 0.74
-		MeshKit.box(stall, Vector3(2.5, 0.03, 0.8), wood, Vector3(0, top - 0.02, -z))
-		MeshKit.box(stall, Vector3(2.54, 0.004, 0.82), cloth, Vector3(0, top - 0.002, -z))
-		for x in [-1.05, 1.05]:
+		var z := t * 0.5
+		var top := 0.74 + t * 0.12  # the one behind is a little higher
+		MeshKit.box(stall, Vector3(WIDE, 0.03, 0.48), wood, Vector3(0, top - 0.02, -z))
+		MeshKit.box(stall, Vector3(WIDE + 0.04, 0.004, 0.5), cloth, Vector3(0, top - 0.002, -z))
+		MeshKit.box(stall, Vector3(WIDE + 0.04, 0.12, 0.004), cloth, Vector3(0, top - 0.06, -z + 0.25))
+		for x in [-WIDE / 2 + 0.15, WIDE / 2 - 0.15]:
 			for s in [-1, 1]:
-				MeshKit.box(stall, Vector3(0.04, 0.76, 0.04), wood, Vector3(x, 0.36, -z + s * 0.2), Vector3(s * 16, 0, 0))
-	MeshKit.box(stall, Vector3(2.54, 0.34, 0.006), cloth, Vector3(0, 0.57, 0.41))
-	MeshKit.label(stall, "FLEA MARKET", Vector3(0, 0.6, 0.416), 170.0, Color(0.95, 0.92, 0.8), Vector3.ZERO)
-	MeshKit.solid(stall, Vector3(2.5, 0.74, 1.66), Vector3(0, 0.37, -0.43))
+				MeshKit.box(stall, Vector3(0.04, 0.76, 0.04), wood, Vector3(x, 0.36, -z + s * 0.12), Vector3(s * 11, 0, 0))
+	MeshKit.box(stall, Vector3(WIDE + 0.04, 0.34, 0.006), cloth, Vector3(0, 0.57, 0.255))
+	MeshKit.label(stall, "FLEA MARKET", Vector3(0, 0.57, 0.26), 170.0, Color(0.95, 0.92, 0.8), Vector3.ZERO)
+	MeshKit.solid(stall, Vector3(WIDE, 0.74, 0.5), Vector3(0, 0.37, 0))
+	MeshKit.solid(stall, Vector3(WIDE, 0.86, 0.5), Vector3(0, 0.43, -0.5))
 	# An awning, against sun and rain.
-	for x in [-1.3, 1.3]:
-		for z in [0.42, -1.75]:
+	for x in [-1.12, 1.12]:
+		for z in [0.5, -1.65]:
 			MeshKit.cyl(stall, 0.018, 2.2, MeshKit.mat(Color(0.8, 0.8, 0.82), 0.4, 0.6), Vector3(x, 1.1, z))
 	for i in 9:
-		MeshKit.box(stall, Vector3(0.3, 0.015, 2.4), MeshKit.mat(Color(0.85, 0.3, 0.2) if i % 2 else Color(0.93, 0.9, 0.82), 0.95), Vector3(-1.2 + i * 0.3, 2.22, -0.66), Vector3(5, 0, 0))
+		MeshKit.box(stall, Vector3(0.262, 0.015, 2.4), MeshKit.mat(Color(0.85, 0.3, 0.2) if i % 2 else Color(0.93, 0.9, 0.82), 0.95), Vector3(-1.048 + i * 0.262, 2.22, -0.58), Vector3(5, 0, 0))
 	var finn := Person.new(FINN)
-	finn.position = Vector3(0.2, 0, -1.55)
+	finn.position = Vector3(0.2, 0, -1.2)
 	stall.add_child(finn)
 	# What there is: large things on the table behind, small ones in front.
-	var spots := {"back": -1.0, "front": -1.1}
+	var rows := {"back": [], "front": []}
+	var full := {"back": 0.0, "front": 0.0}
 	var all := goods_of(_rng)
 	for i in all.size():
 		var it := StallItem.new(all[i])
 		it.number = i
 		var size: Vector3 = it.get_child(1).shape.size
 		var row: String = "back" if size.z > 0.24 or size.y > 0.2 or size.x > 0.3 else "front"
-		var x: float = spots[row] + size.x / 2
-		if x + size.x / 2 > 1.24:
+		if full[row] + size.x + 0.05 > WIDE:
 			it.free()
 			continue
-		spots[row] = x + size.x / 2 + 0.07
-		if i in gone:
-			it.free()
-			continue
-		_set.add_child(it)
-		it.global_transform = stall.global_transform * Transform3D(Basis(), Vector3(x, 0.741, -0.86 if row == "back" else 0.02))
-		items.append(it)
+		full[row] += size.x + 0.05
+		rows[row].append(it)
+	for row in rows:
+		var gap: float = (WIDE - full[row]) / (rows[row].size() + 1)
+		var x := -WIDE / 2
+		for it: StallItem in rows[row]:
+			var wide: float = it.get_child(1).shape.size.x
+			x += gap + wide / 2 + 0.025
+			if it.number in gone:
+				it.free()
+			else:
+				_set.add_child(it)
+				it.global_transform = stall.global_transform * Transform3D(Basis(), Vector3(x, 0.861, -0.52) if row == "back" else Vector3(x, 0.741, -0.04))
+				items.append(it)
+			x += wide / 2 + 0.025
 
 
 ## Today's things, each with its price.
@@ -190,8 +201,12 @@ static func goods_of(rng: RandomNumberGenerator) -> Array:
 		bare.bits[ref].in = false
 	out.append({"gadget": bare, "name": "Grubb OfficeBox, an empty case with its board", "price": 14.0})
 	out.append({"goods": "monitor", "name": "Flat screen with keyboard", "price": float(rng.randi_range(18, 32))})
+	for m in ["radio", "buggy", "phone"]:
+		if rng.randf() < 0.55:
+			var g := Gadgets.make(m, rng.randi_range(Gadgets.MODELS[m].years[0], Gadgets.MODELS[m].years[1]), "works" if rng.randf() < 0.4 else "dead", rng)
+			out.append({"gadget": g, "name": "%s, untested" % Gadgets.title(g), "price": maxf(3.0, roundf(Gadgets.MODELS[m].worth * rng.randf_range(0.25, 0.5)))})
 	for k in ["cpu", "gpu", "supply", "cpu", "gpu", "supply", "memory", "disk", "memory", "screen"]:
-		if out.size() > 5 and rng.randf() < 0.35:
+		if out.size() > 6 and rng.randf() < 0.35:
 			continue
 		var worths: Dictionary = Gadgets.PIECES[k].get("worths", {})
 		var item := {"kind": k, "from": "", "age": rng.randi_range(2, 9), "fault": "dead" if rng.randf() < 0.1 else "", "amount": 1.0, "said": ""}

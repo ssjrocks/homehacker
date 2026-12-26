@@ -1,10 +1,11 @@
 class_name OwnPcs
 extends Node3D
 ## PCs that the player has put together. The case is a Gadget with parts in it; a screen from the Parts
-## Bin or the flea market that stands near one that runs plugs itself in and is a computer then. How
-## many cores it has decides how fast it compiles, and its graphics card how much it mines.
+## Bin or the flea market that stands near one that runs plugs itself in and is a computer then. Its
+## cores decide how it compiles, and its graphics card how much it mines.
 
 const CABLE := 2.5  ## metres from a screen to its PC
+const STRONG := 6  ## cores from which on a PC compiles while the player pauses
 
 var main: Node
 var hosts := {}  ## the PC of each screen that has one
@@ -23,7 +24,7 @@ static func facts(g: Dictionary) -> Dictionary:
 
 static func sentence(g: Dictionary) -> String:
 	var f := facts(g)
-	return "%s, and %.0f MH/s when it mines. A screen within %.1f m of it plugs itself in." % [Ui.count(f.cores, "core"), f.hash, CABLE]
+	return "%s%s. It mines %.0f MH/s. A screen within %.1f m of it plugs itself in." % [Ui.count(f.cores, "core"), ": compiles while you pause, so uploads start at once" if f.cores >= STRONG else "", f.hash, CABLE]
 
 
 ## What the Miner needs to know about a screen: its first one mines for the PC.
@@ -36,11 +37,14 @@ func spec(c: Laptop) -> Dictionary:
 	return base.merged({"name": hosts[c].title, "hash": f.hash if first == c else 0.0, "watts": f.watts if first == c else 25}, true)
 
 
-## How many things a computer compiles at once. `usual` is what any of the other ones does.
+## How many files a computer compiles at once. `usual` is what the other ones do. A PC with two cores
+## does half of that. More than usual doesn't help, a sketch has too few files (measured).
 func jobs(c: Laptop, usual: int) -> int:
-	if not hosts.has(c):
-		return usual
-	return clampi(roundi(usual * facts(hosts[c].state).cores / 4.0), 1, OS.get_processor_count())
+	return clampi(roundi(usual * facts(hosts[c].state).cores / 4.0), 1, usual) if hosts.has(c) else usual
+
+
+func ahead(c: Laptop) -> bool:
+	return hosts.has(c) and facts(hosts[c].state).cores >= STRONG
 
 
 func _process(delta: float) -> void:
@@ -106,7 +110,6 @@ func _cover() -> Control:
 	var p := ColorRect.new()
 	p.color = Color(0.01, 0.015, 0.03)
 	p.set_anchors_preset(Control.PRESET_FULL_RECT)
-	p.size = Laptop.DESK
 	var l := Label.new()
 	l.text = "No signal\n\nThis screen plugs itself into a PC that is switched on,\nruns, and stands no more than %.1f m away." % CABLE
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

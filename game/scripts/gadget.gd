@@ -171,12 +171,13 @@ func _bit(ref: String) -> void:
 		var c := box.get_center() / MM
 		var h := box.size / 2 / MM + Vector3(3.5, 0, 3.5)
 		var r := GadgetLook.post(state.model) * 0.62
+		var tall := maxf(3.0, box.size.y / MM - 2.0) if box.size.y > 0.02 else 3.0  # a tall one would hide screws at its foot
 		var spots := [Vector2(-1, -1), Vector2(1, 1), Vector2(1, -1), Vector2(-1, 1)] if count > 2 else [Vector2(-1, 0), Vector2(1, 0)] if count == 2 else [Vector2(0, -1)]
 		for i in count:
 			var foot := Vector2(c.x + spots[i].x * h.x, c.z + spots[i].y * h.z)
-			MeshKit.cyl(_inner, (r + 1.2) * MM, 3 * MM, MeshKit.mat(Color(0.5, 0.51, 0.53), 0.4, 0.7), Vector3(foot.x, up + 1.5, foot.y) * MM)
+			MeshKit.cyl(_inner, (r + 1.2) * MM, tall * MM, MeshKit.mat(Color(0.5, 0.51, 0.53), 0.4, 0.7), Vector3(foot.x, up + tall / 2, foot.y) * MM)
 			if i < state.bits[ref].screws.size() and state.bits[ref].screws[i]:
-				_screw(ref, i, Vector3(foot.x, up + 3, foot.y), r)
+				_screw(ref, i, Vector3(foot.x, up + tall, foot.y), r)
 	if b.get("look", "") == "ribbon":
 		_socket(ref, n)
 	elif b.by == "plug":

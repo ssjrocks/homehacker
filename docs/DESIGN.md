@@ -197,7 +197,7 @@ pushes on it, so a phone on one side makes a bottle rocket lean and takes half i
 survives. A rocket's landing speed becomes a push in g over 6 cm of give, which breaks a phone at 13 m/s and an action camera
 at 47 m/s.
 
-### Second-hand things (`scrap.gd`, `gadget*.gd`, `ads.gd`, `used_*.gd`, `wear.gd`, `worn.rs`)
+### Second-hand things (`scrap.gd`, `gadget*.gd`, `repair.gd`, `own_pcs.gd`, `ads.gd`, `street.gd`, `used_*.gd`, `wear.gd`, `worn.rs`)
 
 An old appliance is a circuit like one on a protoboard. `gadgets.gd` has a table for each model: which parts are in it, where
 they sit, what holds them, and to which nets their pins go. `Trial` (`worn.rs`) solves that circuit once, for a second of
@@ -223,6 +223,17 @@ size fit within limits, and the circuit then has that value. While a device is o
 to life at the moment the last fault is gone. A mended laptop with its lid on can become one of the player's computers. Anything
 else runs where it stands or goes into the ads: a buyer tries it first, and how long that takes depends on the price against
 what it is worth (`Ads.wait_for`).
+
+A PC of the player's own (`own_pcs.gd`) is the case itself, with its lid on or off. A screen is a computer without a case: it is
+lit while a PC that runs stands within 2.5 m, and its programs are its own, so two screens show two things. The number of cores
+sets `--jobs` for arduino-cli up to what all other computers use. More didn't help: a sketch took 22 to 27 s with 2 jobs, 17 s with
+4, and 10 to 19 s with 8 or 16. So a PC with 6 cores or more compiles ahead instead (`compile_ahead.gd`): when the player pauses for
+1.5 s, a copy of the sketch is built at a low priority, and Verify or Upload finds it done. The graphics card sets what the first
+screen mines. The card is a load on the 12 V line. One that draws more than its supply can give pulls the line down, and the PC goes off.
+
+Outside (`street.gd`) a quiet stretch, collection day, another quiet stretch and the flea market follow one another, by minutes of
+play, since the clock in the game has no days. What there is comes from the number of the day, so a save only keeps that number and
+what has been taken.
 
 A new model is an entry in `MODELS`, with its case in `gadget_look.gd`. `tools/test_game.sh scrap:models` checks that it
 works when whole, that each fault in `culprits` stops it, and that nothing in it overlaps.

@@ -210,3 +210,12 @@ the player wants to order parts now. What takes time is the upload, and that dep
 
 **2026-12-26, sponsors ask once.** One letter at a time, two deals at most, no deadline, and "No, thank you" is final. Their gifts
 point at the next thing to build: a rocket film brings a barometer, the first smoke brings a new chip.
+
+**2026-12-26, a PC is its case, and screens are bought apart.** Turning a finished PC into one of the shop's computers would have
+been simpler, but then nobody could open it again. This way it can get a stronger card next month, and a second screen.
+
+**2026-12-26, a graphics card can be too much for its supply.** No rule says which fits which. The card draws its amps, the supply
+gives what it can, and the multimeter shows 12 V going down. It is the first thing anybody learns who builds a real one.
+
+**2026-12-26, collection day and flea market come by minutes played.** Real days would mean waiting, and a game that wants to be
+opened on a Tuesday. The page with the small ads says what comes next, and when.

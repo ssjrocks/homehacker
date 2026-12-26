@@ -139,8 +139,9 @@ part `logger`.)
 - [x] Laptops, phones, PCs, printers, toys and radios that open up, with boards, motors, screens and batteries inside
 - [x] Desoldering, testing and sorting; harvested parts have an age and may be faulty, and work in every circuit
 - [x] Repairing: measuring inside an opened device, fitting other parts, using or selling what runs again
-- Flea market; bins on collection day.
-- PCs built from parts, which then really are your computers: more screens, faster compiling, mining.
+- [x] Flea market; bins on collection day
+- [x] PCs built from parts, which then really are your computers: more screens, faster compiling, mining
+- A robot entirely from scrap (with 0.5 and 0.7 it has wheels and printed parts to use)
 
 **Done when** a robot can be built entirely from scrap.
 

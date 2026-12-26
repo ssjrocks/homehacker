@@ -27,10 +27,11 @@ func _init(what := {}) -> void:
 	n.position = Vector3(-box.get_center().x, -box.position.y, -box.get_center().z)
 	add_shape(box.size.max(Vector3.ONE * 0.05), Vector3(0, box.size.y / 2, 0))
 	var card := Node3D.new()
-	card.position = Vector3(0, 0.001, box.size.z / 2 + 0.035)
+	card.position = Vector3(0, 0.012, box.size.z / 2 + 0.03)
+	card.rotation_degrees.x = 35  # leans, so that one can read it
 	add_child(card)
-	MeshKit.box(card, Vector3(0.075, 0.001, 0.036), MeshKit.mat(Color(0.96, 0.94, 0.85), 0.9), Vector3.ZERO)
-	MeshKit.label(card, "$%d" % roundi(price), Vector3(0, 0.0012, 0), 24.0, Color(0.1, 0.1, 0.12))
+	MeshKit.box(card, Vector3(0.085, 0.001, 0.045), MeshKit.mat(Color(0.96, 0.94, 0.85), 0.9), Vector3.ZERO)
+	MeshKit.label(card, "$%d" % roundi(price), Vector3(0, 0.0012, 0), 34.0, Color(0.1, 0.1, 0.12))
 
 
 func can_carry() -> bool:
