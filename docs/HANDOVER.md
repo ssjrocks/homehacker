@@ -6,7 +6,7 @@ stand, what is left, and what is good to know before the first change.
 
 ## Where it stands
 
-The last release is **0.6.0**. It holds steps 0.5 to 0.7 of the plan, nearly all of 0.8, 0.9 but for contraptions, and part of 1.0, built
+The last release is **0.6.1**, which is 0.6.0 with one repair. It holds steps 0.5 to 0.7 of the plan, nearly all of 0.8, 0.9 but for contraptions, and part of 1.0, built
 side by side in two rounds ([PARALLEL.md](PARALLEL.md)). Both rounds are finished, and nothing on `main` waits for a release.
 
 New since 0.5.0: frames that hit each other honestly ([26](https://github.com/ssjrocks/homehacker/pull/26)), robot fights ([30](https://github.com/ssjrocks/homehacker/pull/30)), a robot mower
