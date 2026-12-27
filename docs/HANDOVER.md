@@ -30,7 +30,8 @@ Each pull request says what a player gets, what was checked, what wasn't, and wh
 
 ### The plan
 
-Nobody is working on any of these:
+The third round of [PARALLEL.md](PARALLEL.md) works on contraptions, the scrap robot, the cat with a camera, the electricity price and controller support.
+Nobody is working on the rest:
 
 - **More for robot fights.** The ring, eight opponents and three kits are there (`bots/`, "Robot fights" in DESIGN.md). Open: a tournament day with
   a table, a sketch that fights alone, opponents whose own sketches run on chips, spectators. Nobody has fought by hand yet: how it steers, and

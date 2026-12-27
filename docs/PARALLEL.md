@@ -35,8 +35,19 @@ own, with nothing around it changed. Need more than that there? Tell the session
 
 All of it came out as release 0.6.0.
 
-Left for later: contraptions, a robot entirely from scrap, the cat watched by a camera, controller support, a bigger field, translations, a Windows
-version. Leave those alone for now, and say in your pull request what would make them easier.
+## The third round, from 2026-12-27
+
+| Session | From the plan | Its own ground |
+|---|---|---|
+| `contraptions` | contraptions, the last piece of 0.9 | a folder of its own, `game/scripts/contraptions/`: conveyor belts, catapults, marble runs, things around the house that a board can move or switch |
+| `scrapbot` | what is left of 0.8 and 0.9 | a robot entirely from scrap (`gadgets.gd`, `used_*.gd`, what `framing.gd` takes from the crate), the cat watched by a camera (`jobs/job_cat.gd`), an electricity price that moves (`power.gd`, `mint.gd`), the scooter's charger and the 3D printer on the power bill |
+| `gamepad` | controller support, from 1.0 | a new file for the gamepad, and what reads keys and the mouse: `player.gd`, `transmitter.gd`, `scooter.gd`, `main.gd`'s hints, menus, the laptop's mouse |
+
+The rules of the second round hold. Whoever adds a new key for the player writes it so that `gamepad` finds it: an entry in the README's table of
+controls and in the pull request. `gamepad` lands last of the three if it can choose, and takes the others' keys along.
+
+Left for later: a bigger field with a shed, a tournament at the robot ring, translations, a Windows version. Leave those alone for now, and say in your
+pull request what would make them easier.
 
 ## Set up
 
