@@ -1,9 +1,9 @@
 extends "res://tests/gamepad.gd"
-## At the laptop and the workbenches with a controller that isn't there. HH_PART picks laptop, sketch, bench, frame, shapes or desk_look.
+## At the laptop and the workbenches with a controller that isn't there. HH_PART picks laptop, sketch, bench, whole, frame, shapes or desk_look.
 
 
 func parts() -> Array:
-	return ["laptop", "sketch", "bench", "frame", "shapes", "desk_look"]
+	return ["laptop", "sketch", "bench", "whole", "frame", "shapes", "desk_look"]
 
 
 func steps() -> void:
@@ -33,6 +33,12 @@ func sit_down() -> void:
 	await frames(5)
 
 
+func covers_nothing() -> void:
+	var line := pad.pointer._help.get_global_rect()
+	var under := pad.pointer._targets().filter(func(t): return t.box.size.y < 70.0 and t.box.intersects(line))
+	check(pad.pointer._help.visible and under.is_empty(), "the line with the buttons covers none of what can be clicked: %s, %s" % [line, under.map(func(t): return t.get("control"))])
+
+
 ## Goes to a key of the keyboard on the screen with the D-pad, as thumbs do, and types it.
 func key_by_pad(says: String) -> bool:
 	for i in 30:
@@ -54,6 +60,8 @@ func key_by_pad(says: String) -> bool:
 func laptop() -> void:
 	await sit_down()
 	var desk: Desk = main.laptop.desk
+	await until(func(): return pad.pointer._help.visible, 1.5)
+	covers_nothing()
 	check(pad.where == "point" and pad.pointer.there and pad.pointer._help.visible, "at the laptop there is a pointer: " + pad.pointer._help.text)
 	await click_on(desk._buttons["Sketchbook"])
 	check(desk.ide.is_visible_in_tree(), "the stick and A open the Sketchbook")
@@ -184,6 +192,60 @@ func sketch() -> void:
 	check(main.mode == "walk", "and then leaves")
 
 
+## A project from the empty board to the LED that shines, with nothing but the controller.
+func whole() -> void:
+	main.bank.free_parts = true
+	var b: ProtoBoard = main.boards[0]
+	b.put_down(World.BENCH_AT + Vector3(0.02, World.BENCH_TOP + 0.003, 0.12), 0.0)
+	await start_at(Vector3(0.02, 0.02, -1.2))
+	face(b.global_position)
+	await wait(0.3)
+	await pad_tap(JOY_BUTTON_X)
+	await need(main.mode == "bench", "X opens the board at the bench")
+	var ed: BoardEditor = main._editor
+	for what in [["esp32c3", [Vector2i(0, 6)]], ["resistor", [Vector2i(3, 4), Vector2i(10, 4)]], ["led", [Vector2i(10, 5), Vector2i(11, 5)]],
+			["2  Wire", [Vector2i(1, 4), Vector2i(11, 4)]], ["5  Cable", [Vector2i(0, 6)]]]:
+		var says: String = Parts.INFO[what[0]].name if Parts.INFO.has(what[0]) else what[0]
+		var it: Button = null
+		for x in ed.find_children("*", "Button", true, false):
+			if it == null and x.text.begins_with(says) and x.is_visible_in_tree():
+				it = x
+		await need(it != null, "there is a button for %s" % what[0])
+		pad.pointer._bring_up(it, -1)
+		await frames(3)
+		await point_at(it)
+		await pad_tap(JOY_BUTTON_A)
+		for h in what[1]:
+			await point_to(ed.cam.unproject_position(b.to_global(b.hole_pos(h.x, h.y))), 2.5)
+			await pad_tap(JOY_BUTTON_A)
+	await need(b.parts.size() == 3 and b.wires.size() == 1 and b.cables.size() == 1, "a chip, a resistor, an LED, a wire and the cable (%d, %d, %d)" % [b.parts.size(), b.wires.size(), b.cables.size()])
+	for i in 4:
+		if main.mode == "bench":
+			await pad_tap(JOY_BUTTON_B)
+	face(main.laptop.global_position + Vector3(0, 0.12, -0.05))
+	await wait(0.3)
+	await pad_tap(JOY_BUTTON_X)
+	await need(main.mode == "laptop", "B leaves it, and X opens the laptop")
+	var ide: AppIde = main.laptop.desk.ide
+	await click_on(main.laptop.desk._buttons["Sketchbook"])
+	ide.new_sketch()
+	await frames(4)
+	ide._code.text = ""
+	await click_on(ide._code, Vector2(200, 60))
+	var led: Dictionary = b.parts.filter(func(d): return d.kind == "led")[0]
+	for k in ["void", "s", "e", "t", "u", "p", "(", ")", "{", "pinMode(", "4", ",", "OUTPUT", ")", ";", "digitalWrite(", "4", ",", "HIGH", ")", ";", "}",
+			"void", "l", "o", "o", "p", "(", ")", "{", "}"]:
+		if not await key_by_pad(k):
+			break
+	print("  ", ide._code.text.c_escape())
+	await pad_tap(JOY_BUTTON_B)
+	check(not pad.keys.open and main.mode == "laptop", "B puts the keyboard away")
+	await click_on(ide._upload)
+	check(ide.busy, "a click on Upload starts it")
+	await until(func(): return not ide.busy, 120.0)
+	check(await until(func(): return b.looks[led.id].level > 0.2, 15.0), "and the LED shines, with a sketch written by thumb")
+
+
 func bench() -> void:
 	main.bank.free_parts = true
 	var b: ProtoBoard = main.boards[0]
@@ -195,6 +257,8 @@ func bench() -> void:
 	await need(main.mode == "bench", "X opens the board at the bench")
 	var ed: BoardEditor = main._editor
 	check("RB" in ed.atr("R  turn") and "Y takes it off" in ed.atr("Del takes it off") + ed.atr("Y takes it off"), "its hints name the buttons")
+	await until(func(): return pad.pointer._help.visible, 1.5)
+	covers_nothing()
 	var led := button(ed, "LED")
 	if led == null:
 		for x in ed.find_children("*", "Button", true, false):
@@ -331,13 +395,24 @@ func shapes() -> void:
 	check(main.mode == "walk", "B leaves")
 
 
+## Drawn on the processor this has a picture a second, too few for a thumb: the pointer is put where it belongs.
 func desk_look() -> void:
 	await sit_down()
-	var ide: AppIde = main.laptop.desk.ide
-	await click_on(main.laptop.desk._buttons["Sketchbook"])
-	ide.open("blink")
-	await frames(4)
+	var desk: Desk = main.laptop.desk
+	desk.show_app("Sketchbook")
+	desk.ide.open("blink")
+	await frames(3)
+	pad.pointer.go_to(seen(desk.ide._upload))
+	await until(func(): return pad.pointer._help.visible, 1.5)
 	await shot("gamepad_laptop")
-	await click_on(ide._code, Vector2(200, 60))
-	await point_to(pad.keys.box_of("g").get_center())
+	desk.ide._code.grab_focus()
+	pad.keys.show_up()
+	pad.pointer.go_to(pad.keys.box_of("g").get_center())
+	await frames(3)
 	await shot("gamepad_keyboard")
+	pad.keys.put_away()
+	await pad_tap(JOY_BUTTON_B)
+	main.open_bench(main.boards[0])
+	await wait(0.6)
+	await until(func(): return pad.pointer._help.visible, 1.5)
+	await shot("gamepad_bench")
