@@ -6,6 +6,7 @@ extends "res://tests/drone.gd"
 ##   HH_PART=robot   the robot finds its way on printed wheels with its sketch unchanged
 ##   HH_PART=hover   the drone from the kit hovers on four printed propellers with its sketch unchanged
 ##   HH_PART=burst   propellers that are too thin fly apart, and the game says why; the repair wants new ones
+##   HH_PART=corner  others meet a printed piece where it is, not in the empty corner of its box
 ##   HH_PART=snap    a bracket breaks where it is thin
 ##   HH_PART=own     a wheel drawn by hand, from nothing
 ##   HH_PART=look    only pictures, for looking at
@@ -419,6 +420,40 @@ func snap() -> void:
 
 
 # ---- from nothing
+
+## A cube falls into the corner of a bracket that stands on the drive, and another one onto its wall.
+func corner() -> void:
+	main.player.global_position = Vector3(0.0, 0.02, 10.2)
+	var alone := func(goods: String, at: Vector3) -> Frame:
+		var f := v.add_frame()
+		f.add_piece({"kind": goods, "at": Transform3D()})
+		f.rebuild()
+		f.global_position = at
+		f._start(Vector3.ZERO)
+		return f
+	var angle := have(design("bracket", {"a": 80, "b": 80, "wide": 80, "ribs": 0}), 1, {"infill": 1.0})
+	var cube := have(design("plate", {"long": 16, "wide": 16, "thick": 16, "round": 0, "fits": ""}), 2, {"infill": 1.0})
+	var boxes := Framing.boxes({"kind": angle})
+	var low: AABB = boxes.filter(func(b): return b.size.y < 0.01)[0]
+	var wall: AABB = boxes.filter(func(b): return b.size.y > 0.03)[0]
+	var way := Vector3(low.get_center().x - wall.get_center().x, 0, low.get_center().z - wall.get_center().z).normalized()
+	var at := Vector3(0, 0.005 - low.position.y, 9.0)
+	var f: Frame = alone.call(angle, at)
+	await wait(0.8)
+	var floor_ := f.to_global(low.get_center()).y + low.size.y / 2.0
+	var inside: Frame = alone.call(cube, f.to_global(low.get_center() + way * 0.012 + Vector3(0, 0.055, 0)))
+	await wait(1.0)
+	check(f.sim.company() == 2, "the two are close")
+	var up := inside.global_position.y - floor_
+	check(up > 0.004 and up < 0.02, "a cube falls into the bracket's corner and lies on its lower side: %.1f mm above it" % (up * 1000.0))
+	face(f.global_position)
+	await shot("printed_corner")
+	inside.global_position = f.to_global(low.get_center() - way * 0.1 + Vector3(0, 0.01, 0))
+	inside._start(way * 1.5)
+	await wait(0.6)
+	var past := (inside.global_position - f.to_global(wall.get_center())).dot(way)
+	check(past < 0.0, "from behind its wall stops it: %.0f mm" % (past * 1000.0))
+
 
 func own() -> void:
 	var s := Shape.new("")

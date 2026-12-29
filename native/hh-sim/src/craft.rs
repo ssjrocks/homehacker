@@ -98,11 +98,14 @@ pub struct PieceDef {
     /// 1 for wood and plastic, less for what things slide off.
     #[serde(default = "one")]
     pub grip: f64,
+    /// The boxes that others bump into, turned like the piece, when it doesn't fill its own: the middle and the size of each.
+    #[serde(default)]
+    pub blocks: Vec<(V3, V3)>,
 }
 
 impl Default for PieceDef {
     fn default() -> Self {
-        Self { mass: 0.0, at: [0.0; 3], size: [0.0; 3], turn: straight(), arm: None, solid: true, grip: 1.0 }
+        Self { mass: 0.0, at: [0.0; 3], size: [0.0; 3], turn: straight(), arm: None, solid: true, grip: 1.0, blocks: Vec::new() }
     }
 }
 

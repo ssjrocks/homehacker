@@ -16,7 +16,8 @@ a robot entirely from scrap ([34](https://github.com/ssjrocks/homehacker/pull/34
 tournaments, a sketch that fights alone and spectators ([46](https://github.com/ssjrocks/homehacker/pull/46), [48](https://github.com/ssjrocks/homehacker/pull/48), [49](https://github.com/ssjrocks/homehacker/pull/49)),
 paper cups and repaired computers that open again ([50](https://github.com/ssjrocks/homehacker/pull/50)), a robot of the club whose sketch runs on a chip and a fan for the shed ([51](https://github.com/ssjrocks/homehacker/pull/51)),
 a conveyor belt and a neighbour who wants one ([52](https://github.com/ssjrocks/homehacker/pull/52)),
-a loop for marble runs ([53](https://github.com/ssjrocks/homehacker/pull/53)), power at the airfield ([54](https://github.com/ssjrocks/homehacker/pull/54)).
+a loop for marble runs ([53](https://github.com/ssjrocks/homehacker/pull/53)), power at the airfield ([54](https://github.com/ssjrocks/homehacker/pull/54)),
+printed pieces that others hit where they are ([55](https://github.com/ssjrocks/homehacker/pull/55)).
 
 | | |
 |---|---|
@@ -50,7 +51,6 @@ be added to `_settings` in `shared.gd`, or it silently stays behind when a board
 
 - A vehicle with a circuit board of the player's own can't be shared. Parts printed in 0.5.0 from drawn steps go along as an STL and lose their
   screw holes.
-- Other vehicles hit a printed piece by its whole box, not by its shape (`FramePrints` has better boxes).
 - The lists of tests, and `EXAMPLES` and `LIBRARY` in `app_ide.gd`, conflict on nearly every merge. They could be read from the folders.
 
 ### Not checked yet
