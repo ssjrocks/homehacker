@@ -28,7 +28,7 @@ const HUSH_FAN := 3.0  ## dB less when its fan runs, because its flaps are open 
 const WOOD_TAKES := 1.5  ## dB that a wall takes off a radio signal
 ## Where the power line can leave the garage and the house.
 const LINES := [Vector3(-3.8, 2.8, -2.9), Vector3(-3.8, 2.8, 2.9), Vector3(-2.0, 2.8, -3.32), Vector3(2.6, 2.8, -3.32), Vector3(3.2, 2.8, 3.32), Vector3(7.3, 3.2, -4.75), Vector3(10.85, 3.2, -1.0), Vector3(9.9, 3.2, 2.8)]
-const FAN_AT := Vector3(0.5, 1.93, -DEEP / 2 + WALL)  ## below the beam, or that hides it
+const FAN_AT := Vector3(0.5, 1.93, -DEEP / 2 + WALL)  ## below the beam, or that hides it. Its switch box is beside it: a workbench with its board of tools fits below
 const MAST := Vector3(0, RIDGE + 0.32, -DEEP / 2 + 0.35)
 
 static var all: Array[Shed] = []  ## those that stand
@@ -90,10 +90,10 @@ func _ready() -> void:
 		Sounds.play("click", _switch.global_position))
 	_solids.append(_switch)
 	_solids.append(Usable.make(self, "garden shed", "take it down, and put it up elsewhere", Vector3(0.36, 0.22, 0.05), Vector3(DOOR / 2 + 0.52, 1.44, DEEP / 2 + 0.03), take_down))
-	fan = WallFan.new(Vector3(0, -0.45, 0), WALL + 0.02, has_point, 0.4)
+	fan = WallFan.new(Vector3(-0.32, 0, 0), WALL + 0.02, has_point, 0.4)
 	fan.position = FAN_AT
 	find_child("rest", true, false).add_child(fan)
-	_solids.append(Usable.make(self, "fan in the wall", "how does it run?", Vector3(0.4, 0.76, 0.12), FAN_AT + Vector3(0, -0.56, 0.05), func():
+	_solids.append(Usable.make(self, "fan in the wall", "how does it run?", Vector3(0.68, 0.36, 0.08), FAN_AT + Vector3(-0.14, -0.18, 0.04), func():
 		get_parent().toast("It blows the heat out of the shed, and lets a little more noise out too. Like the one in the garage it waits for a switch box: put a board with one anywhere in the shed. The ready-made board \"Thermostat\" with the sketch \"thermostat\" runs it when it gets warm.", 11.0)))
 	for b in _solids:
 		b.set_meta("moves", true)

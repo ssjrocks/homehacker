@@ -172,7 +172,7 @@ func fan() -> void:
 	main.bank.free_parts = true
 	var s := shed()
 	await wait(0.3)
-	stand(s.to_global(Vector3(0.3, 0, 0.4)), s.to_global(Shed.FAN_AT + Vector3(0, -0.2, 0)))
+	stand(s.to_global(Vector3(0.3, 0, 0.4)), s.to_global(Shed.FAN_AT))
 	await wait(0.3)
 	check(main._prompt.text == "fan in the wall:   F  how does it run?", main._prompt.text)
 	await tap(KEY_F)
