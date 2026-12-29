@@ -2,7 +2,7 @@
 title: Marble runs and catapults
 chapter: Vehicles
 order: 30
-find: marble rail bend funnel tray post jar roll run catapult throw rubber band servo latch contraption lift belt gate points sort colour sensor light barrier count conveyor transport
+find: marble rail bend loop funnel tray post jar roll run catapult throw rubber band servo latch contraption lift belt gate points sort colour sensor light barrier count conveyor transport
 ---
 Rails, bends and a funnel for glass marbles, and a catapult that throws them. The shelf **Marble runs** of the shop has everything, and you build it like any other [frame](page:frames).
 
@@ -24,6 +24,12 @@ A run that is narrow and tall falls over. Turn back with U-turns, so that it sta
 - E takes a single one
 
 A run can be carried around with marbles in it. They stay where they are.
+
+## Once round, standing up
+
+The **[loop](shop:loop)** has a steep ramp and stands on its own legs. Marbles come in 21 cm above the ground, from a rail or straight from a funnel, and leave low and fast, beside where they came in. There is room on a base board for a U-turn behind it, and a tray beside the ramp. Now and then one is too fast for the U-turn and flies off.
+
+A marble gets round only when it starts high enough: 2.8 times as high as it is from the ring's middle to the marble. Without spin it would be 2.5 times, but a ball that rolls keeps some of its energy in turning. The ramp has twice that, because a marble loses a good part of it on the way. One that starts half way up the ramp comes back and stays at the bottom of the ring: take it out. And leave gaps, by hand or with a [gate](shop:gate): marbles that touch slow each other down, and get stuck there too.
 
 ## A run that a board runs
 

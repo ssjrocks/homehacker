@@ -12,6 +12,7 @@ const WAYS := {
 	"turn_l": [Vector3(0, 5, 0), Vector3(-60, -5, 0), Vector3.BACK],
 	"turn_r": [Vector3(0, 5, 0), Vector3(60, -5, 0), Vector3.BACK],
 	"lift": [Vector3(0, 20, 140), Vector3(0, 180, -145), Vector3.FORWARD],
+	"loop": [LoopParts.START, LoopParts.END, Vector3.FORWARD],
 	"gate": [Vector3(0, 5, 50), Vector3(0, -5, -50), Vector3.FORWARD],
 	"points": [Vector3(0, 5, 0), Vector3(-30, -5, -120), Vector3.FORWARD],  # to the left
 }
