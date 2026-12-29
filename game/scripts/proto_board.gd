@@ -758,6 +758,10 @@ func _show_looks(delta: float) -> void:
 				if _was.get(id, 0.0) != l.level:
 					_was[id] = l.level
 					Sounds.play("click", m.global_position, -14.0, 1.4)
+			"homebox":
+				_glow(id, "power", 2.0 if l.powered else 0.0)
+				for i in 4:
+					_glow(id, ["light", "door", "blind", "bell"][i], 3.0 if l.powered and int(l.level) >> i & 1 else 0.0)
 			"switchbox":
 				_glow(id, "power", 2.0 if l.powered else 0.0)
 				for i in 3:

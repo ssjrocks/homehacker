@@ -40,7 +40,7 @@ const SHELVES := {
 	},
 	"Motors and remote control": {
 		"gearmotor": [2.5, 1], "drv8833": [2.5, 1], "motor380": [16.0, 1], "esc_car": [13.0, 1], "lipo2s": [15.0, 1], "rc_rx": [9.0, 1],
-		"motor2212": [9.0, 1], "esc": [8.0, 1], "lipo3s": [19.0, 1], "rc_ibus": [8.0, 1], "flow": [11.0, 1], "deck": [29.0, 1], "slot": [2.0, 1], "tcs34725": [6.0, 1],
+		"motor2212": [9.0, 1], "esc": [8.0, 1], "lipo3s": [19.0, 1], "rc_ibus": [8.0, 1], "flow": [11.0, 1], "deck": [29.0, 1], "slot": [2.0, 1], "tcs34725": [6.0, 1], "homebox": [9.0, 1],
 		"botmotor": [9.0, 1], "esc_bot": [6.0, 1], "motor2826": [14.0, 1], "servo_big": [15.0, 1],
 	},
 	"Sensors": {
@@ -754,7 +754,7 @@ static func build(d: Dictionary) -> Node3D:
 		"bmp280": _module(n, 6, Vector2(15, 11.5), Color(0.33, 0.1, 0.42), "BMP280", 2.5)
 		"mpu6050": _module(n, 8, Vector2(21, 15.5), Color(0.06, 0.2, 0.5), "GY-521", 4.0)
 		"gps": _gps(n)
-		"drv8833", "esc_car", "rc_rx", "motor380", "lipo2s", "motor2212", "esc", "lipo3s", "rc_ibus", "flow", "botmotor", "esc_bot", "motor2826", "servo_big", "deck", "rtk", "toy_rx", "slot", "tcs34725": DriveParts.build(n, d.kind)
+		"drv8833", "esc_car", "rc_rx", "motor380", "lipo2s", "motor2212", "esc", "lipo3s", "rc_ibus", "flow", "botmotor", "esc_bot", "motor2826", "servo_big", "deck", "rtk", "toy_rx", "slot", "tcs34725", "homebox": DriveParts.build(n, d.kind)
 		"oled": _oled(n)
 		_: PartModels.build(n, d)
 	return n

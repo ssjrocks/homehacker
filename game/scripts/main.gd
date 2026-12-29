@@ -12,6 +12,7 @@ const ADDONS := [
 	preload("res://scripts/jobs/neighbourhood.gd"),
 	preload("res://scripts/robot_mowers.gd"),
 	preload("res://scripts/contraptions/contraptions.gd"),
+	preload("res://scripts/contraptions/home.gd"),
 	preload("res://scripts/power.gd"),
 	preload("res://scripts/printing.gd"),
 	preload("res://scripts/cameras.gd"),
@@ -19,6 +20,8 @@ const ADDONS := [
 	preload("res://scripts/scooters.gd"),
 	preload("res://scripts/bots/arena.gd"),
 ]
+
+signal rang  ## the bell at the front door of the house
 
 var world: World
 var player: Player
@@ -271,6 +274,7 @@ func deliver(goods: Dictionary) -> void:
 		var p := add_parcel(b)
 		p.put_down(_free_spot(p.size), 0.0)
 	Sounds.tell("bell", -10.0)
+	rang.emit()
 	toast("Ding dong! Your %s at the front door of the house, next to the garage." % ("parcel is" if boxes.size() == 1 else "%d parcels are" % boxes.size()), 9.0)
 
 

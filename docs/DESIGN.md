@@ -211,6 +211,13 @@ is in its beam, and the colour sensor what light the nearest marble throws back 
 
 To try a run in the simulator alone, start `contraptions:run` with `HH_DUMP=FILE`: it writes down the frame as the simulator gets it.
 
+### The garage as a home (`contraptions/home.gd`)
+
+The part `homebox` is a switch box with three inputs and one output. Its inputs are the three bits of its level, as with `switchbox`, and the
+addon `Home` reads them from `looks`, four parts in one: strip lights, garage door, blind, bell. `main.rang` tells of the bell, and `set_input` puts it on
+the pin. The door is five panels that run round a corner, and one solid box behind them that grows as it comes down. Before it moves down it
+looks for bodies under its edge. `Game.strip_light`, `door_open` and `blind_up` go into `Game.light`, so light sensors notice all three.
+
 ### Robot fights (`bots/`)
 
 **Pieces** (`bot_parts.gd`): `Framing` and `DriveParts` take them in like their own. `"tough"` says how much better screws hold in a
