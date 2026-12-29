@@ -178,6 +178,8 @@ static func words(b: ProtoBoard, d: Dictionary, l: Dictionary) -> String:
 			return "No power" if not l.powered else "Looks at the ground"
 		"deck", "rtk":
 			return MowParts.words(d, l)
+		"slot", "tcs34725":
+			return LiftParts.words(d, l)
 		"drv8833":
 			return "No power at VM" if l.volts < 2.7 else "%.2f V at VM" % l.volts
 		"servo_big":

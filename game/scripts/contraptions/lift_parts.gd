@@ -44,7 +44,7 @@ static func info() -> Dictionary:
 		},
 		"tcs34725": {
 			"name": "Colour sensor TCS34725", "size": Vector2(4, 1), "mass": 0.004,
-			"about": "Lights up what is close in front of it, and says how much red, green and blue comes back. It fits under the block of a rail and looks at the marbles there. I2C address 0x29. 3.3 or 5 V.",
+			"about": "Lights up what is close in front of it, and says how much red, green and blue comes back. It fits under the block of a rail and sees the marbles that roll by there. I2C address 0x29. 3.3 or 5 V.",
 			"pins": [["VCC", 0, 0], ["GND", 1, 0], ["SDA", 2, 0], ["SCL", 3, 0]],
 		},
 	}
@@ -70,8 +70,8 @@ static func _lift() -> Dictionary:
 	var rough := []
 	for s in [-1, 1]:
 		rails.append(RunParts.block(middle + Vector3(s * 12, 0, 0), Vector3(2, 2 * LONG + 24, 44), turn))
-		var skid := RunParts.block(Vector3(s * 19, 4, 5), Vector3(12, 8, 270))
-		var leg := RunParts.block(Vector3(s * 14, 92, -125), Vector3(4, 176, 6))
+		var skid := RunParts.block(Vector3(s * 19, 4, -2.5), Vector3(12, 8, 285))
+		var leg := RunParts.block(Vector3(s * 14, 89, -140), Vector3(4, 170, 6))
 		var ear := RunParts.block(Vector3(s * 23, FOOT.y + 15.5, FOOT.z + 20), Vector3(20, 3, 34))
 		rails += [skid, leg, ear, RunParts.block(Vector3(s * 14, 11.5, 135), Vector3(4, 7, 8))]
 		rough += [skid, leg, ear]

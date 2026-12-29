@@ -53,11 +53,20 @@ void loop() {
   }
   Serial.println("Marble " + String(marbles) + " is " + color + ", " + String(kept) + " in the tray");
 
-  delay(200);                                // the points take a moment to turn
+  pause(200);                                // the points take a moment to turn
   servoTurn(GATE_PIN, LET_GO);
-  delay(300);
+  pause(300);
   servoTurn(GATE_PIN, HOLD);                 // the next one rolls up to the gate
-  delay(400);                                // and this one leaves the points
+  pause(400);                                // and this one leaves the points
+}
+
+// Like delay(), but the lift is looked after in the meantime.
+void pause(int milliseconds) {
+  unsigned long start = millis();
+  while (millis() - start < milliseconds) {
+    runLift();
+    delay(5);
+  }
 }
 
 // The lift waits while too many marbles stand in line. The light barrier sees when they do:
@@ -66,7 +75,7 @@ void runLift() {
   if (digitalRead(QUEUE_PIN) == LOW) {
     lastRolling = millis();
   }
-  if (millis() - lastRolling > 500) {
+  if (millis() - lastRolling > 300) {
     analogWrite(LIFT_PIN, 0);
   } else {
     analogWrite(LIFT_PIN, LIFT_SPEED);

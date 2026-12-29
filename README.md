@@ -133,7 +133,8 @@ control in it, and its case saws up into plates, wheels and a skid. If one of th
 ### Marble runs and catapults
 
 Rails, bends, U-turns, a funnel and posts from the shop screw together on a base board, and a jar of marbles pours in at the top. Every
-marble really rolls. A catapult throws them with rubber bands: pull it back with F and let go with F, or let a servo hold it, and a
+marble really rolls. A board can run it all: a lift with a belt brings the marbles back up, a gate lets them through one at a time, a colour
+sensor looks at each, and points send it where your sketch wants it. A catapult throws them with rubber bands: pull it back with F and let go with F, or let a servo hold it, and a
 sketch decides when.
 
 ### Robot fights

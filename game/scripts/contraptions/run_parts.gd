@@ -135,7 +135,7 @@ static func _funnel() -> Dictionary:
 			rails += [bar(from, to), bar(to, Vector3(s * GUARD.x, -3.7 + UP + GUARD.y + 1, -55))]
 	var hole := Vector3(0, 64, 0)
 	rails.append(block(Vector3(0, 55, 27), Vector3(46, 22, 2)))
-	rails.append_array([bowl(hole, Vector2(20, 0), Vector2(20, -6)), bowl(hole, Vector2(20, 0), Vector2(55, 24)), bowl(hole, Vector2(55, 24), Vector2(55, 38))])
+	rails.append_array([bowl(hole, Vector2(20, 0), Vector2(20, -6)), bowl(hole, Vector2(20, 0), Vector2(55, 24)), bowl(hole, Vector2(55, 24), Vector2(55, 50))])
 	for s in [-1, 1]:  # what carries it
 		rails.append(bar(Vector3(s * 12, 0, 45), Vector3(s * 23, 64, 26)))
 		rails.append(bar(Vector3(s * 12, -10, -65), Vector3(s * 21, 66, -18)))

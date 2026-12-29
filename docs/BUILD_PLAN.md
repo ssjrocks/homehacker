@@ -179,6 +179,7 @@ checked by `printed:contest`: 61 to 63 m against 53 to 56 m with the same bottle
 - **Contraptions**: conveyor belts, catapults, marble runs, home automation, whatever the parts allow.
   - [x] Marbles that roll in step with the board, rails, bends, a funnel, posts and a tray to build runs from, and a catapult with
     rubber bands that a servo can hold and let go
+  - [x] A marble run that a board runs: a belt lift, a gate, points, a light barrier and a colour sensor, and a sketch that sorts
 
 **Done when** a GPS mower earns money while you are at a tournament. (It does: in `mower:whole` the player goes to the robot ring while it mows.)
 

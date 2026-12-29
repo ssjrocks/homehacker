@@ -497,3 +497,12 @@ of 10 mm, and posts with holes every 10 mm fit everywhere.
 more was the slope below it: on a gentle one two marbles side by side got stuck in 19 of 20 tries, on a steep one in none of 90.
 
 **2026-12-29, F pulls the catapult back, and on its floor F opens the frame.** Both are "use". What one looks at decides, as with the board on a frame.
+
+**2026-12-29, the marbles wait at the lift where a bar lies level when it comes up under them.** Lower down it comes up at a slant and throws them
+back, again and again. So the rails run through slots in the bars, close to the belt.
+
+**2026-12-29, a gate has two fingers on one servo.** With one finger the time it is open decides how many get through. With two, one is always down,
+so each turn there and back lets exactly one through, however fast the sketch is.
+
+**2026-12-29, the colour sensor sees marbles only.** What it says comes from the simulator of the frame, which knows its marbles but nothing else in the
+garage. On a board without a frame it looks into the dark.

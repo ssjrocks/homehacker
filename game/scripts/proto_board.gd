@@ -30,7 +30,7 @@ const HANDS := {
 	"ldr": "cover it with your hand", "bh1750": "cover it with your hand",
 	"thermistor": "warm it with a finger", "tmp36": "warm it with a finger", "ds18b20": "warm it with a finger", "dht22": "breathe on it", "sht31": "breathe on it", "bmp280": "warm it with a finger",
 	"hcsr04": "put your hand in front of it", "mlx90614": "put your hand in front of it",
-	"pir": "wave at it", "mq2": "blow smoke at it", "soil": "dip it in water",
+	"pir": "wave at it", "mq2": "blow smoke at it", "soil": "dip it in water", "slot": "put a finger in between",
 }
 
 static var next_id := 1
@@ -69,6 +69,7 @@ var _accel := Vector3.ZERO
 var _spin := Vector3.ZERO
 var _charge_tick := 0.0
 var _dipped := 0.0  ## how wet its soil sensors were last told it is
+var _finger := false
 
 
 func _init(which_ := "half") -> void:
@@ -542,6 +543,7 @@ func env() -> PackedFloat64Array:
 	var place := Game.climate(here)
 	var damp: float = place.damp if place else 48.0 if sky else 41.0
 	_wet(1.0 if hand == "soil" else place.soil if place else 0.0)
+	_between(hand == "slot")
 	var near := Game.walker.is_finite() and here.distance_to(Game.walker + Vector3(0, 1, 0)) < 6.0
 	var moves := near and Game.walk_speed > 0.3 or Game.prowls(here)
 	var smoke := Game.smoke(here)
@@ -570,6 +572,15 @@ func _wet(how: float) -> void:
 		for d in parts:
 			if d.kind == "soil":
 				set_input(d.id, how)
+
+
+## A finger in a light barrier.
+func _between(on: bool) -> void:
+	if on != _finger:
+		_finger = on
+		for d in parts:
+			if d.kind == "slot":
+				sim.set_input(d.id, float(on))
 
 
 ## How far away, and how warm, whatever the board's distance sensor or heat eye looks at is.

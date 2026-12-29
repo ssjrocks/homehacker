@@ -160,7 +160,7 @@ func _build_ui() -> void:
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		_buttons[k] = b
-	Ui.label(left, "Ready-made vehicles", 15, Ui.DIM)
+	Ui.label(left, "Ready-made", 15, Ui.DIM)
 	var pick := OptionButton.new()
 	pick.focus_mode = FOCUS_NONE
 	pick.fit_to_longest_item = false
