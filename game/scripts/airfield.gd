@@ -33,7 +33,7 @@ func start() -> void:
 	strip = Airstrip.new(main.world._blades)
 	main.world.add_child(strip)
 	strip.mown.connect(func():
-		main.toast("The runway is mown. Bert: \"The line is in the middle. Come down on it!\"", 7.0)
+		main.toast("The runway is mown. Bert: \"The line is in the middle. Come down on it! And the club has a socket for you, on the post of its roof.\"", 9.0)
 		_write())
 	_board = Usable.make(strip, "Board", "", Vector3(2.1, 2.1, 0.12), Airstrip.BOARD_AT, _press)
 	_write()

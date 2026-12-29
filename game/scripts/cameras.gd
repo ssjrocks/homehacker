@@ -141,23 +141,28 @@ func _process(delta: float) -> void:
 		if c.plugged:
 			c.battery = minf(c.battery + delta / CHARGE, 1.0)
 			_copy(c, delta)
+		elif c.fed:
+			c.battery = minf(c.battery + delta / CHARGE, 1.0)
 
 
-## A camera that lies close to a computer is on its cable.
+## A camera that lies close to a computer is on its cable. On the flying club's table it charges, too.
 func _plug(c: FilmCam) -> void:
 	var pc: Laptop = main.nearest_computer(c.global_position)
 	var ride := c._ridden()
-	var there: bool = not c.held and not pc.held and c.can_carry() and not (ride is Carryable and ride.held) and pc.usb_point().distance_to(c.global_position) < NEAR
-	if there != (c.plugged != null) or there and c.plugged != pc:
+	var lies: bool = not c.held and c.can_carry() and not (ride is Carryable and ride.held)
+	var there: bool = lies and not pc.held and pc.usb_point().distance_to(c.global_position) < NEAR
+	var fed: bool = lies and not there and Airstrip.on_table(c.global_position)
+	if there != (c.plugged != null) or there and c.plugged != pc or fed != c.fed:
 		c.plugged = pc if there else null
-		Sounds.play("click", c.global_position, -8.0, 1.2 if there else 0.9)
-	if not there:
+		c.fed = fed
+		Sounds.play("click", c.global_position, -8.0, 1.2 if there or fed else 0.9)
+	if not there and not fed:
 		if _cables.has(c):
 			_cables[c].mesh.queue_free()
 			_cables.erase(c)
 			_copied.erase(c)
 		return
-	var ends := [c.global_position + Vector3(0, 0.01, 0), _socket(pc, c)]
+	var ends := [c.global_position + Vector3(0, 0.01, 0), _socket(pc, c) if there else Airstrip.MID + Airstrip.TABLE_AT + Vector3(0.05, 0.02, 0)]
 	if _cables.has(c) and _cables[c].ends[0].is_equal_approx(ends[0]) and _cables[c].ends[1].is_equal_approx(ends[1]):
 		return
 	if not _cables.has(c):

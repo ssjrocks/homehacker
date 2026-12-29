@@ -1,7 +1,7 @@
 extends "res://tests/plane.gd"
 ## The farmer's strip beyond the gravel track. Parts: rent (default) hires it, watches the tractor, saves and loads;
 ## land flies a plane from it, round, and back onto the line, and looks at what the contest makes of it;
-## drone flies one up and down into the ring; look takes pictures.
+## drone flies one up and down into the ring; power charges a scooter and a camera there; look takes pictures.
 const LINE := Airstrip.MID
 
 var field: Airfield
@@ -207,6 +207,42 @@ func drone() -> void:
 	check(l.what == "drone" and l.note == "" and l.off < 2.4 and l.sink < 1.5, "%.2f m from the middle at %.2f m/s are %.0f points" % [l.off, l.sink, l.points])
 	check(is_equal_approx(l.points, clampf(100.0 - l.off * 30.0 - maxf(l.sink - 0.6, 0.0) * 25.0, 0.0, 100.0)), "as the board says")
 	check(field.paid.drone == (60.0 if l.points >= 85 else 30.0 if l.points >= 65 else 15.0 if l.points >= 40 else 0.0), "the club has paid $%d" % field.paid.drone)
+
+
+## The flying club's solar panel: a scooter next to its roof and a camera on its table charge, and the meter at home stands still.
+func power() -> void:
+	var scooters: Scooters = main.addons.filter(func(a): return a is Scooters)[0]
+	var cameras: Cameras = main.addons.filter(func(a): return a is Cameras)[0]
+	var beside: Vector3 = LINE + Vector3(Airstrip.POST_AT.x + 1.5, 0, Airstrip.POST_AT.z)
+	var s := scooters.add_scooter(Transform3D(Basis(), beside))
+	s.charge = Scooter.BATTERY * 0.4
+	var c := cameras.add_cam("cam_action")
+	c.put_down(LINE + Airstrip.TABLE_AT + Vector3(0.4, -0.01, 0.3), 0.0)
+	c.battery = 0.2
+	await wait(1.0)
+	check(not s.plugged and not c.fed and c.battery <= 0.2, "before the strip is rented there is no power for me")
+	await ready_strip()
+	await wait(1.2)
+	check(s.plugged and s.charge > Scooter.BATTERY * 0.4, "with the strip comes the socket: %.0f %%, %s" % [s.percent(), main._toast.text])
+	check(c.fed and c.plugged == null and c.battery > 0.2, "the camera on the table charges, too: %.0f %%" % (c.battery * 100.0))
+	check(Power.of(main).others == 0.0, "and none of it is on my meter: %.0f W" % Power.of(main).others)
+	main.player.global_position = beside + Vector3(1.6, 0.02, -2.4)
+	face(LINE + Airstrip.POST_AT + Vector3(-0.4, 0.1, 0.3))
+	main._toast.visible = false
+	await shot("airfield_power")
+	main.player.global_position = LINE + Airstrip.SHELTER_AT + Vector3(-1.4, 0.02, 7.5)
+	face(LINE + Airstrip.SHELTER_AT + Vector3(0, 1.9, 0))
+	await shot("airfield_panel")
+	main.player.global_position = LINE + Airstrip.TABLE_AT + Vector3(0.5, -0.81, -1.1)
+	face(LINE + Airstrip.TABLE_AT + Vector3(0.2, 0, 0.1))
+	await shot("airfield_table")
+	c.put_down(LINE + Vector3(0, 0.03, -3), 0.0)
+	s.put(Transform3D(Basis(), LINE + Vector3(20, 0, -3)))
+	await wait(0.8)
+	check(not s.plugged and not c.fed, "away from there both are off the cable")
+	s.put(Transform3D(Basis(), Vector3(-2.0, 0, 1.0)))
+	await wait(1.0)
+	check(s.plugged and Power.of(main).others == Scooters.CHARGER_WATTS, "in the garage it is on my meter: %.0f W" % Power.of(main).others)
 
 
 func look() -> void:

@@ -19,6 +19,7 @@ var seat := Transform3D.IDENTITY  ## and where on it
 var tilt := 0.0
 var eye: FilmEye
 var plugged: Laptop  ## the computer it lies next to
+var fed := false  ## it charges on the flying club's table
 
 var _hit := Vector3.ZERO  ## where it was strapped on, which way is out there and which way along, in the host's own space
 var _out := Vector3.UP

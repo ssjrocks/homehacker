@@ -15,7 +15,8 @@ a robot entirely from scrap ([34](https://github.com/ssjrocks/homehacker/pull/34
 ([41](https://github.com/ssjrocks/homehacker/pull/41), [42](https://github.com/ssjrocks/homehacker/pull/42)), a shed, an airfield, a long bench and a rack ([45](https://github.com/ssjrocks/homehacker/pull/45), [47](https://github.com/ssjrocks/homehacker/pull/47)),
 tournaments, a sketch that fights alone and spectators ([46](https://github.com/ssjrocks/homehacker/pull/46), [48](https://github.com/ssjrocks/homehacker/pull/48), [49](https://github.com/ssjrocks/homehacker/pull/49)),
 paper cups and repaired computers that open again ([50](https://github.com/ssjrocks/homehacker/pull/50)), a robot of the club whose sketch runs on a chip and a fan for the shed ([51](https://github.com/ssjrocks/homehacker/pull/51)),
-a conveyor belt and a neighbour who wants one ([52](https://github.com/ssjrocks/homehacker/pull/52)).
+a conveyor belt and a neighbour who wants one ([52](https://github.com/ssjrocks/homehacker/pull/52)),
+a loop for marble runs ([53](https://github.com/ssjrocks/homehacker/pull/53)), power at the airfield ([54](https://github.com/ssjrocks/homehacker/pull/54)).
 
 | | |
 |---|---|
@@ -40,7 +41,7 @@ Each pull request says what a player gets, what was checked, what wasn't, and wh
   Ceiling Fan ($55) 9:3, Pancake Day beats Ceiling Fan 12:0, and the champion Last Orders ($120) loses to Tin Opener ($70) 3:9 and to Woodpecker ($85) 4:8,
   mostly in the pit or out of the ring. It was the same before the floor was mended. Other tempers for the two (`way`) made no clear difference.
   How hard they are for a person nobody knows, so nothing was changed. `tools/ring_tryout.sh` measures it.
-- **More land**: a launch site for big rockets, power at the airfield.
+- **More land**: a launch site for big rockets.
 
 `Vehicles.of(main).frames` lists all frames. A new job is one file in `jobs/` and a line in `Neighbourhood.KINDS`. A new setting of a part must
 be added to `_settings` in `shared.gd`, or it silently stays behind when a board is shared.

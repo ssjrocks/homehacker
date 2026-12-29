@@ -12,6 +12,9 @@ const ZONE := {"at": MID, "size": Vector3(LONG, 0, WIDE), "ground": 2}
 const PARK := Vector3(13, 0, -7.4)  ## where the tractor stands, from the middle
 const BOARD_AT := Vector3(4.4, 0, -11.2)
 const SHELTER_AT := Vector3(-3.2, 0, -11.4)
+const POST_AT := SHELTER_AT + Vector3(1.98, 1.15, -1.2)  ## the socket on a post of the shelter, for a scooter
+const TABLE_AT := SHELTER_AT + Vector3(-0.3, 0.83, -0.86)  ## and those on its table, for cameras
+const CORD := 3.5  ## metres that a scooter's charger reaches
 const SPEED := 8.0  ## metres a second of the tractor
 const OVER := 2.0  ## metres it goes on beyond the ends
 const BEHIND := 2.0  ## metres from the tractor's middle to the mower
@@ -35,12 +38,24 @@ var _look: ShaderMaterial
 var _signs := Node3D.new()
 var _blades: ShaderMaterial
 var _rows: Array[Label3D] = []
+var _live: MeshInstance3D  ## a lamp: the sockets have power
 var _head: Label3D
 var _sock: Array[MeshInstance3D] = []
 
 
 static func holds(p: Vector3) -> bool:
 	return absf(p.x - MID.x) < LONG / 2 and absf(p.z - MID.z) < WIDE / 2
+
+
+## The socket for something that stands at `p`, or null. Whoever rents the strip may use what the club's solar panel gives.
+static func socket(p: Vector3) -> Variant:
+	return MID + POST_AT + Vector3(0.05, 0, 0) if ready_ and p.distance_to(MID + POST_AT) < CORD else null
+
+
+## Whether something at `p` lies on the table with the sockets.
+static func on_table(p: Vector3) -> bool:
+	var at := p - MID - SHELTER_AT - Vector3(-0.3, 0.8, -0.5)
+	return ready_ and absf(at.x) < 1.25 and absf(at.z) < 0.5 and at.y > -0.05 and at.y < 0.4
 
 
 func _init(blades: ShaderMaterial) -> void:
@@ -60,6 +75,7 @@ func _ready() -> void:
 	_build_tractor()
 	_build_board()
 	_build_shelter()
+	_build_power()
 	_build_signs()
 	for n in [_tractor, _signs]:
 		_far(n, 160.0)
@@ -79,6 +95,7 @@ func _show_mown(v: float) -> void:
 		return
 	_turf.visible = v > 0.0
 	_signs.visible = ready_
+	_live.material_override = MeshKit.mat(Ui.GOOD if ready_ else Color(0.2, 0.2, 0.2), 0.4, 0.0, 2.0 if ready_ else 0.0)
 	_look.set_shader_parameter("done", v)
 	_blades.set_shader_parameter("mown", v)
 
@@ -261,6 +278,41 @@ func _build_shelter() -> void:
 		MeshKit.solid(n, Vector3(size.x, at.y + size.y / 2, size.z), Vector3(at.x, (at.y + size.y / 2) / 2, at.z)).collision_layer = 3
 		for x in [-1, 1]:
 			MeshKit.box(n, Vector3(0.07, at.y, size.z * 0.8), wood, at + Vector3(x * (size.x / 2 - 0.15), -at.y / 2, 0))
+
+
+## The club's solar panel looks at the sun from the shelter's roof. A box on a post has a socket for a scooter, and a strip on the table some for cameras.
+func _build_power() -> void:
+	var n := Node3D.new()
+	n.position = SHELTER_AT
+	add_child(n)
+	var metal := MeshKit.mat(Color(0.75, 0.76, 0.78), 0.35, 0.8)
+	var white := MeshKit.mat(Color(0.86, 0.87, 0.86), 0.5)
+	var black := MeshKit.mat(Color(0.05, 0.05, 0.06), 0.6)
+	var panel := Node3D.new()
+	panel.position = Vector3(0, 2.86, 0.1)
+	panel.rotation_degrees = Vector3(40, 0, 0)
+	n.add_child(panel)
+	MeshKit.box(panel, Vector3(1.7, 0.035, 1.0), metal)
+	MeshKit.box(panel, Vector3(1.64, 0.004, 0.94), MeshKit.mat(Color(0.02, 0.035, 0.1), 0.12, 0.3), Vector3(0, 0.0185, 0))
+	for i in range(1, 10):
+		MeshKit.box(panel, Vector3(0.006, 0.001, 0.94), metal, Vector3(-0.82 + i * 0.164, 0.021, 0))
+	for i in range(1, 6):
+		MeshKit.box(panel, Vector3(1.64, 0.001, 0.006), metal, Vector3(0, 0.021, -0.47 + i * 0.157))
+	for x in [-0.7, 0.7]:
+		MeshKit.box(n, Vector3(0.03, 0.8, 0.03), metal, Vector3(x, 2.75, -0.24))
+		MeshKit.box(n, Vector3(0.03, 0.1, 0.03), metal, Vector3(x, 2.5, 0.44))
+	# The box on the post, and the pipe with its cable down from the roof.
+	var at := POST_AT - SHELTER_AT
+	MeshKit.cyl(n, 0.011, 0.85, metal, at + Vector3(-0.015, 0.64, 0))
+	MeshKit.box(n, Vector3(0.06, 0.34, 0.2), white, at + Vector3(0, 0.05, 0))
+	MeshKit.cyl(n, 0.028, 0.012, black, at + Vector3(0.03, 0, 0), Vector3(0, 0, 90))
+	MeshKit.label(n, "SOLAR", at + Vector3(0.0312, 0.165, 0), 34.0, Color(0.1, 0.12, 0.13), Vector3(0, 90, 0))
+	MeshKit.label(n, "for scooters", at + Vector3(0.0312, 0.125, 0), 22.0, Color(0.1, 0.12, 0.13), Vector3(0, 90, 0))
+	_live = MeshKit.cyl(n, 0.009, 0.01, black, at + Vector3(0.031, 0.075, 0), Vector3(0, 0, 90))
+	at = TABLE_AT - SHELTER_AT
+	MeshKit.box(n, Vector3(0.42, 0.035, 0.06), white, at + Vector3(0, 0.0025, 0))
+	for x in [-0.15, -0.05, 0.05, 0.15]:
+		MeshKit.cyl(n, 0.017, 0.004, black, at + Vector3(x, 0.02, 0))
 
 
 ## Along the far side how far it is to the line, small white markers along both, and a windsock.

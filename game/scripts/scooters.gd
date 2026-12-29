@@ -114,7 +114,8 @@ func _process(delta: float) -> void:
 		_plug(s)
 		if s.plugged and s.charge < Scooter.BATTERY:
 			s.charge = minf(s.charge + Scooter.BATTERY / FULL_IN * delta, Scooter.BATTERY)
-			Power.of(main).draw(CHARGER_WATTS)
+			if Airstrip.socket(s.global_position) == null:  # there the sun pays
+				Power.of(main).draw(CHARGER_WATTS)
 			s._name_it()
 			_warned.erase(s)
 			filling = true
@@ -127,10 +128,11 @@ func _process(delta: float) -> void:
 		_lamp.material_override = MeshKit.mat(Ui.ACCENT if filling else Ui.GOOD if not _cables.is_empty() else Color(0.2, 0.2, 0.2), 0.4, 0.0, 2.0 if filling or not _cables.is_empty() else 0.0)
 
 
-## The cable goes in when the scooter stands in the garage, and comes out when somebody gets on.
+## The cable goes in when the scooter stands in the garage, a shed, or next to the flying club's roof, and comes out when somebody gets on.
 func _plug(s: Scooter) -> void:
 	var shed := Shed.around(s.global_position + Vector3(0, 0.1, 0))
-	var there := s.rider == null and (shed != null or Game.rooms[0].has_point(s.global_position + Vector3(0, 0.1, 0)) or s.global_position.distance_to(CHARGER) < 3.5)
+	var club: Variant = Airstrip.socket(s.global_position)
+	var there := s.rider == null and (shed != null or club != null or Game.rooms[0].has_point(s.global_position + Vector3(0, 0.1, 0)) or s.global_position.distance_to(CHARGER) < 3.5)
 	if there == s.plugged:
 		return
 	s.plugged = there
@@ -139,7 +141,7 @@ func _plug(s: Scooter) -> void:
 		_cables[s].queue_free()
 		_cables.erase(s)
 		return
-	var plug := shed.socket() if shed else CHARGER + Vector3(0, -0.14, -0.035)
+	var plug: Vector3 = shed.socket() if shed else club if club != null else CHARGER + Vector3(0, -0.14, -0.035)
 	var way := Network.way(plug, s.global_transform * Vector3(0.10, 0.15, 0.1))
 	var line := PackedVector3Array()
 	for i in way.size() - 1:
