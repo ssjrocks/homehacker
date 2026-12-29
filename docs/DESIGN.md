@@ -349,6 +349,15 @@ The meter adds up dollars. After 300 seconds with something running, or when the
 all money and coins, it becomes a bill. If there isn't enough money, nothing is taken, mining stops, and the bill pays itself as
 soon as there is. It never grows. A garage saved before there were bills starts with an empty meter.
 
+**What electricity costs** follows a day of 24 prices that takes eight minutes (`power_price.gd`): cheap at night and at noon, dear in the
+evening. Each hour differs by up to 12 % from day to day, and the number of the hour decides how, so the next day is known ahead. The mean of
+the table is exactly 1, so whoever never looks at it pays what `Mint.POWER` says. `Power.clock` runs whether something is on or not.
+
+The meter is on the garage's Wi-Fi (`smart_meter.gd`). It is a `NetGear` server like the ones from the shop, with a name of its own
+(`called`), in `Network.theirs` like Priya's. So `mqttBegin("meter")` finds it, and its page with the curve is the one of the home server. It
+says the price under `power/price`. "off" under `power/mining` stops all machines that mine, and "on" starts those it has stopped, but
+never one that the player had switched off.
+
 Noise is worked out in dB at each neighbour's window, from distance, the garage wall and how hard the fans of the machines work.
 After a minute above what somebody bears they say so, and it is one of their memories like any other. A quiet minute mends it.
 

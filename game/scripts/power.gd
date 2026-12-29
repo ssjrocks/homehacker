@@ -21,6 +21,8 @@ var used := 0.0  ## dollars on the meter since the last bill
 var left := EVERY
 var owed := 0.0  ## a bill there wasn't the money for: until it is paid nothing mines
 var told := false
+var clock := PowerPrice.START  ## seconds since the first day of prices began
+var smart: SmartMeter
 var fan := false
 var keeper: ProtoBoard  ## the board whose switch box runs the fan
 var _angry := {}  ## seconds that it has been too loud for somebody, and below 0 the time until they say so again
@@ -28,6 +30,7 @@ var _quiet := {}
 var _tick := 0.0
 var _spin := 0.0
 var _show: Label3D
+var _rate: Label3D  ## what power costs just now
 var _lamp: StandardMaterial3D
 var _blades := Node3D.new()
 var _hum: AudioStreamPlayer3D
@@ -47,7 +50,7 @@ func key() -> String:
 
 
 func to_save() -> Variant:
-	return {"used": used, "left": left, "owed": owed, "told": told}
+	return {"used": used, "left": left, "owed": owed, "told": told, "clock": clock, "stopped": smart.stopped}
 
 
 func from_save(d: Variant) -> void:
@@ -55,6 +58,8 @@ func from_save(d: Variant) -> void:
 	left = d.get("left", EVERY)
 	owed = d.get("owed", 0.0)
 	told = d.get("told", false)
+	clock = d.get("clock", PowerPrice.START)
+	smart.stopped = d.get("stopped", []).map(func(i): return int(i))
 
 
 func start() -> void:
@@ -77,13 +82,18 @@ func refuses(m: Node3D) -> String:
 	return ""
 
 
+## Dollars a second for each watt, just now.
+func price() -> float:
+	return Mint.POWER * PowerPrice.factor(clock)
+
+
 func use(watts: float, delta: float) -> void:
 	if watts <= 0.0:
 		return
 	if not told:
 		told = true
 		main.toast("The meter next to the garage door is running. Every five minutes of mining it makes a power bill. The Miner program shows how much it is so far.", 9.0)
-	used += (watts + FAN_WATTS * float(fan)) * Mint.POWER * delta
+	used += (watts + FAN_WATTS * float(fan)) * price() * delta
 	left -= delta
 	# A big one comes early, so that it never grows beyond what the player could pay.
 	if left <= 0.0 or used > maxf(SMALL, main.bank.money + main.mint.brings() - 1.0):
@@ -173,6 +183,7 @@ func _listen(delta: float) -> void:
 # ---- every moment
 
 func _process(delta: float) -> void:
+	clock += delta
 	_spin = lerpf(_spin, 26.0 if fan else 0.0, 1.0 - exp(-delta * 1.5))
 	_blades.rotate_object_local(Vector3.BACK, delta * _spin)
 	if fan != _hum.playing:
@@ -194,6 +205,9 @@ func _process(delta: float) -> void:
 			m.mining = false
 			main.toast(refuses(m))
 	var t: Vector2 = main.mint.totals()
+	var cents := PowerPrice.cents(clock)
+	_rate.text = "%d ct" % cents
+	_rate.modulate = PowerPrice.color(cents)
 	_show.text = "%.0f W\n%s" % [t.y, "%s to pay" % Bank.dollars(owed) if owed > 0.0 else "%s so far" % Bank.dollars(used)]
 	_lamp.emission = Color(1.0, 0.15, 0.05) if owed > 0.0 else Color(0.2, 1.0, 0.3)
 	_lamp.emission_energy_multiplier = 2.5 if owed > 0.0 or t.y > 0.0 else 0.0
@@ -238,8 +252,11 @@ func _build() -> void:
 	MeshKit.add(here, MeshKit.tube(PackedVector3Array([socket + Vector3(0, 0.05, -0.01), up - Vector3(0, 0.24, 0.02)]), 0.007), frame)
 	var box := Vector3(0.3, 1.5, 0.05)
 	MeshKit.box(here, Vector3(0.24, 0.34, 0.1), MeshKit.mat(Color(0.42, 0.45, 0.48), 0.45, 0.2), box)
-	MeshKit.box(here, Vector3(0.19, 0.11, 0.004), MeshKit.mat(Color(0.03, 0.06, 0.04), 0.25), box + Vector3(0, 0.07, 0.051))
-	_show = MeshKit.label(here, "0 W", box + Vector3(0, 0.07, 0.054), 26.0, Color(0.5, 1.0, 0.6), Vector3.ZERO)
+	MeshKit.box(here, Vector3(0.19, 0.13, 0.004), MeshKit.mat(Color(0.03, 0.06, 0.04), 0.25), box + Vector3(0, 0.07, 0.051))
+	_show = MeshKit.label(here, "0 W", box + Vector3(0, 0.046, 0.054), 23.0, Color(0.5, 1.0, 0.6), Vector3.ZERO)
+	_rate = MeshKit.label(here, "", box + Vector3(0, 0.11, 0.054), 34.0, Color.WHITE, Vector3.ZERO)
+	smart = SmartMeter.new(self)
+	here.add_child(smart)
 	MeshKit.label(here, "POWER METER", box + Vector3(0, -0.02, 0.052), 15.0, Color(0.85, 0.85, 0.85), Vector3.ZERO)
 	_lamp = MeshKit.mat(Color(0.1, 0.12, 0.1), 0.3).duplicate()
 	_lamp.emission_enabled = true
@@ -255,7 +272,7 @@ func _reading() -> String:
 	if owed > 0.0:
 		return refuses(main.laptop)
 	var t: Vector2 = main.mint.totals()
-	return "%.0f W just now. That is %s a minute, and %s since the last bill." % [t.y, Bank.dollars(t.y * Mint.POWER * 60.0), Bank.dollars(used)]
+	return "%.0f W just now. That is %s a minute, and %s since the last bill. Power costs %s" % [t.y, Bank.dollars(t.y * price() * 60.0), Bank.dollars(used), PowerPrice.words(clock)]
 
 
 func _draw_cord() -> void:
