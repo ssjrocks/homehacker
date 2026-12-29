@@ -254,11 +254,16 @@ func _tell_servers() -> void:
 				g.kept = BoardSim.server_kept(g.uid)
 			continue
 		var there: bool = g.ailing() == ""
-		if there:
+		var ip := [10, 77, 1, 7]
+		if there and g.called:
+			g.ip = "10.77.1.7"
+			g.host = g.called
+		elif there:
 			n[g.lan] = n.get(g.lan, 0) + 1
 			g.ip = "10.77.1.%d" % (8 + n[g.lan])
 			g.host = "server" if n[g.lan] == 1 else "server%d" % n[g.lan]
-		list.append({"id": g.uid, "lan": g.lan if there else 0, "ip": [10, 77, 1, 8 + n.get(g.lan, 0)], "name": g.host})
+			ip[3] = 8 + n[g.lan]
+		list.append({"id": g.uid, "lan": g.lan if there else 0, "ip": ip, "name": g.host})
 		if not _serving.has(g.uid):
 			list[-1].kept = g.kept
 	if list.is_empty() and _serving.is_empty():

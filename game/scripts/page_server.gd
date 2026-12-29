@@ -85,7 +85,7 @@ func refresh() -> void:
 		return
 	var s: Dictionary = BoardSim.server_state(gear.uid)
 	var there: bool = gear.host != "" and desk.main.network.servers(desk.laptop.wifi.on.get("lan", 0)).values().has(gear)
-	_head.text = "Home server" if there else "Home server, no answer"
+	_head.text = ("Power meter" if gear.called else "Home server") + ("" if there else ", no answer")
 	if not there:
 		_who.text = "It is switched off, or no longer on this network. This is what it said last."
 		return

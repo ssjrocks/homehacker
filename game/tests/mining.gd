@@ -3,6 +3,7 @@ extends "res://tests/kit.gd"
 ##   HH_PART=bill   the meter, a bill that is paid, one that isn't, the market, and what the Miner program says
 ##   HH_PART=heat   machines slow down in a hot garage, and a thermostat with a real sketch keeps them cool and quiet
 ##   HH_PART=old    a garage saved before there were bills
+##   HH_PART=price  cheap and dear hours, the meter's own page, and a board with a real sketch that mines only while power is cheap
 
 var power: Power
 var mint: Mint
@@ -55,11 +56,12 @@ func bill() -> void:
 	check(rig.mining, "F switches the rig on")
 	await wait(1.0)
 	check(main._toast.text.contains("makes a power bill") and power.told, "the first time it is explained: " + main._toast.text.left(70))
+	power.clock = PowerPrice.START  # in the middle of an hour
 	var before := power.used
 	var t0 := Time.get_ticks_msec()
 	await wait(3.0)
 	var rate := (power.used - before) / (Time.get_ticks_msec() - t0) * 60000.0
-	check(absf(rate - 1250 * Mint.POWER * 60.0) < 0.35 and bank.money == 100.0, "the meter counts %s a minute, and nothing is paid yet" % Bank.dollars(rate))
+	check(absf(rate - 1250 * power.price() * 60.0) < 0.35 and bank.money == 100.0, "the meter counts %s a minute, and nothing is paid yet" % Bank.dollars(rate))
 	power.left = 0.2
 	var sum := power.used
 	check(await until(func(): return bank.money < 100.0, 3), "after five minutes there is a bill: " + main._toast.text)
@@ -201,3 +203,102 @@ func old() -> void:
 	check(again.bank.money == 40.0 and p.used < 0.2 and p.owed == 0.0 and p.left > 290.0, "no bill waits: %s on the meter, the first comes in %.0f seconds" % [Bank.dollars(p.used), p.left])
 	check(p.told and again._toast.text.contains("power bill"), "and it is explained: " + again._toast.text.left(80))
 	await gone(again)
+
+
+func price() -> void:
+	# A day of prices: dear in the evening, cheap at night, and on average what it always was.
+	var sum := 0.0
+	for i in 24 * 200:
+		sum += PowerPrice.factor(i * PowerPrice.HOUR)
+	var day := PowerPrice.ahead(0.0)
+	check(absf(sum / (24 * 200) - 1.0) < 0.01, "over 200 days electricity costs %.3f times what it did" % (sum / (24 * 200)))
+	check(day[18] > 70 and day[2] < 15 and day != PowerPrice.ahead(24 * PowerPrice.HOUR), "%d cents in the evening, %d at night, and tomorrow is a little different" % [day[18], day[2]])
+	for m in ["miner_rig", "miner_box", "desktop", "miner"]:
+		var s: Dictionary = Goods.MACHINES.get(m, {})
+		if s.has("hash"):
+			var makes: float = s.hash * Mint.PER_HASH * 60.0 * Mint.FAIR
+			var costs: float = s.watts * Mint.POWER * 60.0
+			print("  %s makes %.2f a minute, and electricity costs from %.2f to %.2f" % [m, makes, costs * day[2] / PowerPrice.NORMAL, costs * day[18] / PowerPrice.NORMAL])
+
+	main.bank.money = 100.0
+	power.told = true
+	power.clock = 2.0 * PowerPrice.HOUR + 1.0
+	var rig := add("miner_rig", Vector3(1.9, 0.02, 0.4))
+	var stick := add("miner_stick", Vector3(1.9, 0.02, 1.4), false)
+	stand(Vector3(-2.0, 0, 1.6))
+	await wait(0.6)
+	var cheap := power.price()
+	face(Vector3(-3.5, 1.5, 1.7))
+	await wait(0.3)
+	await shot("mining_5_cheap")
+	await tap(KEY_F)
+	check(power._rate.text == "%d ct" % day[2] and main._toast.text.contains("cheap"), "the meter shows it: " + main._toast.text)
+	power.clock = 18.0 * PowerPrice.HOUR + 1.0
+	await wait(0.4)
+	var from := power.used
+	var t0 := power.clock
+	await wait(2.0)
+	check(absf((power.used - from) / (power.clock - t0) - 1250 * power.price()) < 0.004 and power.price() > cheap * 5.0, "and counts by it: %.1f times as much in the evening" % (power.price() / cheap))
+	var app := await miner_page()
+	check(app._rate.text.contains("dear") and app._strip.is_visible_in_tree() and app._strip.size.y > 50.0, app._rate.text)
+	await shot("mining_6_prices")
+
+	# The meter's own page, on the garage's network.
+	var web: AppBrowser = main.laptop.desk.browser
+	main.laptop.desk.show_app("Browser")
+	check(await until(func(): return main.network.servers(main.laptop.wifi.on.get("lan", 0)).has("meter"), 5), "the meter is on the Wi-Fi")
+	web.go("http://meter/")
+	await wait(1.0)
+	var page: PageServer = web._sites.server
+	check(page.is_visible_in_tree() and page._head.text == "Power meter" and page._by_topic.has("power/price"), "its page says what power costs")
+	await shot("mining_7_meter")
+	await tap(KEY_ESCAPE)
+
+	# A board with the real sketch.
+	var b: ProtoBoard = main.add_board()
+	b.put_down(World.BENCH_AT + Vector3(0, World.BENCH_TOP + 0.003, 0), 0.0)
+	b.parts.clear()
+	b.wires.clear()
+	b.add_part({"kind": "esp32c3", "c": 0, "y": 6, "rot": 0})
+	b.rebuild()
+	var chip: int = b.chips()[0].id
+	b.plug(chip, main.laptop)
+	b.sim.set_usb(chip, true)
+	b.logs[chip] = ""
+	power.clock = 18.0 * PowerPrice.HOUR + 1.0
+	await wait(0.5)
+	b.sim.flash(chip, ProjectSettings.globalize_path("res://../build/examples/cheap_power"), "cheap_power", Paths.boot_app0())
+	await b.flashed
+	check(rig.mining, "the rig mines while the board starts")
+	power.clock = 18.0 * PowerPrice.HOUR + 1.0
+	check(await until(func(): return not rig.mining, 45), "in the evening the board stops it: %s / %s" % [main._toast.text, b.logs[chip].right(40).c_escape()])
+	check(power.smart.stopped == [main.mint.machines().find(rig)], "the meter remembers which one")
+	main.save()
+	# As when the game starts: what was there goes, and all of it comes out of the file.
+	power.smart.stopped = []
+	for x in main.boards:
+		x.sim.close()
+	for list in [main.boards, main.miners, main.furniture]:
+		for x in list:
+			main.remove_child(x)
+			x.queue_free()
+		list.clear()
+	main.network.chips.clear()
+	await frames(2)
+	main.network.chips.clear()
+	main._load()
+	await wait(0.5)
+	rig = main.miners[0]
+	check(power.smart.stopped.size() == 1 and not rig.mining, "also after loading")
+	# Nobody saves USB cables, so the board needs its own again.
+	b = main.boards.filter(func(x): return x.chips().size() == 1 and x.chips()[0].kind == "esp32c3")[-1]
+	b.plug(b.chips()[0].id, main.laptop)
+	power.clock = 26.0 * PowerPrice.HOUR + 1.0
+	check(await until(func(): return rig.mining, 60), "at night it mines again: %s / %s" % [main._toast.text, main.boards.map(func(x): return JSON.stringify(x.logs).right(120))])
+	check(not main.miners[1].mining, "the stick, which nobody had switched on, stays off")
+	mint.toggle(rig)
+	power.clock = 27.0 * PowerPrice.HOUR + 1.0
+	await wait(3.0)
+	check(not rig.mining, "what the player switches off by hand stays off")
+	power.from_save({"used": 1.0, "left": 100.0})
+	check(power.clock == PowerPrice.START and power.smart.stopped.is_empty(), "a garage from before all this begins at a usual price: %d cents" % PowerPrice.cents(power.clock))

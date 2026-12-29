@@ -172,6 +172,7 @@ checked by `printed:contest`: 61 to 63 m against 53 to 56 m with the same bottle
   with an invented coin and no link to real money.
   - [x] A meter and power bills, heat that slows machines down, noise the neighbours hear, a market that gives way when much
     is sold, and a fan in the garage wall for the player's own thermostat
+  - [x] Electricity with cheap and dear hours, and a meter on the Wi-Fi that a sketch can ask, and that switches the miners for it
 - **Battle bots**: weight classes, an arena, opponents with their own designs, prize money, and damage that you repair on
   the bench afterwards.
   - [x] Three classes, a ring in the field, eight opponents built from the same parts as the player's, wedges, forks, discs, bars

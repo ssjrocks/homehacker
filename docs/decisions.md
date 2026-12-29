@@ -528,3 +528,15 @@ empty battery can lock anybody in, and old garages load as they were. A button a
 
 **2026-12-29, HIGH shuts the door.** A real opener has one button that does everything in turn. For a first sketch it is easier when a pin means a
 state: HIGH is shut, LOW is open.
+
+**2026-12-29, a day of prices takes eight minutes.** The clock of the garage runs as slowly as a real one, and a price that follows it would hardly move
+while somebody plays. Two minutes of evening are long enough to notice, and short enough to wait for.
+
+**2026-12-29, the average price stays what it was.** Whoever ignores all this pays as much as before. A good rig still makes more than it costs even
+in the evening. Stopping pays off for hungry machines, when the coin is low, and when the garage is hot.
+
+**2026-12-29, the meter speaks MQTT, like the home server.** A web address with a number in it would have needed a new way of asking. So everything was
+there: the library, a page with curves, and the button for on and off.
+
+**2026-12-29, the meter only starts what it has stopped.** Otherwise a machine that was switched off because it was too loud would come back by itself
+in the night.
