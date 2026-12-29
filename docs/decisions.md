@@ -603,3 +603,9 @@ opponents that can't. The other way around it is brave, and allowed.
 
 **2026-12-29, the referee has the switch.** A robot without a transmitter would drive off as soon as its sketch is uploaded, on the bench too. So its battery
 is off when it comes out of the box, and in the ring it starts at the bell like everybody else.
+
+**2026-12-29, the spectators are the other drivers.** They have faces and names already, and whoever watches you today may stand across the ring from you
+tomorrow. They have no names over their heads and nothing to say: they are there to be heard while you look at your robot.
+
+**2026-12-29, everybody around the ring has a favourite.** When all cheer for the player it sounds like a machine. So some groan at a good blow of yours, and
+cheer when you fly into the pit.

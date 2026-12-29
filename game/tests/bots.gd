@@ -545,6 +545,109 @@ func alone() -> void:
 	await built(Rivals.alone())
 
 
+## The people around the ring: who comes, what they make of a blow, and what they cost to draw.
+func crowd() -> void:
+	var a := arena()
+	var c: Spectators = a.ring.get_children().filter(func(n): return n is Spectators)[0]
+	main.player.global_position = a.ring.to_global(Vector3(0.3, 0.05, -1.85))
+	await wait(0.6)
+	check(c._them.is_empty() and not c.visible, "nobody stands around an empty ring")
+	var f := v.make("Battle bot")
+	a.ring.place(f, 0)
+	await wait(0.3)
+	a.begin("Doorstop")
+	await wait(0.6)
+	var who := c._them.map(func(s): return s.name)
+	check(who.size() == Spectators.FEW and not "Doorstop" in who, "a fight brings some of the others: %s" % ", ".join(who))
+	await until(func(): return Spectators._sounds.has("clap"), 10.0)
+	check(["cheer", "groan", "clap"].all(func(k): return Spectators._sounds.has(k)), "their voices are ready")
+	for k in Spectators._sounds:
+		Spectators._sounds[k].save_to_wav("res://../build/shots/crowd_%s.wav" % k)
+	# Everybody looks at the robots.
+	var mid := (a.fight.them[0].global_position + a.fight.them[1].global_position) / 2.0
+	var off := c._them.map(func(s): return rad_to_deg((s.head.global_basis.z * Vector3(1, 0, 1)).angle_to((mid - s.node.global_position) * Vector3(1, 0, 1))))
+	check(off.max() < 12.0, "all heads are turned to the fight: %.0f degrees off at most" % off.max())
+	var at := func(p: Vector3, to: Vector3): main.player.cam.look_at_from_position(a.ring.to_global(p), a.ring.to_global(to))
+	for i in 5:
+		c._them[i].side = [0, 1, 0, -1, 1][i]
+	await shot("crowd_calm")
+	# A piece comes off the other one.
+	await until(func(): return a.fight.going(), 6.0)
+	c._quiet = 0.0
+	a.fight.points[0] += 3.0
+	await wait(0.75)
+	var joys := c._them.map(func(s): return signf(s.joy))
+	check(joys == [1.0, -1.0, 1.0, 1.0, -1.0], "those who are for you cheer, the others groan: %s" % [joys])
+	var arms := c._them.map(func(s): return absf(s.arms[0].rotation.z) > 1.5)
+	check(arms == [true, false, true, true, false], "arms go up")
+	await shot("crowd_cheers")
+	var draws := func(): return RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
+	var time := func():
+		var from := Time.get_ticks_usec()
+		await frames(60)
+		return (Time.get_ticks_usec() - from) / 60000.0
+	if OS.get_environment("HH_HEADLESS") == "":
+		var eye := Camera3D.new()
+		main.add_child(eye)
+		eye.fov = 40
+		eye.make_current()
+		eye.look_at_from_position(a.ring.to_global(Vector3(0.4, 1.5, -0.6)), a.ring.to_global(Vector3(-0.5, 1.25, 2.2)))
+		c.feel(0, 1.6)
+		await wait(0.8)
+		await shot("crowd_near")
+		eye.look_at_from_position(a.ring.to_global(Vector3(0.3, 1.7, -2.4)), a.ring.to_global(Vector3(0, 0.9, 0.6)))
+		await wait(0.3)
+		var many: int = draws.call()
+		c.set_process(false)
+		c.visible = false
+		await frames(5)
+		var without: int = draws.call()
+		c.visible = true
+		c.set_process(true)
+		check(many - without <= Spectators.FEW * 8, "they take %d draws of %d" % [many - without, many])
+		eye.queue_free()
+		main.player.cam.make_current()
+	# The fight is over.
+	a.fight.them[1].global_position = a.ring.to_global(RobotRing.PIT + Vector3(0, 0.1, 0))
+	a.fight.them[1]._start(Vector3.ZERO)
+	await until(func(): return a.fight.result, 4.0)
+	await wait(0.6)
+	check(c._them.all(func(s): return s.joy > 0.8 if s.side <= 0 else s.joy < -0.8), "at the end all have an opinion")
+	await until(func(): return a.fight == null, 9.0)
+	await wait(0.6)
+	check(c._them.is_empty(), "then they go for a coffee")
+	# A tournament.
+	var t := day_of(main)
+	main.bank.free_parts = true
+	t.left = 0.01
+	await wait(0.3)
+	t.enter()
+	main.player.global_position = a.ring.to_global(Spectators.PLACES[2] + Vector3(0, 0.05, 0.3))
+	t.left = 0.01
+	await wait(1.2)
+	check(t.phase == "on" and c._them.size() == Spectators.MANY - 1, "nobody comes to where the player stands: %d" % c._them.size())
+	main.player.global_position = a.ring.to_global(Vector3(0.3, 0.05, -2.6))
+	await wait(0.8)
+	who = c._them.map(func(s): return s.name)
+	var alike := {}
+	for n in who:
+		alike[n] = true
+	check(t.phase == "on" and who.size() == Spectators.MANY and alike.size() == who.size() and not who.any(func(n): return n in t.names), "on tournament day more of them come, and nobody who fights: %d" % who.size())
+	await at_ring(Vector3(0, 0.9, 0.6), Vector3(0.3, 0.05, -2.6))
+	await shot("crowd_day")
+	var from := Time.get_ticks_usec()
+	for i in 200:
+		c._process(0.001)
+	print("  nine of them think for %.0f us a frame" % ((Time.get_ticks_usec() - from) / 200.0))
+	from = Time.get_ticks_usec()
+	Spectators._melt(Rivals.looks("Crumb"))
+	print("  and it takes %.1f ms to make one" % ((Time.get_ticks_usec() - from) / 1000.0))
+	print("  of %d triangles" % (Spectators._melted.values()[0][0].surface_get_array_index_len(0) / 3 + Spectators._melted.values()[0][1].surface_get_array_index_len(0) * 2 / 3 + Spectators._melted.values()[0][2][0].surface_get_array_index_len(0) / 3))
+	main.player.global_position = a.ring.to_global(Vector3(0, 0.05, -60))
+	await wait(0.5)
+	check(not c.visible, "from far away nobody draws them")
+
+
 func guests() -> void:
 	await built(Rivals.LIST.keys().filter(func(n): return Rivals.LIST[n].has("guest")))
 
