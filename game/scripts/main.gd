@@ -15,9 +15,11 @@ const ADDONS := [
 	preload("res://scripts/contraptions/home.gd"),
 	preload("res://scripts/power.gd"),
 	preload("res://scripts/sheds.gd"),
+	preload("res://scripts/racks.gd"),
 	preload("res://scripts/printing.gd"),
 	preload("res://scripts/cameras.gd"),
 	preload("res://scripts/track.gd"),
+	preload("res://scripts/airfield.gd"),
 	preload("res://scripts/scooters.gd"),
 	preload("res://scripts/bots/arena.gd"),
 	preload("res://scripts/bots/tournament.gd"),
@@ -232,7 +234,7 @@ func add_miner(model: String) -> Miner:
 
 
 func add_furniture(model: String) -> Furniture:
-	var f: Furniture = RocketBench.new() if model == "bench_rocket" else Shed.new() if model == "shed" else Oscilloscope.new() if model == "scope" else NetGear.new(model) if NetGear.KINDS.has(model) else Furniture.new(model)
+	var f: Furniture = RocketBench.new() if model == "bench_rocket" else Shed.new() if model == "shed" else LongBench.new() if model == "bench_long" else Rack.new() if model == "rack" else Oscilloscope.new() if model == "scope" else NetGear.new(model) if NetGear.KINDS.has(model) else Furniture.new(model)
 	add_child(f)
 	furniture.append(f)
 	return f
@@ -380,23 +382,9 @@ func _show_pad() -> void:
 
 func _fixtures() -> void:
 	# Piles of blank protoboards, one for each size.
-	for pile in [["half", Vector3(0.52, 0, 0.12), 0.08], ["mini", Vector3(0.53, 0, 0.21), 0.06], ["full", Vector3(0.71, 0, 0.13), 0.08]]:
-		var which: String = pile[0]
-		var at: Vector3 = World.BENCH_AT + Vector3(0, World.BENCH_TOP, 0) + pile[1]
-		var s: Dictionary = ProtoBoard.SIZES[which]
-		var flat := Vector3(s.cols * 0.00254 + 0.008, 0.0016, (18 if s.rails else 12) * 0.00254 + 0.006)
-		for i in 5:
-			MeshKit.slab(self, flat, 0.002, MeshKit.mat(Color(0.03, 0.2, 0.14), 0.45), at + Vector3(0, i * 0.0022, 0)).rotation.y = i * 0.04
-		Usable.make(self, "blank %ss" % s.name, "take one", Vector3(flat.x + 0.01, 0.03, pile[2]), at, func():
-			if player.held is ProtoBoard:
-				_put_back(player.held)
-				return
-			if player.held:
-				toast("Your hands are full.")
-				return
-			var b := add_board(which)
-			b.global_position = at
-			player.pick_up(b))
+	var top := World.BENCH_AT + Vector3(0, World.BENCH_TOP, 0)
+	Blanks.look(self, top)
+	Blanks.lay(self, self, top)
 	var torus := TorusMesh.new()
 	torus.inner_radius = 0.6
 	torus.outer_radius = 0.66

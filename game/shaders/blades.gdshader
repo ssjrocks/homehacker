@@ -9,6 +9,8 @@ uniform mat4 plots[20];
 uniform int plot_count = 0;
 uniform vec4 oval; // the gravel track: middle x and z, half length of its straights, radius of its bends
 uniform float oval_wide = 0.0;
+uniform vec4 strip = vec4(0.0, 0.0, 1.0, 1.0); // the runway, see turf.gdshader
+uniform float mown = 0.0; // how many of its three lanes are
 varying float up;
 varying float tone;
 
@@ -30,6 +32,16 @@ bool bare(vec2 p) {
 	return garage || drive || pad || house || step_ || path || ring;
 }
 
+// How high the grass of the runway may stand here.
+float turf(vec2 p) {
+	vec2 q = (p - strip.xy) / strip.zw * 0.5 + 0.5;
+	if (min(q.x, q.y) < 0.0 || max(q.x, q.y) > 1.0) return 1.0;
+	float lane = min(floor(q.y * 3.0), 2.0);
+	if (lane + (mod(lane, 2.0) < 0.5 ? q.x : 1.0 - q.x) > mown) return 1.0;
+	p -= strip.xy;
+	return mown >= 3.0 && (abs(p.x) < 0.22 || abs(length(p) - 1.0) < 0.09) ? 0.0 : 0.035;
+}
+
 void vertex() {
 	vec2 home = MODEL_MATRIX[3].xz;
 	vec2 cam = CAMERA_POSITION_WORLD.xz;
@@ -38,6 +50,7 @@ void vertex() {
 	float lawn = 1.0 - smoothstep(24.0, 27.0, max(abs(at.x), abs(at.y - 10.0)));
 	float size = mix(0.12 + 0.24 * fbm(at * 0.4), 0.05, lawn) * (1.0 - smoothstep(reach * 0.55, reach, d));
 	if (bare(at)) size = 0.0;
+	if (mown > 0.0) size = min(size, turf(at));
 	vec2 to = at - pressed.xy;
 	to = vec2(to.x * pressed.w - to.y * pressed.z, to.x * pressed.z + to.y * pressed.w);
 	if (abs(to.x) < 0.17 && abs(to.y) < 0.72) size = min(size, 0.07);

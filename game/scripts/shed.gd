@@ -97,8 +97,8 @@ func _ready() -> void:
 	_lamp.visible = false
 	add_child(_lamp)
 	_probe = ReflectionProbe.new()
-	_probe.position = Vector3(0, 1.45, 0)
-	_probe.size = Vector3(WIDE - WALL, 3.02, DEEP - WALL)
+	_probe.position = Vector3(0, RIDGE / 2, 0)
+	_probe.size = Vector3(WIDE - WALL, RIDGE + 0.1, DEEP - WALL)
 	_probe.blend_distance = 0.02
 	_probe.interior = true
 	_probe.box_projection = true
