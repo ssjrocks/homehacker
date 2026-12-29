@@ -229,7 +229,10 @@ func repair() -> void:
 
 
 ## Lets two of them fight by themselves, to see how it goes: HH_PART=duel HH_DUEL="Doorstop|Tin Opener".
+## HH_LIKE='{"Tin Opener": {"way": "wild", "sure": 0.6}}' tries another driver at the same robot.
 func duel() -> void:
+	var like: Dictionary = JSON.parse_string(OS.get_environment("HH_LIKE")) if OS.get_environment("HH_LIKE") else {}
+	var driver := func(n: String) -> Dictionary: return Rivals.LIST[n].merged(like.get(n, {}), true)
 	var here := arena()
 	var who := OS.get_environment("HH_DUEL").split("|")
 	main.player.global_position = here.ring.global_position + Vector3(0, 0.1, -2.2)
@@ -237,8 +240,8 @@ func duel() -> void:
 	var b := here._bring(who[1])
 	here.ring.place(a, 0)
 	here.ring.place(b, 1)
-	var f := Fight.new(here.ring, a, b, Rivals.LIST[who[1]])
-	var other := BotPilot.new(a, b, Rivals.LIST[who[0]])
+	var f := Fight.new(here.ring, a, b, driver.call(who[1]))
+	var other := BotPilot.new(a, b, driver.call(who[0]))
 	other.pit = f.pilot.pit
 	other.middle = f.pilot.middle
 	here.add_child(f)
