@@ -126,6 +126,11 @@ func ring() -> void:
 	check(f.sim.velocity().length() < 0.03, "nobody moves before the start")
 	await shot("ring_ready")
 	await until(func(): return a.fight.going(), 5.0)
+	# Before the two meet: a hit can break the fork off.
+	press(KEY_SPACE)
+	await wait(0.3)
+	check(f.sim.arms()[0] > 0.2, "Space lifts the fork: %.0f degrees" % rad_to_deg(f.sim.arms()[0]))
+	press(KEY_SPACE, false)
 	press(KEY_W)
 	var from := f.global_position
 	await wait(0.7)
@@ -133,10 +138,6 @@ func ring() -> void:
 	await wait(0.6)
 	await shot("ring_fight")
 	press(KEY_W, false)
-	press(KEY_SPACE)
-	await wait(0.3)
-	check(f.sim.arms()[0] > 0.2, "Space lifts the fork: %.0f degrees" % rad_to_deg(f.sim.arms()[0]))
-	press(KEY_SPACE, false)
 	# It falls into the pit, with a little help.
 	its.global_position = a.ring.to_global(RobotRing.PIT + Vector3(0, 0.1, 0))
 	its._start(Vector3.ZERO)
