@@ -50,7 +50,7 @@ impl CraftSim {
         self.inner.clone()
     }
 
-    fn with<T: Default>(&self, f: impl FnOnce(&mut Craft) -> T) -> T {
+    pub(crate) fn with<T: Default>(&self, f: impl FnOnce(&mut Craft) -> T) -> T {
         self.inner.craft.lock().unwrap().as_mut().map(f).unwrap_or_default()
     }
 }

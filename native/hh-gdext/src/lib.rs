@@ -2,6 +2,7 @@
 //! flies one bottle rocket, `Copper` checks and routes circuit boards.
 
 mod craft;
+mod marbles;
 mod shapes;
 mod printed;
 mod slicer;
