@@ -565,7 +565,7 @@ func eating() -> void:
 	face(bowl)
 	check(j.how().contains("Live camera"), "how it is done: " + j.how())
 	check(await until(func(): return j.screen.live(), 45), "her screen opens the board's page, and the picture is on it: " + j.how())
-	j._next = 0.0
+	await send_him(j)
 	await until(func(): return j.visits.size() == 1, 25)
 	check(j.visits.size() == 1 and j._worth(j.visits[0]) == 0.0, "the camera looked the other way, so she saw nothing: " + j.how())
 	aim_board(b, j, -side)
@@ -573,7 +573,7 @@ func eating() -> void:
 	stand(bowl + Vector3(0.6, 0, 1.5))
 	face(j.screen.global_position)
 	await wait(0.3)
-	j._next = 0.0
+	await send_him(j)
 	await until(func(): return ohm.eats(), 12)
 	await wait(1.5)
 	await shot("jobs_14_screen")
@@ -590,7 +590,7 @@ func eating() -> void:
 	cam.record()
 	await wait(0.3)
 	b.set_input(chip, 1.4)  # and the board's looks up into the sky
-	j._next = 0.0
+	await send_him(j)
 	await until(func(): return j.visits.size() == 3, 25)
 	var name_: String = cam.eye.film.id
 	check(j.visits[2].get("live", 0.0) == 0.0 and j.visits[2].get(name_, 0.0) == 1.0, "the third meal is only on film: %s" % j.visits[2])
@@ -614,6 +614,14 @@ func eating() -> void:
 	check(not j.on and is_equal_approx(main.bank.money - before, price), "for three good ones all of %s: %s" % [Bank.dollars(main.bank.money - before), t])
 	await wait(0.5)
 	check(not j.screen.visible and main.network.guests.is_empty() and not j.pictures(), "her screen goes dark, and next time she wants messages again")
+
+
+## Ohm comes now, and not again by himself.
+func send_him(j: Job) -> void:
+	await until(func(): return not j.cat.out and not j._open, 25)
+	j._next = 0.0
+	await until(func(): return j.cat.out, 5)
+	j._next = 999.0
 
 
 ## The ready-made board with the camera and the real sketch, running on its battery.

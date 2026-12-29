@@ -213,7 +213,7 @@ func _process(delta: float) -> void:
 		g.on = on
 	screen.on = on and pictures()
 	_next -= delta
-	if _next <= 0.0 and not cat.out:
+	if _next <= 0.0 and not cat.out and not _open:  # the last visit has to be counted first
 		_next = randf_range(16.0, 28.0) if on else randf_range(70.0, 160.0)
 		_open = on and (_watching() if pictures() else listening())
 		_rang = false
