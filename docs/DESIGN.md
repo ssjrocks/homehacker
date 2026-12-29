@@ -563,9 +563,9 @@ page what the game can't know, such as a first sketch. `manual:pages` checks tha
 
 ### Playing with a controller (`gamepad.gd`, `pad_*.gd`)
 
-`Gamepad` is an addon that hears the controller in `_input`, before anybody else, and keeps what it says to itself: Godot would move the focus
-between buttons with it. Most buttons become key events (`Gamepad._means` has the list, for each `where`: walk, ride, pilot, point), so the rest
-of the game doesn't know about them. A new key for the player needs a line there and one in `PadWords.KEYS`. Only what a key can't say is asked
+`Gamepad` is an addon that hears the controller in `_input`, before anybody else, and keeps what it says to itself. An open list has a window of
+its own that gets everything first, so it listens there too, and Godot's own actions for controllers are taken out. Most buttons become key events (`Gamepad._means` has the list,
+for each `where`: walk, ride, pilot, point), so the rest of the game doesn't know about them. A new key for the player needs a line there and one in `PadWords.KEYS`. Only what a key can't say is asked
 for: `Gamepad.walk()` in `player.gd` gives how far the stick is pushed. `Gamepad.is_mine` tells the events it makes from real ones. Everything else that
 is pressed, or a mouse that moves, means that the player went back to the keyboard (`Gamepad.on`).
 
@@ -587,6 +587,9 @@ view that can be turned belongs in `PadPointer._view`. The D-pad (`jump`) looks 
 laptop too, and takes what is nearest in that direction; what is hidden in a scrolled list comes into view first.
 `PadKeyboard` is drawn, not made of buttons, and takes its clicks before the laptop gets them. It types with key events. Those need device 0,
 because Godot's own actions (Enter, Backspace) ignore others, so they carry a mark instead (`Gamepad.is_mine`).
+
+`PadPage` is the controller's page of the menu. Its settings are plain variables of `Gamepad` and saved with the garage. It vibrates when what the
+player moves (themselves, the scooter, the vehicle they steer) loses more speed from one step to the next than braking could take.
 
 A controller that disappears, or a window that loses the focus, lets go of everything. Tests pretend to have controller 77 (`HH_PAD` in
 `tools/test_game.sh`), and then no other one counts.

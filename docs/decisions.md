@@ -487,6 +487,11 @@ What counts is which case gives what, and that it only works once the thing is e
 
 **2026-12-29, scrap has no price and can't be shared.** A wheel out of a toy isn't in any shop, so a lost one is replaced from the crate or not at all.
 
+**2026-12-29, a controller has mode 2 at first.** The power on the left stick is how most transmitters are sold, and who learned the other way changes it
+in the menu. For everybody else the car settles it: gas on the left, steering on the right.
+
+**2026-12-29, the controller vibrates only for hits.** Motors that hum all the time would be tiring, and a hit should mean something.
+
 **2026-12-29, marbles have a physics of their own.** Godot's would have been free. But a gate, a light barrier and the marble between them have to agree on the
 millisecond, and small balls on thin bars are what general engines are worst at: they hop at every seam, or fall through.
 

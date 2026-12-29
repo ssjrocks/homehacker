@@ -16,7 +16,7 @@ cameras:onboard cameras:crash cameras:hands cameras:keep cameras:cut cameras:upl
 frame:build frame:arm frame:crash frame:save frame:table mower:kit mower:bump mower:roses mower:keep vehicles:rc vehicles:robot vehicles:auto vehicles:clash vehicles:sketches drone:laptop drone:hover drone:lost drone:crash plane:fly plane:auto plane:crash track
 contraptions:run contraptions:catapult contraptions:keep
 bots:kits bots:chip bots:ants bots:beetles bots:spinners bots:mantises bots:ring bots:repair bots:film
-gamepad:walk gamepad:hands gamepad:hints gamepad:unplugged gamepad_drive:car gamepad_drive:bot gamepad_drive:fly gamepad_drive:power gamepad_drive:ride
+gamepad:walk gamepad:hands gamepad:hints gamepad:unplugged gamepad:settings gamepad:shaking gamepad_drive:car gamepad_drive:bot gamepad_drive:fly gamepad_drive:power gamepad_drive:ride
 gamepad_desk:laptop gamepad_desk:sketch gamepad_desk:bench gamepad_desk:whole gamepad_desk:frame gamepad_desk:shapes
 scooter:trip scooter:bumps scooter:finder scooter:keep scooter:look
 scrap:models scrap:strip scrap:used scrap:keep scrap:radio scrap:laptop scrap:pc scrap:street scraprobot:build scraprobot:keep

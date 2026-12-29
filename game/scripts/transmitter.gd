@@ -221,7 +221,7 @@ func _process(delta: float) -> void:
 		return
 	_full = Input.is_physical_key_pressed(KEY_SHIFT)
 	var kind := flies()
-	var thumbs := Gamepad.sticks(kind in ["car", "bot", "mower"])  # empty while the keys are used
+	var thumbs := Gamepad.sticks(self, kind in ["car", "bot", "mower"])  # empty while the keys are used
 	if thumbs:
 		_by_thumbs(kind, thumbs, delta)
 	elif kind == "drone":
