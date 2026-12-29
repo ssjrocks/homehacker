@@ -190,7 +190,10 @@ checked by `printed:contest`: 61 to 63 m against 53 to 56 m with the same bottle
 
 - **Done:** a gentle start for people who have never seen an LED's long leg.
 - **Done:** a manual on the laptop, in short pages with pictures and a search.
-- Workshop upgrades: more benches, a shed, a bigger field.
+- Workshop upgrades:
+  - [x] A shed for the yard: a second workshop with a door, a window, a lamp, sockets on the garage's meter, and air of its own
+  - [ ] More benches
+  - [ ] A bigger field
 - **Done:** sharing builds and sketches as files: a protoboard or a circuit board with its sketch, or a rocket.
 - **Done:** controller support, from walking to writing a small sketch.
 - Windows version. Translations.

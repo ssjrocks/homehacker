@@ -33,3 +33,4 @@ All that electricity ends up as heat. From 33 degrees on machines get slower and
 - The fan in the wall blows the heat out. It has no switch: a board with a [switch box](part:switchbox) has to run it, anywhere in the garage. [Thermostat](board:Thermostat) does so when it gets warm, with the sketch [thermostat](sketch:thermostat)
 - A [motor](part:motor) with its propeller close to a machine cools it a little
 - In the yard machines stay cool, but the neighbours hear them better. A cord reaches ten metres
+- In a [shed](page:shed) they no longer warm the garage, and with its door shut hardly anybody hears them

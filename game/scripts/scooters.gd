@@ -129,7 +129,8 @@ func _process(delta: float) -> void:
 
 ## The cable goes in when the scooter stands in the garage, and comes out when somebody gets on.
 func _plug(s: Scooter) -> void:
-	var there := s.rider == null and (Game.rooms[0].has_point(s.global_position + Vector3(0, 0.1, 0)) or s.global_position.distance_to(CHARGER) < 3.5)
+	var shed := Shed.around(s.global_position + Vector3(0, 0.1, 0))
+	var there := s.rider == null and (shed != null or Game.rooms[0].has_point(s.global_position + Vector3(0, 0.1, 0)) or s.global_position.distance_to(CHARGER) < 3.5)
 	if there == s.plugged:
 		return
 	s.plugged = there
@@ -138,7 +139,7 @@ func _plug(s: Scooter) -> void:
 		_cables[s].queue_free()
 		_cables.erase(s)
 		return
-	var plug := CHARGER + Vector3(0, -0.14, -0.035)
+	var plug := shed.socket() if shed else CHARGER + Vector3(0, -0.14, -0.035)
 	var way := Network.way(plug, s.global_transform * Vector3(0.10, 0.15, 0.1))
 	var line := PackedVector3Array()
 	for i in way.size() - 1:

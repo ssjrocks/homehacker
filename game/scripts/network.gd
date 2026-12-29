@@ -307,8 +307,21 @@ func ports_free(g: NetGear) -> int:
 	return NetGear.KINDS[g.model].ports - ports_used(g)
 
 
-## The way a cable takes along the ground, through the garage door if it has to.
+## The way a cable takes along the ground, through the garage door if it has to, and through the door of a shed.
 static func way(a: Vector3, b: Vector3) -> PackedVector3Array:
+	var from := Shed.around(a)
+	var to := Shed.around(b)
+	if from != to:
+		var out_ := PackedVector3Array()
+		if from:
+			var gate := from.doorway(FLOOR)
+			out_.append_array([a, Vector3(a.x, minf(FLOOR, a.y), a.z), gate[0]])
+			out_.append_array(way(gate[1], b))
+		else:
+			var gate := to.doorway(FLOOR)
+			out_.append_array(way(a, gate[1]))
+			out_.append_array([gate[0], Vector3(b.x, minf(FLOOR, b.y), b.z), b])
+		return out_
 	var out := PackedVector3Array([a, Vector3(a.x, minf(FLOOR, a.y), a.z)])
 	var in_a := Game.rooms[0].has_point(a)
 	if in_a != Game.rooms[0].has_point(b):

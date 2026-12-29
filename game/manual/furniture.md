@@ -14,3 +14,5 @@ Tables, benches, chairs, shelves, a parasol and a work light go anywhere, indoor
 - F at a seat sits you down
 
 A GPS needs open sky. It finds nothing in the garage, so a table in the yard is worth having.
+
+Want a roof over it? There is a [shed](page:shed).

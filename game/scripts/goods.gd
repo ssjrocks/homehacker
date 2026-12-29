@@ -85,6 +85,10 @@ const FURNITURE := {
 		"name": "Rocket workbench", "price": 25.0, "mass": 28.0, "box": Vector3(0.9, 0.16, 0.5),
 		"about": "Build rockets from all kinds of bottles, liquids and stages, later with motors, and see how high they will fly.",
 	},
+	"shed": {
+		"name": "Garden shed", "price": 260.0, "mass": 380.0, "box": Vector3(1.3, 0.3, 0.6),
+		"about": "3.6 by 4.4 metres of red boards for your yard: a second workshop with a double door, a window, a lamp, and sockets on the garage's meter. What runs in it doesn't heat the garage, and with the door shut the neighbours hear little of it.",
+	},
 	"scope": {
 		"name": "Two-channel oscilloscope", "price": 85.0, "mass": 2.4, "box": Vector3(0.4, 0.22, 0.24),
 		"about": "Draws voltage over time: watch PWM, serial buses and capacitors at work, down to a millionth of a second. Stand it next to a protoboard and hook its probes in with the Scope tool.",
@@ -158,7 +162,7 @@ const SHELVES := {
 	"Mining": ["miner_stick", "miner_box", "miner_rig"],
 	"Bench tools": ["scope", "hotair"],
 	"3D printing": ["printer", "pla_orange", "pla_white", "pla_black", "pla_blue", "pla_green", "petg_grey", "foam_white", "flex_black"],
-	"Furniture": ["table_fold", "table_picnic", "bench_work", "bench_steel", "bench_garden", "stool", "chair_camp", "shelf_steel", "parasol", "light_work"],
+	"Furniture": ["shed", "table_fold", "table_picnic", "bench_work", "bench_steel", "bench_garden", "stool", "chair_camp", "shelf_steel", "parasol", "light_work"],
 }
 
 
