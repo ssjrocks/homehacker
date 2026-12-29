@@ -153,8 +153,9 @@ a disc, a bar or a hammer, and take on eight opponents in three weight classes f
 their weight and speed, and what breaks off is really off: the referee hands you the pieces, and you repair the rest at home.
 
 The shop also has furniture for the yard and the garage: tables, benches, chairs, shelves, a parasol and a work light. Work
-on them, sit at them, and move a table with everything on it. A garden shed makes a second workshop, with a door, a lamp and sockets: put it
-up where you like in the yard, and let the miners hum in there instead of in the garage.
+on them, sit at them, and move a table with everything on it. A garden shed makes a second workshop, with a
+door, a lamp and sockets. Put it up where you like in the yard, let the miners hum in there instead of in the garage, and furnish it with an
+electronics bench and a rack for finished rockets and boards.
 
 ### The scooter
 

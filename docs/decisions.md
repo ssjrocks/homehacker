@@ -556,3 +556,9 @@ calculate with turned boxes. Quarter turns look right next to a garage, and cost
 a choice, and not simply an upgrade.
 
 **2026-12-29, only the yard has power.** A line hangs from the garage to the shed. Out in the field a shed would need a generator, which would be a thing of its own.
+
+**2026-12-29, one bench and one rack, not five benches.** The shop had enough tables. Missing were two things: blank boards anywhere but in the garage, and a place for
+finished rockets, which are too tall for the steel shelf.
+
+**2026-12-29, the rack puts things in their place by itself.** Boards lean towards the player, so that their displays can be read. Nobody could lay them down like
+that by hand.

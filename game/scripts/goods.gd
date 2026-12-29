@@ -53,6 +53,14 @@ const FURNITURE := {
 		"name": "Steel workbench with drawers", "price": 180.0, "mass": 58.0, "box": Vector3(1.05, 0.22, 0.55),
 		"about": "Two metres of steel frame, a thick top, a pegboard at the back and four drawers.",
 	},
+	"bench_long": {
+		"name": "Electronics bench", "price": 140.0, "mass": 74.0, "box": Vector3(1.35, 0.24, 0.55),
+		"about": "2.6 metres with ten drawers, a mat, a lamp and piles of blank protoboards, like the bench in the garage. Makes a shed a place to solder in.",
+	},
+	"rack": {
+		"name": "Rack for rockets and boards", "price": 65.0, "mass": 36.0, "box": Vector3(1.0, 0.18, 0.46),
+		"about": "Four rockets stand in it, and ten boards lean on tilted shelves where you can see their displays. E puts one in, and takes it out again.",
+	},
 	"table_picnic": {
 		"name": "Picnic table", "price": 60.0, "mass": 38.0, "box": Vector3(1.0, 0.2, 0.5),
 		"about": "A table with a bench on either side. Sit down with your laptop and code in the garden.",
@@ -162,7 +170,7 @@ const SHELVES := {
 	"Mining": ["miner_stick", "miner_box", "miner_rig"],
 	"Bench tools": ["scope", "hotair"],
 	"3D printing": ["printer", "pla_orange", "pla_white", "pla_black", "pla_blue", "pla_green", "petg_grey", "foam_white", "flex_black"],
-	"Furniture": ["shed", "table_fold", "table_picnic", "bench_work", "bench_steel", "bench_garden", "stool", "chair_camp", "shelf_steel", "parasol", "light_work"],
+	"Furniture": ["shed", "table_fold", "table_picnic", "bench_work", "bench_steel", "bench_long", "rack", "bench_garden", "stool", "chair_camp", "shelf_steel", "parasol", "light_work"],
 }
 
 

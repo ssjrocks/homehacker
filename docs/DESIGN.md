@@ -387,6 +387,10 @@ Its walls belong to the body of the furniture; doors, roof and switches are bodi
 so these carry the mark `moves`. The sign beside the door takes it down, when nothing is in it. `sheds.gd` keeps which doors were open and packs a
 shed up again.
 
+The long bench (`long_bench.gd`) has the piles of blank protoboards that only the garage had (`blanks.gd` lays out both). Everything else was already
+within reach everywhere, because the drawers are the player's and not the bench's. The rack (`rack.gd`) knows its places by what is put in: `Rack.places`
+gives those still free for a rocket or a board, and E takes the nearest to where one looks (`racks.gd`). What is in it stays an ordinary thing in the world.
+
 ### Shapes (`shape.gd`, `shape_kit.gd`, `solid.gd`, `shape.rs`)
 
 A design is a shape to start from with its numbers, and a list of steps: an outline seen from above, the front or the side, pulled
