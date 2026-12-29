@@ -230,26 +230,13 @@ static func tear(rocket: RocketNode, stage: int, i: int) -> void:
 	var turn := rocket.global_basis * Basis(Vector3.UP, TAU * i / s.fins)
 	var at: Vector3 = rocket.global_transform * Vector3(0, up + foot(s.body), 0) + turn.x * Rocketry.BODIES[s.body].wide / 2
 	s.lost.append(i)
-	var b := RigidBody3D.new()
-	var m := _part(b, s.fin_part)
-	var box := m.mesh.get_aabb()
-	m.scale = Vector3.ONE * 0.001
-	m.position = -box.get_center() * 0.001
-	var c := CollisionShape3D.new()
-	c.shape = BoxShape3D.new()
-	c.shape.size = (box.size * 0.001).max(Vector3.ONE * 0.004)
-	b.add_child(c)
-	b.collision_layer = 0
-	b.collision_mask = 1
-	b.mass = maxf(made(s.fin_part).grams / 1000.0, 0.002)
-	b.linear_damp = 1.6
-	b.angular_damp = 0.4
+	# It lies in the grass like anything else out of the printer: E picks it up, and it can go back on.
+	var main: Node = rocket.get_parent()
+	var b: PrintedPart = main.addons.filter(func(a): return a is Printing)[0].add_part(s.fin_part)
 	b.add_to_group("torn_fins")
-	rocket.get_parent().add_child(b)
 	b.global_transform = Transform3D(turn, at)
-	b.linear_velocity = rocket.sim.velocity() * 0.8 + turn.x * 5.0
+	b.let_go(rocket.sim.velocity() * 0.8 + turn.x * 5.0)
 	b.angular_velocity = turn * Vector3(randf_range(-9, 9), randf_range(-14, 14), randf_range(-20, 20))
-	b.get_tree().create_timer(90.0).timeout.connect(b.queue_free)
 	Sounds.play("bang", at, -4.0, 2.2, 250.0)
 	rocket.restyle()
 

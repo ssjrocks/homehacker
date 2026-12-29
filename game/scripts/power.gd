@@ -1,6 +1,6 @@
 class_name Power
 extends Addon
-## Electricity for the machines that mine: the meter on the garage's west wall, the bill that comes from
+## Electricity for the machines that mine, the 3D printer and the scooter: the meter on the garage's west wall, the bill that comes from
 ## it, the fan in the wall that a switch box can run, and what the neighbours hear of it all.
 
 const EVERY := 300.0  ## seconds with something running between two bills
@@ -23,6 +23,8 @@ var owed := 0.0  ## a bill there wasn't the money for: until it is paid nothing 
 var told := false
 var clock := PowerPrice.START  ## seconds since the first day of prices began
 var smart: SmartMeter
+var others := 0.0  ## watts that the 3D printer and the scooter's charger draw just now
+var _more := 0.0
 var fan := false
 var keeper: ProtoBoard  ## the board whose switch box runs the fan
 var _angry := {}  ## seconds that it has been too loud for somebody, and below 0 the time until they say so again
@@ -87,12 +89,21 @@ func price() -> float:
 	return Mint.POWER * PowerPrice.factor(clock)
 
 
+## Whatever else hangs on a socket of the garage says in each frame how many watts it draws.
+func draw(watts: float) -> void:
+	_more += watts
+
+
+## The machines that mine draw so much, and the others what they have said. It all goes on the meter.
 func use(watts: float, delta: float) -> void:
+	others = _more
+	_more = 0.0
+	watts += others
 	if watts <= 0.0:
 		return
-	if not told:
+	if not told and watts > others:
 		told = true
-		main.toast("The meter next to the garage door is running. Every five minutes of mining it makes a power bill. The Miner program shows how much it is so far.", 9.0)
+		main.toast("The meter next to the garage door is running. After every five minutes with something running it makes a power bill. The Miner program shows how much it is so far.", 9.0)
 	used += (watts + FAN_WATTS * float(fan)) * price() * delta
 	left -= delta
 	# A big one comes early, so that it never grows beyond what the player could pay.
@@ -109,11 +120,11 @@ func bill() -> void:
 	if main.bank.spend(sum, "electricity"):
 		main.toast("Power bill: %s, paid." % Bank.dollars(sum))
 		return
-	owed = sum
+	owed += sum  # the printer and the scooter still run when an old one is open
 	for m in main.mint.machines():
 		m.mining = false
 	main.bank.changed.emit()
-	main.toast("The power bill is %s, and you have %s. Until it is paid, the power for mining is off. Nothing else happens. Sell some coins in the Miner program, and it pays itself." % [Bank.dollars(sum), Bank.dollars(main.bank.money)], 10.0)
+	main.toast("The power bill is %s, and you have %s. Until it is paid, the power for mining is off. Nothing else happens. Sell some coins in the Miner program, and it pays itself." % [Bank.dollars(owed), Bank.dollars(main.bank.money)], 10.0)
 
 
 func _settle() -> void:
@@ -204,7 +215,7 @@ func _process(delta: float) -> void:
 		if m.mining and not reaches(m):
 			m.mining = false
 			main.toast(refuses(m))
-	var t: Vector2 = main.mint.totals()
+	var t: Vector2 = main.mint.totals() + Vector2(0, others)
 	var cents := PowerPrice.cents(clock)
 	_rate.text = "%d ct" % cents
 	_rate.modulate = PowerPrice.color(cents)
@@ -271,7 +282,7 @@ func _build() -> void:
 func _reading() -> String:
 	if owed > 0.0:
 		return refuses(main.laptop)
-	var t: Vector2 = main.mint.totals()
+	var t: Vector2 = main.mint.totals() + Vector2(0, others)
 	return "%.0f W just now. That is %s a minute, and %s since the last bill. Power costs %s" % [t.y, Bank.dollars(t.y * price() * 60.0), Bank.dollars(used), PowerPrice.words(clock)]
 
 

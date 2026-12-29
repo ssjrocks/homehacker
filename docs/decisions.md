@@ -525,3 +525,8 @@ there: the library, a page with curves, and the button for on and off.
 
 **2026-12-29, the meter only starts what it has stopped.** Otherwise a machine that was switched off because it was too loud would come back by itself
 in the night.
+
+**2026-12-29, an unpaid bill stops only the miners.** The printer and the scooter go on. Without money, a printed part or a trip to a job may be just what
+brings some in.
+
+**2026-12-29, a torn-off fin comes back whole.** It costs a walk through the grass, which is enough. A drawer full of broken fins would be good for nothing.

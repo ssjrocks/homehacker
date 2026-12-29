@@ -8,7 +8,7 @@ What comes out of the printer weighs, holds and flies as its shape says. Nothing
 
 **On a rocket:** fins, a nose cone and an electronics bay from your drawers show up at the rocket's workbench, next to the usual ones.
 
-- **Thin fins are light**, but from some speed on they flutter like a flag and tear off. The Print page says from which speed, and the workbench warns when your rocket gets that fast
+- **Thin fins are light**, but from some speed on they flutter like a flag and tear off. The Print page says from which speed, and the workbench warns when your rocket gets that fast A fin that has torn off lies in the grass. E picks it up, and it can be fitted again
 - **Lying flat is strong.** A fin that was printed standing up breaks between its layers
 - **Edges matter:** round or sharp ones make less wind than square ones. So does a long pointed nose
 - **Everything weighs something.** A bay with thick walls costs height. Weight in the nose is good for the balance, though: with a heavy one you need less clay

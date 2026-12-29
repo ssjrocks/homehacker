@@ -5,6 +5,7 @@ extends Addon
 
 const GOODS := "scooter"
 const CHARGER := Vector3(-2.55, 1.15, 2.99)  ## inside the garage, next to the door
+const CHARGER_WATTS := 100.0  ## on the power bill
 const FULL_IN := 150.0  ## seconds from empty to full
 const EAR := 2000000  ## the number of the first one's radio, see BoardSim.radio_listen
 const ANTENNA := 2.0  ## dB
@@ -113,6 +114,7 @@ func _process(delta: float) -> void:
 		_plug(s)
 		if s.plugged and s.charge < Scooter.BATTERY:
 			s.charge = minf(s.charge + Scooter.BATTERY / FULL_IN * delta, Scooter.BATTERY)
+			Power.of(main).draw(CHARGER_WATTS)
 			s._name_it()
 			_warned.erase(s)
 			filling = true

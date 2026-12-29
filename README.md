@@ -107,7 +107,7 @@ new things, more height, less waiting. Uploads take a moment, less with good Wi-
 you and send parts. A switch in the menu makes all parts free.
 
 Computers and miners turn electricity into garagecoins, which only exist in this game. Their price moves, and it falls when you
-sell many at once. A meter on the garage wall counts what the machines draw, and a power bill comes every five minutes of mining.
+sell many at once. A meter on the garage wall counts what they draw, together with the 3D printer and the scooter's charger, and sends a bill.
 Everything they draw ends up as heat: in a hot garage they get slower and louder, until Mo next door can't sleep. There is a fan
 in the wall that only needs something to switch it on, such as a thermostat you build yourself. Electricity has cheap and dear hours, and
 the meter tells them over Wi-Fi: a board with a sketch of 30 lines mines at night and rests in the evening.

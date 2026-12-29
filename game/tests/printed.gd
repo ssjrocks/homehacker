@@ -192,7 +192,19 @@ func contest() -> void:
 	check(r.design.stages[0].lost.size() > 0, "a fin of 0.6 mm snaps off: %s" % [r.design.stages[0].lost])
 	check(words.any(func(t): return "torn off" in t), "and the game says why: %s" % [words])
 	check(f.height < c.min() * 0.85, "that costs height: %.1f m" % f.height)
-	check(main.get_children().any(func(n): return n.is_in_group("torn_fins")), "the piece lies in the field")
+	var torn := main.get_children().filter(func(n): return n.is_in_group("torn_fins"))
+	check(torn.size() == r.design.stages[0].lost.size(), "the piece lies in the field")
+	await until(func(): return torn[0].linear_velocity.length() < 0.05, 15)
+	main.player.global_position = torn[0].global_position * Vector3(1, 0, 1) + Vector3(0, 0.02, 0.8)
+	main.player.velocity = Vector3.ZERO
+	await wait(0.2)
+	face(torn[0].global_position)
+	await wait(0.2)
+	await tap(KEY_E)
+	check(main.player.held == torn[0] and torn[0].goods == thin, "E picks it up")
+	var left: int = main.bank.count(thin)
+	printing.put_away(torn[0])
+	check(main.bank.count(thin) == left + 1, "and in the drawers it is one more fin to fit")
 
 
 func cases() -> void:
