@@ -7,6 +7,8 @@ func steps() -> void:
 	var bank: Bank = main.bank
 	bank.money = 1000.0
 	for g in Goods.FURNITURE:
+		if g == "shed":
+			continue  # it has a test of its own
 		var f: Furniture = main.add_furniture(g)
 		f.put_down(Vector3(-9, 0, 5), 0.0)
 		var size: AABB = Photo.bounds(f)

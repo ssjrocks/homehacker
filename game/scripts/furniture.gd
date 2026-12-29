@@ -214,6 +214,7 @@ static func build(n: Node3D, which: String) -> Array:
 		"scope": return Oscilloscope.model_of(n)
 		"printer": return Printer3D.model_of(n)
 		"bench_rocket": return RocketBench.model_of(n)
+		"shed": return Shed.model_of(n)
 		"router", "ap_mast", "repeater", "switch", "server": return NetGear.model_of(n, which)
 	return _light_work(n)
 

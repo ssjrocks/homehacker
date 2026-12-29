@@ -72,7 +72,7 @@ func start() -> void:
 
 ## A machine has a cord, or a battery.
 func reaches(m: Node3D) -> bool:
-	return m is Laptop and Mint.spec(m).form == "laptop" or Game.rooms[0].grow(REACH).has_point(m.global_position)
+	return m is Laptop and Mint.spec(m).form == "laptop" or Game.rooms[0].grow(REACH).has_point(m.global_position) or Shed.around(m.global_position) != null
 
 
 ## Why nothing can be switched on just now, or nothing.
@@ -80,7 +80,7 @@ func refuses(m: Node3D) -> String:
 	if owed > 0.0:
 		return "The power for mining is off until the last bill is paid: %s. Sell some coins in the Miner program, and it pays itself." % Bank.dollars(owed)
 	if not reaches(m):
-		return "No socket out here. A cord gets %.0f metres out of the garage." % REACH
+		return "No socket out here. A cord gets %.0f metres out of the garage. A shed has sockets of its own." % REACH
 	return ""
 
 
@@ -160,7 +160,8 @@ func heard(who: String) -> float:
 	for m: Node3D in main.mint.machines():
 		if m.mining and LOUD.has(m.model):
 			var db := loud(m) - 20.0 * log(maxf(window.distance_to(m.global_position), 1.0)) / log(10.0)
-			sum += pow(10.0, (db - (WALL if Game.rooms[0].has_point(m.global_position) else 0.0)) / 10.0)
+			var shed := Shed.around(m.global_position)
+			sum += pow(10.0, (db - (shed.hush() if shed else WALL if Game.rooms[0].has_point(m.global_position) else 0.0)) / 10.0)
 	return maxf(10.0 * log(sum) / log(10.0), 0.0) if sum > 0.0 else 0.0
 
 
