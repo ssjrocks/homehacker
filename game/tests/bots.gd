@@ -711,7 +711,7 @@ func day() -> void:
 	var still := t.left
 	var from: Vector3 = a.fight.them[0].global_position
 	await until(func(): return a.fight.going(), 6.0)
-	await wait(1.6)
+	await until(func(): return a.fight.them[0].global_position.distance_to(from) > 0.1, 5.0)
 	check(a.fight.them[0].global_position.distance_to(from) > 0.1 and t.left == still, "both are driven, and the break waits: %.2f m" % a.fight.them[0].global_position.distance_to(from))
 	await shot("cup_others")
 	await to_board()

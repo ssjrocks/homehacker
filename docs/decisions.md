@@ -592,8 +592,8 @@ losing a tournament to a power cut is worse.
 
 **2026-12-29, the sketch that fights alone has one idea: in the middle of the ring everything near is the other robot.** The first one looked for
 something that is suddenly nearer than what was there before. That is also what a corner of the ring looks like to a robot that turns, so it fought the walls.
-Now it only has to stay in the middle, and backing off does that. It is shorter as well. Measured, it won 4 of 8 fights against Doorstop, the
-weakest that somebody drives in its class, 5 of 6 against Dust Bunny, 6 of 6 against Loose Cannon and 2 of 6 against Night Owl.
+Now it only has to stay in the middle, and backing off does that. It is shorter as well. Measured, it won 6 of 14 fights against Doorstop, the
+weakest that somebody drives in its class, 5 of 6 against Dust Bunny, 6 of 6 against Loose Cannon and 3 of 6 against Night Owl.
 
 **2026-12-29, its robot is heavy and simple.** Two steel plates bring it close to the limit of its class. A sketch can't aim well, but it can push, and
 grip comes from weight. A weapon would need a sketch that decides when to use it, which is the next step for whoever wants one.
