@@ -294,6 +294,7 @@ func definition() -> Dictionary:
 	_arm_of = arm_of
 	out.balls = _feelers(on_axle, arm_of)
 	out.drag = _v(_drag())
+	RunParts.tell(self, out, _index, arm_of)
 	_cuts = FramePrints.tell(self, out)
 	return out
 
@@ -373,19 +374,23 @@ func _feelers(wheels: Dictionary, arms: Dictionary) -> Array:
 			var corner := Vector3(1 if k & 1 else -1, 1 if k & 2 else -1, 1 if k & 4 else -1)
 			points.append([p.id, p.at * (Framing.middle(p) + (i.size / 2 - Vector3.ONE * minf(R, i.size.y / 2)) * corner)])
 	var taken := {}
+	var ways := []
 	for x in [-1, 0, 1]:
 		for y in [-1, 0, 1]:
 			for z in [-1, 0, 1]:
-				var way := Vector3(x, y, z)
-				if way == Vector3.ZERO or points.is_empty():
-					continue
-				var best: Array = points[0]
-				for q in points:
-					if q[1].dot(way) > best[1].dot(way) + 1e-5:
-						best = q
-				if not taken.has(best):
-					taken[best] = true
-					out.append({"piece": _index[best[0]], "at": _v(best[1]), "r": R})
+				ways.append(Vector3(x, y, z))
+	if pieces.any(func(p): return Framing.of(p).has("rails")):  # tall, with things that stick out: it stands on what is lowest
+		ways.append_array([Vector3(1, -9, 1), Vector3(1, -9, -1), Vector3(-1, -9, 1), Vector3(-1, -9, -1)])
+	for way: Vector3 in ways:
+		if way == Vector3.ZERO or points.is_empty():
+			continue
+		var best: Array = points[0]
+		for q in points:
+			if q[1].dot(way) > best[1].dot(way) + 1e-5:
+				best = q
+		if not taken.has(best):
+			taken[best] = true
+			out.append({"piece": _index[best[0]], "at": _v(best[1]), "r": R})
 	return out
 
 

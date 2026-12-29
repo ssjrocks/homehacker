@@ -259,6 +259,7 @@ func _show_inspector() -> void:
 	Ui.wrapped(_inspect, "Held by %s." % ", ".join(ways) if ways else "Nothing holds it.", 270, 13)
 	if Framing.of(p).has("turns"):
 		_about_turning(p)
+	RunParts.options(self, _inspect, p)
 	if p.kind == "board":
 		Ui.button(_inspect, "Wire the board", func():
 			var b := frame.board

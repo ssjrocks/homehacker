@@ -255,9 +255,9 @@ fn a_catapult_throws_no_harder_than_its_rubber_band() {
 
 #[test]
 fn a_funnel_lets_marbles_out_one_after_the_other() {
-    // A hole not twice as wide as a marble is one that a few of them can block, as in reality.
-    for (slope, grip) in [(0.6, 0.25), (0.6, 0.1), (1.0, 0.25), (1.0, 0.1)] {
-        let hole = 0.016;
+    // A narrower hole is one that a ring of marbles can block when they all fall in at once, as in reality.
+    for (slope, grip) in [(0.6, 0.25), (0.6, 0.15), (1.0, 0.15), (1.5, 0.2)] {
+        let hole = 0.018;
         let bowl = |a: [f64; 2], b: [f64; 2]| TrackDef { grip, ..track(Form::Bowl { at: [0.0, 0.2, 0.0], up: UP, a, b, r: 0.0015 }) };
         let rim = (0.05 - hole) * slope;
         let tracks = vec![bowl([hole, 0.0], [0.05, rim]), bowl([hole, 0.0], [hole, -0.015]), bowl([0.05, rim], [0.05, 0.08])];

@@ -657,18 +657,21 @@ impl Run {
         }
     }
 
-    /// Finds the pushes that keep marbles out of things and out of each other.
+    /// Finds the pushes that keep marbles out of things and out of each other. What touches can't make energy: should
+    /// a tangle of marbles come out faster than it went in, it is worked out again without any bounce.
     fn solve(&mut self, turners: &mut [Turner], h: f64) {
         let mut touches = std::mem::take(&mut self.touches);
-        let ms = &mut self.marbles;
-        for t in &mut touches {
-            let m = &ms[t.a];
-            let v = dot(slide(ms, turners, t), t.n);
+        let first: Vec<(V3, V3)> = self.marbles.iter().map(|m| (m.vel, m.spin)).collect();
+        let speeds: Vec<f64> = turners.iter().map(|t| t.speed).collect();
+        let before: Vec<V3> = touches.iter().map(|t| slide(&self.marbles, turners, t)).collect();
+        for (t, v) in touches.iter_mut().zip(&before) {
+            let v = dot(*v, t.n);
             t.aim = if v < -0.1 && t.gap + v * h < 0.0 { -t.bounce * v } else { -t.gap.max(0.0) / h };
             if v < -0.12 && t.gap + v * h < 0.0 {
                 self.click = louder(self.click, (t.at, -v));
             }
-            let other = t.b.map_or(0.0, |b| 1.0 / ms[b].mass);
+            let other = t.b.map_or(0.0, |b| 1.0 / self.marbles[b].mass);
+            let m = &self.marbles[t.a];
             let (mut n, mut s) = (1.0 / m.mass + other, 3.5 / m.mass + 3.5 * other);
             if let Some((i, lever)) = t.turner {
                 let along = dot(lever, t.n);
@@ -676,30 +679,32 @@ impl Run {
                 s += dot(lever, lever) * turners[i].lazy;
             }
             t.masses = (1.0 / n, 1.0 / s);
+        }
+        let ms = &mut self.marbles;
+        for t in &mut touches {
             if let Ok(i) = self.kept.binary_search_by_key(&t.key, |k| k.0) {
                 let (_, push, drag) = self.kept[i];
-                t.push = push * h;
-                t.drag = sub(drag, mul(t.n, dot(drag, t.n)));
-                t.drag = mul(t.drag, h);
+                t.push = push * h * 0.9;
+                t.drag = mul(sub(drag, mul(t.n, dot(drag, t.n))), h * 0.9);
                 give(ms, turners, t, add(mul(t.n, t.push), t.drag));
             }
         }
-        for _ in 0..ROUNDS {
-            for t in &mut touches {
-                let v = dot(slide(ms, turners, t), t.n);
-                let push = (t.push + (t.aim - v) * t.masses.0).max(0.0);
-                let more = push - t.push;
-                t.push = push;
-                give(ms, turners, t, mul(t.n, more));
-                let v = slide(ms, turners, t);
-                let along = sub(v, mul(t.n, dot(v, t.n)));
-                let want = sub(t.drag, mul(along, t.masses.1));
-                let most = t.grip * t.push;
-                let drag = mul(want, (most / len(want).max(1e-15)).min(1.0));
-                let more = sub(drag, t.drag);
-                t.drag = drag;
-                give(ms, turners, t, more);
+        work_out(ms, turners, &mut touches);
+        let lost: f64 = touches.iter().zip(&before).map(|(t, v)| {
+            let j = add(mul(t.n, t.push), t.drag);
+            -0.5 * dot(j, add(*v, slide(ms, turners, t)))
+        }).sum();
+        if lost < 0.0 {
+            for (m, (vel, spin)) in ms.iter_mut().zip(first) {
+                (m.vel, m.spin) = (vel, spin);
             }
+            for (t, speed) in turners.iter_mut().zip(speeds) {
+                t.speed = speed;
+            }
+            for t in &mut touches {
+                (t.push, t.drag, t.aim) = (0.0, [0.0; 3], t.aim.min(0.0));
+            }
+            work_out(ms, turners, &mut touches);
         }
         for t in &touches {
             if t.roll > 0.0 && t.push > 0.0 {
@@ -709,6 +714,26 @@ impl Run {
             }
         }
         self.touches = touches;
+    }
+}
+
+fn work_out(ms: &mut [Marble], turners: &mut [Turner], touches: &mut [Touch]) {
+    for _ in 0..ROUNDS {
+        for t in touches.iter_mut() {
+            let v = dot(slide(ms, turners, t), t.n);
+            let push = (t.push + (t.aim - v) * t.masses.0).max(0.0);
+            let more = push - t.push;
+            t.push = push;
+            give(ms, turners, t, mul(t.n, more));
+            let v = slide(ms, turners, t);
+            let along = sub(v, mul(t.n, dot(v, t.n)));
+            let want = sub(t.drag, mul(along, t.masses.1));
+            let most = t.grip * t.push;
+            let drag = mul(want, (most / len(want).max(1e-15)).min(1.0));
+            let more = sub(drag, t.drag);
+            t.drag = drag;
+            give(ms, turners, t, more);
+        }
     }
 }
 

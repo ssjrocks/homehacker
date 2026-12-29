@@ -316,6 +316,8 @@ static func goods(n: Node3D, what: String) -> void:
 				t.remove_child(c)
 				n.add_child(c)
 		t.free()
+	elif Contraptions.GOODS.has(what):
+		Contraptions.picture(n, what)
 	elif what == "charger":
 		_charger(n)
 	elif Vehicles.GOODS.has(what):
