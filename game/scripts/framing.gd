@@ -196,6 +196,7 @@ const SHELF := "Frames and wheels"
 static func _static_init() -> void:
 	KINDS.merge(BotParts.pieces())
 	KINDS.merge(BotParts.bodies())
+	KINDS.merge(RunParts.pieces())
 	KINDS.merge(ScrapParts.pieces())  # out of old cases
 
 

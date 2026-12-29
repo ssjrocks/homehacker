@@ -67,15 +67,16 @@ var _gather_in := 0
 
 
 static func info(goods: String) -> Dictionary:
-	return GOODS.get(goods, Framing.info(goods))
+	return GOODS.get(goods, Contraptions.GOODS.get(goods, Framing.info(goods)))
 
 
 static func shelves() -> Dictionary:
 	var robots := BotParts.pieces().keys()
+	var runs := RunParts.pieces().keys()
 	var out := Framing.shelves()
 	for k in out:
-		out[k] = out[k].filter(func(g): return not g in robots)
-	return {SHELF: GOODS.keys()}.merged(out).merged({BotParts.SHELF: robots})
+		out[k] = out[k].filter(func(g): return not g in robots and not g in runs)
+	return {SHELF: GOODS.keys()}.merged(out).merged({RunParts.SHELF: Contraptions.GOODS.keys() + runs}).merged({BotParts.SHELF: robots})
 
 
 static func of(main_: Node) -> Vehicles:
@@ -228,7 +229,7 @@ func interact(held: Carryable, at: Node3D) -> bool:
 		if held == null:
 			if piece_at(at).get("kind", "") == "board":
 				main.open_bench(at.board)
-			else:
+			elif not Contraptions.of(main).pull(at):
 				editor.open(at)
 			return true
 	return false
