@@ -557,8 +557,23 @@ a choice, and not simply an upgrade.
 
 **2026-12-29, only the yard has power.** A line hangs from the garage to the shed. Out in the field a shed would need a generator, which would be a thing of its own.
 
+**2026-12-29, one bench and one rack, not five benches.** The shop had enough tables. Missing were two things: blank boards anywhere but in the garage, and a place for
+finished rockets, which are too tall for the steel shelf.
+
+**2026-12-29, the rack puts things in their place by itself.** Boards lean towards the player, so that their displays can be read. Nobody could lay them down like
+that by hand.
+
 **2026-12-29, what makes people build contraptions is the channel.** A neighbour's wish would be one job that is done once. On TinkerTube a machine
 that runs by itself earns $3 for being in the picture, marbles that roll $1.50 and a catapult that shoots $2, and more when it is new.
+
+**2026-12-29, more land is a runway.** A launch site for big rockets would have needed a second pad, and the one there is stands in 21 places of the code. A hill
+would have needed ground that isn't flat, for walking, driving and the scooter. The gravel track is short for a plane and has bends at both ends, so a real
+runway is what was missing.
+
+**2026-12-29, the strip is rented once.** $180, and never a bill again. Rent that comes back each week would only punish whoever does something else for a while.
+
+**2026-12-29, the first touch counts in the landing contest.** Not where the plane comes to rest: that would reward braking with the nose. And gentleness counts,
+because a hard landing on the line is no good landing.
 
 **2026-12-29, a tournament is a table of four.** A knockout with eight sends half of those who paid home after one fight, and with eight in a table it would
 take an hour. With four everybody gets three fights, and the third is always against the best of the others.
