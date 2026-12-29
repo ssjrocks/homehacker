@@ -199,6 +199,7 @@ static func _static_init() -> void:
 	KINDS.merge(RunParts.pieces())
 	KINDS.merge(LiftParts.pieces())
 	KINDS.merge(Conveyor.pieces())
+	KINDS.merge(LoopParts.pieces())
 	KINDS.merge(LiftParts.bodies())
 	KINDS.merge(ScrapParts.pieces())  # out of old cases
 

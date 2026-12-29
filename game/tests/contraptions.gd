@@ -215,6 +215,59 @@ func cups() -> void:
 	check(pack.cups.size() == 10 and pack.down() == 0, "F stacks them all up again")
 
 
+## A loop: every marble gets round, one at a time and one behind the other, and one that starts too low doesn't.
+func loop() -> void:
+	var place := Vector3(0, LoopParts.LEGS, 0)
+	var above: Vector3 = place + LoopParts.START - RunPlans.WAYS.funnel[1]
+	var turn: Vector3 = place + LoopParts.END - RunPlans.WAYS.turn_r[0]
+	var f := built([["board_300", Vector3(40, -2.5, 105), Vector3(0, 90, 0)], ["loop", place, Vector3.ZERO], ["funnel", above, Vector3.ZERO],
+		["turn_r", turn, Vector3.ZERO], ["tray", Vector3(LoopParts.ASIDE + 60, 1.5, -5), Vector3.ZERO]], Vector3(0, 0, 9))
+	var fps := Engine.max_fps
+	Engine.max_fps = 120  # they are fast
+	Engine.physics_ticks_per_second = 240
+	await wait(0.5)
+	var piece: Dictionary = f.pieces.filter(func(p): return p.kind == "loop")[0]
+	var ride := func(m: Marble, secs: float) -> Array:  # how many degrees it goes round the middle of the ring, and how far
+		var most := 0.0
+		var all := 0.0
+		var last := 0.0
+		var far := 999.0
+		var end := Time.get_ticks_msec() + secs * 1000
+		while Time.get_ticks_msec() < end:
+			await physics_frame
+			var at: Vector3 = (f.global_transform * piece.at).affine_inverse() * m.global_position / MM
+			var spoke := Vector2(at.y - RunParts.UP - LoopParts.RING, at.z)
+			if spoke.length() < LoopParts.RING:
+				var now := atan2(-spoke.y, -spoke.x)  # 0 at the bottom, and on from there the way they go
+				all += wrapf(now - last, -PI, PI)
+				last = now
+				most = maxf(most, all)
+			far = minf(far, at.z)
+		return [rad_to_deg(most), far]
+	await near("loop_far", f.to_global(Vector3(0.42, 0.28, 0.12)), f.to_global(Vector3(0.0, 0.09, 0.05)))
+	var start: Vector3 = f.global_transform * piece.at * ((LoopParts.START + Vector3(0, RunParts.UP + 9, -5)) * MM)
+	for n in 4:
+		var m := c.add_marble(["red", "blue", "green", "yellow"][n], start)
+		var got: Array = await ride.call(m, 2.5)
+		check(got[0] > 300.0 and got[1] < -60.0, "marble %d goes all the way round, %.0f degrees, and leaves: %.0f" % [n + 1, got[0], got[1]])
+	var low := c.add_marble("red", f.global_transform * piece.at * (Vector3(0, 90, 90) * MM))
+	var short: Array = await ride.call(low, 3.0)
+	check(short[0] < 180.0, "one that starts half way up doesn't: %.0f degrees" % short[0])
+	print("  it ends at ", f.to_local(low.global_position) / MM)
+	c.remove(low)
+	for n in 6:  # out of the funnel, with a gap: marbles that touch slow each other down
+		c.add_marble(["red", "blue", "green", "yellow"][n % 4], f.global_transform * ((above + Vector3(8, 105, 0)) * MM))
+		await wait(1.2)
+	await wait(2.0)
+	var tray: Transform3D = f.global_transform * f.pieces.filter(func(p): return p.kind == "tray")[0].at
+	var there := c.marbles.filter(func(m): var at: Vector3 = tray.affine_inverse() * m.global_position; return absf(at.x) < 0.05 and absf(at.z) < 0.05 and at.y < 0.04).size()
+	if there < 10:
+		print("  they lie at ", c.marbles.map(func(m): return (tray.affine_inverse() * m.global_position * 1000).round()))
+	check(there >= 7, "they end up in the tray, all but the odd one that is too fast for the U-turn: %d of 10" % there)
+	Engine.max_fps = fps
+	Engine.physics_ticks_per_second = 60
+
+
 ## The conveyor belt takes along what stands on it, a cup and a marble, and its sketch stops it when something arrives.
 func conveyor() -> void:
 	main.bank.free_parts = true
