@@ -8,14 +8,14 @@ const LIGHT := 1
 const DOOR := 2
 const BLIND := 4
 const RINGS := 3.0  ## seconds that BELL stays HIGH
-const TRAVEL := 2.47  ## metres that the door goes from open to shut
+const TRAVEL := 2.49  ## metres that the door goes from open to shut
 const DOOR_TIME := 9.0
 const BLIND_TIME := 5.0
 const PANEL := 0.48
 const TOP := 2.5
 const FRONT := 2.96
 const WINDOW := Vector3(-3.47, 2.22, 0.2)  ## the middle of its upper edge, inside
-const AT := Vector3(1.86, 1.35, 2.97)  ## the box on the wall that all cords go to
+const AT := Vector3(1.86, 1.15, 2.95)  ## the buttons beside the door, where the cord goes
 
 var shut := 0.0  ## how far the door is, 0 to 1
 var down := 0.0  ## and the blind
@@ -84,7 +84,8 @@ func _make_door() -> void:
 	for i in 5:
 		var p := Node3D.new()
 		_place.add_child(p)
-		MeshKit.box(p, Vector3(3.2, 0.03, 0.46), skin)
+		MeshKit.box(p, Vector3(3.2, 0.03, PANEL - 0.006), skin)
+		MeshKit.box(p, Vector3(3.2, 0.014, PANEL + 0.004), MeshKit.mat(Color(0.35, 0.36, 0.36), 0.7))  # no daylight between two of them
 		MeshKit.box(p, Vector3(3.2, 0.012, 0.02), MeshKit.mat(Color(0.6, 0.61, 0.6), 0.5), Vector3(0, -0.014, 0))
 		_panels.append(p)
 	_solid = MeshKit.solid(_place, Vector3.ONE, Vector3(0, TOP, FRONT))
@@ -162,7 +163,15 @@ func _listen(delta: float) -> void:
 		for c in _cords.get_children():
 			c.queue_free()
 		if keeper and not keeper.held:
-			SwitchBox.cord(_cords, keeper.global_position + Vector3(0, 0.02, 0), AT, Color(0.85, 0.85, 0.83))
+			_lay_cord(keeper.global_position + Vector3(0, 0.02, 0))
+
+
+## Up to the ceiling, along it and down beside the door, so that nobody trips over it.
+func _lay_cord(from: Vector3) -> void:
+	var line := [from, Vector3(from.x, TOP, from.z), Vector3(AT.x, TOP, from.z), Vector3(AT.x, TOP, AT.z), AT]
+	for i in line.size() - 1:
+		if line[i].distance_to(line[i + 1]) > 0.01:
+			MeshKit.add(_cords, MeshKit.tube(PackedVector3Array([line[i], line[i + 1]]), 0.0028, 6), MeshKit.mat(Color(0.85, 0.85, 0.83), 0.6))
 
 
 ## Somebody or something under the edge of the door.
