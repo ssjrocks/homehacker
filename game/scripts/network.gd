@@ -24,6 +24,7 @@ static var walls: Array = []  ## of [AABB, dB it takes away]
 
 var main: Node
 var theirs := []  ## what the neighbours have, which nobody can carry and nobody saves
+var guests := {}  ## and their computers, by the number each has on the air: {at, wifi: a Wlan}
 var cables: Array[Dictionary] = []  ## of {a, b: the gear at its ends, kind, mesh, from, to}
 var sources: Array[Dictionary] = []  ## access points on the air: ssid, password, bssid, channel, lan, at, gain...
 var chips := {}  ## running chips by number: what BoardSim.radio_state says, and at, gain, board, part
@@ -137,6 +138,10 @@ func tick() -> void:
 		var heard := hear({"at": c.global_position + Vector3(0, 0.15, 0), "gain": 0.0}, LAPTOP + i)
 		c.wifi.hear(heard)
 		told[LAPTOP + i] = {"heard": heard, "joined": c.wifi.on if c.wifi.on else null}
+	for id in guests:
+		var heard := hear({"at": guests[id].at, "gain": 0.0}, id)
+		guests[id].wifi.hear(heard)
+		told[id] = {"heard": heard, "joined": guests[id].wifi.on if guests[id].wifi.on else null}
 	_tell_modules()
 	var err := BoardSim.radio_tell(JSON.stringify(told))
 	if err != "":

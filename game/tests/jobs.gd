@@ -6,6 +6,7 @@ extends "res://tests/kit.gd"
 ##   HH_PART=repair    one of them from the first word to the money
 ##   HH_PART=greenhouse  a board with a real sketch looks after Priya's chillies for two minutes
 ##   HH_PART=cat       another one tells her over Wi-Fi when her cat is at his bowl
+##   HH_PART=eating    and then she sees him eat, live on her screen and on a film (eating_look: pictures of that)
 
 var hood: Neighbourhood
 var browser: AppBrowser
@@ -542,3 +543,128 @@ func cat() -> void:
 	check(not j.on and is_equal_approx(main.bank.money - before, price), "she pays %s: %s" % [Bank.dollars(main.bank.money - before), t])
 	await wait(0.6)
 	check(not net.sources.any(func(s): return s.ssid == "priya") and hood.memories.priya.any(func(m): return m.id == "cat"), "her Wi-Fi is off again, and she remembers it")
+
+
+# ---- the same cat, in pictures
+
+func eating() -> void:
+	var j := hood.job("cat", "priya")
+	hood.job("greenhouse", "priya").rest = 9999.0
+	j.done = 1  # she knows when he eats
+	var ohm: Cat = j.cat
+	var bowl: Vector3 = j.to_global(j.BOWL)
+	var t := await talk("priya")
+	check(t.contains("I'd love to see it"), "now she wants to see him: " + t)
+	await tap(KEY_F)
+	check(j.on and j.pictures(), "yes")
+	var b := await filmer(j)
+	var chip: int = b.chips()[0].id
+	var side: Vector3 = j.global_basis * Vector3(0.75, 0, 0.35)
+	aim_board(b, j, side)  # first it looks the other way
+	stand(bowl + Vector3(1.6, 0, 3.5))
+	face(bowl)
+	check(j.how().contains("Live camera"), "how it is done: " + j.how())
+	check(await until(func(): return j.screen.live(), 45), "her screen opens the board's page, and the picture is on it: " + j.how())
+	await send_him(j)
+	await until(func(): return j.visits.size() == 1, 25)
+	check(j.visits.size() == 1 and j._worth(j.visits[0]) == 0.0, "the camera looked the other way, so she saw nothing: " + j.how())
+	aim_board(b, j, -side)
+	await wait(0.5)
+	stand(bowl + Vector3(0.6, 0, 1.5))
+	face(j.screen.global_position)
+	await wait(0.3)
+	await send_him(j)
+	await until(func(): return ohm.eats(), 12)
+	await wait(1.5)
+	await shot("jobs_14_screen")
+	check(j._saw.get("live", 0) > 4 and main._toast.text.contains("on my screen"), "there he is: " + main._toast.text)
+	stand(bowl + Vector3(1.6, 0, 3.5))
+	await until(func(): return j.visits.size() == 2, 15)
+	check(j._worth(j.visits[1]) == 1.0, "she saw the whole meal: %s" % j.visits[1])
+
+	# For the next one a camera from the shop films as well, until somebody stands in the way of the board.
+	var cam := Cameras.of(main).add_cam("cam_action")
+	cam.put_down(bowl + j.global_basis * Vector3(-0.1, 0, 0.8), 0.0)
+	var to: Vector3 = bowl + Vector3(0, 0.15, 0) - cam.global_position
+	cam.put_down(cam.global_position, atan2(-to.x, -to.z))
+	cam.record()
+	await wait(0.3)
+	b.set_input(chip, 1.4)  # and the board's looks up into the sky
+	await send_him(j)
+	await until(func(): return j.visits.size() == 3, 25)
+	var name_: String = cam.eye.film.id
+	check(j.visits[2].get("live", 0.0) == 0.0 and j.visits[2].get(name_, 0.0) == 1.0, "the third meal is only on film: %s" % j.visits[2])
+	check(j.judge().get("wait", "").contains("still recording") and j._worth(j.visits[2]) == 0.0, "she can't watch it yet: " + j.judge().get("wait", ""))
+	cam.stop()
+	check(Film.find(name_).seen().has("cat") and Channel.POINTS.cat > 0.0, "the film knows that a cat is in it")
+	check(j._worth(j.visits[2]) == 1.0, "now she can: " + j.how())
+	main.save()
+	var were: Array = j.visits.duplicate(true)
+	j.visits = []
+	main._load()
+	await wait(0.3)
+	check(j.on and j.pictures() and JSON.stringify(j.visits) == JSON.stringify(were), "all of that is still known after loading")
+	# Two of three are worth two thirds, and she asks first.
+	var r: Dictionary = j.judge()
+	check(absf(r.share - 2.0 / 3.0) < 0.02 and r.sure.contains("67 %"), "she pays for what is in the pictures: " + r.sure)
+	j.visits[0] = {"live": 1.0}
+	var before: float = main.bank.money
+	var price := hood.price(j)
+	t = await talk("priya")
+	check(not j.on and is_equal_approx(main.bank.money - before, price), "for three good ones all of %s: %s" % [Bank.dollars(main.bank.money - before), t])
+	await wait(0.5)
+	check(not j.screen.visible and main.network.guests.is_empty() and not j.pictures(), "her screen goes dark, and next time she wants messages again")
+
+
+## Ohm comes now, and not again by himself.
+func send_him(j: Job) -> void:
+	await until(func(): return not j.cat.out and not j._open, 25)
+	j._next = 0.0
+	await until(func(): return j.cat.out, 5)
+	j._next = 999.0
+
+
+## The ready-made board with the camera and the real sketch, running on its battery.
+func filmer(_j: Job) -> ProtoBoard:
+	var b: ProtoBoard = main.add_board()
+	b.put_down(World.BENCH_AT + Vector3(0, World.BENCH_TOP + 0.003, 0), 0.0)
+	Builds.lay(b, "Live camera")
+	var chip: int = b.chips()[0].id
+	b.plug(chip, main.laptop)
+	b.sim.set_usb(chip, true)
+	await wait(0.5)
+	b.sim.flash(chip, ProjectSettings.globalize_path("res://../build/examples/cat_camera"), "cat_camera", Paths.boot_app0())
+	await b.flashed
+	b.unplug(chip)
+	return b
+
+
+## Puts the board beside the bowl, turned so that its camera looks that way.
+func aim_board(b: ProtoBoard, j: Job, way: Vector3) -> void:
+	var now := -b._bit(b.chips()[0].id, "lens").global_basis.z
+	b.put_down(j.to_global(j.BOWL) + j.global_basis * Vector3(0.75, 0.012, 0.35), b.global_rotation.y + Vector2(way.x, way.z).angle_to(Vector2(now.x, now.z)))
+
+
+## Only pictures: Ohm at his bowl, and on her screen.
+func eating_look() -> void:
+	var j := hood.job("cat", "priya")
+	j.done = 1
+	j.on = true
+	j.begin()
+	j._next = 999.0
+	var bowl: Vector3 = j.to_global(j.BOWL)
+	var b := await filmer(j)
+	aim_board(b, j, j.global_basis * Vector3(-0.75, 0, -0.35))
+	j.cat.come()
+	j.cat._at = 9.0
+	stand(bowl + Vector3(1.0, 0, 1.6))
+	face(bowl + Vector3(0.1, 0.5, 0))
+	await until(func(): return j.cat.eats(), 20)
+	j.cat._eating = 999.0
+	await need(await until(func(): return j.screen.live(), 150), "her screen has a picture")
+	await wait(4.0)
+	await shot("jobs_15_filmed")
+	stand(j.to_global(j.SCREEN) + j.global_basis.z * 0.9)
+	face(j.screen.global_position)
+	await wait(2.0)
+	await shot("jobs_16_screen")

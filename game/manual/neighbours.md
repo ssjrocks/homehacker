@@ -2,7 +2,7 @@
 title: Neighbours
 chapter: The garage
 order: 15
-find: cat ohm message greenhouse priya chilli fan heater pump repair mend broken gadget lamp jobs lawn mow mower greta mo money work garden
+find: cat ohm message camera film screen see greenhouse priya chilli fan heater pump repair mend broken gadget lamp jobs lawn mow mower greta mo money work garden
 ---
 Three people live around the garage, and their page in the laptop's [Browser](app:Browser) says what they would pay somebody for.
 
@@ -23,6 +23,14 @@ She watches it for two minutes, pays by how much of that time was right, and sha
 Priya's cat Ohm is always hungry, he says. [Cat watcher](board:Cat watcher) with the sketch [cat_watch](sketch:cat_watch) sends her a message whenever something moves near it. Stand it next to his bowl, left of her door, and then keep away: a [motion sensor](part:pir) sees people from six metres, and she doesn't want to hear about you.
 
 Her guest Wi-Fi is called priya, and it is only on while you have that job. She pays when she has heard of three visits.
+
+**The next time she wants to see him.** Stand a camera by his bowl, and she pays for what is really in the picture during three of his meals.
+
+- Live: the board [Live camera](board:Live camera) with the sketch [cat_camera](sketch:cat_camera). The little screen by her door shows what it sees, so turn the board until the bowl is in the middle
+- On a film: any [camera](page:cameras) from the shop. F starts it. Stop it before you go to her, for she can't watch a film that is still being recorded
+- From more than two metres he is only a dot. A phone sees less around it and may stand further away than an action camera
+
+A cat in a video also earns something: see [Videos](page:videos).
 
 ## What they mind
 
