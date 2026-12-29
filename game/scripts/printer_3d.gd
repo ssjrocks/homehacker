@@ -378,7 +378,7 @@ static func clock(s: float) -> String:
 
 
 func _work(delta: float) -> void:
-	main.bank.money -= WATTS * Mint.POWER * delta
+	Power.of(main).draw(WATTS)
 	var before := _share(job.done)
 	job.done = minf(job.done + delta / seconds(), 1.0)
 	var up := height()

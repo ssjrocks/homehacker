@@ -12,7 +12,7 @@ The price moves, so pick your moment to sell. Many coins at once push it down, a
 
 ## The power bill
 
-The meter on the garage wall counts what your machines draw, and after five minutes of mining there is a bill. The Miner program shows how much it is so far. If you can't pay, mining stops until you can. Nothing else happens.
+The meter on the garage wall counts what your machines draw, and also the 3D printer and the scooter's charger. After every five minutes with something running there is a bill. The Miner program shows how much it is so far. If you can't pay, mining stops until you can. Nothing else happens.
 
 ## Cheap and dear hours
 
