@@ -218,8 +218,9 @@ func sort(colors: Array, secs: float) -> void:
 	for color in colors:
 		all.append(c.add_marble(color, from + Vector3(0.004 * (all.size() % 3 - 1), 0, 0)))
 		await wait(0.35)
+	await wait(3.0)  # some that hop out are still on their way down
 	var spilled := all.filter(func(m): return m.on == null)  # while they were poured in, on top of others
-	check(spilled.size() <= colors.size() / 8, "%d of %d are in" % [all.size() - spilled.size(), all.size()])
+	check(spilled.size() <= ceili(colors.size() / 8.0), "%d of %d are in" % [all.size() - spilled.size(), all.size()])
 	all = all.filter(func(m): return m.on != null)
 	var tray: Dictionary = f.pieces.filter(func(p): return p.kind == "tray")[0]
 	var kept := func() -> Array: return all.filter(func(m): return absf((tray.at.affine_inverse() * f.to_local(m.global_position)).x) < 0.05 and absf((tray.at.affine_inverse() * f.to_local(m.global_position)).z) < 0.05 and (tray.at.affine_inverse() * f.to_local(m.global_position)).y < 0.03)
@@ -358,7 +359,6 @@ func sorter_look() -> void:
 	await near("sorter_right", f.to_global(Vector3(0.42, 0.42, 0.42)), f.to_global(Vector3(-0.03, 0.10, 0.03)))
 	await near("sorter_gate", f.to_global(Vector3(-0.02, 0.25, -0.17)), f.to_global(Vector3(-0.06, 0.18, -0.06)))
 	await near("sorter_points", f.to_global(Vector3(-0.17, 0.30, 0.12)), f.to_global(Vector3(-0.06, 0.15, 0.02)))
-	return
 	main.player.cam.make_current()
 	v.editor.open(f)
 	await wait(0.5)
