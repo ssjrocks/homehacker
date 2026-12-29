@@ -467,6 +467,9 @@ someone would forget it in the next one. The price: a new way of writing about a
 **2026-12-29, Y picks up and X uses.** A jumps, as in most games one walks about in, and B always leads out. The two things one does all the time are
 next to each other under the thumb.
 
+**2026-12-29, a stick pushed all the way is full power.** With the keys there is Shift for it, and 55 or 60 % without. A thumb has everything in between, so a
+second limit would only be in the way.
+
 **2026-12-29, one toy is enough for a robot.** The plan said "old things", but the first robot shouldn't wait for luck at three ads. The Mud Weasel
 has two motors, a receiver, a remote control and a battery, and its case gives the floor and the wheels. Everything else makes it better.
 
