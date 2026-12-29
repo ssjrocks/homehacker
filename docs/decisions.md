@@ -609,3 +609,7 @@ tomorrow. They have no names over their heads and nothing to say: they are there
 
 **2026-12-29, everybody around the ring has a favourite.** When all cheer for the player it sounds like a machine. So some groan at a good blow of yours, and
 cheer when you fly into the pit.
+
+**2026-12-30, a mended computer opens in the hands.** F at a computer sits you down at it, so there was no key left to open one again. In the hands F does
+nothing else, and boxes open that way already. What is inside stays with the computer (`Laptop.inside`). The ones that were mended before that get
+what such a laptop usually has.

@@ -19,7 +19,7 @@ A first radio waits on the television: something in it has come unplugged.
 - Switch the thing on while it is open and follow the volts with the **multimeter**, from the battery on, until they stop
 - Take the bad part off and click its empty place: a new one from your drawers goes in, or the used one you have picked on the left
 
-A mended laptop can be your second computer. Everything else can go into the small ads, under **Sell**: buyers try it before they pay.
+A mended laptop can be your second computer. To open it again, pick it up, look at a table and press **F**: everything is still in it. Everything else can go into the small ads, under **Sell**: buyers try it before they pay.
 
 ## Flea market and collection day
 

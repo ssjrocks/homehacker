@@ -1009,7 +1009,7 @@ func save() -> void:
 	for s in spent:
 		d.spent.append({"stage": s.stage, "at": _xf(s)})
 	for c in computers:
-		d.computers.append({"model": c.model, "at": _xf(c), "mining": c.mining, "wifi": c.wifi.to_save()})
+		d.computers.append({"model": c.model, "at": _xf(c), "mining": c.mining, "wifi": c.wifi.to_save()}.merged({"inside": c.inside} if c.inside else {}))
 	for m in miners:
 		d.miners.append({"model": m.model, "at": _xf(m), "mining": m.mining})
 	for p in parcels:
@@ -1112,6 +1112,7 @@ func _load() -> bool:
 			c.global_transform = _to_xf(s.at)
 			c.mining = s.mining
 			c.wifi.from_save(s.get("wifi", {}))
+			c.inside = s.get("inside", {})
 	for s in d.get("miners", []):
 		if Goods.is_machine(s.model):
 			var m := add_miner(s.model)

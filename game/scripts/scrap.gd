@@ -80,6 +80,9 @@ func interact(held: Carryable, at: Node3D) -> bool:
 		Sounds.play("thud", at.global_position, -8.0, 0.8)
 		remove(held)
 		return true
+	if opens(held) and not (at and at.has_method("use")):
+		open_computer(held)
+		return true
 	return false
 
 
@@ -88,6 +91,8 @@ func prompt(held: Carryable, at: Node3D, text: String) -> String:
 		return at.words()
 	if held is Gadget and at is Usable and at.title == "bin":
 		return "E  put down the %s      F  throw it away" % held.title
+	if opens(held) and not (at and at.has_method("use")):
+		return "E  put down the %s      F  open it" % held.title
 	if held == null and at is Gadget and at.state.has("street"):
 		return "%s, free to take:   E  pick up      F  %s" % [at.title, at.use_hint()]
 	return text
@@ -176,11 +181,51 @@ func open_box(b: GadgetBox) -> void:
 ## A mended laptop takes its place among the player's computers.
 func make_computer(g: Gadget) -> void:
 	var c: Laptop = main.add_computer(USES[g.state.model])
+	c.inside = g.state
+	c.wifi.from_save(g.state.get("wifi", {}))
 	c.put_down(g.global_position, g.global_rotation.y)
 	remove(g)
 	main.refresh_ports()
 	Sounds.play("coin", c.global_position)
-	main.toast("Yours, and it runs. F sits you down at it, and it has the same programs as your old one.", 7.0)
+	main.toast("Yours, and it runs. F sits you down at it, and it has the same programs as your old one. To open it again, pick it up and press F.", 9.0)
+
+
+## With a mended computer in hand: it lies down where you look, with what was in it still in it.
+func open_computer(c: Laptop) -> void:
+	var at: Variant = main.player.spot()
+	var why := _still_at_work(c)
+	if why == "" and at == null:
+		why = "Look at a place where it can lie, then press F."
+	if why != "":
+		main.toast(why, 4.0)
+		return
+	c.desk.ide.save()
+	# Until 0.6.1 the game forgot what was inside. Those get what such a laptop usually has.
+	var state: Dictionary = c.inside if c.inside else Gadgets.make("laptop", 9, "works", ads._rng)
+	state.wifi = c.wifi.to_save()
+	main.player.held = null
+	main.computers.erase(c)
+	c.queue_free()
+	var g := add_gadget(state)
+	g.put_down(at, main.player.rotation.y)
+	main.refresh_ports()
+	open_gadget(g)
+
+
+## Why a computer can't be opened now, or nothing.
+func _still_at_work(c: Laptop) -> String:
+	if c.desk.ide.busy:
+		return "It is still compiling a sketch."
+	if c.webcam.recording:
+		return "Its webcam is still recording."
+	for a in main.addons:
+		if a is Cameras and a.uploads.pc == c and not a.uploads.now().is_empty():
+			return "It is still sending a video."
+	return ""
+
+
+static func opens(held: Carryable) -> bool:
+	return held is Laptop and USES.values().has(held.model)
 
 
 ## Somebody has bought something of the player's and comes to fetch it.
