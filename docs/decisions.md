@@ -546,6 +546,9 @@ brings some in.
 
 **2026-12-29, a torn-off fin comes back whole.** It costs a walk through the grass, which is enough. A drawer full of broken fins would be good for nothing.
 
+**2026-12-29, what makes people build contraptions is the channel.** A neighbour's wish would be one job that is done once. On TinkerTube a machine
+that runs by itself earns $3 for being in the picture, marbles that roll $1.50 and a catapult that shoots $2, and more when it is new.
+
 **2026-12-29, a tournament is a table of four.** A knockout with eight sends half of those who paid home after one fight, and with eight in a table it would
 take an hour. With four everybody gets three fights, and the third is always against the best of the others.
 
