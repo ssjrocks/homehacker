@@ -15,8 +15,9 @@ printed_frames:kinds printed_frames:fit printed_frames:drive printed_frames:robo
 cameras:onboard cameras:crash cameras:hands cameras:keep cameras:cut cameras:upload cameras:income cameras:board cameras:live
 frame:build frame:arm frame:crash frame:save frame:table mower:kit mower:bump mower:roses mower:keep vehicles:rc vehicles:robot vehicles:auto vehicles:clash vehicles:sketches drone:laptop drone:hover drone:lost drone:crash plane:fly plane:auto plane:crash track
 bots:kits bots:chip bots:ants bots:beetles bots:spinners bots:mantises bots:ring bots:repair bots:film
+gamepad:walk gamepad:hands gamepad:hints gamepad:unplugged
 scooter:trip scooter:bumps scooter:finder scooter:keep scooter:look
-scrap:models scrap:strip scrap:used scrap:keep scrap:radio scrap:laptop scrap:pc scrap:street
+scrap:models scrap:strip scrap:used scrap:keep scrap:radio scrap:laptop scrap:pc scrap:street scraprobot:build scraprobot:keep
 bench extras hands ears beeps:notes beeps:freed beeps:tune look shop yard yard_look joined scope updates"
 start=$SECONDS
 heavy -m 16G -- tools/build_examples.sh --changed || exit 1  # an old one fails in misleading ways

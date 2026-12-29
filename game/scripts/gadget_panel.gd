@@ -161,6 +161,7 @@ func _show_info() -> void:
 		Ui.wrapped(_info, OwnPcs.sentence(g), 280, 15, Ui.GOOD)
 	if not g.lid:
 		Ui.button(_info, "Put the lid back on", close_lid)
+		Ui.button(_info, "Saw up the case", saw_up, "Gives %s, with holes to build with" % ScrapParts.gives(g.model))
 		Ui.button(_info, "Throw the rest away" if not _sure else "Yes, away with it", throw_away)
 		if _sure:
 			Ui.wrapped(_info, "%s still in there that you could take." % Ui.count(gadget.left(), "thing is", "things are"), 280, 14, Ui.BAD)
@@ -174,7 +175,7 @@ func _next() -> String:
 		var n := gadget.screws_left()
 		return "%s its lid. Take the screwdriver and hold it on %s." % ["One screw holds" if n == 1 else "%d screws hold" % n, "it" if n == 1 else "each of them"] if n else "The lid is free. Lift it off by hand."
 	if gadget.left() == 0:
-		return "There is nothing left in it that anybody could use."
+		return "It is empty. Its case is good for something, though: sawn up it gives %s, to build with on a frame." % ScrapParts.gives(gadget.state.model)
 	if tool == "meter":
 		return "Click a part to see what reaches its pins. Follow the current from the battery on, until it stops."
 	return "Pull, unscrew and unsolder what you like. It goes into the crate of used parts, on the left."
@@ -219,6 +220,20 @@ func use_it() -> void:
 	var g := gadget
 	close()
 	Scrap.it.make_computer(g)
+
+
+## An empty case becomes plates and wheels, which go into the crate.
+func saw_up() -> void:
+	if gadget.left() > 0:
+		main.toast("%s still in it. Take everything out before you saw." % Ui.count(gadget.left(), "thing is", "things are"), 5.0)
+		return
+	var g := gadget
+	var words := ScrapParts.gives(g.state.model)
+	ScrapParts.saw(g.state)
+	close()
+	Scrap.it.remove(g)
+	Sounds.play("rip", main.player.global_position, -8.0, 0.5)
+	main.toast("Sawn up and drilled: %s. All of it lies in the crate of used parts, and the frame editor offers it from there." % words, 9.0)
 
 
 func throw_away() -> void:

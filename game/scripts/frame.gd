@@ -813,6 +813,8 @@ func _read_pieces(from: Array) -> Array:
 		for k in ["id", "part"]:
 			if p.has(k):
 				p[k] = int(p[k])
+		if p.has("used"):
+			p.used.merge({"uid": int(p.used.uid), "age": int(p.used.age)}, true)
 		if p.has("link"):
 			p.link.servo = int(p.link.servo)
 		if p.kind == "board":

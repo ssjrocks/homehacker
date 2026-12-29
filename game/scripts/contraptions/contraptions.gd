@@ -144,7 +144,7 @@ func _pour(j: MarbleJar) -> void:
 
 func _process(delta: float) -> void:
 	_next -= delta
-	_pouring = _pouring and main.player.held is MarbleJar and main.mode == "walk" and Input.is_key_pressed(KEY_F)
+	_pouring = _pouring and main.player.held is MarbleJar and main.mode == "walk" and Input.is_physical_key_pressed(KEY_F)
 	if _pouring and _next <= 0.0:
 		_pour(main.player.held)
 	for f in Vehicles.of(main).frames:

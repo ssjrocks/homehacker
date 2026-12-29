@@ -457,3 +457,23 @@ half a round after the key was up. Without the limit a disc turned its own robot
 
 **2026-12-27, the referee parts two that hold each other.** After six seconds, as in real fights. Two wedges can get stuck in each other for good, and
 then nobody has lost.
+
+**2026-12-29, a controller's buttons are keys.** The game reads keys in some thirty places. Godot's input actions would have been the textbook way, and
+a change in every one of them. Now the buttons send key events, and only what is better with a stick is asked for separately.
+
+**2026-12-29, the hints are translated for the controller.** The alternative was a function around every text that names a key, about a hundred of them, and
+someone would forget it in the next one. The price: a new way of writing about a key needs a look at `PadWords`.
+
+**2026-12-29, Y picks up and X uses.** A jumps, as in most games one walks about in, and B always leads out. The two things one does all the time are
+next to each other under the thumb.
+
+**2026-12-29, one toy is enough for a robot.** The plan said "old things", but the first robot shouldn't wait for luck at three ads. The Mud Weasel
+has two motors, a receiver, a remote control and a battery, and its case gives the floor and the wheels. Everything else makes it better.
+
+**2026-12-29, the receiver of a toy starts softly.** Its transistors gave the motors everything at once, and a robot of 150 g with its battery over the
+axle flipped onto its back. Good toys ramp up as well. Building it with the axle under the battery still tips it over, and the manual says so.
+
+**2026-12-29, sawing up a case is one button.** Marking, sawing and drilling by hand would be a game of its own, for flat plates that all look alike.
+What counts is which case gives what, and that it only works once the thing is empty.
+
+**2026-12-29, scrap has no price and can't be shared.** A wheel out of a toy isn't in any shop, so a lost one is replaced from the crate or not at all.

@@ -473,7 +473,20 @@ Outside (`street.gd`) a quiet stretch, collection day, another quiet stretch and
 play, since the clock in the game has no days. What there is comes from the number of the day, so a save only keeps that number and
 what has been taken.
 
-A new model is an entry in `MODELS`, with its case in `gadget_look.gd`. `tools/test_game.sh scrap:models` checks that it
+**Frames take used parts too** (`scrap_parts.gd`). An empty case can be sawn up: `ScrapParts.CASES` says what each model gives, and
+`ScrapParts.pieces()` adds those pieces to the catalogue of `framing.gd`, with holes, weight and strength like any other, but without a
+price. The frame editor lists what lies in the crate above the drawers (`_count_used`). A piece on a frame that came from there has a
+`used`, just like a part on a board; a motor or a battery has the same one on the board, so its wear counts there. Taking the piece off,
+taking everything apart and undo put it back into the crate by its `uid`, and `UsedBox.add` never takes the same one twice. A lost one
+can't be bought: `Vehicles.repair` looks for another of its kind in the crate.
+
+A toy's receiver (`toy_rx` in `drive.rs`) is a radio and two motor drivers on one board. It knows full speed, slower and off, and turns
+on the spot. `ToyRemote` is a transmitter that only finds such receivers. The motors in the toy cars are the same gear motors
+the shop sells. A worn one has more resistance and less grip on its gears, so it is slower under load.
+
+Builds with cut pieces or a toy's receiver can't be shared, since nobody could order the parts.
+
+A new model is an entry in `MODELS`, with its case in `gadget_look.gd` and in `ScrapParts.CASES`. `tools/test_game.sh scrap:models` checks that it
 works when whole, that each fault in `culprits` stops it, and that nothing in it overlaps.
 
 ### The laptop
@@ -519,6 +532,24 @@ Every part on the shelves and every ready-made board has a page without anybody 
 worked out from the ready-made boards that use it, their sketches, and its price. `game/manual/parts/<kind>.md` adds to a part's
 page what the game can't know, such as a first sketch. `manual:pages` checks that every link and picture leads somewhere, and
 `manual:code` compiles every sketch in the pages.
+
+### Playing with a controller (`gamepad.gd`, `pad_pointer.gd`, `pad_words.gd`)
+
+`Gamepad` is an addon that hears the controller in `_input`, before anybody else, and keeps what it says to itself: Godot would move the focus
+between buttons with it. Most buttons become key events (`Gamepad._means` has the list, for each `where`: walk, ride, pilot, point), so the rest
+of the game doesn't know about them. A new key for the player needs a line there and one in `PadWords.KEYS`. Only what a key can't say is asked
+for: `Gamepad.walk()` in `player.gd` gives how far the stick is pushed. All events it makes have `device == Gamepad.MINE`. Everything else that
+is pressed, or a mouse that moves, means that the player went back to the keyboard (`Gamepad.on`).
+
+The hints keep the names of the keys in their texts. `PadWords` is a `Translation` that is only registered while the controller is in use: Godot
+asks it about every text it draws, and it puts "Y" where "E" means the key. A single letter counts as a key only in places where it can be
+nothing else, such as "E  pick up" and "press E", so "C to E" of a transistor stays.
+
+Buttons are meant by their place, as Godot does it. What is printed on them comes from the name of the controller (`Gamepad.style`).
+Where there is something to click, `PadPointer` moves an arrow of its own and sends the events of a mouse.
+
+A controller that disappears, or a window that loses the focus, lets go of everything. Tests pretend to have controller 77 (`HH_PAD` in
+`tools/test_game.sh`), and then no other one counts.
 
 ### Sharing builds (`shared.gd`, `sharing.gd`, `shared_page.gd`)
 

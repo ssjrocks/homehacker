@@ -25,6 +25,8 @@ static func piece(n: Node3D, p: Dictionary) -> void:
 		FramePrints.dress(n, p)
 	elif i.has("model"):  # something that came with its own
 		n.add_child(i.model.call())
+	elif i.has("scrap"):
+		ScrapParts.look(n, p)
 	elif kind.begins_with("plate"):
 		var m := MeshKit.shader_mat("res://shaders/wood.gdshader", {"plank": 0.4, "light_tone": Color(0.78, 0.63, 0.43), "dark_tone": Color(0.66, 0.50, 0.32)})
 		MeshKit.box(n, i.size, m)

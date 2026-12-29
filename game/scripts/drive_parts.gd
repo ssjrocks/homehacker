@@ -23,7 +23,7 @@ const WHY := {
 
 
 static func info() -> Dictionary:
-	return MowParts.info().merged({
+	return MowParts.info().merged(ScrapParts.info()).merged({
 		"gearmotor": {
 			"name": "Gear motor", "leads": ["+", "-"], "min": 1, "mass": 0.029, "far": true,
 			"about": "Slow and strong: 200 turns a minute at 6 V. A pin can't feed it: put a DRV8833 in between. Swap its wires and it turns the other way.",
@@ -127,11 +127,12 @@ static func plugs(b: ProtoBoard, d: Dictionary) -> Dictionary:
 
 
 ## Puts a part on the board in holes that nothing is joined to yet, the first that are free. Returns its
-## id, or 0 when there is no room.
-static func wire_in(b: ProtoBoard, kind: String) -> int:
+## id, or 0 when there is no room. `more` is what else there is to say about it, for a used one.
+static func wire_in(b: ProtoBoard, kind: String, more := {}) -> int:
 	var d := {"kind": kind, "c": 0, "y": 3, "rot": 0}
 	if Parts.INFO[kind].has("value"):
 		d.value = Parts.INFO[kind].value
+	d.merge(more, true)
 	if PLUGS.has(kind):
 		return maxi(b.add_part(d), 0)
 	if b is CircuitBoard:
@@ -171,6 +172,8 @@ static func words(b: ProtoBoard, d: Dictionary, l: Dictionary) -> String:
 			return "%.2f V   %.1f A   %d %% charged" % [l.volts, l.amps, roundi(l.level * 100)] + ("\nOn the charger" if d.get("charging", false) else "")
 		"rc_rx", "rc_ibus":
 			return "No power: it wants 5 V." if not l.powered else "Hears the transmitter" if l.level > 0.5 else "Waits for its transmitter"
+		"toy_rx":
+			return ScrapParts.words(l)
 		"flow":
 			return "No power" if not l.powered else "Looks at the ground"
 		"deck", "rtk":
@@ -385,6 +388,7 @@ static func steel_() -> Material:
 static func build(n: Node3D, kind: String) -> void:
 	match kind:
 		"deck", "rtk": MowParts.build(n, kind)
+		"toy_rx": ScrapParts.build(n)
 		"drv8833":
 			Parts._header(n, 6, 0)
 			Parts._header(n, 4, 5 * P)
@@ -428,5 +432,5 @@ static func animate(b: ProtoBoard, m: Node3D, d: Dictionary, l: Dictionary) -> v
 		"motor2212": b._buzz(d.id, m, absf(l.level) * 2.0, -15.0)  # two blades pass
 		"motor2826": b._buzz(d.id, m, absf(l.level) * 2.0, -13.0)
 		"botmotor": b._buzz(d.id, m, absf(l.level) * 60.0, -24.0)
-		"rc_rx", "rc_ibus": b._glow(d.id, "power", 4.0 if l.powered and (l.level > 0.5 or fmod(Time.get_ticks_msec() / 1000.0, 0.4) < 0.2) else 0.0)
+		"rc_rx", "rc_ibus", "toy_rx": b._glow(d.id, "power", 4.0 if l.powered and (l.level > 0.5 or fmod(Time.get_ticks_msec() / 1000.0, 0.4) < 0.2) else 0.0)
 		_: b._glow(d.id, "power", 3.0 if l.powered else 0.0)

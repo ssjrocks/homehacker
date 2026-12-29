@@ -63,6 +63,21 @@ missing if it can't.
 | 1 to 9, R, Del | on a board: tools, rotate, remove |
 | Ctrl+Z, Ctrl+Y | on the protoboard: undo and redo |
 
+Or with a controller. Use it, and the hints on the screen name its buttons; touch a key, and they name keys again. The letters are those of
+an Xbox controller; for one by Sony or Nintendo the hints use what is printed on it.
+
+| Controller | |
+|---|---|
+| left stick | walk, slowly when you push it a little. Press it, or hold LB, to run |
+| right stick, LT | look around, zoom in while you hold it |
+| A | jump, get up from a chair |
+| Y | pick up, put down |
+| X | use; hold it to pump |
+| B | leave, let go of what you carry |
+| RB, D-pad | turn furniture and cameras; tilt a camera; zoom closer or further |
+| View, Menu | fly along with the rocket; the menu |
+| where there is something to click | the left stick moves a pointer, A clicks, X is the right mouse button, the D-pad the wheel |
+
 A new garage offers you its first steps: a small card leads you from an LED to your first launch, checks what you did, and says
 in plain words what is wrong. You can skip steps or leave at any time. The Manual on the laptop starts them again, and has
 the rest in short pages with pictures and a search: the flight logger, circuit boards, radio, earning money. Every part has a page
@@ -105,6 +120,9 @@ ones slide on grass and gravel, off-road ones dig in.
 
 Wheels, propellers, motor mounts and brackets can also come out of your 3D printer. Draw them with a few sliders, or from
 nothing. How they grip, push and break comes from their shape, the plastic and how they were printed.
+
+Or build a robot from what others throw away. An old remote-controlled toy has two gear motors, a receiver and its own remote
+control in it, and its case saws up into plates, wheels and a skid. If one of the motors has become weak, the robot pulls to that side.
 
 ### Robot fights
 

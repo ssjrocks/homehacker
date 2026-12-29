@@ -128,6 +128,9 @@ static func not_yet(f: Frame) -> String:
 		return "Nothing holds all of it together yet."
 	if f.board is CircuitBoard:
 		return "It runs on a circuit board of your own. Share that at the workbench: a frame can only take a protoboard along."
+	for k in f.pieces.map(func(p): return p.kind) + (f.board.parts.map(func(d): return d.kind) if f.board else []):
+		if ScrapParts.is_cut(k) or k == "toy_rx":
+			return "The %s on it came out of something old. Nobody else can get one, so it can't go along in a file." % Goods.title(k).to_lower()
 	for p in f.pieces:
 		if p.kind != "board" and not Framing.KINDS.has(p.kind) and not Prints.is_print(p.kind):
 			return "The %s on it can't go along in a file." % Framing.title(p)
