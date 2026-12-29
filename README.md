@@ -78,7 +78,9 @@ an Xbox controller; for one by Sony or Nintendo the hints use what is printed on
 | View, Menu | fly along with the rocket; the menu |
 | with the transmitter switched on (X) | its two sticks, one to one: power and rudder on the left, steering or roll and pitch on the right. For cars and robots also RT, LT and the left stick. RB: weapon, motors, autopilot. LB: mowing. Y: the next receiver. View: from behind. B: switch off |
 | on the scooter | RT rides, further is faster; LT brakes and then goes back; the left stick steers, the right one looks around; X gets off |
-| where there is something to click | the left stick moves a pointer, A clicks, X is the right mouse button, the D-pad the wheel |
+| where there is something to click | the left stick moves a pointer, slower over what can be clicked. A clicks, or drags while you hold it. X is the right mouse button. The D-pad jumps to the next thing to click and goes through lists |
+| on boards, frames, shapes and plans | the right stick turns the view, or moves it while you press it. RT and LT: closer and further. RB turns the piece, Y takes it off, LB and View undo and redo. Everywhere else the right stick scrolls |
+| text | click it, and a keyboard comes up. The D-pad goes from key to key, A types, X takes back, Y is a space, LT Shift, RT Enter, LB and RB move the cursor, B puts it away. Menu brings it up for shortcuts. The real keyboard works at any time |
 
 A new garage offers you its first steps: a small card leads you from an LED to your first launch, checks what you did, and says
 in plain words what is wrong. You can skip steps or leave at any time. The Manual on the laptop starts them again, and has
