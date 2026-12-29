@@ -122,6 +122,11 @@ static func info() -> Dictionary:
 			"about": "Turns to an angle by pulse width, like the small one, with 2.4 newton metres: enough to throw a robot over. Takes 2 A when it has to push.",
 			"pins": [["GND", 0, 0], ["VCC", 1, 0], ["SIG", 2, 0]],
 		},
+		"ireye": {
+			"name": "Infrared eye FC-51", "size": Vector2(3, 1), "mass": 0.004,
+			"about": "Shines with light you can't see, and looks for what comes back. OUT is LOW while something is within 25 cm in front of it. Pointed at the floor ahead of a robot, it notices where the floor ends. 3.3 or 5 V.",
+			"pins": [["VCC", 0, 0], ["GND", 1, 0], ["OUT", 2, 0]],
+		},
 	}
 
 
@@ -143,7 +148,41 @@ static func bodies() -> Dictionary:
 			"holes": [[-25, -5], [-25, 5], [25, -5], [25, 5]].map(func(h): return Framing._hole(Vector3(h[0], 0, h[1]), Vector3.DOWN, 3)),
 		},
 		"esc_bot": {"part": true, "strap": true, "size": Vector3(16, 7, 26) * MM, "holes": []},
+		"ireye": {"part": true, "strap": true, "size": Vector3(14, 8, 32) * MM, "holes": []},
 	}
+
+
+# ---- an infrared eye
+
+const SIGHT := 0.25  ## metres
+
+
+## Tells the infrared eyes of a board what they see. They look along -z of their body.
+static func look(b: ProtoBoard) -> void:
+	var at := {}
+	for d in b.parts:
+		if d.kind != "ireye":
+			continue
+		if at.is_empty():
+			at = DriveParts.places(b)
+		var eye: Transform3D = b.global_transform * at[d.id]
+		var from := eye * (Vector3(0, 1, -14) * MM)
+		var q := PhysicsRayQueryParameters3D.create(from, from - eye.basis.z.normalized() * SIGHT, 1, [b.get_rid()])
+		if b.get_parent() is Frame:
+			q.exclude = [b.get_rid(), b.get_parent().get_rid()]
+		b.sim.set_input(d.id, float(b.hand == "ireye" or not b.get_world_3d().direct_space_state.intersect_ray(q).is_empty()))
+
+
+static func _eye(n: Node3D) -> void:
+	MeshKit.box(n, Vector3(14, 1.4, 30) * MM, MeshKit.mat(Color(0.05, 0.12, 0.36), 0.45), Vector3(0, -2.5, 1) * MM)
+	for s in [-1, 1]:  # one shines, one looks
+		var m := MeshKit.mat(Color(0.75, 0.8, 0.95) if s < 0 else Color(0.05, 0.04, 0.06), 0.15)
+		MeshKit.cyl(n, 2.4 * MM, 6 * MM, m, Vector3(s * 3.6, 1, -13) * MM, Vector3(90, 0, 0))
+		MeshKit.ball(n, 2.4 * MM, m, Vector3(s * 3.6, 1, -16) * MM)
+	MeshKit.box(n, Vector3(5, 4.6, 5) * MM, MeshKit.mat(Color(0.1, 0.25, 0.7), 0.5), Vector3(0, 0.4, 2) * MM)
+	MeshKit.cyl(n, 1.5 * MM, 1 * MM, _steel(), Vector3(0, 3, 2) * MM)
+	Parts._led_smd(n, "power", Vector3(-4, -1.6, 9) * MM, Color(0.2, 1.0, 0.3))
+	Parts._led_smd(n, "sees", Vector3(4, -1.6, 9) * MM, Color(0.2, 1.0, 0.3))
 
 
 # ---- where things go

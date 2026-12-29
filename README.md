@@ -150,10 +150,11 @@ sketch decides what happens: from a web page, over the home server, or from any 
 ### Robot fights
 
 The Bent Axle, a club of robot builders, has a ring in the field. Buy a kit, or build a robot of your own with a wedge, a fork,
-a disc, a bar or a hammer, and take on eight opponents in three weight classes for prize money. Robots push, lift and throw each other by
+a disc, a bar or a hammer, and take on eleven opponents in four classes for prize money. Robots push, lift and throw each other by
 their weight and speed, and what breaks off is really off: the referee hands you the pieces, and you repair the rest at home.
 Every half an hour or so there is a tournament: four robots, everybody against everybody, a few minutes to repair and charge between
-fights, and a cup for your shelf.
+fights, and a cup for your shelf. One class is for robots that nobody drives: there your sketch fights alone, with a distance sensor
+and two infrared eyes that notice the edge of the pit.
 
 The shop also has furniture for the yard and the garage: tables, benches, chairs, shelves, a parasol and a work light. Work
 on them, sit at them, and move a table with everything on it. A garden shed makes a second workshop, with a

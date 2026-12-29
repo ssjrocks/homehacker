@@ -15,11 +15,13 @@ const KITS := {
 	"Battle bot": {"front": "lifter", "roof": "lid_160"},
 	"Battle bot with a disc": {"front": "disc", "roof": "lid_160"},
 	"Battle bot with a chip": {"front": "chip"},
+	"Battle bot on its own": {"front": "alone"},
 }
 const LIST := {
 	"Battle bot": "A beetle with a fork that a strong servo lifts. No chip and no sketch needed. Up to 1361 g.",
 	"Battle bot with a disc": "A beetle with a steel disc that throws others into the air. No chip and no sketch needed. Up to 1361 g.",
 	"Battle bot with a chip": "The fork, an ESP32-C3 and a distance sensor: you drive, and the sketch lifts the fork in time. Sketch: battle_bot.",
+	"Battle bot on its own": "A wedge, an ESP32-C3, a distance sensor and two infrared eyes that see where the floor ends. No receiver: its sketch fights alone. Sketch: battle_bot_alone.",
 }
 
 
@@ -40,7 +42,7 @@ static func plan(which: String) -> Dictionary:
 
 
 static func build(o: Dictionary) -> Dictionary:
-	return _ant(o) if o.get("small", false) else _four(o) if o.front == "hammer" else _clever(o) if o.front == "chip" else _large(o)
+	return _ant(o) if o.get("small", false) else _four(o) if o.front == "hammer" else _clever(o) if o.front == "chip" else _alone() if o.front == "alone" else _large(o)
 
 
 ## Two motors with their wheels, at `z`. The right one is wired the other way round, so that both go ahead together.
@@ -152,6 +154,40 @@ static func _clever(o: Dictionary) -> Dictionary:
 		[0, 4, 0, 0, "red"], [1, 4, 1, 1, "black"], [10, 4, 10, 0, "red"], [9, 4, 9, 1, "black"], [19, 4, 19, 0, "red"], [18, 4, 18, 1, "black"], [22, 4, 22, 1, "black"],
 		[12, 11, 12, 0, "red"], [11, 11, 11, 1, "black"], [25, 13, 25, 0, "red"], [28, 13, 28, 1, "black"],
 		[11, 5, 20, 5, "yellow"], [12, 6, 24, 6, "white"], [0, 13, 13, 11, "blue"], [3, 4, 16, 5, "orange"], [1, 13, 26, 13, "green"], [2, 14, 27, 13, "purple"],
+	]}
+
+
+## One that nobody drives. The infrared eyes look at the floor to both sides of the wedge, a hand ahead of its edge.
+## Its battery is off: otherwise it would drive off the bench as soon as it has its sketch.
+static func _alone() -> Dictionary:
+	return {"size": "half", "at": Vector3(0, 1.5, -17), "turn": 180.0, "tied": [Vector3(-30, 0, -18), Vector3(30, 0, -18), Vector3(-30, 0, 18), Vector3(30, 0, 18)], "pieces": [["plate_steel", Vector3.ZERO, Vector3.ZERO, {}]] + _drive(60, "wheel_rc") + [
+		["lipo3s", Vector3(0, 13.5, 29), Vector3(0, 90, 0), {"on": 0, "straps": 3}],
+		["esc_bot", Vector3(-25, 30, 60), Vector3.ZERO, {"on": 1}],
+		["esc_bot", Vector3(25, 30, 60), Vector3.ZERO, {"on": 2}],
+		["wedge_80", BotParts.wedge_at("wedge_80") + Vector3(0, 0, -70), Vector3(-BotParts.LEAN, 0, 0), {}],
+		["plate_steel", Vector3(0, -3, 20), Vector3.ZERO, {}],  # weight, for the grip of the wheels
+		["standoff_40", Vector3(-40, 21.5, -50), Vector3.ZERO, {}],
+		["standoff_40", Vector3(40, 21.5, -50), Vector3.ZERO, {}],
+		["standoff_40", Vector3(0, 21.5, 50), Vector3.ZERO, {}],  # these two stand between the motors
+		["standoff_40", Vector3(0, 21.5, 70), Vector3.ZERO, {}],
+		["lid_160", Vector3(0, 43, 0), Vector3.ZERO, {}],
+		["ireye", Vector3(-40, 55, -64), Vector3(-29, 0, 0), {"on": 14, "straps": 1}],
+		["ireye", Vector3(40, 55, -64), Vector3(-29, 0, 0), {"on": 14, "straps": 1}],
+	], "parts": [
+		{"kind": "esp32c3", "c": 0, "y": 6, "rot": 0},
+		{"kind": "esc_bot", "c": 18, "y": 3, "rot": 0},
+		{"kind": "esc_bot", "c": 22, "y": 3, "rot": 0, "swap": true},
+		{"kind": "ireye", "c": 9, "y": 12, "rot": 0},
+		{"kind": "ireye", "c": 13, "y": 12, "rot": 0},
+		{"kind": "hcsr04", "c": 25, "y": 14, "rot": 0},
+		{"kind": "botmotor", "c": 0, "y": 3},
+		{"kind": "botmotor", "c": 0, "y": 3},
+		{"kind": "lipo3s", "c": 0, "y": 3, "value": 2200.0, "input": 0.0},
+	], "wires": [
+		[0, 4, 0, 0, "red"], [1, 4, 1, 1, "black"], [19, 4, 19, 0, "red"], [18, 4, 18, 1, "black"], [22, 4, 22, 1, "black"],
+		[25, 13, 25, 0, "red"], [28, 13, 28, 1, "black"], [2, 4, 2, 16, "orange"], [29, 1, 29, 17, "black"],
+		[9, 13, 9, 16, "orange"], [10, 13, 10, 17, "black"], [13, 13, 13, 16, "orange"], [14, 13, 14, 17, "black"],
+		[3, 4, 20, 5, "yellow"], [4, 3, 24, 5, "white"], [6, 4, 11, 11, "green"], [7, 3, 15, 11, "blue"], [1, 13, 26, 13, "green"], [2, 14, 27, 13, "purple"],
 	]}
 
 

@@ -180,6 +180,8 @@ static func words(b: ProtoBoard, d: Dictionary, l: Dictionary) -> String:
 			return MowParts.words(d, l)
 		"slot", "tcs34725":
 			return LiftParts.words(d, l)
+		"ireye":
+			return "No power" if not l.powered else "Sees something close: OUT is LOW" if l.level > 0.5 else "Sees nothing: OUT is HIGH"
 		"homebox":
 			return Home.words(l)
 		"drv8833":
@@ -246,7 +248,7 @@ static func places(b: ProtoBoard) -> Dictionary:
 	for d in b.parts:
 		if b.bodies.has(d.id):
 			out[d.id] = b.bodies[d.id]
-		elif d.kind in MOTORS or d.kind in PACKS or d.kind in CONTROLLERS or d.kind in ["flow", "servo_big", "slot", "tcs34725"]:
+		elif d.kind in MOTORS or d.kind in PACKS or d.kind in CONTROLLERS or d.kind in ["flow", "servo_big", "slot", "tcs34725", "ireye"]:
 			var k: Dictionary = Framing.KINDS[d.kind]
 			var at := b.room_beside(d, Vector3(k.size.x, 0, k.size.z))
 			out[d.id] = Transform3D(Basis(), Vector3(at.x, k.size.y / 2 - Framing.middle(d).y, at.y))
@@ -278,7 +280,7 @@ static func draw(b: ProtoBoard, m: Node3D, d: Dictionary, at: Dictionary) -> boo
 		"flow":
 			for i in 6:
 				_wire(m, on.call(Vector3(-6.35 + 2.54 * i, 2, -12)), hole.call(["VCC", "GND", "SCK", "MISO", "MOSI", "CS"][i]), ProtoBoard.WIRE_COLORS[["red", "black", "yellow", "green", "blue", "white"][i]], 0.45)
-		"slot", "tcs34725":
+		"slot", "tcs34725", "ireye":
 			var names: Array = Parts.INFO[d.kind].pins.map(func(p): return p[0])
 			for i in names.size():
 				_wire(m, on.call(Vector3((i - names.size() / 2) * 2, -3, 4.5)), hole.call(names[i]), ProtoBoard.WIRE_COLORS[["red", "black", "yellow", "green"][i]], 0.45)
@@ -327,6 +329,7 @@ static func body(n: Node3D, kind: String) -> void:
 	match kind:
 		"deck": MowParts.body(n)
 		"slot", "tcs34725": LiftParts.body(n, kind)
+		"ireye": BotParts._eye(n)
 		"gearmotor":
 			var yellow := MeshKit.mat(Color(0.95, 0.72, 0.06), 0.45)
 			MeshKit.box(n, Vector3(18, 22, 37) * MM, yellow, Vector3(0, 0, -16) * MM)
@@ -397,7 +400,7 @@ static func steel_() -> Material:
 static func build(n: Node3D, kind: String) -> void:
 	match kind:
 		"deck", "rtk": MowParts.build(n, kind)
-		"slot", "tcs34725": LiftParts.build(n, kind)
+		"slot", "tcs34725", "ireye": LiftParts.build(n, kind)
 		"homebox": Home.build(n)
 		"toy_rx": ScrapParts.build(n)
 		"drv8833":

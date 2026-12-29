@@ -178,6 +178,7 @@ checked by `printed:contest`: 61 to 63 m against 53 to 56 m with the same bottle
   - [x] Three classes, a ring in the field, eight opponents built from the same parts as the player's, wedges, forks, discs, bars
     and hammers, prizes, repairs with new parts for what is bent, and a sketch that helps to fight
   - [x] A tournament day: a fee, four robots of a class, a table, breaks to repair and to charge, seven guests, and cups for the shelf
+  - [x] A sketch that fights alone: a kit with a distance sensor and two infrared eyes, an example, a manual page, and a class for robots without a transmitter
 - **Contraptions**: conveyor belts, catapults, marble runs, home automation, whatever the parts allow.
   - [x] Marbles that roll in step with the board, rails, bends, a funnel, posts and a tray to build runs from, and a catapult with
     rubber bands that a servo can hold and let go

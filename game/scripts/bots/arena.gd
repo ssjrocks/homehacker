@@ -6,6 +6,7 @@ extends Addon
 const AT := Vector3(-10.0, 0, 27.0)
 const LOSER := 5.0  ## what the club pays for losing to somebody for the first time
 const AGAIN := 0.5  ## of the last prize for beating somebody once more, down to an eighth of the first
+const ALONE := 1.361  ## kilograms that a robot without a driver may weigh
 const REST := 240.0  ## seconds that the others need to repair theirs
 
 var ring := RobotRing.new()
@@ -57,14 +58,13 @@ func _notice(on: Node3D) -> void:
 	var wood := MeshKit.shader_mat("res://shaders/wood.gdshader")
 	for x in [-0.4, 0.4]:
 		MeshKit.box(on, Vector3(0.05, 1.55, 0.05), wood, Vector3(x, 0.775, 0.03))
-	MeshKit.box(on, Vector3(0.9, 0.75, 0.025), MeshKit.mat(Color(0.93, 0.9, 0.82), 0.8), Vector3(0, 1.17, 0))
+	MeshKit.box(on, Vector3(0.9, 0.98, 0.025), MeshKit.mat(Color(0.93, 0.9, 0.82), 0.8), Vector3(0, 1.055, 0))
 	MeshKit.label(on, "TODAY IN THE RING", Vector3(0, 1.46, -0.014), 62.0, Color(0.12, 0.13, 0.14), Vector3(0, 180, 0))
 	var y := 1.36
-	for i in BotPlans.CLASSES.size():
-		var c: Dictionary = BotPlans.CLASSES[i]
+	for c in BotPlans.CLASSES + [{"name": "Sketches only", "most": ALONE}]:
 		MeshKit.label(on, "%s, up to %d g" % [c.name, roundi(c.most * 1000)], Vector3(0, y, -0.014), 36.0, Color(0.6, 0.12, 0.08), Vector3(0, 180, 0))
 		y -= 0.055
-		for n in Rivals.in_class(i):
+		for n in Rivals.in_class(BotPlans.CLASSES.find(c)) if c in BotPlans.CLASSES else Rivals.alone():
 			MeshKit.label(on, "%s   $%d" % [n, roundi(Rivals.LIST[n].pays)], Vector3(0, y, -0.014), 32.0, Color(0.15, 0.16, 0.18), Vector3(0, 180, 0))
 			y -= 0.046
 		y -= 0.022
@@ -95,6 +95,8 @@ func why_not(f: Frame, name_: String) -> String:
 	if rests.get(name_, 0.0) > 0.0:
 		return "They are still repairing. Ready in %d:%02d." % [int(rests[name_]) / 60, int(rests[name_]) % 60]
 	var c := BotPlans.CLASSES.find(BotPlans.class_of(f.all_mass()))
+	if Rivals.LIST[name_].has("alone"):
+		return "" if alone(f) and f.all_mass() <= ALONE + 0.0005 else "Only sketches fight here: up to %d g, with a chip and without a receiver." % roundi(ALONE * 1000)
 	var theirs := BotPlans.CLASSES.find(BotPlans.class_of(Rivals.weight(name_)))
 	if c < 0:
 		return "Yours weighs %d g. That is too much for every class." % roundi(f.all_mass() * 1000)
@@ -146,7 +148,20 @@ func begin(name_: String, cup: Frame = null) -> void:
 		sender.switch_on(vehicles())
 	else:
 		main._set_mode("walk")
-		main.toast("It has no receiver, so its sketch fights alone.", 6.0)
+		_power(mine, false)
+		main.toast("It has no receiver, so its sketch fights alone. The referee switches it on at the bell, and off when it is over.", 8.0)
+
+
+## The switch of its battery. Whoever fights without a driver starts at the bell, and lies still afterwards.
+static func _power(f: Frame, on: bool) -> void:
+	for d in f.board.parts:
+		if d.kind in DriveParts.BATTERIES and (d.get("input", 0.0) > 0.5) != on:
+			f.board.set_input(d.id, float(on))
+
+
+## Without a receiver nobody drives it, only its sketch does.
+static func alone(f: Frame) -> bool:
+	return f.board != null and not f.board.parts.any(func(d): return d.kind in DriveParts.RECEIVERS) and not f.board.chips().is_empty()
 
 
 ## Two of the others fight each other, for the tournament.
@@ -262,6 +277,8 @@ func _process(delta: float) -> void:
 	for n in rests:
 		rests[n] = maxf(rests[n] - delta, 0.0)
 	if fight:
+		if fight.first == null and is_instance_valid(fight.them[0]) and alone(fight.them[0]):
+			_power(fight.them[0], fight.going())
 		sender.waits = fight.ready_in > 0.0 or not fight.result.is_empty()
 		var t := fight.left if fight.ready_in <= 0.0 else fight.ready_in
 		ring.show_clock("%d:%02d" % [int(t) / 60, int(t) % 60] if fight.ready_in <= 0.0 else str(ceili(maxf(t, 0.0))))

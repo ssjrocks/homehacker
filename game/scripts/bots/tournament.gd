@@ -13,7 +13,10 @@ const SOON := 45.0  ## until it starts once the player is in
 const BREAK := 240.0  ## to repair and to charge, before each fight of the player
 const NEAR := 14.0  ## metres from which somebody still watches
 const HERE := 5.0  ## and for a robot to be at the ring
-const CLASSES := [{"fee": 10.0, "pays": [60.0, 25.0]}, {"fee": 20.0, "pays": [130.0, 50.0]}, {"fee": 30.0, "pays": [240.0, 90.0]}]
+const CLASSES := [
+	{"name": "Ant", "fee": 10.0, "pays": [60.0, 25.0]}, {"name": "Beetle", "fee": 20.0, "pays": [130.0, 50.0]}, {"name": "Mantis", "fee": 30.0, "pays": [240.0, 90.0]},
+	{"name": "Sketches", "fee": 15.0, "pays": [110.0, 40.0]},  # for robots that nobody drives
+]
 const ME := ""  ## the player's name in the list
 const ROUNDS := [[[0, 1], [2, 3]], [[0, 2], [1, 3]], [[0, 3], [1, 2]]]  ## the player is number 0
 
@@ -28,7 +31,7 @@ var robot := ""  ## its name
 var names: Array = []  ## the four of the player's class
 var fights: Array = []  ## {a, b: numbers in names, round, won: a or b, -1 for nobody or -2 for not yet, points: of a and b, why}
 var round_ := 0
-var winners: Array = ["", "", ""]  ## of the last one, in each class
+var winners: Array = ["", "", "", ""]  ## of the last one, in each class
 var trophies: Array[Trophy] = []
 
 var _now := {}  ## the one of `fights` that is in the ring
@@ -110,7 +113,7 @@ func _open() -> void:
 	fights = []
 	fields = []
 	for i in CLASSES.size():
-		var all := Rivals.in_class(i, true)
+		var all := Rivals.in_class(i, true) if i < BotPlans.CLASSES.size() else Rivals.alone()
 		all.shuffle()
 		all = all.slice(0, 3)
 		all.sort_custom(func(a, b): return strength(a) < strength(b))  # the hardest one comes last
@@ -147,6 +150,8 @@ func why_not_enter(f: Frame) -> String:
 
 
 static func class_of(f: Frame) -> int:
+	if Arena.alone(f) and f.all_mass() <= Arena.ALONE + 0.0005:
+		return CLASSES.size() - 1
 	return BotPlans.CLASSES.find(BotPlans.class_of(f.all_mass()))
 
 
@@ -168,7 +173,7 @@ func _begin() -> void:
 	if uid == 0:
 		for i in CLASSES.size():
 			winners[i] = _best(fields[i])
-		_tell("The tournament is over. The cups went to %s, %s and %s." % winners)
+		_tell("The tournament is over. The cups went to %s." % ", ".join(winners))
 		_end()
 		return
 	phase = "on"
@@ -239,7 +244,9 @@ func why_not_fight(f: Frame) -> String:
 		return "There is a fight in the ring."
 	if f == null:
 		return "%s has to be here, in the ring or beside it." % robot
-	if class_of(f) < 0 or class_of(f) > which:
+	if CLASSES[which].name == "Sketches" and class_of(f) != which:
+		return "Only sketches count here: it must have a chip, no receiver, and weigh no more than %d g." % roundi(Arena.ALONE * 1000)
+	if which < BotPlans.CLASSES.size() and (BotPlans.class_of(f.all_mass()).is_empty() or BotPlans.CLASSES.find(BotPlans.class_of(f.all_mass())) > which):
 		return "It weighs %d g now, too much for this class." % roundi(f.all_mass() * 1000)
 	if not Arena.can_be_driven(f):
 		return "It has no receiver and no chip: nobody could drive it."
@@ -347,7 +354,7 @@ func _finish() -> void:
 		var pays: float = CLASSES[which].pays[at - 1]
 		main.bank.earn(pays, "Robot club, tournament")
 		Sounds.tell("coin")
-		var cup := add_trophy({"class": BotPlans.CLASSES[which].name, "place": at, "robot": robot, "number": number})
+		var cup := add_trophy({"class": CLASSES[which].name, "place": at, "robot": robot, "number": number})
 		var hands: bool = main.player.held == null and main.mode == "walk"
 		if hands:
 			main.player.pick_up(cup)

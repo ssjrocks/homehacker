@@ -589,3 +589,17 @@ three first wins, but every time anew. Second place brings a little more than th
 
 **2026-12-29, a fight in a tournament starts anew after loading.** Somebody could leave a fight that goes badly. But robots keep their damage, and
 losing a tournament to a power cut is worse.
+
+**2026-12-29, the sketch that fights alone has one idea: in the middle of the ring everything near is the other robot.** The first one looked for
+something that is suddenly nearer than what was there before. That is also what a corner of the ring looks like to a robot that turns, so it fought the walls.
+Now it only has to stay in the middle, and backing off does that. It is shorter as well. Measured, it won 6 of 14 fights against Doorstop, the
+weakest that somebody drives in its class, 5 of 6 against Dust Bunny, 6 of 6 against Loose Cannon and 3 of 6 against Night Owl.
+
+**2026-12-29, its robot is heavy and simple.** Two steel plates bring it close to the limit of its class. A sketch can't aim well, but it can push, and
+grip comes from weight. A weapon would need a sketch that decides when to use it, which is the next step for whoever wants one.
+
+**2026-12-29, nobody with a receiver gets into the class for sketches, but sketches may fight everybody.** Otherwise somebody could steer against
+opponents that can't. The other way around it is brave, and allowed.
+
+**2026-12-29, the referee has the switch.** A robot without a transmitter would drive off as soon as its sketch is uploaded, on the bench too. So its battery
+is off when it comes out of the box, and in the ring it starts at the bell like everybody else.

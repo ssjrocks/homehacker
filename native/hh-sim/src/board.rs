@@ -296,6 +296,7 @@ fn module(kind: &str) -> Option<Module> {
         "ws2812" => (3000.0, 2.9, 6.5),
         "pir" => (5000.0, 2.7, 13.0),
         "slot" => (600.0, 2.8, 6.0),
+        "ireye" => (250.0, 2.8, 6.0),
         "tcs34725" => (400.0, 2.8, 6.0),
         "mq2" => (33.0, 4.0, 6.5),
         "touch" => (5000.0, 2.2, 6.0),
@@ -342,7 +343,7 @@ fn part_pins(kind: &str) -> &'static [&'static str] {
         "joystick" => &["GND", "VCC", "VRX", "VRY", "SW"],
         "encoder" => &["CLK", "DT", "SW", "VCC", "GND"],
         "relay" => &["VCC", "GND", "IN", "NC", "COM", "NO"],
-        "tmp36" | "pir" | "slot" => &["VCC", "GND", "OUT"],
+        "tmp36" | "pir" | "slot" | "ireye" => &["VCC", "GND", "OUT"],
         "mq2" => &["VCC", "GND", "DO", "AO"],
         "touch" => &["VCC", "GND", "SIG"],
         "soil" => &["VCC", "GND", "AO"],
@@ -1165,7 +1166,7 @@ impl Board {
                         c.add(Elem::Resistor { a: n("EN"), b: gnd, ohms: 1e5 });
                     }
                     "tmp36" => out("OUT", 200.0),
-                    "pir" | "slot" => out("OUT", 1000.0),
+                    "pir" | "slot" | "ireye" => out("OUT", 1000.0),
                     "touch" => out("SIG", 1000.0),
                     "hcsr04" => out("ECHO", 1000.0),
                     "soil" => out("AO", 1000.0),
@@ -1891,6 +1892,11 @@ impl Board {
                 "switchbox" => {
                     let on = (p.mem.angle as u32).count_ones() as f64;
                     c.set_ohms(p.elems[1], if on > 0.0 { 330.0 / on } else { OFF });
+                }
+                // An infrared eye pulls OUT down while something is close in front of it. The garage says so.
+                "ireye" => {
+                    let high = p.mem.input[0] < 0.5 && p.mem.alive;
+                    c.set_source(p.elems[1], if high { vcc } else { 0.0 }, 1000.0)
                 }
                 // HIGH while something is between its two arms. On a frame the marbles say so, see drive.rs.
                 "slot" => {
@@ -2720,7 +2726,7 @@ impl Board {
                         l.powered = p.mem.usb;
                         l.volts = across("5V", "GND");
                     }
-                    "button" | "pot" | "switch" | "touch" | "keypad" => l.level = p.mem.input[0],
+                    "button" | "pot" | "switch" | "touch" | "keypad" | "ireye" => l.level = p.mem.input[0],
                     "homebox" => l.level = p.mem.angle + if p.mem.input[0] > 0.5 { 8.0 } else { 0.0 },
                     "slot" => l.level = (p.mem.input[0] > 0.5 || p.mem.cut > 0) as u8 as f64,
                     "rtk" => l.level = p.mem.rtk.as_ref().map_or(0.0, |r| r.fix() as u8 as f64),

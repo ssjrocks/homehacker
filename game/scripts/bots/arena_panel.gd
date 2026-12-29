@@ -2,12 +2,13 @@ class_name ArenaPanel
 extends Control
 ## The robot club's board: the classes, who is here, and what beating them pays.
 
-const WIDE := 860.0
+const WIDE := 1180.0
+const COLUMN := 575.0
 
 var arena: Arena
 
 var _mine: Label
-var _rows := {}  ## by name: [the button, the line below it]
+var _rows := {}  ## by name: [the button, how often you have won and lost]
 
 
 func _ready() -> void:
@@ -37,16 +38,30 @@ func open() -> void:
 	v.add_child(TournamentBox.new(arena.tournament))
 	_mine = Ui.label(v, "", 16)
 	_mine.visible = arena.tournament.phase != "on"
-	for i in BotPlans.CLASSES.size() if _mine.visible else 0:
+	var columns := HBoxContainer.new()
+	columns.add_theme_constant_override("separation", roundi(WIDE - COLUMN * 2))
+	columns.visible = _mine.visible
+	v.add_child(columns)
+	for side in 2:
+		var column := VBoxContainer.new()
+		column.add_theme_constant_override("separation", 6)
+		column.custom_minimum_size.x = COLUMN
+		columns.add_child(column)
+	for i in BotPlans.CLASSES.size():
 		var c: Dictionary = BotPlans.CLASSES[i]
-		Ui.label(v, "%s, up to %d g" % [c.name, roundi(c.most * 1000)], 17, Color(1.0, 0.72, 0.3))
-		for n in Rivals.in_class(i):
-			_row(v, n)
+		_class(columns.get_child(0 if i < 2 else 1), "%s, up to %d g" % [c.name, roundi(c.most * 1000)], Rivals.in_class(i))
+	_class(columns.get_child(1), "Sketches only, up to %d g and without a receiver" % roundi(Arena.ALONE * 1000), Rivals.alone())
 	var end := HBoxContainer.new()
 	end.alignment = BoxContainer.ALIGNMENT_END
 	v.add_child(end)
 	Ui.button(end, "Close", arena.close_panel)
 	_refresh()
+
+
+func _class(v: VBoxContainer, title: String, them: Array) -> void:
+	Ui.label(v, title, 17, Color(1.0, 0.72, 0.3))
+	for n in them:
+		_row(v, n)
 
 
 func _row(v: VBoxContainer, n: String) -> void:
@@ -58,11 +73,13 @@ func _row(v: VBoxContainer, n: String) -> void:
 	text.add_theme_constant_override("separation", 0)
 	text.size_flags_horizontal = SIZE_EXPAND_FILL
 	row.add_child(text)
-	Ui.label(text, "%s, %d g.  %s." % [n, roundi(Rivals.weight(n) * 1000), r.who[0].to_upper() + r.who.substr(1)], 15)
-	Ui.wrapped(text, r.about, WIDE - 200, 13)
-	var so_far := Ui.label(row, "", 13, Ui.DIM)
-	so_far.size_flags_vertical = SIZE_SHRINK_CENTER
-	var b := Ui.button(row, "Fight for $%d" % roundi(arena.prize(n)), func():
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 12)
+	text.add_child(top)
+	Ui.label(top, "%s, %d g.  %s." % [n, roundi(Rivals.weight(n) * 1000), r.who[0].to_upper() + r.who.substr(1)], 15)
+	var so_far := Ui.label(top, "", 13, Color(0.55, 0.85, 0.6))
+	Ui.wrapped(text, r.about, COLUMN - 145, 13)
+	var b := Ui.button(row, "", func():
 		arena.close_panel()
 		arena.begin(n))
 	b.custom_minimum_size.x = 130
@@ -86,6 +103,8 @@ func _refresh() -> void:
 		var no := arena.why_not(f, n)
 		_rows[n][0].disabled = no != ""
 		_rows[n][0].tooltip_text = no
+		var rest: float = arena.rests.get(n, 0.0)
+		_rows[n][0].text = "Ready in %d:%02d" % [int(rest) / 60, int(rest) % 60] if rest > 0.0 else "Fight for $%d" % roundi(arena.prize(n))
 		var w: int = arena.won.get(n, 0)
 		var l: int = arena.lost.get(n, 0)
-		_rows[n][1].text = no if no.begins_with("They are") else "" if w + l == 0 else "%d won, %d lost" % [w, l]
+		_rows[n][1].text = "" if w + l == 0 else "%d won, %d lost" % [w, l]
