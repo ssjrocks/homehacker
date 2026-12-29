@@ -9,7 +9,7 @@ func _init(about_: Dictionary) -> void:
 	super()
 	about = about_
 	title = "%s cup" % ("gold" if about.place == 1 else "silver")
-	hold_offset = Vector3(0.0, -0.3, -0.55)
+	hold_offset = Vector3(0.16, -0.36, -0.62)
 	hold_turn = Vector3(8, 0, 0)
 	var s := 1.0 if about.place == 1 else 0.82
 	add_shape(Vector3(0.12, 0.26, 0.1) * s, Vector3(0, 0.13 * s, 0))

@@ -545,3 +545,18 @@ in the night.
 brings some in.
 
 **2026-12-29, a torn-off fin comes back whole.** It costs a walk through the grass, which is enough. A drawer full of broken fins would be good for nothing.
+
+**2026-12-29, a tournament is a table of four.** A knockout with eight sends half of those who paid home after one fight, and with eight in a table it would
+take an hour. With four everybody gets three fights, and the third is always against the best of the others.
+
+**2026-12-29, the clock of a tournament stands still while the others fight in the ring.** Watching would otherwise cost the time to repair. Nobody has
+to watch: F skips to the end, and whoever stands somewhere else finds the result on the board.
+
+**2026-12-29, fights that nobody sees are decided by lot.** Working them out with the real physics would take as long as the fights. The better robot
+wins more often, by what the club pays for beating it.
+
+**2026-12-29, a tournament pays no prizes for single fights.** The fee makes it a risk, and first place pays about as much as
+three first wins, but every time anew. Second place brings a little more than the fee, the others nothing.
+
+**2026-12-29, a fight in a tournament starts anew after loading.** Somebody could leave a fight that goes badly. But robots keep their damage, and
+losing a tournament to a power cut is worse.

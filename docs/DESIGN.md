@@ -238,6 +238,12 @@ parts two that hold each other. `arena.gd` knows who may fight whom, brings the 
 pieces into `Frame.bag`: piece to whether it is bent. A piece whose joint got more than 2.5 times what it bears is bent.
 `Vehicles.repair` takes good ones out of the bag, and new ones from the drawers for the rest.
 
+**A tournament** (`tournament.gd`, `tournament_box.gd`, `tournament_board.gd`, `trophy.gd`) is an addon of its own that uses the arena. It goes from
+"quiet" to "open" (one can enter) to "on", by seconds of play. `fights` has all six fights from the start, and everything else follows from it: `table()`, whose turn
+it is (`next`), the boards. The player is number 0 in `names`, and `uid` says which robot is theirs. A fight of the others is played in the ring
+(`Arena.let_fight`, with a second `BotPilot` in `Fight.first`) when the player stands near, and otherwise decided by lot, weighted by what
+beating them pays (`strength`). A fight that goes on isn't in the save file and starts anew after loading. Guests are in `Rivals.LIST` with `guest`.
+
 **The ring** (`robot_ring.gd`) is a group of solids like the rest of the world. Hands reach over its walls (`Arena._aim`). The shader
 of the grass knows where it stands. A fight against five motors with three chips running takes 2 ms of each round of physics.
 

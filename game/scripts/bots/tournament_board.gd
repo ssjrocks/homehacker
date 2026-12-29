@@ -56,13 +56,13 @@ func _fill() -> void:
 		for r in day.table():
 			at += 1
 			y -= 0.058
-			for t in [["%d   %s" % [at, day.called(r.who)], 0.06], [str(r.fought), 0.65], [str(r.score), 0.81], ["%+d" % roundi(r.points), 0.96]]:
+			for t in [["%d   %s" % [at, day.called(r.who)], 0.06], [str(r.fought), 0.65], [str(r.score), 0.81], [Tournament.more(r.points), 0.96]]:
 				_write(_paper, t[0], t[1], y, 38.0, RED if r.who == 0 else INK)
 		y -= 0.03
 		for f in day.fights:
 			y -= 0.045
-			_write(_paper, "%s : %s" % [day.called(f.a), day.called(f.b)], 0.06, y, 29.0, INK if f.round == day.round_ and day.phase == "on" else Color(0.4, 0.4, 0.42))
-			_write(_paper, TournamentBox.result(day, f), 0.62, y, 29.0, Color(0.4, 0.4, 0.42))
+			_write(_paper, "%s : %s" % [day.called(f.a), day.called(f.b)], 0.06, y, 29.0, RED if f.round == day.round_ and day.phase == "on" else INK)
+			_write(_paper, TournamentBox.result(day, f), 0.62, y, 29.0)
 	elif day.winners[0]:
 		_write(_paper, "The last cups went to", 0.06, y, 34.0)
 		for i in 3:

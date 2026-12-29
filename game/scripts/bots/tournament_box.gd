@@ -71,7 +71,7 @@ func _table() -> void:
 	for r in day.table():
 		at += 1
 		var c := Color(1.0, 0.86, 0.45) if r.who == 0 else Ui.INK
-		for t in [str(at), day.called(r.who), str(r.fought), str(r.score), "%+d" % roundi(r.points)]:
+		for t in [str(at), day.called(r.who), str(r.fought), str(r.score), Tournament.more(r.points)]:
 			Ui.label(g, t, 15, c)
 	var f := GridContainer.new()
 	f.columns = 2
@@ -99,7 +99,7 @@ func _process(_delta: float) -> void:
 				return
 			var f := day.mine()
 			var no := day.why_not_enter(f)
-			_mine.text = no if f == null else "Your %s, %d g%s" % [f.title, roundi(f.all_mass() * 1000), ": " + no if no else ", fights as %s for $%d." % [BotPlans.CLASSES[Tournament.class_of(f)].name, roundi(Tournament.CLASSES[Tournament.class_of(f)].fee)]]
+			_mine.text = no if f == null else "Your %s, %d g%s" % [f.title, roundi(f.all_mass() * 1000), ": " + no if no else ": %s, $%d." % [BotPlans.CLASSES[Tournament.class_of(f)].name, roundi(Tournament.CLASSES[Tournament.class_of(f)].fee)]]
 			_go.disabled = no != ""
 			_go.tooltip_text = no
 		"on":

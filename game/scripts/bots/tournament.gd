@@ -95,6 +95,11 @@ static func time(seconds: float) -> String:
 	return "%d:%02d" % [s / 60, s % 60]
 
 
+## What the referee gave somebody, more or less than the others.
+static func more(points: float) -> String:
+	return "0" if roundi(points) == 0 else "%+d" % roundi(points)
+
+
 # ---- before it
 
 func _open() -> void:
