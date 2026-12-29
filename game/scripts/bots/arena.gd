@@ -15,10 +15,13 @@ var won := {}  ## by name, how often the player has
 var lost := {}
 var rests := {}  ## by name, seconds until they are ready again
 var panel: ArenaPanel
+var tournament: Tournament
+var for_cup := false  ## the fight in the ring belongs to the tournament
 
 var _vehicles: Vehicles
 var _rival: Frame
 var _driver: Person
+var _second: Person  ## who drives the first one, when it isn't the player
 var _hud: ArenaHud
 var _pays := 0.0
 var _in := 0.0
@@ -85,6 +88,8 @@ func entered() -> Frame:
 func why_not(f: Frame, name_: String) -> String:
 	if fight:
 		return "There is a fight in the ring."
+	if tournament and tournament.phase == "on":
+		return "Today the ring belongs to the tournament."
 	if f == null:
 		return "Put your robot into the ring first."
 	if rests.get(name_, 0.0) > 0.0:
@@ -95,9 +100,13 @@ func why_not(f: Frame, name_: String) -> String:
 		return "Yours weighs %d g. That is too much for every class." % roundi(f.all_mass() * 1000)
 	if c > theirs:
 		return "Yours is too heavy for this class."
-	if f.board == null or not f.board.parts.any(func(d): return d.kind in DriveParts.RECEIVERS) and f.board.chips().is_empty():
+	if not can_be_driven(f):
 		return "Yours has no receiver and no chip: nobody could drive it."
 	return ""
+
+
+static func can_be_driven(f: Frame) -> bool:
+	return f.board != null and (f.board.parts.any(func(d): return d.kind in DriveParts.RECEIVERS) or not f.board.chips().is_empty())
 
 
 func prize(name_: String) -> float:
@@ -106,11 +115,13 @@ func prize(name_: String) -> float:
 
 # ---- a fight
 
-func begin(name_: String) -> void:
-	var mine := entered()
-	if why_not(mine, name_):
+## With `cup` it is a fight of the tournament for that robot of the player's, which has looked after the rest.
+func begin(name_: String, cup: Frame = null) -> void:
+	var mine := cup if cup else entered()
+	if cup == null and why_not(mine, name_):
 		return
 	_clear()
+	for_cup = cup != null
 	var about: Dictionary = Rivals.LIST[name_]
 	_rival = _bring(name_)
 	ring.place(mine, 0)
@@ -121,10 +132,7 @@ func begin(name_: String) -> void:
 	fight = Fight.new(ring, mine, _rival, about)
 	fight.over.connect(_done)
 	add_child(fight)
-	_driver = Person.new(Rivals.looks(name_))
-	_driver.position = Vector3(-0.62, 0, 2.0)
-	_driver.rotation.y = PI
-	ring.add_child(_driver)
+	_driver = _drives(name_, -0.62)
 	var p: Player = main.player
 	p.global_position = ring.to_global(RobotRing.DRIVER + Vector3(0.3, 0.05, 0.0))
 	p.velocity = Vector3.ZERO
@@ -141,6 +149,31 @@ func begin(name_: String) -> void:
 		main.toast("It has no receiver, so its sketch fights alone.", 6.0)
 
 
+## Two of the others fight each other, for the tournament.
+func let_fight(one: String, two: String) -> void:
+	_clear()
+	for_cup = true
+	var both := [_bring(one), _bring(two)]
+	for i in 2:
+		ring.place(both[i], i)
+		ring.mark(both[i], i)
+	_rival = both[1]
+	fight = Fight.new(ring, both[0], both[1], Rivals.LIST[two])
+	fight.let_drive(Rivals.LIST[one])
+	fight.over.connect(_done)
+	add_child(fight)
+	_driver = _drives(two, -0.62)
+	_second = _drives(one, 0.62)
+
+
+func _drives(name_: String, x: float) -> Person:
+	var who := Person.new(Rivals.looks(name_))
+	who.position = Vector3(x, 0, 2.0)
+	who.rotation.y = PI
+	ring.add_child(who)
+	return who
+
+
 func _bring(name_: String) -> Frame:
 	var v := vehicles()
 	var f := v.add_frame()
@@ -152,6 +185,13 @@ func _bring(name_: String) -> Frame:
 
 
 func _done(r: Dictionary) -> void:
+	if for_cup:
+		_driver.mood = 0.2 if r.won == 0 else 0.9
+		if _second:
+			_second.mood = 0.2 if r.won == 1 else 0.9
+		_gone_in = 7.0
+		tournament.fought(r, fight.points)
+		return
 	var name_: String = fight.names[1]
 	var who: String = Rivals.LIST[name_].who
 	var pays := LOSER if lost.get(name_, 0) == 0 else 0.0
@@ -191,7 +231,7 @@ func _clear() -> void:
 			sender.switch_off()
 		fight.queue_free()
 		fight = null
-		if is_instance_valid(mine):
+		if is_instance_valid(mine) and mine.club == "":
 			ring.unmark(mine)
 			var n := vehicles().gather_up(mine, ring.near)
 			if n:
@@ -207,6 +247,9 @@ func _clear() -> void:
 	if _driver:
 		_driver.queue_free()
 		_driver = null
+	if _second:
+		_second.queue_free()
+		_second = null
 
 
 ## F at the board while a fight goes on.
@@ -275,8 +318,11 @@ func _lies() -> Frame:
 func grab(held: Carryable, _at: Node3D) -> bool:
 	if held is Frame:
 		var p := _aim()
-		if not p.is_finite() or fight:
+		if not p.is_finite():
 			return false
+		if fight:
+			main.toast("Not while they fight.")
+			return true
 		const FREE := RobotRing.HALF - 0.16
 		p = Vector3(clampf(p.x, -FREE, FREE), RobotRing.HIGH, clampf(p.z, -FREE, FREE))
 		if Rect2(RobotRing.PIT.x, RobotRing.PIT.z, 0, 0).grow(RobotRing.PIT_WIDE / 2 + 0.12).has_point(Vector2(p.x, p.z)):
@@ -300,7 +346,7 @@ func interact(held: Carryable, _at: Node3D) -> bool:
 
 func prompt(held: Carryable, at: Node3D, text: String) -> String:
 	if fight:
-		return ("F  give up" if fight.result.is_empty() else "") if at is Usable and at.get_parent() == ring else text
+		return ("" if fight.result else "F  skip to the end" if fight.first else "F  give up") if at is Usable and at.get_parent() == ring else text
 	if held is Frame and _aim().is_finite():
 		return "E  put it into the ring"
 	if held == null and _lies():
@@ -310,7 +356,10 @@ func prompt(held: Carryable, at: Node3D, text: String) -> String:
 
 func open_panel() -> void:
 	if fight:
-		give_up()
+		if fight.first == null:
+			give_up()
+		elif fight.result.is_empty():
+			tournament.skip()
 		return
 	if main.player.held:
 		main.toast("Your hands are full. Put it into the ring.")

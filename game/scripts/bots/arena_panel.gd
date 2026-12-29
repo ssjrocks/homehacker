@@ -11,6 +11,7 @@ var _rows := {}  ## by name: [the button, the line below it]
 
 
 func _ready() -> void:
+	arena.main.ready.connect(func(): arena.tournament.changed.connect(func(): if visible: open.call_deferred()))
 	theme = Ui.theme()
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	mouse_filter = MOUSE_FILTER_STOP
@@ -33,8 +34,10 @@ func open() -> void:
 	p.add_child(v)
 	Ui.label(v, "The Bent Axle, robot fight club", 22)
 	Ui.wrapped(v, "You lose when your robot can't move for ten seconds, or leaves the floor of the ring. After two minutes points decide: 3 for each piece you knock off, 3 for turning the other one over, and 1 for every two seconds you push it. Nobody may hold the other one still for long: the referee parts you.", WIDE)
+	v.add_child(TournamentBox.new(arena.tournament))
 	_mine = Ui.label(v, "", 16)
-	for i in BotPlans.CLASSES.size():
+	_mine.visible = arena.tournament.phase != "on"
+	for i in BotPlans.CLASSES.size() if _mine.visible else 0:
 		var c: Dictionary = BotPlans.CLASSES[i]
 		Ui.label(v, "%s, up to %d g" % [c.name, roundi(c.most * 1000)], 17, Color(1.0, 0.72, 0.3))
 		for n in Rivals.in_class(i):
