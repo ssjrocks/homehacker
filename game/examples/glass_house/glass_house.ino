@@ -11,6 +11,7 @@
 //   - It only finds you while it turns. Come at it from behind
 //   - It gives up after RAM milliseconds, even when it is winning
 //   - Close to a wall you hardly jump into view
+//   - When it backs off, it doesn't see where it goes. There is a pit
 
 #include <MakerParts.h>
 #include "wheels.h"
@@ -19,10 +20,10 @@
 int SEARCH = 25;      // how fast it turns while it looks around, 0 to 100
 int SEES   = 150;     // whatever is further away than this doesn't count, in centimetres
 int JUMP   = 15;      // so much closer from one look to the next: that is a robot
-int COME   = 45;      // how fast it drives at it. Too fast, and it can't stop at the pit
+int COME   = 38;      // how fast it drives at it. Too fast, and it can't stop at the pit
 int TOUCH  = 20;      // closer than this, it pushes with all it has
-int RAM    = 2500;    // for so long at most, in milliseconds
-int BACK   = 300;     // and then it backs off for so long
+int RAM    = 3000;    // for so long at most, in milliseconds
+int BACK   = 250;     // and then it backs off for so long
 int BORED  = 2500;    // when it has found nobody for so long, it goes somewhere else
 
 // ---------- WIRING ----------
@@ -33,6 +34,7 @@ int ECHO_PIN  = 7;    // distance sensor, ECHO
 int LEFT_EYE  = 1;    // infrared eye on the left, OUT: HIGH where it sees no floor
 int RIGHT_EYE = 0;    // infrared eye on the right, OUT
 
+int side = 1;                     // 1: it turns to the right, -1: to the left
 float before = 0;                 // how far it was at the last look
 unsigned long lastFound = 0;      // when it found somebody, or went somewhere else
 
@@ -55,7 +57,7 @@ void loop() {
   } else if (millis() - lastFound > BORED) {
     walk();
   } else {
-    drive(SEARCH, -SEARCH);              // turn to the right on the spot
+    drive(SEARCH * side, -SEARCH * side);      // turn on the spot
   }
 }
 
@@ -79,23 +81,24 @@ void ram() {
   backOff();
 }
 
-// Goes somewhere else. When something is in the way, it drives a curve backwards.
+// Goes somewhere else, if there is room. From now on it turns the other way round: maybe a wall held it.
 void walk() {
   Serial.println("Nobody here");
   unsigned long start = millis();
-  if (distanceCm(TRIG_PIN, ECHO_PIN) > 40) {
+  while (millis() - start < 700 && !floorEnds() && distanceCm(TRIG_PIN, ECHO_PIN) > 40) {
     drive(COME, COME);
-    while (millis() - start < 700 && !floorEnds()) {}
-  } else {
-    drive(-80, -30);
-    delay(500);
   }
+  side = -side;
   forget();
 }
 
+// Backs off and turns a bit. Without the turn it would hang beside the pit for ever, with a wall behind it.
 void backOff() {
   drive(-90, -90);
   delay(BACK);
+  drive(60 * side, -60 * side);
+  delay(200);
+  if (floorEnds()) side = -side;         // that was the wrong way
   forget();
 }
 

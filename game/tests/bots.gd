@@ -548,7 +548,7 @@ func alone() -> void:
 	await built(Rivals.alone())
 
 
-## The club's robot with a chip of its own: its sketch is compiled, loaded, and fights. HH_FIGHTS=5 lets it do so more often.
+## The club's robot with a chip of its own: its sketch is compiled, loaded, and fights. HH_FIGHTS=5 lets it do so more often, HH_LONG=120 for longer.
 func glass() -> void:
 	var a := arena()
 	main.bank.money = 10.0
@@ -586,8 +586,7 @@ func glass() -> void:
 		check(on.call(its) and on.call(f), "at the bell both are switched on")
 		check(await until(func(): return its.global_position.distance_to(from.origin) > 0.08 or its.global_basis.z.angle_to(from.basis.z) > 0.5, 6.0), "its sketch gets going")
 		var most := 0.0  # how far it gets from where it started
-		if OS.get_environment("HH_LONG"):
-			a.fight.left = OS.get_environment("HH_LONG").to_float()
+		a.fight.left = OS.get_environment("HH_LONG").to_float() if OS.get_environment("HH_LONG") else 40.0
 		if n == 0:
 			await wait(1.0)
 			await shot("glass_fight")
@@ -920,6 +919,11 @@ func built(them: Array) -> void:
 			check(absf(Rivals.weight(which) - kg) < 0.003, "  the list says %.0f g" % (Rivals.weight(which) * 1000))
 		f.put_down(Vector3(0, 0.0, z), 0.0)
 		await wait(0.5)
+		if Rivals.LIST.has(which) and Rivals.LIST[which].has("sketch"):  # nobody steers this one, see glass()
+			check(Arena.alone(f) and f.global_basis.y.y > 0.985, "  stands on its wheels, and has a chip instead of a receiver")
+			v.drop_frame(f)
+			await wait(0.2)
+			continue
 		var t := steer(f)
 		await wait(0.7)
 		if which == "Battle bot with a chip":
