@@ -222,6 +222,8 @@ func definition() -> Dictionary:
 			p.info = _board_info()
 			out.board = {"at": _v(p.at.origin), "turn": _q(p.at.basis)}
 		out.pieces.append({"mass": Framing.mass(p), "at": _v(p.at * Framing.middle(p)), "size": _v(Framing.of(p).size), "turn": _q(p.at.basis), "grip": Framing.of(p).get("grip", 1.0)})
+		if Framing.of(p).has("boxes"):
+			out.pieces[-1].blocks = Framing.boxes(p).map(func(b: AABB): return [_v(p.at * b.get_center()), _v(b.size)])
 	for i in joints.size():
 		var j: Dictionary = joints[i]
 		var how: Dictionary = Framing.JOINTS[j.how]

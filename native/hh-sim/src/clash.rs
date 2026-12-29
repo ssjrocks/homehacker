@@ -315,9 +315,15 @@ impl Craft {
     fn bodies(&self, near: V3, far: f64) -> Vec<Body> {
         let mut out = Vec::new();
         for (i, p) in self.def.pieces.iter().enumerate().filter(|(_, p)| p.solid) {
-            let big = len(p.size) / 2.0;
-            if len(sub(self.world(self.moved(p.arm, p.at)), near)) < big + far {
-                out.push(Body { block: self.block(p.at, p.turn, mul(p.size, 0.5), p.arm), big, piece: i, arm: p.arm, blade: None, wheel: None });
+            if len(sub(self.world(self.moved(p.arm, p.at)), near)) >= len(p.size) / 2.0 + far {
+                continue;
+            }
+            let whole = [(p.at, p.size)];
+            for &(at, size) in if p.blocks.is_empty() { &whole[..] } else { &p.blocks[..] } {
+                let big = len(size) / 2.0;
+                if len(sub(self.world(self.moved(p.arm, at)), near)) < big + far {
+                    out.push(Body { block: self.block(at, p.turn, mul(size, 0.5), p.arm), big, piece: i, arm: p.arm, blade: None, wheel: None });
+                }
             }
         }
         for (k, w) in self.def.wheels.iter().enumerate() {

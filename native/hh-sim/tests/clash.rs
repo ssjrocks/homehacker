@@ -157,6 +157,28 @@ fn two_blocks_meet_head_on_and_go_on_together() {
 }
 
 #[test]
+fn an_angle_is_hit_where_it_is_and_not_in_its_empty_corner() {
+    // An L from the side: a floor 10 cm long, and a wall at its far end. Something flies in above the floor.
+    let mut angle = block(1.0, [0.1, 0.1, 0.1]);
+    angle.pieces[0].blocks = vec![([0.0, -0.045, 0.0], [0.1, 0.01, 0.1]), ([0.045, 0.005, 0.0], [0.01, 0.09, 0.1])];
+    let full = block(1.0, [0.1, 0.1, 0.1]);
+    let stops = |on: CraftDef| {
+        let mut p = Pair::new(block(0.2, [0.02, 0.02, 0.02]), on);
+        p.a.put([-0.2, 1.01, 0.0], STRAIGHT, [2.0, 0.0, 0.0], [0.0; 3]);
+        p.b.put([0.0, 1.0, 0.0], STRAIGHT, [0.0; 3], [0.0; 3]);
+        let mut near = f64::MIN;
+        for _ in 0..200 {
+            p.run(1);
+            near = near.max(p.a.at[0] - p.b.at[0]);
+        }
+        near
+    };
+    let (whole, real) = (stops(full), stops(angle));
+    assert!((whole + 0.06).abs() < 0.002, "a full box stops it outside: {whole}");
+    assert!((real - 0.03).abs() < 0.002, "the angle lets it in as far as its wall: {real}");
+}
+
+#[test]
 fn a_heavy_one_hardly_notices_a_light_one() {
     let mut p = Pair::new(block(5.0, [0.2, 0.1, 0.2]), block(0.1, [0.05, 0.05, 0.05]));
     p.a.put([-0.3, 1.0, 0.0], STRAIGHT, [4.0, 0.0, 0.0], [0.0; 3]);
