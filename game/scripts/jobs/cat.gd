@@ -37,6 +37,10 @@ func come() -> void:
 		_at = 0.0
 
 
+func eats() -> bool:
+	return out and _eating > 0.0
+
+
 func _process(delta: float) -> void:
 	if not out:
 		return

@@ -131,6 +131,11 @@ func sees(p: Vector3, reach: float, thing: Object = null) -> bool:
 	return hit.is_empty() or hit.collider == thing or hit.position.distance_to(p) < 0.12
 
 
+## How much of the picture's height something of this size takes, 0 when it isn't in there.
+func fills(p: Vector3, size: float) -> float:
+	return size / (2.0 * _cam.global_position.distance_to(p) * tan(deg_to_rad(_cam.fov) / 2)) if sees(p, 50.0) else 0.0
+
+
 func note(what: String) -> void:
 	film.note(what, seconds)
 
@@ -167,6 +172,8 @@ func _watch() -> void:
 	for a in main.addons:
 		if a is Arena and a.fight and a.fight.going() and a.fight.them.any(func(f): return is_instance_valid(f) and (f == host or sees(f.global_position + Vector3(0, 0.03, 0), 9.0, f))):
 			note("fight")
+	if Game.creatures.any(func(c): return c.visible and fills(c.global_position + Vector3(0, 0.2, 0), 0.3) > 0.1):
+		note("cat")
 	for m in main.miners:
 		if m.mining and sees(m.global_position + Vector3(0, 0.1, 0), 6.0, m):
 			note("mining")

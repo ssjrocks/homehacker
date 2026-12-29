@@ -502,3 +502,14 @@ of 10 mm, and posts with holes every 10 mm fit everywhere.
 more was the slope below it: on a gentle one two marbles side by side got stuck in 19 of 20 tries, on a steep one in none of 90.
 
 **2026-12-29, F pulls the catapult back, and on its floor F opens the frame.** Both are "use". What one looks at decides, as with the board on a frame.
+
+**2026-12-29, Priya's jobs with the cat take turns.** First a message, then pictures, then a message again. A choice between the two would be a
+menu, and the cheaper parts would always win.
+
+**2026-12-29, her screen hangs outside, by the door.** It belongs indoors. But then nobody could see whether the camera looks at the bowl, except by
+walking back to a laptop that isn't on her Wi-Fi.
+
+**2026-12-29, a sketch of its own for her Wi-Fi.** `cat_camera` is `live_camera` with another name and password. Changing two lines would have taught
+something, but whoever has just learnt to upload shouldn't fail at a password.
+
+**2026-12-29, cats earn money on the channel.** $2 for the first one, about as much as a crash. It is the internet.
