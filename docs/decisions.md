@@ -491,3 +491,14 @@ What counts is which case gives what, and that it only works once the thing is e
 in the menu. For everybody else the car settles it: gas on the left, steering on the right.
 
 **2026-12-29, the controller vibrates only for hits.** Motors that hum all the time would be tiring, and a hit should mean something.
+
+**2026-12-29, marbles have a physics of their own.** Godot's would have been free. But a gate, a light barrier and the marble between them have to agree on the
+millisecond, and small balls on thin bars are what general engines are worst at: they hop at every seam, or fall through.
+
+**2026-12-29, rails always go down 10 mm.** With a free slope every joint between two rails would need its own angle. Like this everything meets on a grid
+of 10 mm, and posts with holes every 10 mm fit everywhere.
+
+**2026-12-29, the hole of the funnel is 40 mm wide, for marbles of 16.** With 32 mm four marbles hold each other in a ring, as in reality. What mattered
+more was the slope below it: on a gentle one two marbles side by side got stuck in 19 of 20 tries, on a steep one in none of 90.
+
+**2026-12-29, F pulls the catapult back, and on its floor F opens the frame.** Both are "use". What one looks at decides, as with the board on a frame.

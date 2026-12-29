@@ -15,6 +15,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 pub mod clash;
 #[path = "meet.rs"]
 pub mod meet;
+#[path = "marbles.rs"]
+pub mod marbles;
 use clash::Lever;
 
 pub const DT: f64 = 1e-3;
@@ -74,6 +76,8 @@ pub struct CraftDef {
     /// What is printed on it, and so neither round nor strong for certain.
     #[serde(flatten)]
     pub made: MadeDef,
+    /// What marbles roll on, and what looks at them.
+    pub run: marbles::RunDef,
 }
 
 #[derive(Deserialize, Clone, Debug)]
@@ -539,6 +543,8 @@ pub trait Drive {
     fn servo(&mut self, part: u32) -> Option<f64>;
     /// Tells a servo how many newton metres it has to push with.
     fn strained(&mut self, _part: u32, _torque: f64) {}
+    /// What a light barrier or a colour sensor on a marble run has in front of it: red, green, blue, and how much.
+    fn sees(&mut self, _part: u32, _what: [f64; 4]) {}
 }
 
 /// No circuit at all.
@@ -684,6 +690,8 @@ pub struct Craft {
     /// Newtons that press each wheel down.
     pressed: Vec<f64>,
     lift: Vec<f64>,
+    /// The marbles on it.
+    pub run: marbles::Run,
 }
 
 impl Craft {
@@ -751,6 +759,7 @@ impl Craft {
             hit: 0.0,
             pressed: vec![0.0; def.wheels.len()],
             lift: vec![0.0; def.wings.len()],
+            run: marbles::Run::new(def.run.clone()),
             def,
         }
     }
@@ -759,6 +768,7 @@ impl Craft {
 
     /// Puts its own origin at a place.
     pub fn put(&mut self, origin: V3, turn: Quat, vel: V3, spin: V3) {
+        self.run.carry((self.origin(), self.turn), (origin, turn));
         self.turn = turn;
         self.at = add(origin, turn.rotate(self.middle));
         self.vel = add(vel, cross(spin, sub(self.at, origin)));
@@ -782,6 +792,7 @@ impl Craft {
         self.zones = from.zones.clone();
         self.wind = from.wind;
         (self.ms, self.track) = (from.ms, from.track.clone());
+        self.run.follow_on(&from.run);
         for (s, d) in self.shafts.iter_mut().zip(&self.def.shafts) {
             let was = from.def.shafts.iter().zip(&from.shafts).find(|(o, _)| o.part.is_some() && o.part == d.part);
             (s.speed, s.angle) = was.map_or((0.0, 0.0), |w| (w.1.speed, w.1.angle));
@@ -823,6 +834,11 @@ impl Craft {
 
     pub fn events(&mut self) -> Vec<Happened> {
         std::mem::take(&mut self.events)
+    }
+
+    /// Something about it has changed, so it has to be worked out again.
+    pub fn wake(&mut self) {
+        self.still = 0;
     }
 
     /// Milliseconds since it last moved.
@@ -994,6 +1010,7 @@ impl Craft {
         self.turn_shafts(drive, &mut force, &mut torque);
         self.fly(&mut force, &mut torque);
         self.shake(&mut force, &mut torque);
+        self.roll(drive, &mut force, &mut torque);
         self.drag(&mut force, &mut torque);
         self.vel = add(self.vel, mul(force, DT / self.mass));
         self.spin = add(self.spin, mul(self.ease(torque), DT));
@@ -1044,12 +1061,13 @@ impl Craft {
             }
         }
         self.ms += 1;
+        self.run.remember();
         self.track.push_back((self.origin(), self.turn));
         if self.track.len() > TRACK {
             self.track.pop_front();
         }
         let quiet = len(self.vel) < 0.006 && len(self.spin) < 0.05 && self.shafts.iter().all(|s| s.speed.abs() < 0.3)
-            && self.arms.iter().all(|a| a.rate.abs() < 1e-3) && !(touches.is_empty() && self.blows.is_empty());
+            && self.arms.iter().all(|a| a.rate.abs() < 1e-3) && self.run.quiet() && !(touches.is_empty() && self.blows.is_empty());
         self.still = if quiet { self.still + 1 } else { 0 };
     }
 

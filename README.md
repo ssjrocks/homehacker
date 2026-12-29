@@ -53,6 +53,8 @@ missing if it can't.
 | Shift + right mouse button | zoom in while you hold it. The wheel goes closer or further, up to 24 times |
 | E | pick up, put down |
 | F | use: open the laptop, the protoboard, the rocket, the launch box; unpack a parcel; sit down |
+| F with a jar of marbles | let one roll out where you look, or more while you hold it. On a marble: gather them |
+| F at the arm of a catapult | pull it back, let go |
 | R or mouse wheel | turn the furniture you carry; turn and tilt a camera |
 | C | fly along with the rocket |
 | WASD or arrows, Shift, Tab | with the transmitter switched on (F): steer, full power, the next receiver. C looks from behind. For a drone and a plane the keys stand at the bottom of the screen |
@@ -130,6 +132,12 @@ nothing. How they grip, push and break comes from their shape, the plastic and h
 
 Or build a robot from what others throw away. An old remote-controlled toy has two gear motors, a receiver and its own remote
 control in it, and its case saws up into plates, wheels and a skid. If one of the motors has become weak, the robot pulls to that side.
+
+### Marble runs and catapults
+
+Rails, bends, U-turns, a funnel and posts from the shop screw together on a base board, and a jar of marbles pours in at the top. Every
+marble really rolls. A catapult throws them with rubber bands: pull it back with F and let go with F, or let a servo hold it, and a
+sketch decides when.
 
 ### Robot fights
 
