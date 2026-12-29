@@ -24,6 +24,7 @@ static var _all: Array[Gamepad] = []
 var speed := 1.0  ## of looking
 var dead := 0.15  ## how far a stick can be off its middle without meaning anything
 var letters := "auto"  ## or one of NAMES
+var mode := 2  ## of the transmitter: 2 has the power on the left stick, 1 on the right one
 
 var pointer: PadPointer
 var where := ""  ## "walk", "ride", "pilot" or "point"
@@ -36,6 +37,8 @@ var _again := 0.0  ## until a held button turns the wheel once more
 var _edge := 0.0  ## how long the look stick has been pushed all the way
 var _nudge := 0.0  ## how far the mouse has moved lately
 var _only := -1  ## in tests: listen to this device and to no other
+var _races := false  ## a car is driven with the triggers
+var _told := false  ## how to ride the scooter
 var _away := false  ## somebody else has the keyboard, and probably the controller too
 
 
@@ -75,6 +78,19 @@ static func walk() -> Vector2:
 	return it.stick(0, 1.15) if it and on and it.where == "walk" else Vector2.ZERO
 
 
+## The sticks of a transmitter, by how far the thumbs push: roll or steering, pitch, power and rudder, each from -1 to 1.
+## Empty while the keys are used. What `drives` can also be steered as in a racing game, with the triggers and the left stick.
+static func sticks(drives: bool) -> Array:
+	var it := _it()
+	return it._sticks(drives) if it and on and it.where == "pilot" else []
+
+
+## On the scooter: how far the triggers for going and for braking are pulled, and which way the stick steers. Or nothing.
+static func ride() -> Array:
+	var it := _it()
+	return [it.trigger(true), it.trigger(false), it.along(JOY_AXIS_LEFT_X, 1.4)] if it and on and it.where == "ride" else []
+
+
 ## The trigger for a closer look is pulled.
 static func zooms() -> bool:
 	var it := _it()
@@ -110,6 +126,23 @@ func _live(v: float) -> float:
 
 func trigger(right: bool) -> float:
 	return clampf((axis(JOY_AXIS_TRIGGER_RIGHT if right else JOY_AXIS_TRIGGER_LEFT) - 0.06) / 0.9, 0.0, 1.0)
+
+
+## In mode 2 the left hand has power and rudder and the right one pitch and roll. In mode 1 power and pitch change hands.
+func _sticks(drives: bool) -> Array:
+	var l := Vector2(along(JOY_AXIS_LEFT_X, 1.4), -along(JOY_AXIS_LEFT_Y))
+	var r := Vector2(along(JOY_AXIS_RIGHT_X, 1.4), -along(JOY_AXIS_RIGHT_Y))
+	var out := [r.x, r.y, l.y, l.x] if mode == 2 else [r.x, l.y, r.y, l.x]
+	if drives:
+		var gas := trigger(true) - trigger(false)
+		if gas != 0.0:
+			_races = true
+		elif absf(out[2]) > 0.5:
+			_races = false
+		if _races:  # and rolling along without gas it still steers
+			out[2] = gas
+			out[0] = l.x if absf(l.x) > absf(r.x) else r.x
+	return out
 
 
 ## What the player calls this button.
@@ -236,6 +269,14 @@ func _means(b: Variant) -> Variant:
 				JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_RIGHT: return "wheel up"
 				JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_LEFT: return "wheel down"
 				"LT": return "zoom" if where == "walk" else null
+		"pilot":
+			match b:
+				JOY_BUTTON_A, JOY_BUTTON_RIGHT_SHOULDER: return KEY_SPACE  # with RB both thumbs stay on the sticks
+				JOY_BUTTON_X: return KEY_F
+				JOY_BUTTON_B: return KEY_ESCAPE
+				JOY_BUTTON_Y: return KEY_TAB
+				JOY_BUTTON_BACK: return KEY_C
+				JOY_BUTTON_LEFT_SHOULDER: return KEY_G
 		"point":
 			match b:
 				JOY_BUTTON_A: return "click"
@@ -318,6 +359,10 @@ func _process(delta: float) -> void:
 	if now != where:
 		_let_go_all()
 		where = now
+		_races = false
+		if now == "ride" and on and not _told:
+			_told = true
+			main.toast("%s  ride, further is faster      %s  brake, and then back      Left stick  steer      %s  get off" % [name_of("RT"), name_of("LT"), name_of("X")], 7.0)
 		words.where = now
 		if on:
 			words.say_anew()
