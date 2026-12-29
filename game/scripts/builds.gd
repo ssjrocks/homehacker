@@ -15,6 +15,7 @@ const LIST := {
 	"Greenhouse keeper": "Climate sensor, soil sensor and a switch box for a fan, a heater and a pump, on a battery. Sketch: greenhouse.",
 	"Cat watcher": "A motion sensor and a battery, for a message over Wi-Fi when something moves. Sketch: cat_watch.",
 	"Thermostat": "Climate sensor and a switch box, on a battery. In the garage it runs the fan in the wall. Sketch: thermostat.",
+	"Smart garage": "A home box on a battery: it runs the light, the door and the blind of the garage, and hears the bell at the front door. Sketches: bell_light, smart_garage, mqtt_garage.",
 	"Rainbow strip": "Eight color LEDs and a knob. Sketch: strip_rainbow.",
 	"Fan": "A knob that sets the speed of a motor, through a MOSFET. Sketch: fan_speed.",
 	"Code lock": "A keypad and a servo that opens the lock. Sketch: code_lock.",
@@ -173,6 +174,16 @@ static func plan(which: String) -> Array:
 			wires = [
 				[1, 4, 1, 1, "black"], [0, 4, 12, 4, "red"], [13, 4, 13, 1, "black"], [0, 13, 14, 4, "blue"],
 				[2, 5, 28, 12, "red"], [5, 13, 27, 12, "yellow"], [26, 12, 26, 1, "black"],
+			]
+		"Smart garage":
+			parts = [
+				{"kind": "esp32c3", "c": 0, "y": 6, "rot": 0},
+				{"kind": "lipo", "c": 0, "y": 3, "c2": 1, "y2": 3, "value": 500.0},
+				{"kind": "homebox", "c": 13, "y": 3, "rot": 0},
+			]
+			wires = [
+				[1, 4, 1, 1, "black"], [2, 4, 13, 4, "red"], [14, 4, 14, 1, "black"],
+				[3, 4, 15, 4, "yellow"], [4, 4, 16, 4, "blue"], [6, 4, 17, 4, "green"], [7, 5, 18, 5, "white"],
 			]
 		"Rainbow strip":
 			parts = [

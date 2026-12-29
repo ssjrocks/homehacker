@@ -140,6 +140,11 @@ marble really rolls. A board can run it all: a lift with a belt brings the marbl
 sensor looks at each, and points send it where your sketch wants it. A catapult throws them with rubber bands: pull it back with F and let go with F, or let a servo hold it, and a
 sketch decides when.
 
+### A garage that does as it is told
+
+A home box on a board switches the garage light, moves the door and the blind, and hears when a parcel rings at the front door. Your
+sketch decides what happens: from a web page, over the home server, or from any sensor you like.
+
 ### Robot fights
 
 The Bent Axle, a club of robot builders, has a ring in the field. Buy a kit, or build a robot of your own with a wedge, a fork,

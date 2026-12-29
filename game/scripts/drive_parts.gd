@@ -23,7 +23,7 @@ const WHY := {
 
 
 static func info() -> Dictionary:
-	return MowParts.info().merged(ScrapParts.info()).merged(LiftParts.info()).merged({
+	return MowParts.info().merged(ScrapParts.info()).merged(LiftParts.info()).merged(Home.info()).merged({
 		"gearmotor": {
 			"name": "Gear motor", "leads": ["+", "-"], "min": 1, "mass": 0.029, "far": true,
 			"about": "Slow and strong: 200 turns a minute at 6 V. A pin can't feed it: put a DRV8833 in between. Swap its wires and it turns the other way.",
@@ -180,6 +180,8 @@ static func words(b: ProtoBoard, d: Dictionary, l: Dictionary) -> String:
 			return MowParts.words(d, l)
 		"slot", "tcs34725":
 			return LiftParts.words(d, l)
+		"homebox":
+			return Home.words(l)
 		"drv8833":
 			return "No power at VM" if l.volts < 2.7 else "%.2f V at VM" % l.volts
 		"servo_big":
@@ -396,6 +398,7 @@ static func build(n: Node3D, kind: String) -> void:
 	match kind:
 		"deck", "rtk": MowParts.build(n, kind)
 		"slot", "tcs34725": LiftParts.build(n, kind)
+		"homebox": Home.build(n)
 		"toy_rx": ScrapParts.build(n)
 		"drv8833":
 			Parts._header(n, 6, 0)

@@ -522,3 +522,9 @@ walking back to a laptop that isn't on her Wi-Fi.
 something, but whoever has just learnt to upload shouldn't fail at a password.
 
 **2026-12-29, cats earn money on the channel.** $2 for the first one, about as much as a crash. It is the internet.
+
+**2026-12-29, without a home box the garage is as it always was.** Light on, door open, blind up, also when the battery runs out. So no sketch and no
+empty battery can lock anybody in, and old garages load as they were. A button at the door opens it by hand as well.
+
+**2026-12-29, HIGH shuts the door.** A real opener has one button that does everything in turn. For a first sketch it is easier when a pin means a
+state: HIGH is shut, LOW is open.

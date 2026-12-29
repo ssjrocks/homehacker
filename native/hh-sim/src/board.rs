@@ -137,9 +137,16 @@ struct Bare {
     farads: f64,
 }
 
-/// The outputs of a shift register, and the one that feeds the next.
 /// What a switch box turns on, in the order of the bits it reports.
 const SWITCHES: [&str; 3] = ["FAN", "HEAT", "PUMP"];
+/// And of a home box. Its fourth pin tells of the bell.
+const HOME: [&str; 3] = ["LIGHT", "DOOR", "BLIND"];
+
+/// What of it is told by a pin that is HIGH: its switches.
+fn switches(kind: &str) -> &'static [&'static str] {
+    if kind == "homebox" { &HOME } else { &SWITCHES }
+}
+/// The outputs of a shift register, and the one that feeds the next.
 const SHIFT_PINS: [&str; 9] = ["QA", "QB", "QC", "QD", "QE", "QF", "QG", "QH", "NEXT"];
 
 /// No plain LED on the board.
@@ -297,6 +304,7 @@ fn module(kind: &str) -> Option<Module> {
         "ds18b20" => (4000.0, 2.8, 6.0),
         "soil" => (660.0, 2.9, 6.0),
         "switchbox" => (2000.0, 3.2, 6.5),
+        "homebox" => (2000.0, 2.9, 6.5),
         "hc595" => (50_000.0, 1.9, 7.0),
         "sdcard" => (120.0, 3.0, 6.0),
         "tft" => (150.0, 2.8, 6.0),
@@ -339,6 +347,7 @@ fn part_pins(kind: &str) -> &'static [&'static str] {
         "touch" => &["VCC", "GND", "SIG"],
         "soil" => &["VCC", "GND", "AO"],
         "switchbox" => &["VCC", "GND", "FAN", "HEAT", "PUMP"],
+        "homebox" => &["VCC", "GND", "LIGHT", "DOOR", "BLIND", "BELL"],
         "ina219" => &["VCC", "GND", "VIN+", "VIN-"],
         "ads1115" => &["VCC", "GND", "A0", "A1", "A2", "A3"],
         "ds18b20" => &["VCC", "GND", "DATA"],
@@ -1160,6 +1169,12 @@ impl Board {
                     "touch" => out("SIG", 1000.0),
                     "hcsr04" => out("ECHO", 1000.0),
                     "soil" => out("AO", 1000.0),
+                    "homebox" => {
+                        out("BELL", 1000.0);
+                        for pin in HOME {
+                            c.add(Elem::Resistor { a: n(pin), b: gnd, ohms: 10_000.0 });
+                        }
+                    }
                     "switchbox" => {
                         for pin in SWITCHES {
                             c.add(Elem::Resistor { a: n(pin), b: gnd, ohms: 10_000.0 });
@@ -1682,7 +1697,7 @@ impl Board {
             if p.def.kind == "motor" {
                 p.mem.angle *= 0.995;
             }
-            if matches!(p.def.kind.as_str(), "relay" | "switchbox") {
+            if matches!(p.def.kind.as_str(), "relay" | "switchbox" | "homebox") {
                 p.mem.angle = 0.0; // nothing holds them any more
             }
             if let Some(s) = &p.mem.pulse {
@@ -1868,6 +1883,10 @@ impl Board {
                 "soil" => {
                     let wet = p.mem.input[0].clamp(0.0, 1.0);
                     c.set_source(p.elems[1], if p.mem.alive { vcc.min(3.3) * (0.75 - 0.45 * wet) } else { 0.0 }, 1000.0)
+                }
+                "homebox" => {
+                    let rings = p.mem.input[0] > 0.5 && p.mem.alive;
+                    c.set_source(p.elems[1], if rings { vcc.min(3.3) } else { 0.0 }, 1000.0)
                 }
                 "switchbox" => {
                     let on = (p.mem.angle as u32).count_ones() as f64;
@@ -2269,11 +2288,12 @@ impl Board {
                         let holds = on && input > if p.mem.angle > 0.5 { 1.0 } else { 2.0 };
                         p.mem.angle = holds as u8 as f64;
                     }
-                    if kind == "switchbox" {
+                    if kind == "switchbox" || kind == "homebox" {
+                        let pins = switches(kind);
                         // One bit for each of its switches, which hold on like the relay's.
                         let was = p.mem.angle as u32;
-                        p.mem.angle = (0..SWITCHES.len())
-                            .filter(|&i| on && across(SWITCHES[i], "GND") > if was >> i & 1 == 1 { 1.0 } else { 2.0 })
+                        p.mem.angle = (0..pins.len())
+                            .filter(|&i| on && across(pins[i], "GND") > if was >> i & 1 == 1 { 1.0 } else { 2.0 })
                             .map(|i| 1 << i)
                             .sum::<u32>() as f64;
                     }
@@ -2701,6 +2721,7 @@ impl Board {
                         l.volts = across("5V", "GND");
                     }
                     "button" | "pot" | "switch" | "touch" | "keypad" => l.level = p.mem.input[0],
+                    "homebox" => l.level = p.mem.angle + if p.mem.input[0] > 0.5 { 8.0 } else { 0.0 },
                     "slot" => l.level = (p.mem.input[0] > 0.5 || p.mem.cut > 0) as u8 as f64,
                     "rtk" => l.level = p.mem.rtk.as_ref().map_or(0.0, |r| r.fix() as u8 as f64),
                     "gps" => l.level = p.mem.gps.as_ref().is_some_and(|g| g.has_fix()) as u8 as f64,

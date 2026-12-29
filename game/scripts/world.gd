@@ -29,6 +29,8 @@ func _ready() -> void:
 
 
 var env := Environment.new()
+var _strips: Array[Node3D] = []
+var _probe := ReflectionProbe.new()
 var _tube: MeshInstance3D
 var _rail := Node3D.new()
 var _sock: Array[MeshInstance3D] = []
@@ -174,17 +176,15 @@ func _garage() -> void:
 		var gable := PrismMesh.new()
 		gable.size = Vector3(7.6, 1.5, 0.1)
 		MeshKit.add(self, gable, brick, Vector3(0, 3.65, z))
-	# The door, rolled up under the ceiling, and its rails.
+	# The rails of the door. The door itself is in contraptions/home.gd.
 	var steel := MeshKit.mat(Color(0.75, 0.76, 0.78), 0.35, 0.8)
-	for i in 5:
-		MeshKit.box(self, Vector3(3.2, 0.03, 0.46), MeshKit.mat(Color(0.82, 0.83, 0.82), 0.45, 0.2), Vector3(0, 2.5, 2.7 - i * 0.48))
 	for s in [-1, 1]:
 		MeshKit.box(self, Vector3(0.04, 0.06, 2.6), steel, Vector3(s * 1.64, 2.5, 1.7))
 		MeshKit.box(self, Vector3(0.05, 2.45, 0.05), steel, Vector3(s * 1.63, 1.22, 2.96))
 	# Strip lights.
 	for at in [Vector3(-0.2, 2.62, -2.1), Vector3(0.0, 2.62, 0.9)]:
 		MeshKit.box(self, Vector3(1.3, 0.06, 0.13), MeshKit.mat(Color(0.9, 0.9, 0.9), 0.4), at + Vector3(0, 0.05, 0))
-		MeshKit.cyl(self, 0.014, 1.2, MeshKit.mat(Color(1.0, 0.97, 0.9), 0.3, 0.0, 5.0), at, Vector3(0, 0, 90))
+		_strips.append(MeshKit.cyl(self, 0.014, 1.2, MeshKit.mat(Color(1.0, 0.97, 0.9), 0.3, 0.0, 5.0), at, Vector3(0, 0, 90)))
 		for dx in [-0.4, 0.4]:
 			var l := SpotLight3D.new()
 			l.position = at + Vector3(dx, -0.03, 0)
@@ -197,7 +197,8 @@ func _garage() -> void:
 			l.shadow_enabled = true
 			l.light_size = 0.12
 			add_child(l)
-	var probe := ReflectionProbe.new()
+			_strips.append(l)
+	var probe := _probe
 	probe.position = Vector3(0, 1.45, 0)
 	probe.size = Vector3(7.12, 3.02, 6.12)
 	probe.blend_distance = 0.02
@@ -207,6 +208,16 @@ func _garage() -> void:
 	probe.ambient_color = Color(0.62, 0.60, 0.56)
 	probe.ambient_color_energy = 0.62
 	add_child(probe)
+
+
+## The strip lights, on or off.
+func strips(on: bool) -> void:
+	for l in _strips:
+		if l is Light3D:
+			l.visible = on
+		else:
+			l.material_override.emission_energy_multiplier = 5.0 if on else 0.0
+	_probe.ambient_color_energy = 0.62 if on else 0.16
 
 
 func _bench() -> void:
