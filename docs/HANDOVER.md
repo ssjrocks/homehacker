@@ -44,8 +44,8 @@ be added to `_settings` in `shared.gd`, or it silently stays behind when a board
 
 ### Small
 
-- The scooter's charger and the 3D printer aren't on the power bill (`Power.use`).
-- A repaired laptop can't be opened again. Torn-off fins can't be picked up.
+- A repaired laptop can't be opened again: what was in it is forgotten when it becomes a `Laptop` (`Scrap.make_computer`), so its
+  state has to stay with it and go into the save, and F already sits down at it.
 - A vehicle with a circuit board of the player's own can't be shared. Parts printed in 0.5.0 from drawn steps go along as an STL and lose their
   screw holes.
 - Other vehicles hit a printed piece by its whole box, not by its shape (`FramePrints` has better boxes).

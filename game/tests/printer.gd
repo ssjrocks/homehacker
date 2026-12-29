@@ -147,11 +147,12 @@ func first() -> void:
 	var name_: String = p.job.name
 	main.player.global_position = Vector3(-1.0, 0.02, 7.4)
 	face(p.global_position + Vector3(0, 0.12, 0))
-	var money: float = bank.money
+	var meter: float = Power.of(main).used
 	var took := await finish(p)
 	await need(p.job.is_empty() and printing.parts.size() == 3, "three fins lie on the bed after %.0f s: %s" % [took, p.job.get("fail")])
 	check(absf(500.0 - p.spool.grams - grams) < 0.5, "%.1f g of the spool are gone" % (500.0 - p.spool.grams))
-	check(bank.money < money and bank.money > money - 1.0, "the power costs %.2f dollars" % (money - bank.money))
+	meter = Power.of(main).used - meter
+	check(meter > 0.001 and meter < 2.0, "the power for it is on the meter: %.2f dollars" % meter)
 	await frames(5)
 	await shot("printer_done")
 	check(p.busy() != "", "nothing new before the bed is free: %s" % p.busy())
