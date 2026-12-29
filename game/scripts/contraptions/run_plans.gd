@@ -11,10 +11,14 @@ const WAYS := {
 	"bend_r": [Vector3(0, 5, 0), Vector3(55, -5, -55), Vector3.RIGHT],
 	"turn_l": [Vector3(0, 5, 0), Vector3(-60, -5, 0), Vector3.BACK],
 	"turn_r": [Vector3(0, 5, 0), Vector3(60, -5, 0), Vector3.BACK],
+	"lift": [Vector3(0, 20, 140), Vector3(0, 180, -145), Vector3.FORWARD],
+	"gate": [Vector3(0, 5, 50), Vector3(0, -5, -50), Vector3.FORWARD],
+	"points": [Vector3(0, 5, 0), Vector3(-30, -5, -120), Vector3.FORWARD],  # to the left
 }
 
 const LIST := {
 	"Catapult with a servo": "Throws a marble when you press its button. F pulls it back. An ESP32-C3 and a servo that holds the arm. Sketch: catapult.",
+	"Marble sorter": "A lift carries marbles up, a gate holds each one until a sensor knows its colour, and one colour ends up in the tray. An ESP32-C3 runs it. Sketch: marble_sorter.",
 }
 
 
@@ -40,7 +44,50 @@ static func plan(which: String) -> Dictionary:
 				[0, 4, 0, 0, "red"], [1, 4, 1, 1, "black"], [12, 11, 12, 0, "red"], [11, 11, 11, 1, "black"],
 				[0, 13, 13, 11, "yellow"], [3, 4, 20, 4, "blue"], [22, 4, 22, 1, "black"],
 			]}
+		"Marble sorter":
+			return _sorter()
 	return {}
+
+
+## The lift, a U-turn, the gate and the points, and from there back through a funnel, or down into the tray.
+static func _sorter() -> Dictionary:
+	var way := chain(["turn_l", "gate", "points", "rail_100"], WAYS.lift[1])
+	var pieces := [
+		["board_300", Vector3(-50, -2.5, 0), Vector3(0, 90, 0), {}],
+		["lift", Vector3.ZERO, Vector3.ZERO, {}],
+		["servo", Vector3(-120, 0, -10), Vector3(0, 90, 0), {}],
+		["servo", Vector3(-120, 0, 40), Vector3(0, 90, 0), {}],
+		way[0],
+		[way[1][0], way[1][1], way[1][2], {"servo": 2, "back": false, "much": 0.6, "straight": 90.0}],
+		[way[2][0], way[2][1], way[2][2], {"servo": 3, "back": false, "much": 0.6, "straight": 90.0}],
+		way[3],
+		["funnel", Vector3(0, 25, 210), Vector3.ZERO, {}],
+		["post_100", Vector3(-100, 0, 130), Vector3.ZERO, {}],
+		["tray", Vector3(-100, 101.5, 130), Vector3.ZERO, {}],
+		post("post_200", way[0], 1, 1), post("post_200", way[2], 0, 1),
+		["post_200", Vector3(-110, 0, 70), Vector3.ZERO, {}],
+		["gearmotor", LiftParts.FOOT + Vector3(26, 0, 20), Vector3.ZERO, {}],
+		["slot", way[1][1] + Vector3(0, 0, -45), Vector3.ZERO, {}],
+		["tcs34725", way[1][1] + Vector3(0, -10, 45), Vector3(0, 180, 0), {}],
+		["lipo", Vector3(-130, 3, -127), Vector3(0, 90, 0), {"on": 0}],
+	]
+	return {"size": "half", "at": Vector3(-105, 0, -82), "turn": 0.0, "pieces": pieces, "parts": [
+		{"kind": "esp32c3", "c": 0, "y": 6, "rot": 0},
+		{"kind": "drv8833", "c": 10, "y": 6, "rot": 0},
+		{"kind": "servo", "c": 18, "y": 12, "rot": 0},
+		{"kind": "servo", "c": 22, "y": 12, "rot": 0},
+		{"kind": "gearmotor", "c": 10, "y": 12, "c2": 11, "y2": 12},
+		{"kind": "slot", "c": 18, "y": 4, "rot": 0},
+		{"kind": "tcs34725", "c": 22, "y": 4, "rot": 0},
+		{"kind": "lipo", "c": 0, "y": 3, "c2": 1, "y2": 3, "value": 500.0},
+	], "wires": [
+		[0, 4, 0, 0, "red"], [1, 4, 1, 1, "black"], [10, 4, 10, 0, "red"], [11, 4, 11, 1, "black"],
+		[4, 4, 12, 4, "yellow"], [13, 4, 13, 1, "black"],
+		[18, 11, 18, 1, "black"], [19, 11, 19, 0, "red"], [0, 13, 20, 11, "yellow"],
+		[22, 11, 22, 1, "black"], [23, 11, 23, 0, "red"], [1, 13, 24, 11, "green"],
+		[2, 4, 18, 5, "orange"], [18, 6, 22, 5, "orange"], [19, 5, 19, 1, "black"], [23, 5, 23, 1, "black"],
+		[3, 4, 20, 5, "blue"], [7, 5, 24, 5, "white"], [6, 4, 25, 5, "purple"],
+	]}
 
 
 ## Rails and bends that follow each other. The first one starts at `at`, looking along -z turned by `yaw`.

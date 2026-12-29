@@ -288,6 +288,8 @@ fn module(kind: &str) -> Option<Module> {
         "dht22" => (2000.0, 2.8, 6.5),
         "ws2812" => (3000.0, 2.9, 6.5),
         "pir" => (5000.0, 2.7, 13.0),
+        "slot" => (600.0, 2.8, 6.0),
+        "tcs34725" => (400.0, 2.8, 6.0),
         "mq2" => (33.0, 4.0, 6.5),
         "touch" => (5000.0, 2.2, 6.0),
         "tmp36" => (60_000.0, 2.6, 6.0),
@@ -332,7 +334,7 @@ fn part_pins(kind: &str) -> &'static [&'static str] {
         "joystick" => &["GND", "VCC", "VRX", "VRY", "SW"],
         "encoder" => &["CLK", "DT", "SW", "VCC", "GND"],
         "relay" => &["VCC", "GND", "IN", "NC", "COM", "NO"],
-        "tmp36" | "pir" => &["VCC", "GND", "OUT"],
+        "tmp36" | "pir" | "slot" => &["VCC", "GND", "OUT"],
         "mq2" => &["VCC", "GND", "DO", "AO"],
         "touch" => &["VCC", "GND", "SIG"],
         "soil" => &["VCC", "GND", "AO"],
@@ -495,6 +497,8 @@ struct Memory {
     charge: f64,
     heat: f64,
     angle: f64,
+    /// Something is in the slot of a light barrier, for this many steps more.
+    cut: u8,
     alive: bool,
     regulator_on: bool,
     warned: bool,
@@ -736,6 +740,7 @@ impl Board {
                 "mpu6050" if mem.slot.is_none() => mem.slot = Some(slot(Mpu6050::new(seed))),
                 "oled" if mem.slot.is_none() => mem.slot = Some(slot(Ssd1306::new())),
                 "sht31" if mem.slot.is_none() => mem.slot = Some(slot(Sht31::new(seed))),
+                "tcs34725" if mem.slot.is_none() => mem.slot = Some(slot(Tcs34725::default())),
                 "bh1750" if mem.slot.is_none() => mem.slot = Some(slot(Bh1750::default())),
                 "mlx90614" if mem.slot.is_none() => mem.slot = Some(slot(Mlx90614::new(seed))),
                 "compass" if mem.slot.is_none() => mem.slot = Some(slot(Hmc5883::new(seed))),
@@ -1151,7 +1156,7 @@ impl Board {
                         c.add(Elem::Resistor { a: n("EN"), b: gnd, ohms: 1e5 });
                     }
                     "tmp36" => out("OUT", 200.0),
-                    "pir" => out("OUT", 1000.0),
+                    "pir" | "slot" => out("OUT", 1000.0),
                     "touch" => out("SIG", 1000.0),
                     "hcsr04" => out("ECHO", 1000.0),
                     "soil" => out("AO", 1000.0),
@@ -1867,6 +1872,12 @@ impl Board {
                 "switchbox" => {
                     let on = (p.mem.angle as u32).count_ones() as f64;
                     c.set_ohms(p.elems[1], if on > 0.0 { 330.0 / on } else { OFF });
+                }
+                // HIGH while something is between its two arms. On a frame the marbles say so, see drive.rs.
+                "slot" => {
+                    let cut = (p.mem.input[0] > 0.5 || p.mem.cut > 0) && p.mem.alive;
+                    p.mem.cut = p.mem.cut.saturating_sub(1);
+                    c.set_source(p.elems[1], if cut { vcc } else { 0.0 }, 1000.0)
                 }
                 "touch" => {
                     let on = p.mem.input[0] > 0.5 && p.mem.alive;
@@ -2690,6 +2701,7 @@ impl Board {
                         l.volts = across("5V", "GND");
                     }
                     "button" | "pot" | "switch" | "touch" | "keypad" => l.level = p.mem.input[0],
+                    "slot" => l.level = (p.mem.input[0] > 0.5 || p.mem.cut > 0) as u8 as f64,
                     "rtk" => l.level = p.mem.rtk.as_ref().map_or(0.0, |r| r.fix() as u8 as f64),
                     "gps" => l.level = p.mem.gps.as_ref().is_some_and(|g| g.has_fix()) as u8 as f64,
                     kind => {

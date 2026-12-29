@@ -23,7 +23,7 @@ const WHY := {
 
 
 static func info() -> Dictionary:
-	return MowParts.info().merged(ScrapParts.info()).merged({
+	return MowParts.info().merged(ScrapParts.info()).merged(LiftParts.info()).merged({
 		"gearmotor": {
 			"name": "Gear motor", "leads": ["+", "-"], "min": 1, "mass": 0.029, "far": true,
 			"about": "Slow and strong: 200 turns a minute at 6 V. A pin can't feed it: put a DRV8833 in between. Swap its wires and it turns the other way.",
@@ -242,7 +242,7 @@ static func places(b: ProtoBoard) -> Dictionary:
 	for d in b.parts:
 		if b.bodies.has(d.id):
 			out[d.id] = b.bodies[d.id]
-		elif d.kind in MOTORS or d.kind in PACKS or d.kind in CONTROLLERS or d.kind in ["flow", "servo_big"]:
+		elif d.kind in MOTORS or d.kind in PACKS or d.kind in CONTROLLERS or d.kind in ["flow", "servo_big", "slot", "tcs34725"]:
 			var k: Dictionary = Framing.KINDS[d.kind]
 			var at := b.room_beside(d, Vector3(k.size.x, 0, k.size.z))
 			out[d.id] = Transform3D(Basis(), Vector3(at.x, k.size.y / 2 - Framing.middle(d).y, at.y))
@@ -274,6 +274,10 @@ static func draw(b: ProtoBoard, m: Node3D, d: Dictionary, at: Dictionary) -> boo
 		"flow":
 			for i in 6:
 				_wire(m, on.call(Vector3(-6.35 + 2.54 * i, 2, -12)), hole.call(["VCC", "GND", "SCK", "MISO", "MOSI", "CS"][i]), ProtoBoard.WIRE_COLORS[["red", "black", "yellow", "green", "blue", "white"][i]], 0.45)
+		"slot", "tcs34725":
+			var names: Array = Parts.INFO[d.kind].pins.map(func(p): return p[0])
+			for i in names.size():
+				_wire(m, on.call(Vector3((i - names.size() / 2) * 2, -3, 4.5)), hole.call(names[i]), ProtoBoard.WIRE_COLORS[["red", "black", "yellow", "green"][i]], 0.45)
 		"deck":
 			MowParts.wires(b, m, d, on, hole, back, at)
 		"lipo", "batt9v":
@@ -318,6 +322,7 @@ static func body(n: Node3D, kind: String) -> void:
 	var black := MeshKit.mat(BLACK, 0.5)
 	match kind:
 		"deck": MowParts.body(n)
+		"slot", "tcs34725": LiftParts.body(n, kind)
 		"gearmotor":
 			var yellow := MeshKit.mat(Color(0.95, 0.72, 0.06), 0.45)
 			MeshKit.box(n, Vector3(18, 22, 37) * MM, yellow, Vector3(0, 0, -16) * MM)
@@ -388,6 +393,7 @@ static func steel_() -> Material:
 static func build(n: Node3D, kind: String) -> void:
 	match kind:
 		"deck", "rtk": MowParts.build(n, kind)
+		"slot", "tcs34725": LiftParts.build(n, kind)
 		"toy_rx": ScrapParts.build(n)
 		"drv8833":
 			Parts._header(n, 6, 0)
