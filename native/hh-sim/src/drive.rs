@@ -525,6 +525,16 @@ impl Drive for Board {
         self.part(part).filter(|p| p.def.kind.starts_with("servo")).map(|p| p.mem.angle)
     }
 
+    fn sees(&mut self, part: u32, what: [f64; 4]) {
+        if let Some(p) = self.part(part) {
+            if let Some(s) = &p.mem.slot {
+                s.lock().unwrap().dev.sees(what);
+            } else {
+                p.mem.cut = if what[0] > 0.5 { 3 } else { 0 };
+            }
+        }
+    }
+
     fn strained(&mut self, part: u32, torque: f64) {
         if let Some(p) = self.part(part) {
             let s = &mut p.mem.drive;

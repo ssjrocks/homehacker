@@ -135,7 +135,7 @@ static func _funnel() -> Dictionary:
 			rails += [bar(from, to), bar(to, Vector3(s * GUARD.x, -3.7 + UP + GUARD.y + 1, -55))]
 	var hole := Vector3(0, 64, 0)
 	rails.append(block(Vector3(0, 55, 27), Vector3(46, 22, 2)))
-	rails.append_array([bowl(hole, Vector2(20, 0), Vector2(20, -6)), bowl(hole, Vector2(20, 0), Vector2(55, 24)), bowl(hole, Vector2(55, 24), Vector2(55, 38))])
+	rails.append_array([bowl(hole, Vector2(20, 0), Vector2(20, -6)), bowl(hole, Vector2(20, 0), Vector2(55, 24)), bowl(hole, Vector2(55, 24), Vector2(55, 50))])
 	for s in [-1, 1]:  # what carries it
 		rails.append(bar(Vector3(s * 12, 0, 45), Vector3(s * 23, 64, 26)))
 		rails.append(bar(Vector3(s * 12, -10, -65), Vector3(s * 21, 66, -18)))
@@ -159,6 +159,7 @@ static func _post(high: int, price: float) -> Dictionary:
 	for x in [-10, 10]:
 		for z in [-10, 10]:
 			holes.append(Framing._hole(Vector3(x, 0, z), Vector3.DOWN, 3))
+	holes.append(Framing._hole(Vector3(0, high, 0), Vector3.UP, 5))
 	for i in range(1, high / 10):
 		for d in [Vector3.FORWARD, Vector3.BACK, Vector3.LEFT, Vector3.RIGHT]:
 			holes.append(Framing._hole(Vector3(0, i * 10, 0) + d * 5, d, 10))
@@ -212,6 +213,8 @@ static func _told(r: Dictionary, at: Transform3D) -> Dictionary:
 	for k in ["a", "b", "at"]:
 		if r.get(k) is Vector3:
 			out[k] = _v(at * r[k])
+	if r.form == "belt":
+		out.way = 1.0
 	for k in ["up", "from", "along"]:
 		if r.has(k):
 			out[k] = _v(at.basis * r[k])
@@ -237,6 +240,14 @@ static func tell(f: Frame, out: Dictionary, index: Dictionary, arms: Dictionary)
 		var rails: Array = i.rails if i.has("rails") else Framing.boxes(p).map(func(b): return {"form": "box", "at": b.get_center(), "size": b.size, "turn": Basis.IDENTITY})
 		for r in rails:
 			run.tracks.append(_told(r, p.at).merged(more))
+			if r.form == "belt" and f._belts.has(p.id):
+				run.tracks[-1].merge({"shaft": f._belts[p.id][0], "way": f._belts[p.id][1]})
+		for r in i.get("swings", []):
+			run.tracks.append(_told(r, p.at).merged(more).merged({"arm": p.arm} if p.has("link") and p.has("arm") else {}, true))
+		if i.has("beam") and p.has("part"):
+			run.beams.append({"part": p.part, "a": _v(p.at * i.beam[0]), "b": _v(p.at * i.beam[1])})
+		if i.has("eye") and p.has("part"):
+			run.eyes.append({"part": p.part, "at": _v(p.at * i.eye[0]), "out": _v(p.at.basis * i.eye[1])})
 		if i.has("spring"):
 			var lean := Transform3D(Basis(Vector3.RIGHT, deg_to_rad(LEAN)), PIVOT * MM)
 			for r in _cup():
@@ -363,6 +374,12 @@ static func pose_catapult(n: Node3D, angle: float) -> void:
 
 ## Moves what moves on a frame: called before each picture.
 static func animate(f: Frame) -> void:
+	if f._belts:
+		var turned := f.sim.angles()
+		for id in f._belts:
+			var m := f.model(id)
+			if m and f._belts[id][0] < turned.size():
+				LiftParts.pose_belt(m.get_child(0), turned[f._belts[id][0]] * f._belts[id][1] * LiftParts.ROLLER)
 	var springs := f.sim.springs()
 	var k := 0
 	for p in f.pieces:

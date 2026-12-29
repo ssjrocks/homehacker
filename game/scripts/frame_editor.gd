@@ -160,7 +160,7 @@ func _build_ui() -> void:
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		_buttons[k] = b
-	Ui.label(left, "Ready-made vehicles", 15, Ui.DIM)
+	Ui.label(left, "Ready-made", 15, Ui.DIM)
 	var pick := OptionButton.new()
 	pick.focus_mode = FOCUS_NONE
 	pick.fit_to_longest_item = false
@@ -856,7 +856,7 @@ func _link_up() -> void:
 	for p in frame.pieces:
 		if servos and Framing.of(p).has("turns") and not p.has("link") and not p.get("still", false):
 			var free := servos.filter(func(s): return not frame.pieces.any(func(q): return q.get("link", {}).get("servo", 0) == s.id))
-			p.link = {"servo": free[0].id if free and Framing.of(p).has("wings") else servos[0].id, "back": p.kind == "steer", "much": 0.42 if p.kind == "steer" else 0.6, "straight": 90.0}
+			p.link = {"servo": free[0].id if free and (Framing.of(p).has("wings") or Framing.of(p).has("swings")) else servos[0].id, "back": p.kind == "steer", "much": 0.42 if p.kind == "steer" else 0.6, "straight": 90.0}
 
 
 func remove_picked() -> void:

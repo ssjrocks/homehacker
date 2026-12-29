@@ -203,6 +203,12 @@ to the simulator, and back beyond 14 cm. On a frame that is carried or worked on
 its own weight, so a light marble doesn't get everything. It is pulled back with 3 N·m at most, and a latch holds it: by hand, or a servo,
 whose angle opens it (`p.link`, as with steering).
 
+**What a board does with marbles** (`lift_parts.gd`). `"swings"` lists what of a piece turns with a servo: the fingers of a gate, the rail of
+points. They are tracks with an `arm`, so a servo that pushes a marble feels it. `"belt"` is a loop with bars across it that runs with a motor's
+shaft, by the same `press` joint that holds a wheel (`Form::Belt`, and `LiftParts.pose_belt` shows it with the same sum). `"beam"` and
+`"eye"` belong to sensors, which are parts of the board with a body on the frame: every millisecond the simulator tells the board's light barrier whether a marble
+is in its beam, and the colour sensor what light the nearest marble throws back (`Drive::sees`). The sensor itself is modelled at its registers (`color.rs`).
+
 To try a run in the simulator alone, start `contraptions:run` with `HH_DUMP=FILE`: it writes down the frame as the simulator gets it.
 
 ### Robot fights (`bots/`)

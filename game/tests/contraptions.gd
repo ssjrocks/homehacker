@@ -1,6 +1,6 @@
 extends "res://tests/kit.gd"
 ## Marble runs and catapults, built from pieces and played with: marbles from a jar, over rails, into a tray.
-## Parts: run (default), catapult, keep, look.
+## Parts: run (default), catapult, sorter, sorter_many, sorter_few (minutes long), keep, look, sorter_look.
 var v: Vehicles
 var c: Contraptions
 const MM := 0.001
@@ -158,6 +158,98 @@ func upload(f: Frame, sketch: String) -> void:
 	await f.board.flashed
 
 
+# ---- a run that a board runs
+
+## A lift, a gate, a colour sensor and points: red into the tray, all others round and round.
+func sorter() -> void:
+	await sort(["red", "blue", "green", "red", "yellow", "blue", "red", "green"], 30.0)
+	main.save()
+	var first := main
+	main = await garage()
+	v = Vehicles.of(main)
+	c = Contraptions.of(main)
+	first.queue_free()
+	await wait(1.0)
+	var g: Frame = v.frames[0] if v.frames else null
+	if not await need(g != null and g.pieces.size() == 19 and g.board != null, "it is there again after loading"):
+		return
+	g.board.sim.set_usb(g.board.chips()[0].id, true)  # to read along
+	await wait(15.0)
+	check(c.marbles.size() == 8 and c.marbles.all(func(m): return m.on == g), "with its marbles: %d" % c.marbles.size())
+	check("Marble " in g.board.logs.get(g.board.chips()[0].id, ""), "and goes on sorting: %s" % str(g.board.logs.get(g.board.chips()[0].id, "")).right(60))
+
+
+## The same for minutes, with more marbles and with few.
+func sorter_many() -> void:
+	await sort(range(24).map(func(i): return ["blue", "red", "green", "yellow"][i % 4]), 270.0)
+
+
+func sorter_more() -> void:
+	await sort(range(20).map(func(i): return ["yellow", "green", "blue"][i % 3]), 270.0)
+
+
+func sorter_few() -> void:
+	await sort(["yellow", "green"], 270.0)
+
+
+func sort(colors: Array, secs: float) -> void:
+	main.bank.free_parts = true
+	for k in ["lift", "gate", "points", "slot", "tcs34725"]:
+		check(Goods.known(k) and Goods.price(k) > 0.0, "%s: %s" % [k, Goods.title(k)])
+	var f := v.make("Marble sorter")
+	var bad := []
+	for a in f.pieces:
+		for b in f.pieces:
+			if a.id < b.id and Framing.clash(a, b):
+				bad.append([a.kind, b.kind])
+	check(bad.is_empty(), "nothing is in the way of anything: %s" % [bad])
+	if not await need(f.groups().size() == 1 and f.board != null, "all of it hangs together: %s" % [f.groups().map(func(g): return g.map(func(i): return f.find(i).kind))]):
+		return
+	if OS.has_environment("HH_DUMP"):
+		FileAccess.open(OS.get_environment("HH_DUMP"), FileAccess.WRITE).store_string(JSON.stringify(f.definition()))
+	f.put_down(Vector3(0.0, 0.0, 9.0), 0.0)
+	await wait(1.0)
+	check(f.global_basis.y.y > 0.999, "it stands")
+	await upload(f, "marble_sorter")
+	var chip: int = f.board.chips()[0].id
+	await wait(1.5)
+	var from: Vector3 = f.global_transform * (f.pieces.filter(func(p): return p.kind == "funnel")[0].at * (Vector3(0, 100, 0) * MM))
+	var all := []
+	for color in colors:
+		all.append(c.add_marble(color, from + Vector3(0.004 * (all.size() % 3 - 1), 0, 0)))
+		await wait(0.35)
+	await wait(3.0)  # some that hop out are still on their way down
+	var spilled := all.filter(func(m): return m.on == null)  # while they were poured in, on top of others
+	check(spilled.size() <= ceili(colors.size() / 8.0), "%d of %d are in" % [all.size() - spilled.size(), all.size()])
+	all = all.filter(func(m): return m.on != null)
+	var tray: Dictionary = f.pieces.filter(func(p): return p.kind == "tray")[0]
+	var kept := func() -> Array: return all.filter(func(m): return absf((tray.at.affine_inverse() * f.to_local(m.global_position)).x) < 0.05 and absf((tray.at.affine_inverse() * f.to_local(m.global_position)).z) < 0.05 and (tray.at.affine_inverse() * f.to_local(m.global_position)).y < 0.03)
+	var told := func() -> int: return f.board.logs[chip].count("Marble ")
+	var last := 0
+	var path := {}
+	for k in ceili(secs / 10.0):
+		for i in 200:
+			await wait(0.05)
+			for m in all:
+				if not path.has(m):
+					path[m] = []
+				if m.on and path[m] is Array:
+					path[m] = path[m].slice(-40) + [(f.to_local(m.global_position) / MM).round()]
+				elif not m.on and path[m] is Array:
+					print("  LOST after %.1f s: %s, by way of %s" % [k * 10 + i * 0.05, m.color, path[m]])
+					path[m] = null
+		print("  after %d s: %d came by the gate, %d in the tray, %s" % [k * 10 + 10, told.call(), kept.call().size(), all.map(func(m): return "%s%s" % [m.color[0], (f.to_local(m.global_position) / MM).round()])])
+		if not await need(told.call() > last, "it goes on"):
+			return
+		last = told.call()
+	var reds := all.filter(func(m): return m.color == "red").size()
+	check(told.call() >= secs * minf((colors.size() - reds) * 0.07, 0.4), "%d marbles came by the gate" % told.call())
+	check(kept.call().size() == reds and kept.call().all(func(m): return m.color == "red"), "in the tray: %s" % [kept.call().map(func(m): return m.color)])
+	check(all.all(func(m): return m.on == f and f.to_local(m.global_position).y > 0.004), "none fell off")
+	if OS.has_environment("HH_DUMP"):
+		FileAccess.open(OS.get_environment("HH_DUMP") + ".log", FileAccess.WRITE).store_string(f.board.logs[chip])
+
+
 # ---- a jar, and saving
 
 func keep() -> void:
@@ -249,6 +341,28 @@ func look() -> void:
 	v.editor.open(k)
 	await wait(0.5)
 	await shot("catapult_editor")
+	v.editor.close()
+
+
+## The marble sorter at work.
+func sorter_look() -> void:
+	main.bank.free_parts = true
+	var f := v.make("Marble sorter")
+	f.put_down(Vector3(0.0, 0.0, 9.0), 0.4)
+	await wait(0.5)
+	await upload(f, "marble_sorter")
+	await wait(1.0)
+	for i in 8:
+		c.add_marble(["red", "blue", "green", "yellow"][i % 4], f.to_global(Vector3(0.004 * (i % 3 - 1), 0.125, 0.21)))
+		await wait(0.4)
+	await wait(5.0)
+	await near("sorter_right", f.to_global(Vector3(0.42, 0.42, 0.42)), f.to_global(Vector3(-0.03, 0.10, 0.03)))
+	await near("sorter_gate", f.to_global(Vector3(-0.02, 0.25, -0.17)), f.to_global(Vector3(-0.06, 0.18, -0.06)))
+	await near("sorter_points", f.to_global(Vector3(-0.17, 0.30, 0.12)), f.to_global(Vector3(-0.06, 0.15, 0.02)))
+	main.player.cam.make_current()
+	v.editor.open(f)
+	await wait(0.5)
+	await shot("sorter_editor")
 	v.editor.close()
 
 

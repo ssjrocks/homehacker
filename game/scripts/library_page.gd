@@ -14,7 +14,7 @@ const FOR := {
 	"hc595": "ShiftRegister74HC595", "hcsr04": "NewPing", "ina219": "Adafruit INA219", "keypad": "Keypad", "lcd1602": "LiquidCrystal I2C", "lora": "LoRa",
 	"mlx90614": "Adafruit MLX90614 Library", "mpu6050": "Adafruit MPU6050", "nema17": "AccelStepper", "nrf24": "RF24", "oled": "Adafruit SSD1306",
 	"seg7": "SevSeg", "servo": "ESP32Servo", "sht31": "Adafruit SHT31 Library", "stepper": "AccelStepper",
-	"tft": "Adafruit ST7735 and ST7789 Library", "ws2812": "Adafruit NeoPixel",
+	"tcs34725": "Adafruit TCS34725", "tft": "Adafruit ST7735 and ST7789 Library", "ws2812": "Adafruit NeoPixel",
 }
 
 var busy := false
