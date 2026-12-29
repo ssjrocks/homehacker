@@ -8,6 +8,7 @@ Behind the gravel track stands a red tractor, and next to it a board. Bert, the 
 
 - Look at the board and press F to rent it. Bert mows and rolls the runway straight away, which takes a good minute. He waits if you stand in his way
 - The scooter makes the way there shorter. There is a table under the roof for your things
+- With the strip comes power from the flying club's **solar panel**, for nothing. Park the scooter beside the roof and it charges. Cameras charge on the table
 - The windsock shows where the wind goes. Take off and land against it: that makes everything slower and shorter
 
 ## The landing contest
