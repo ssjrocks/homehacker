@@ -116,6 +116,12 @@ func bill() -> void:
 	await wait(0.6)
 	check(not again.mining and main._toast.text.contains("No socket"), "out in the field there is no socket")
 	check(is_equal_approx(mint.speed(main.laptop), 1.0) and power.reaches(main.laptop), "a laptop has its battery")
+	# The 3D printer and the scooter still get their power while a bill is open.
+	bank.money = 1.0
+	power.owed = 8.0
+	power.used = 3.0
+	power.left = 0.01
+	check(await until(func(): power.draw(100.0); return power.owed != 8.0, 3) and absf(power.owed - 11.0) < 0.05 and bank.money == 1.0, "what they use comes on top of it: %s" % Bank.dollars(power.owed))
 
 
 func heat() -> void:

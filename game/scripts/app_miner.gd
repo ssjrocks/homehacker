@@ -128,7 +128,7 @@ const BAD := Color(1.0, 0.66, 0.35)
 func _tell(busy: bool) -> void:
 	var p := mint().power()
 	_bill.text = "The last power bill of %s isn't paid. The power for mining is off until you have the money: sell some coins." % Bank.dollars(p.owed) if p.owed > 0.0 \
-		else "Power bill so far: %s. It comes after %d:%02d more of mining." % [Bank.dollars(p.used), int(p.left) / 60, int(p.left) % 60]
+		else "Power bill so far: %s. It comes after %d:%02d more with something running." % [Bank.dollars(p.used), int(p.left) / 60, int(p.left) % 60]
 	_bill.modulate = BAD if p.owed > 0.0 else Color.WHITE
 	var slow := mint().machines().filter(func(m): return m.mining and mint().speed(m) < 0.995).size()
 	_heat.text = "It is %.0f degrees in the garage%s." % [Game.temperature + Game.garage_heat, ", and the fan in the wall is running" if p.fan else ""]

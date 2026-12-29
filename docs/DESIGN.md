@@ -353,6 +353,9 @@ soon as there is. It never grows. A garage saved before there were bills starts 
 evening. Each hour differs by up to 12 % from day to day, and the number of the hour decides how, so the next day is known ahead. The mean of
 the table is exactly 1, so whoever never looks at it pays what `Mint.POWER` says. `Power.clock` runs whether something is on or not.
 
+Whatever else hangs on a socket calls `Power.draw(watts)` in each frame, as the 3D printer and the scooter's charger do. `Power.use` puts it on
+the same meter and bill. While a bill is unpaid only mining stops, so what the others use comes on top of the debt.
+
 The meter is on the garage's Wi-Fi (`smart_meter.gd`). It is a `NetGear` server like the ones from the shop, with a name of its own
 (`called`), in `Network.theirs` like Priya's. So `mqttBegin("meter")` finds it, and its page with the curve is the one of the home server. It
 says the price under `power/price`. "off" under `power/mining` stops all machines that mine, and "on" starts those it has stopped, but
