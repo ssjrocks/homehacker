@@ -114,7 +114,7 @@ func _unhandled_input(e: InputEvent) -> void:
 
 ## Goes on until the mouse button comes up, so Shift only starts it.
 func _look_closer(delta: float) -> void:
-	zooming = zooming and active and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
+	zooming = zooming and active and (Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) or Gamepad.zooms())
 	var want: float = ZOOMS[_zoom_step] if zooming else 1.0
 	if zoom == want:
 		return
@@ -132,6 +132,8 @@ func _physics_process(delta: float) -> void:
 		go = Vector2(
 			float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A)),
 			float(Input.is_physical_key_pressed(KEY_S)) - float(Input.is_physical_key_pressed(KEY_W))).normalized()
+		if go == Vector2.ZERO:
+			go = Gamepad.walk()  # a stick that is pushed half-way walks at half the speed
 	if chair:
 		if go != Vector2.ZERO or active and Input.is_physical_key_pressed(KEY_SPACE):
 			stand_up()

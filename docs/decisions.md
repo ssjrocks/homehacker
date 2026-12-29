@@ -457,3 +457,12 @@ half a round after the key was up. Without the limit a disc turned its own robot
 
 **2026-12-27, the referee parts two that hold each other.** After six seconds, as in real fights. Two wedges can get stuck in each other for good, and
 then nobody has lost.
+
+**2026-12-29, a controller's buttons are keys.** The game reads keys in some thirty places. Godot's input actions would have been the textbook way, and
+a change in every one of them. Now the buttons send key events, and only what is better with a stick is asked for separately.
+
+**2026-12-29, the hints are translated for the controller.** The alternative was a function around every text that names a key, about a hundred of them, and
+someone would forget it in the next one. The price: a new way of writing about a key needs a look at `PadWords`.
+
+**2026-12-29, Y picks up and X uses.** A jumps, as in most games one walks about in, and B always leads out. The two things one does all the time are
+next to each other under the thumb.
