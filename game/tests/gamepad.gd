@@ -12,11 +12,15 @@ func steps() -> void:
 			pad = a
 	await need(OS.get_environment("HH_PAD") == str(CONTROLLER), "the test's own controller is the only one that counts")
 	var part := OS.get_environment("HH_PART")
-	for s in ["walk", "hands", "hints", "unplugged", "look"]:
+	for s in parts():
 		if part in ["", s]:
 			print("  -- " + s)
 			await call(s)
 			await pad_rest()
+
+
+func parts() -> Array:
+	return ["walk", "hands", "hints", "unplugged", "look"]
 
 
 func pace() -> float:
@@ -188,17 +192,21 @@ func hands() -> void:
 	check(main.mode == "walk", "B closes it")
 
 
-## Steers the pointer onto a control with the stick alone, as a thumb would.
-func point_at(c: Control, most := 6.0) -> bool:
+## Steers the pointer to a point of the screen with the stick alone, as a thumb would.
+func point_to(at: Vector2, near := 5.0, most := 8.0) -> bool:
 	var ok := await until(func():
-		var to: Vector2 = c.get_global_rect().get_center() - pad.pointer.at
+		var to: Vector2 = at - pad.pointer.at
 		var far := to.length()
-		pad_left(Vector2.ZERO if far < 6.0 else to.normalized() * clampf(far / 200.0, 0.32, 1.0))
-		return far < 6.0, most)
+		pad_left(Vector2.ZERO if far < near else to.normalized() * clampf(far / 200.0, 0.32, 1.0))
+		return far < near, most)
 	await pad_rest()
 	if not ok:
-		print("  the pointer didn't get to %s, it is at %s" % [c.get_global_rect(), pad.pointer.at])
+		print("  the pointer didn't get to %s, it is at %s" % [at, pad.pointer.at])
 	return ok
+
+
+func point_at(c: Control) -> bool:
+	return await point_to(c.get_global_rect().get_center())
 
 
 func hints() -> void:
