@@ -229,3 +229,34 @@ fn a_whole_car_drives_on_its_own_battery() {
     ride(&mut b, &mut c, 700);
     assert!(c.spin[1] < -0.8, "{:?}", c.spin);
 }
+
+/// Two gear motors on the receiver board of a toy car, the second one worn.
+#[test]
+fn a_toy_receiver_drives_worn_motors() {
+    use hh_sim::worn::Trial;
+    let turns = |sticks: &str, worn: &str| -> (f64, f64) {
+        let mut t = Trial::new(&format!(
+            r#"{{"parts": [
+            {{"id": 1, "kind": "lipo", "value": 900, "pins": {{"+": 3000, "-": 3001}}, "input": [1, 0, 0], "charge": 0.9}},
+            {{"id": 2, "kind": "toy_rx", "pins": {{"VCC": 3000, "GND": 3001, "L+": 3002, "L-": 3003, "R+": 3004, "R-": 3005}}, "input": {sticks}}},
+            {{"id": 3, "kind": "gearmotor", "pins": {{"+": 3002, "-": 3003}}}},
+            {{"id": 4, "kind": "gearmotor", "pins": {{"+": 3004, "-": 3005}}, "worn": {worn}}}], "wires": []}}"#
+        ))
+        .unwrap();
+        t.run(1500);
+        let l = t.looks();
+        let at = |id| l.iter().find(|(i, _)| *i == id).unwrap().1.level;
+        (at(3), at(4))
+    };
+    let good = r#"{"fault": "", "amount": 0}"#;
+    let (l, r) = turns("[0, 1, 1]", good);
+    assert!(l > 1.8 && (l - r).abs() < 0.01, "ahead: {l} {r}");
+    let (l, r) = turns("[1, 0, 1]", good);
+    assert!(l > 1.8 && r < -1.8, "round to the right: {l} {r}");
+    let (l, r) = turns("[0, 1, 0]", good);
+    assert!(l == 0.0 && r == 0.0, "nobody has its remote: {l} {r}");
+    let (l, r) = turns("[0, 1, 1]", r#"{"fault": "weak", "amount": 0.5}"#);
+    assert!(r > 0.5 && r < l * 0.95, "a weak one is slower: {l} {r}");
+    let (l, r) = turns("[0, 1, 1]", r#"{"fault": "stuck", "amount": 1}"#);
+    assert!(l > 1.5 && r == 0.0, "a stuck one stands still: {l} {r}");
+}

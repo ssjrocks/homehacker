@@ -40,6 +40,7 @@ var _buttons := {}
 var _heads := {}
 var _mine: VBoxContainer
 var _printed: VBoxContainer
+var _used: VBoxContainer  ## what the crate of used parts has for a frame
 var _hint: Label
 var _inspect: VBoxContainer
 var _live: Label
@@ -56,6 +57,7 @@ func _ready() -> void:
 	add_child(cam)
 	_build_ui()
 	main.bank.changed.connect(func(): if frame: _count.call_deferred())
+	UsedBox.here.changed.connect(func(): if frame: _count.call_deferred())
 	visible = false
 
 
@@ -148,6 +150,9 @@ func _build_ui() -> void:
 	_printed = VBoxContainer.new()
 	_printed.add_theme_constant_override("separation", 4)
 	list.add_child(_printed)
+	_used = VBoxContainer.new()
+	_used.add_theme_constant_override("separation", 4)
+	list.add_child(_used)
 	Ui.label(list, "In your drawers", 13, Ui.DIM)
 	for k in Framing.KINDS:
 		var part: bool = Framing.KINDS[k].get("part", false)
@@ -188,7 +193,7 @@ func _count() -> void:
 		var part: bool = Framing.KINDS[k].get("part", false)
 		_buttons[k].text = (Parts.INFO[k].name if part else Framing.KINDS[k].name) + ("" if bank.free_parts else "   %d" % bank.count(k))
 		_buttons[k].modulate.a = 1.0 if bank.has(k) else 0.5
-	for box in [_mine, _printed]:
+	for box in [_mine, _printed, _used]:
 		for c in box.get_children():
 			c.queue_free()
 	var prints := FramePrints.kinds(bank)
@@ -198,6 +203,7 @@ func _count() -> void:
 		var b := Ui.button(_printed, "%s   %d" % [Prints.made[k].name, bank.count(k)], func(): _take({"kind": k}), Framing.of({"kind": k}).about)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_count_used()
 	if frame.board == null:
 		return
 	var loose := frame.board.parts.filter(func(d): return Framing.KINDS.get(d.kind, {}).get("part", false) and frame.piece_of(d.id).is_empty())
@@ -207,6 +213,33 @@ func _count() -> void:
 		var b := Ui.button(_mine, Parts.INFO[d.kind].name, func(): _take({"kind": d.kind, "part": d.id}), "It is wired already. Give it a place on the frame.")
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+
+
+## The crate: what came out of old cases by kind and color, and each motor and battery by itself, for no two are alike.
+func _count_used() -> void:
+	var all := UsedBox.here.items.filter(ScrapParts.fits_frame)
+	if all:
+		Ui.label(_used, "Out of old things", 13, Ui.DIM)
+	var alike := {}
+	for i in all:
+		var key := "%s of %s" % [i.kind, i.get("model", "")] if ScrapParts.is_cut(i.kind) else str(i.uid)
+		if not alike.has(key):
+			alike[key] = []
+		alike[key].append(i)
+	for key in alike:
+		var i: Dictionary = alike[key][0]
+		var cut := ScrapParts.is_cut(i.kind)
+		var b := Ui.button(_used, UsedBox.title(i) + ("   %d" % alike[key].size() if cut else ""), func(): _take_used(i),
+			(Framing.KINDS[i.kind].about + "\nIt was a %s." % i.from) if cut else Gadgets.sentence(UsedBox.story(i)) + (", and " + UsedBox.verdict(i) if i.said else ""))
+		b.name = "used%d" % i.uid
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		if not cut:
+			b.add_theme_color_override("font_color", UsedList.color_of(i))
+
+
+func _take_used(item: Dictionary) -> void:
+	_take({"kind": item.kind, "used": ScrapParts.used_of(item)})
 
 
 func _on_changed() -> void:
@@ -249,6 +282,10 @@ func _show_inspector() -> void:
 	Ui.label(_inspect, Framing.title(p), 18)
 	if p.kind != "board":
 		Ui.wrapped(_inspect, (Parts.INFO[p.kind] if Framing.of(p).get("part", false) else Framing.of(p)).get("about", ""), 270, 13)
+	if p.has("used") and ScrapParts.is_cut(p.kind):
+		Ui.wrapped(_inspect, Gadgets.sentence(UsedBox.story(p.used)) + ".", 270, 14, Ui.ACCENT)
+	elif p.has("used"):
+		UsedPick.about(_inspect, p.used)
 	if frame.board and p.get("part", 0) and frame.board.find(p.part):
 		_live = Ui.wrapped(_inspect, "", 270, 14, Ui.INK)
 		DriveParts.options(_inspect, frame.board, frame.board.find(p.part), main.bank, _show_inspector)
@@ -265,7 +302,7 @@ func _show_inspector() -> void:
 			close()
 			main.open_bench(b), "Opens it on the bench view, where it sits")
 	Ui.button(_inspect, "Move it", move_picked)
-	Ui.button(_inspect, "Del  Take it off", remove_picked, "Back into the drawer" if not p.get("part", 0) else "Off the frame and off the board, back into the drawer")
+	Ui.button(_inspect, "Del  Take it off", remove_picked, ("Back into the %s" if not p.get("part", 0) else "Off the frame and off the board, back into the %s") % ("crate of used parts" if p.has("used") else "drawer"))
 	if p.get("part", 0):
 		Ui.button(_inspect, "Take it off, leave it wired", func(): _unmount(p.id), "It lies beside the board then")
 
@@ -303,7 +340,7 @@ func _about_frame() -> void:
 			var n := vehicles.repair(frame)
 			main.toast("%s back in place." % Ui.count(n, "piece")), "Puts back what broke off and lies nearby or in its bag. New parts from your drawers take the place of what is bent or gone.")
 	Ui.button(_inspect, "Share this vehicle", share, "Saves it as a file, with its board and sketch, for somebody else who has the game")
-	Ui.button(_inspect, "Take it all apart", take_apart, "Everything goes back into your drawers, the board into your hands")
+	Ui.button(_inspect, "Take it all apart", take_apart, "Everything goes back into your drawers and the crate of used parts, the board into your hands")
 
 
 func _about_turning(p: Dictionary) -> void:
@@ -581,7 +618,7 @@ func _take(piece: Dictionary) -> void:
 	if i.get("part", false) and frame.board == null:
 		main.toast("Motors and batteries hang on the wires of a board. Put a board on the frame first: take one from the bench, look at the frame and press F.", 7.0)
 		return
-	if not piece.has("part") and not piece.has("board") and not piece.has("moved") and not main.bank.has(piece.kind):
+	if not piece.has("part") and not piece.has("board") and not piece.has("moved") and not piece.has("used") and not main.bank.has(piece.kind):
 		main.toast("There is none in your drawers. The Parts Bin has them.")
 		return
 	if i.get("strap", false) and frame.pieces.is_empty():
@@ -600,6 +637,8 @@ func _take(piece: Dictionary) -> void:
 		DriveParts.body(_ghost, piece.kind)
 	elif piece.kind == "board":
 		MeshKit.box(_ghost, i.size, MeshKit.mat(Color(0.93, 0.93, 0.9), 0.5), i.middle)
+	elif piece.has("used"):
+		FrameLook.piece(_ghost, piece)
 	else:
 		FrameLook.goods(_ghost, piece.kind)
 	_ghost.visible = false
@@ -673,7 +712,7 @@ func _mark(hole := {}) -> void:
 # ---- changes
 
 func _remember() -> void:
-	_past.append({"pieces": frame.pieces.duplicate(true), "joints": frame.joints.duplicate(true), "board": frame.board.to_save() if frame.board else {}, "bank": _all_goods()})
+	_past.append({"pieces": frame.pieces.duplicate(true), "joints": frame.joints.duplicate(true), "board": frame.board.to_save() if frame.board else {}, "bank": _all_goods(), "used": _all_used()})
 	if _past.size() > 50:
 		_past.pop_front()
 
@@ -682,11 +721,25 @@ func _remember() -> void:
 func _all_goods() -> Dictionary:
 	var out := {}
 	for p in frame.pieces:
-		if p.kind != "board" and (not p.get("part", 0) or p.get("torn", false)) and not p.get("cut"):
+		if p.kind != "board" and (not p.get("part", 0) or p.get("torn", false)) and not p.get("cut") and not p.has("used"):
 			out[p.kind] = out.get(p.kind, 0) + 1
 	if frame.board:
 		for d in frame.board.parts:
-			out[Parts.drawer(d)] = out.get(Parts.drawer(d), 0) + 1
+			if not d.has("used"):
+				out[Parts.drawer(d)] = out.get(Parts.drawer(d), 0) + 1
+	return out
+
+
+## And what of the crate is on them, by its number there.
+func _all_used() -> Dictionary:
+	var out := {}
+	for p in frame.pieces + ([_hold] if _hold.has("moved") else []):
+		if p.has("used") and (not p.get("part", 0) or p.get("torn", false)):
+			out[int(p.used.uid)] = p.used.merged({"kind": p.kind})
+	if frame.board:
+		for d in frame.board.parts:
+			if d.has("used"):
+				out[int(d.used.uid)] = UsedBox.from_part(d, frame.board.looks.get(d.id, {}).get("level", 1.0) if d.kind in ["lipo", "batt9v"] else -1.0)
 	return out
 
 
@@ -694,8 +747,12 @@ func undo() -> void:
 	if _past.is_empty():
 		return
 	var to: Dictionary = _past.pop_back()
+	var used := _all_used()
+	if to.used.keys().any(func(uid): return not used.has(uid) and UsedBox.here.find(uid).is_empty()):
+		main.toast("A used part of it isn't in the crate any more.")
+		return
 	var now := _all_goods()
-	if _hold.has("moved") and _hold.kind != "board" and not _hold.has("part"):
+	if _hold.has("moved") and _hold.kind != "board" and not _hold.has("part") and not _hold.has("used"):
 		now[_hold.kind] = now.get(_hold.kind, 0) + 1  # still the player's, only not in its place
 	_drop_hold()
 	if frame.board and to.board.is_empty():  # it had just come onto the frame
@@ -716,6 +773,12 @@ func undo() -> void:
 		elif n < 0:
 			main.bank.take(k, -n)
 		now[k] = to.bank.get(k, 0)
+	for uid in used:
+		if not to.used.has(uid):
+			UsedBox.here.add(used[uid])
+	for uid in to.used:
+		if not used.has(uid):
+			UsedBox.here.take(uid)
 	if not frame.find(picked):
 		picked = 0
 	frame.rebuild()
@@ -743,13 +806,18 @@ func place() -> void:
 		Sounds.play("rip", frame.global_position, -16.0, 1.6)
 		return
 	var part: bool = Framing.of(p).get("part", false)
+	var used := UsedBox.here.find(p.used.uid) if p.has("used") and not p.has("moved") else {}
 	if part and not p.has("part"):
-		p.part = DriveParts.wire_in(frame.board, p.kind)
+		p.part = DriveParts.wire_in(frame.board, p.kind, UsedBox.to_part(used) if used else {})
 		if p.part <= 0:
 			_past.pop_back()
 			main.toast("There is no room for its pins on the board.")
 			return
-	if not p.has("moved") and not _hold.has("part"):
+	elif part and frame.board.find(p.part).has("used"):
+		p.used = frame.board.find(p.part).used.duplicate()
+	if used:
+		UsedBox.here.take(used.uid)
+	elif not p.has("moved") and not _hold.has("part"):
 		main.bank.take(p.kind)
 	p.erase("moved")
 	p.at = _spot.at
@@ -759,7 +827,11 @@ func place() -> void:
 	Sounds.play("rip" if _spot.get("how", "") == "strap" else "click", frame.global_position, -12.0)
 	_link_up()
 	frame.whole = {}
-	var more: Dictionary = {"kind": p.kind} if not part and not _hold.has("moved") and main.bank.has(p.kind) else {}
+	var more: Dictionary = {"kind": p.kind} if not part and not _hold.has("moved") and not used and main.bank.has(p.kind) else {}
+	if used and not part:
+		var next := ScrapParts.another(p.kind, used.get("model", ""))
+		if next and next.get("model", "") == used.get("model", ""):
+			more = {"kind": p.kind, "used": ScrapParts.used_of(next)}
 	var again := [_which, _quarter]
 	_drop_hold()
 	if more:  # the next one of the same kind, held the same way
@@ -795,12 +867,13 @@ func remove_picked() -> void:
 		_hand_back_later(b)
 		return
 	frame.remove_piece(p.id)
-	if p.get("part", 0) and not p.get("torn", false) and frame.board:
+	if p.get("part", 0) and not p.get("torn", false) and frame.board and frame.board.find(p.part):
+		UsedBox.put_back(main.bank, frame.board, frame.board.find(p.part))
 		frame.board.remove(p.part)
-	if p.get("cut"):
+	elif p.get("cut"):
 		main.toast("That goes in the bin.")
 	else:
-		main.bank.give(p.kind)
+		ScrapParts.put_back(main.bank, p)
 	_after_loss()
 
 
@@ -837,7 +910,7 @@ func take_apart() -> void:
 	_drop_hold()
 	for p in frame.pieces:
 		if p.kind != "board" and (not p.get("part", 0) or p.get("torn", false) or frame.board == null) and not p.get("cut"):
-			main.bank.give(p.kind)
+			ScrapParts.put_back(main.bank, p)
 	var b: ProtoBoard = frame.take_board() if frame.board else null
 	frame.pieces = []
 	frame.joints = []

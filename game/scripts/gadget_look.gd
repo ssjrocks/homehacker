@@ -7,6 +7,11 @@ const STEEL := Color(0.72, 0.73, 0.75)
 const WALL := 2.5  ## mm
 
 
+## The width of the case without its wheels.
+static func wide_of(model: String) -> float:
+	return {"buggy": 78.0, "crawler": 100.0}.get(model, Gadgets.MODELS[model].size.x)
+
+
 static func size(model: String) -> Vector3:
 	return Gadgets.MODELS[model].size * MM
 
@@ -53,14 +58,29 @@ static func outer(n: Node3D, model: String) -> void:
 		"buggy":
 			_wheels(n, s, 0.0, dark, chrome)
 			var body := MeshKit.mat(Gadgets.MODELS[model].shell, 0.3)
-			MeshKit.slab(n, Vector3(86, 16, 188) * MM, 0.012, body, Vector3(0, 14 * MM, 0))
+			var end := s.z / 2
+			MeshKit.slab(n, Vector3(76, 16, s.z - 8) * MM, 0.012, body, Vector3(0, 14 * MM, 0))
 			MeshKit.slab(n, Vector3(66, 20, 74) * MM, 0.010, MeshKit.mat(Color(0.12, 0.14, 0.17), 0.15), Vector3(0, 30 * MM, 8 * MM))
 			MeshKit.slab(n, Vector3(60, 3, 60) * MM, 0.008, body, Vector3(0, 50 * MM, 8 * MM))
 			MeshKit.label(n, "7", Vector3(0, 53.4 * MM, 8 * MM), 34.0, Color(1, 1, 1))
-			MeshKit.label(n, "DUNE HOPPER", Vector3(0, 30.4 * MM, -58 * MM), 9.0, Color(0.1, 0.05, 0.0))
+			MeshKit.label(n, "DUNE HOPPER", Vector3(0, 30.4 * MM, -72 * MM), 9.0, Color(0.1, 0.05, 0.0))
 			for x in [-26, 26]:
-				MeshKit.cyl(n, 0.008, 0.004, MeshKit.mat(Color(1, 1, 0.9), 0.1), Vector3(x, 24, -94) * MM, Vector3(90, 0, 0))
-			MeshKit.box(n, Vector3(80, 3, 14) * MM, dark, Vector3(0, 46, 88) * MM, Vector3(-8, 0, 0))
+				MeshKit.cyl(n, 0.008, 0.004, MeshKit.mat(Color(1, 1, 0.9), 0.1), Vector3(x, 24, -end + 4) * MM, Vector3(90, 0, 0))
+			MeshKit.box(n, Vector3(80, 3, 14) * MM, dark, Vector3(0, 46, end - 10) * MM, Vector3(-8, 0, 0))
+			for x in [-24, 24]:
+				MeshKit.box(n, Vector3(3, 18, 6) * MM, dark, Vector3(x, 37, end - 10) * MM)
+		"crawler":
+			_wheels(n, s, 0.0, dark, chrome)
+			var body := MeshKit.mat(Gadgets.MODELS[model].shell, 0.35)
+			var trim := MeshKit.mat(Color(0.95, 0.80, 0.15), 0.4)
+			MeshKit.slab(n, Vector3(98, 24, s.z - 6) * MM, 0.010, body, Vector3(0, 20, 0) * MM)
+			MeshKit.slab(n, Vector3(80, 18, 84) * MM, 0.008, MeshKit.mat(Color(0.12, 0.14, 0.17), 0.15), Vector3(0, 44, 26) * MM)
+			MeshKit.slab(n, Vector3(76, 3, 76) * MM, 0.006, body, Vector3(0, 61, 26) * MM)
+			for x in [-1, 1]:  # bars over the cab, and the eyes of a weasel
+				MeshKit.add(n, MeshKit.tube(PackedVector3Array([Vector3(x * 42, 42, 72) * MM, Vector3(x * 42, 67, 60) * MM, Vector3(x * 42, 67, -8) * MM, Vector3(x * 42, 42, -26) * MM]), 0.0022, 8), trim)
+				MeshKit.ball(n, 0.009, MeshKit.mat(Color(1, 1, 0.9), 0.1), Vector3(x * 24, 42, -s.z / 2 + 14) * MM)
+				MeshKit.ball(n, 0.004, dark, Vector3(x * 24, 44, -s.z / 2 + 6) * MM)
+			MeshKit.label(n, "MUD WEASEL", Vector3(0, 44.6, -46) * MM, 11.0, Color(0.95, 0.80, 0.15))
 		"laptop":
 			MeshKit.slab(n, Vector3(s.x, 15, s.z) * MM, 0.009, shell)
 			MeshKit.slab(n, Vector3(s.x, 9.5, s.z - 6) * MM, 0.009, MeshKit.mat(Gadgets.MODELS[model].shell.lightened(0.1), 0.35, 0.3), Vector3(0, 17, 2) * MM)
@@ -77,9 +97,10 @@ static func outer(n: Node3D, model: String) -> void:
 
 static func _wheels(n: Node3D, s: Vector3, up: float, dark: Material, chrome: Material) -> void:
 	for x in [-1, 1]:
-		for z in [-62, 62]:
-			MeshKit.cyl(n, 0.022, 0.020, dark, Vector3(x * (s.x / 2 - 10), 22 + up, z) * MM, Vector3(0, 0, 90))
-			MeshKit.cyl(n, 0.012, 0.0206, chrome, Vector3(x * (s.x / 2 - 10), 22 + up, z) * MM, Vector3(0, 0, 90))
+		for z in [-1, 1]:
+			var at := Vector3(x * (s.x / 2 - 11), 28 + up, z * (s.z / 2 - 36)) * MM
+			MeshKit.cyl(n, 0.028, 0.022, dark, at, Vector3(0, 0, 90))
+			MeshKit.cyl(n, 0.016, 0.0226, chrome, at, Vector3(0, 0, 90))
 
 
 # ---- open
@@ -88,7 +109,7 @@ static func _wheels(n: Node3D, s: Vector3, up: float, dark: Material, chrome: Ma
 static func tray(n: Node3D, model: String) -> void:
 	var spec: Dictionary = Gadgets.MODELS[model]
 	var s: Vector3 = spec.size
-	var wide := s.x if model != "buggy" else 78.0
+	var wide := wide_of(model)
 	var shell := MeshKit.mat(spec.shell, 0.5)
 	var inside := MeshKit.mat(spec.shell.darkened(0.45), 0.7)
 	var tall := s.y - WALL
@@ -101,8 +122,8 @@ static func tray(n: Node3D, model: String) -> void:
 		MeshKit.cyl(n, post(model) * MM, (tall - 0.5) * MM, inside, Vector3(p.x, tall / 2, p.y) * MM, Vector3.ZERO, -1.0, 12)
 	var dark := MeshKit.mat(Color(0.05, 0.05, 0.06), 0.5)
 	match model:
-		"buggy":
-			_wheels(n, s, 6.0, dark, MeshKit.mat(Color(0.82, 0.83, 0.85), 0.2, 0.9))
+		"buggy", "crawler":
+			_wheels(n, s, 0.0 if model == "buggy" else 14.0, dark, MeshKit.mat(Color(0.82, 0.83, 0.85), 0.2, 0.9))
 		"pc":
 			var face := s.z / 2 * MM
 			MeshKit.box(n, Vector3(s.x, s.y, 6) * MM, MeshKit.mat(spec.shell.lightened(0.12), 0.5), Vector3(0, s.y / 2, s.z / 2 + 3) * MM)
@@ -159,7 +180,7 @@ static func post(model: String) -> float:
 static func lid(n: Node3D, model: String) -> void:
 	var spec: Dictionary = Gadgets.MODELS[model]
 	var s: Vector3 = spec.size
-	var wide := s.x if model != "buggy" else 78.0
+	var wide := wide_of(model)
 	var y := (s.y - WALL) * MM
 	var shell := MeshKit.mat(spec.shell.darkened(0.08), 0.5)
 	MeshKit.slab(n, Vector3(wide, WALL, s.z) * MM, 0.004, shell, Vector3(0, y, 0))
@@ -189,7 +210,7 @@ static func lid(n: Node3D, model: String) -> void:
 		"radio":
 			MeshKit.slab(n, Vector3(60, 0.8, 32) * MM, 0.003, MeshKit.mat(spec.shell.darkened(0.25), 0.6), Vector3(-44 * MM, top, 22 * MM))
 			MeshKit.label(n, "9V", Vector3(-44 * MM, top + 0.001, 22 * MM), 9.0, Color(0.9, 0.85, 0.7))
-	var at := Vector3(0.0 if model != "radio" else 30.0, s.y + 0.1, 0) if model != "buggy" else Vector3(0, s.y + 0.1, 30)
+	var at := Vector3(0.0 if model != "radio" else 30.0, s.y + 0.1, 0) if not model in ["buggy", "crawler"] else Vector3(0, s.y + 0.1, 30)
 	var w := minf(wide * 0.5, 90.0)
 	MeshKit.box(n, Vector3(w, 0.3, w * 0.5) * MM, paper, at * MM)
 	MeshKit.label(n, "%s\nNo parts inside for you.\nDo not open." % spec.name, at * MM + Vector3(0, 0.0004, 0), w * 0.085, Color(0.1, 0.1, 0.12))
@@ -215,6 +236,10 @@ static func bit(n: Node3D, item: Dictionary, look := "", lay := false) -> void:
 			m.get_node("motor/prop").free()
 			MeshKit.cyl(m, 5 * MM, 5 * MM, MeshKit.mat(Color(0.9, 0.9, 0.88), 0.5), Vector3(0, 31, 0) * MM, Vector3.ZERO, -1.0, 10)
 			m.rotation_degrees = Vector3(0, 0, 90)  # lying down, with a gear on its shaft
+		"gearmotor":
+			DriveParts.body(m, "gearmotor")
+		"toy_remote":
+			ToyRemote.look(m)
 		"nema17":
 			PartModels.nema_body(m, Vector3.ZERO)
 		"stepper":
@@ -237,7 +262,7 @@ static func bit(n: Node3D, item: Dictionary, look := "", lay := false) -> void:
 	var b := Photo.bounds(m, m.transform)
 	if look == "ribbon":
 		return
-	var low := b.position.y if lay or look or kind in ["lipo", "batt9v", "nema17", "stepper"] or Gadgets.PIECES.has(kind) else 0.0
+	var low := b.position.y if lay or look or kind in ["lipo", "batt9v", "nema17", "stepper", "gearmotor"] or Gadgets.PIECES.has(kind) else 0.0
 	m.position -= Vector3(b.get_center().x, low, b.get_center().z)
 
 

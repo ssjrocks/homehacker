@@ -70,8 +70,13 @@ func refresh() -> void:
 	Ui.label(_card, UsedBox.title(item), 17)
 	Ui.wrapped(_card, Gadgets.sentence(UsedBox.story(item)), WIDE)
 	readings(_card, item, WIDE)
+	if item.kind == "toy_remote":
+		Ui.button(_card, "Take it out", func(): Scrap.it.hand_out(item.uid), "Into your hands. It moves the receiver board out of a toy.")
 	var row := HBoxContainer.new()
 	_card.add_child(row)
+	if ScrapParts.is_cut(item.kind):  # there is nothing to find out about it
+		Ui.button(row, "Throw it away", _toss, "Into the bin, for good").size_flags_horizontal = SIZE_EXPAND_FILL
+		return
 	for k in [["good", "It's good", "Marks it green, so that you find it again"], ["bad", "It's bad", "Marks it red"]]:
 		var b := Ui.button(row, k[1], func(): box().mark(picked, k[0]), k[2])
 		b.toggle_mode = true
@@ -82,6 +87,9 @@ func refresh() -> void:
 
 ## What the multimeter says about a loose part, next to what it says about a good one.
 static func readings(to: Node, item: Dictionary, wide: float) -> void:
+	if ScrapParts.is_cut(item.kind) or item.kind == "toy_remote":
+		Ui.wrapped(to, Framing.KINDS[item.kind].about if ScrapParts.is_cut(item.kind) else Gadgets.PIECES.toy_remote.about, wide)
+		return
 	if Gadgets.PIECES.has(item.kind):
 		Ui.wrapped(to, Gadgets.PIECES[item.kind].about, wide)
 		Ui.wrapped(to, "A multimeter can't tell whether it works. Only an appliance it fits into can.", wide, 14, Ui.ACCENT)

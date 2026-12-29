@@ -754,7 +754,7 @@ static func build(d: Dictionary) -> Node3D:
 		"bmp280": _module(n, 6, Vector2(15, 11.5), Color(0.33, 0.1, 0.42), "BMP280", 2.5)
 		"mpu6050": _module(n, 8, Vector2(21, 15.5), Color(0.06, 0.2, 0.5), "GY-521", 4.0)
 		"gps": _gps(n)
-		"drv8833", "esc_car", "rc_rx", "motor380", "lipo2s", "motor2212", "esc", "lipo3s", "rc_ibus", "flow", "botmotor", "esc_bot", "motor2826", "servo_big", "deck", "rtk": DriveParts.build(n, d.kind)
+		"drv8833", "esc_car", "rc_rx", "motor380", "lipo2s", "motor2212", "esc", "lipo3s", "rc_ibus", "flow", "botmotor", "esc_bot", "motor2826", "servo_big", "deck", "rtk", "toy_rx": DriveParts.build(n, d.kind)
 		"oled": _oled(n)
 		_: PartModels.build(n, d)
 	return n

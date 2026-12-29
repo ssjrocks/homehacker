@@ -7,6 +7,7 @@ class_name Wear
 ## What can go wrong, each as often as it is listed. Kinds that aren't here can only be dead.
 const FAULTS := {
 	"motor": ["weak", "weak", "weak", "stuck", "stuck", "dead"],
+	"gearmotor": ["weak", "weak", "weak", "stuck", "dead"],
 	"led": ["weak", "weak", "dead"],
 	"capacitor": ["weak", "weak", "weak", "weak", "short"],
 	"resistor": ["weak", "dead"],
@@ -18,12 +19,12 @@ const FAULTS := {
 	"diode": ["dead", "short"],
 }
 ## How much more or less than others a kind suffers from its years.
-const PRONE := {"lipo": 2.4, "batt9v": 2.0, "capacitor": 1.6, "motor": 1.3, "button": 1.0, "led": 0.5, "resistor": 0.15, "diode": 0.3}
+const PRONE := {"lipo": 2.4, "batt9v": 2.0, "capacitor": 1.6, "motor": 1.3, "gearmotor": 1.3, "button": 1.0, "led": 0.5, "resistor": 0.15, "diode": 0.3}
 ## Between which pins a loose part gets measured. The others have a VCC and a GND.
 const PINS := {
-	"resistor": ["1", "2"], "capacitor": ["1", "2"], "led": ["A", "K"], "diode": ["A", "K"], "motor": ["+", "-"], "buzzer": ["+", "-"],
+	"resistor": ["1", "2"], "capacitor": ["1", "2"], "led": ["A", "K"], "diode": ["A", "K"], "motor": ["+", "-"], "gearmotor": ["+", "-"], "buzzer": ["+", "-"],
 	"lipo": ["+", "-"], "batt9v": ["+", "-"], "button": ["A1", "B1"], "switch": ["C", "3"], "pot": ["1", "3"], "npn": ["B", "E"], "mosfet": ["S", "D"],
-	"nema17": ["A+", "A-"], "lm7805": ["IN", "GND"], "ld1117": ["IN", "GND"], "buck": ["IN+", "IN-"], "thermistor": ["1", "2"], "ldr": ["1", "2"],
+	"nema17": ["A+", "A-"], "toy_rx": ["VCC", "GND"], "lm7805": ["IN", "GND"], "ld1117": ["IN", "GND"], "buck": ["IN+", "IN-"], "thermistor": ["1", "2"], "ldr": ["1", "2"],
 }
 
 
@@ -90,6 +91,8 @@ static func test(item: Dictionary) -> Array:
 			return [["Diode test, S to D", say(read(item, "diode", "S", "D"), "diode"), "about 0.6 V"], ["Ohms, D to S", say(read(item, "ohms", "D", "S"), "ohms"), "OL, it is switched off"]]
 		"motor":
 			return [["Ohms, lead to lead", ohms.call(), "3 to 6 ohm"], ["Turned by hand", "won't budge" if item.get("fault", "") == "stuck" else "rough, it scrapes" if item.get("fault", "") == "weak" else "turns freely", "turns freely"]]
+		"gearmotor":
+			return [["Ohms, lead to lead", ohms.call(), "about 6 ohm"], ["Turned by its axle", "won't budge" if item.get("fault", "") == "stuck" else "stiff, and it scrapes" if item.get("fault", "") == "weak" else "turns with a soft whirr", "turns with a soft whirr"]]
 		"nema17":
 			return [["Ohms, one coil", ohms.call(), "1 to 3 ohm"], ["Ohms, other coil", say(read(item, "ohms", "B+", "B-"), "ohms"), "the same"]]
 		"button":
