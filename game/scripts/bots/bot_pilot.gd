@@ -71,12 +71,19 @@ func _by_sketch(delta: float) -> Vector2:
 		_go("turn", 0.0)
 	var here := me.global_position
 	var ahead := -me.global_basis.z
-	var to := pit - here
-	to.y = 0.0
-	if _way != "back" and to.length() < 0.42 and ahead.dot(to.normalized()) > 0.6:
-		if _careful:
-			_go("back", 0.5)
-		_careful = randf() < 0.5 + about.sure
+	# Where the floor ends a little ahead of it, or behind it when it drives back.
+	var there: Vector3 = here + ahead * (-0.32 if _way == "back" else 0.14 + 0.32 * about.gas)
+	_brave -= delta
+	if _way != "turn" and _brave <= 0.0 and Vector2(there.x - pit.x, there.z - pit.z).length() < 0.32:
+		if randf() > 0.6 + 0.4 * about.sure:
+			_brave = 0.8  # it didn't see it
+		else:
+			_go("turn" if _way == "back" else "back", 0.0 if _way == "back" else 0.5)
+	# What it sees doesn't change, although its wheels turn.
+	_stuck = 0.0 if me.sim.velocity().length() > 0.06 or absf(me.sim.spin().y) > 0.4 else _stuck + delta
+	if _stuck > 1.2:
+		_go("back", 0.7)
+		_stuck = 0.0
 	var flat: Vector3 = _seen[0][1] - here
 	flat.y = 0.0
 	if _way == "turn" and flat.length() < about.sees and ahead.dot(flat.normalized()) > 0.96:

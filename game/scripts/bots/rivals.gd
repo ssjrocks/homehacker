@@ -50,7 +50,7 @@ const LIST := {
 		"about": "Written on night trains. It turns slowly, and then it comes.",
 	},
 	"Loose Cannon": {
-		"who": "Ivo, without Ada", "built": {"front": "lifter", "roof": "lid_160"}, "way": "sketch", "slow": 0.12, "sure": 0.8, "sees": 1.2, "gas": 0.8, "pays": 50.0, "alone": true,
+		"who": "Ivo, without Ada", "built": {"front": "lifter", "roof": "lid_160"}, "way": "sketch", "slow": 0.12, "sure": 0.8, "sees": 1.2, "gas": 0.65, "pays": 50.0, "alone": true,
 		"about": "A fork, and a sketch that sees far. Ada says it needs a comment or two.",
 	},
 	# Guests from other clubs, who only come for a tournament.

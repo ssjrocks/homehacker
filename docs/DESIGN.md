@@ -236,6 +236,13 @@ The class follows from `Frame.all_mass()`. An opponent is a frame with `club` se
 temper (`way`), and moves the sticks of a receiver. It gets no other help. `HH_PART=duel HH_DUEL="Crumb|Pushpin"` with `tests/bots.gd` lets
 two of them fight without a player, which is the quickest way to see what a change to a weapon does.
 
+**Robots that nobody drives.** `Arena.alone(f)` is one with a chip and without a receiver. The referee switches its battery on at the bell and off
+afterwards (`Arena._power`), and nothing else helps it: `examples/battle_bot_alone` gets its numbers from the distance sensor and from two infrared eyes
+(`ireye`, `BotParts.look`: a ray of 25 cm for each). The three opponents with `alone` in `Rivals.LIST` don't run a real sketch. `BotPilot._by_sketch` drives them
+and uses only what such sensors would tell: whether something is straight ahead and near, and whether the floor ends. `HH_PART=solo HH_DUEL=Doorstop
+HH_ROUNDS=3` with `tests/bots.gd` lets the kit with its sketch fight and says why each fight ended; `HH_LOUD=all` adds where both were, ten times
+a second. Fights differ a lot, so measure eight or more before you believe that a change to the sketch helps.
+
 **The referee** (`fight.gd`) counts ten seconds for whoever stands still, looks who is in the pit or out of the ring, gives points, and
 parts two that hold each other. `arena.gd` knows who may fight whom, brings the opponent, lends the transmitter, pays, and puts lost
 pieces into `Frame.bag`: piece to whether it is bent. A piece whose joint got more than 2.5 times what it bears is bent.
@@ -247,7 +254,8 @@ it is (`next`), the boards. The player is number 0 in `names`, and `uid` says wh
 (`Arena.let_fight`, with a second `BotPilot` in `Fight.first`) when the player stands near, and otherwise decided by lot, weighted by what
 beating them pays (`strength`). A fight that goes on isn't in the save file and starts anew after loading. Guests are in `Rivals.LIST` with `guest`.
 
-**The ring** (`robot_ring.gd`) is a group of solids like the rest of the world. Hands reach over its walls (`Arena._aim`). The shader
+**The ring** (`robot_ring.gd`) is a group of solids like the rest of the world. For robots its floor is one shape with a hole, whose `from` is the
+middle of its top, not of the block. Hands reach over its walls (`Arena._aim`). The shader
 of the grass knows where it stands. A fight against five motors with three chips running takes 2 ms of each round of physics.
 
 ### The robot mower (`robot_mowers.gd`, `mow_parts.gd`, `base_station.gd`, `devices/rtk.rs`, `examples/mower`)
