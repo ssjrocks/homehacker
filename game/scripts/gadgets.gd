@@ -42,14 +42,14 @@ const MODELS := {
 		"culprits": [["C1", "short"], ["U1", "dead"], ["S1", "dead"], ["C2", "short"], ["Q1", "dead"], ["LS1", "dead"], ["RV1", "dead"], ["B1", "dead"], ["LS1", "loose"]],
 	},
 	"buggy": {
-		"name": "Dune Hopper", "what": "toy car", "size": Vector3(118, 52, 196), "mass": 0.55, "years": [2, 14], "worth": 26.0, "flip": true,
+		"name": "Dune Hopper", "what": "toy car", "size": Vector3(118, 52, 250), "mass": 0.55, "years": [2, 14], "worth": 26.0, "flip": true,
 		"shell": Color(0.95, 0.55, 0.05), "board": [Rect2(-34, -28, 68, 58)], "green": Color(0.05, 0.30, 0.16), "switch": "S1",
-		"screws": [Vector2(-30, -82), Vector2(30, -82), Vector2(-30, 82), Vector2(30, 82)],
-		"about": "Drives forwards until it meets something. Two good motors for very little money.",
+		"screws": [Vector2(-30, -109), Vector2(30, -109), Vector2(-30, 109), Vector2(30, 109)],
+		"about": "Drives forwards until it meets something. Two motors with their gears and four wheels, for very little money.",
 		"bits": {
-			"M1": {"kind": "motor", "at": Vector2(0, 73), "turn": 90, "by": "plug", "screws": 2, "look": "motor", "nets": {"+": "ON", "-": "DRIVE"}},
-			"M2": {"kind": "motor", "at": Vector2(0, -66), "turn": 90, "by": "plug", "screws": 2, "look": "motor", "nets": {"+": "ON", "-": "DRIVE"}},
-			"B1": {"kind": "lipo", "value": 500.0, "at": Vector2(-13, 42), "by": "plug", "nets": {"+": "BAT", "-": "GND"}},
+			"M1": {"kind": "gearmotor", "at": Vector2(12, 69), "turn": 180, "by": "plug", "screws": 1, "nets": {"+": "ON", "-": "DRIVE"}},
+			"M2": {"kind": "gearmotor", "at": Vector2(0, -69), "by": "plug", "screws": 1, "nets": {"+": "ON", "-": "DRIVE"}},
+			"B1": {"kind": "lipo", "value": 500.0, "at": Vector2(-24, 52), "turn": 90, "by": "plug", "nets": {"+": "BAT", "-": "GND"}},
 			"S1": {"kind": "switch", "at": Vector2(24, 22), "turn": 90, "by": "solder", "input": 1.0, "nets": {"C": "BAT", "3": "ON"}},
 			"C1": {"kind": "capacitor", "value": 1e-4, "at": Vector2(24, -4), "by": "solder", "nets": {"1": "ON", "2": "GND"}},
 			"R1": {"kind": "resistor", "value": 10000.0, "at": Vector2(-2, -4), "by": "solder", "nets": {"1": "ON", "2": "GATE"}},
@@ -69,6 +69,31 @@ const MODELS := {
 			{"turns": "M2", "must": true, "yes": "The front wheels spin.", "no": "The front wheels don't move."},
 		],
 		"culprits": [["M1", "stuck"], ["B1", "dead"], ["B1", "loose"], ["Q1", "dead"], ["S1", "dead"], ["M2", "dead"], ["C1", "short"], ["M1", "loose"]],
+	},
+	"crawler": {
+		"name": "Mud Weasel", "what": "remote-controlled toy car", "size": Vector3(152, 72, 214), "mass": 0.62, "years": [1, 11], "worth": 38.0, "flip": true,
+		"shell": Color(0.16, 0.50, 0.28), "board": [Rect2(-44, -62, 88, 64)], "green": Color(0.52, 0.36, 0.14), "switch": "S1",
+		"screws": [Vector2(-40, -97), Vector2(40, -97), Vector2(-40, 97), Vector2(40, 97)],
+		"about": "Turns on the spot like a tank. Its remote control travels in its belly, so that nobody loses it, and a receiver board drives a motor on each side. Whatever else you hang on that board, the remote moves it.",
+		"bits": {
+			"RC": {"kind": "toy_remote", "at": Vector2(0, 51), "up": 28, "by": "clip", "nets": {}},
+			"M1": {"kind": "gearmotor", "at": Vector2(-28, 51), "turn": 180, "by": "plug", "screws": 1, "under": ["RC"], "nets": {"+": "LA", "-": "LB"}},
+			"M2": {"kind": "gearmotor", "at": Vector2(28, 51), "turn": 180, "by": "plug", "screws": 1, "under": ["RC"], "nets": {"+": "RA", "-": "RB"}},
+			"B1": {"kind": "lipo", "value": 900.0, "at": Vector2(0, -84), "by": "plug", "nets": {"+": "BAT", "-": "GND"}},
+			"RX": {"kind": "toy_rx", "at": Vector2(-20, -30), "by": "plug", "screws": 2, "nets": {"VCC": "ON", "GND": "GND", "L+": "LA", "L-": "LB", "R+": "RA", "R-": "RB"}},
+			"S1": {"kind": "switch", "at": Vector2(32, -48), "by": "solder", "input": 1.0, "nets": {"C": "BAT", "3": "ON"}},
+			"C1": {"kind": "capacitor", "value": 1e-4, "at": Vector2(12, -48), "by": "solder", "nets": {"1": "ON", "2": "GND"}},
+			"R1": {"kind": "resistor", "value": 100.0, "at": Vector2(14, -22), "by": "solder", "nets": {"1": "ON", "2": "LAMP"}},
+			"D1": {"kind": "led", "color": "white", "at": Vector2(34, -20), "by": "solder", "nets": {"A": "LAMP", "K": "GND"}},
+		},
+		"fixed": [["LAMP", "GND", 1e6]],
+		"signs": [
+			{"lit": "D1", "yes": "Its headlight is on.", "no": "Its headlight stays dark."},
+			{"there": "RC", "must": true, "yes": "You press forwards on its remote control.", "no": "Its remote control is gone, so it stands still."},
+			{"turns": "M1", "must": true, "yes": "The wheels on the left turn.", "no": "The wheels on the left don't move."},
+			{"turns": "M2", "must": true, "yes": "The wheels on the right turn.", "no": "The wheels on the right don't move."},
+		],
+		"culprits": [["M1", "stuck"], ["B1", "dead"], ["RX", "loose"], ["S1", "dead"], ["M2", "dead"], ["C1", "short"], ["RX", "dead"], ["M2", "loose"], ["B1", "loose"]],
 	},
 	"phone": {
 		"name": "Pebblo 3", "what": "push-button phone", "size": Vector3(62, 24, 136), "mass": 0.14, "years": [8, 22], "worth": 32.0, "flip": true,
@@ -213,6 +238,7 @@ const PIECES := {
 	"cpu": {"name": "Processor with cooler", "about": "The heart of a desktop computer, under a lump of aluminium. Four cores compile a sketch a little faster than two, and one with six or more does it while you pause.", "worth": 9.0, "worths": {2.0: 9.0, 4.0: 22.0, 6.0: 40.0, 8.0: 70.0}, "says": "%.0f cores"},
 	"gpu": {"name": "Graphics card", "about": "Made for games, and good at mining coins. It is hungry: the strongest ones want a supply of 10 A.", "worth": 25.0, "worths": {10.0: 25.0, 30.0: 70.0, 80.0: 190.0}, "says": "%.0f MH/s"},
 	"screen": {"name": "14 inch laptop screen", "about": "A screen without a computer. Another laptop of the same size takes it.", "worth": 22.0},
+	"toy_remote": {"name": "Remote control of a toy", "about": "Forwards, back, left and right. It moves the receiver board of a toy like its own, wherever that board sits by then.", "worth": 5.0},
 	"tuner": {"name": "Tuner", "about": "A little tin box full of coils that nobody dares to touch."},
 	"brain": {"name": "Main chip", "about": "Hundreds of pins, soldered by a machine. That one stays where it is."},
 }
@@ -228,7 +254,7 @@ static func make(model: String, age: int, how: String, rng: RandomNumberGenerato
 	for ref in spec.bits:
 		var b: Dictionary = spec.bits[ref]
 		g.bits[ref] = {"in": true, "loose": false, "screws": range(b.get("screws", 0)).map(func(_i): return 1), "age": age}
-		g.bits[ref].merge(Wear.roll(b.kind, age, rng, 3.5 if how == "wreck" else 1.0) if b.by != "fixed" and not b.kind in ["memory", "cpu"] else {"fault": "", "amount": 0.0})
+		g.bits[ref].merge(Wear.roll(b.kind, age, rng, 3.5 if how == "wreck" else 1.0) if b.by != "fixed" and not b.kind in ["memory", "cpu", "toy_remote"] else {"fault": "", "amount": 0.0})
 		if b.kind == "lipo":
 			g.bits[ref].charge = snappedf(rng.randf_range(0.35, 0.95), 0.01)
 		elif b.kind == "batt9v":
@@ -274,7 +300,7 @@ static func read(g: Dictionary) -> Dictionary:
 			g.bits[ref].erase("new")
 		if not g.bits.has(ref):
 			g.bits[ref] = {"in": spec.bits[ref].by == "fixed", "loose": false, "screws": [], "age": g.age, "fault": "", "amount": 0.0}
-		g.bits[ref].screws = g.bits[ref].screws.map(func(s): return int(s))
+		g.bits[ref].screws = g.bits[ref].screws.slice(0, spec.bits[ref].get("screws", 0)).map(func(s): return int(s))
 	return g
 
 
@@ -367,6 +393,8 @@ static func circuit(g: Dictionary, on: bool, latched: bool, fed := true) -> Dict
 				part.merge({"kind": "resistor", "value": 12.0 / card_amps(part.value), "pins": {"1": pins["12V"], "2": pins.GND} if pins else {}}, true)
 			"screen":
 				part.merge({"kind": "resistor", "value": 60.0, "pins": {"1": pins.VCC, "2": pins.GND} if pins else {}}, true)
+			"toy_rx":  # somebody presses forwards on its remote, if that is still there
+				part.input = [0, 1.0 if on else 0.0, 1.0 if on and g.bits.get("RC", {}).get("in", false) else 0.0]
 			"lipo", "batt9v":
 				part.merge({"input": [1.0 if fed else 0.0, 0, 0], "charge": s.get("charge", 1.0)}, true)
 		parts.append(part)
@@ -417,7 +445,7 @@ static func _holds(g: Dictionary, now: Dictionary, s: Dictionary) -> bool:
 	if s.has("lit"):
 		return look.call(s.lit).level > 0.12
 	if s.has("turns"):
-		return absf(look.call(s.turns).level) > 30.0
+		return absf(look.call(s.turns).level) > (0.7 if MODELS[g.model].bits[s.turns].kind == "gearmotor" else 30.0)
 	if s.has("on"):
 		return look.call(s.on).powered
 	if s.has("amps"):

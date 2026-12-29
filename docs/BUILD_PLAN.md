@@ -1,7 +1,7 @@
 # Build plan
 
 The numbers in this plan name its steps, not releases: the steps are built side by side. Release 0.6.0 holds steps 0.5 to 0.7, nearly all
-of 0.8, 0.9 but for contraptions, and part of 1.0.
+of 0.8, 0.9 but for contraptions, and part of 1.0. What is ticked beyond that is in `main` and comes with the next release.
 
 Every step ends in a release that is fun by itself and is tested the way 0.1 is: real sketches on emulated chips, and the
 game played by script. The order puts what other steps need first. It can change; nothing here has a date.
@@ -15,7 +15,7 @@ game played by script. The order puts what other steps need first. It can change
 | **0.5** | **3D printing** (done) | design and print parts that fit your build |
 | **0.6** | **Things that drive and fly** (done) | buy, build and modify RC cars, planes and drones |
 | **0.7** | **Cameras and the channel** (done) | film, upload, earn views |
-| 0.8 | Second-hand and scrap | buy old electronics, repair them or strip them for parts |
+| **0.8** | **Second-hand and scrap** (done) | buy old electronics, repair them or strip them for parts |
 | **0.9** | **Neighbours, mining and battle bots** (done, but for contraptions) | jobs, crypto, robot fights |
 | 1.0 | The whole garage | everything together, polished |
 
@@ -144,7 +144,7 @@ checked by `printed:contest`: 61 to 63 m against 53 to 56 m with the same bottle
 
 **Done when** recovered on-board footage of a launch earns enough for the next build.
 
-## 0.8 Second-hand and scrap
+## 0.8 Second-hand and scrap (done)
 
 **You can** buy a dead laptop cheaply and either fix it or strip it.
 
@@ -154,9 +154,10 @@ checked by `printed:contest`: 61 to 63 m against 53 to 56 m with the same bottle
 - [x] Repairing: measuring inside an opened device, fitting other parts, using or selling what runs again
 - [x] Flea market; bins on collection day
 - [x] PCs built from parts, which then really are your computers: more screens, faster compiling, mining
-- A robot entirely from scrap (with 0.5 and 0.7 it has wheels and printed parts to use)
+- [x] A robot entirely from scrap: cases sawn up into plates, wheels, rails and skids, gear motors out of toys, and a toy that comes with
+  its remote control and a receiver to drive it with
 
-**Done when** a robot can be built entirely from scrap.
+**Done when** a robot can be built entirely from scrap. (It can: `scraprobot:build` takes a toy apart, builds the robot and drives it.)
 
 ## 0.9 Neighbours, mining and battle bots
 

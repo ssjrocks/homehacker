@@ -76,6 +76,8 @@ const EXPECT := {
 	"ld1117": ["5 V go in, and 3.3 V come out.", "Near 0 ohm on OUT is a short behind it."],
 	"buck": ["More than 6 V go in, and 5 V come out.", "Near 0 ohm on OUT+ is a short behind it."],
 	"motor": ["With 2 V or more between its pins, a good one turns.", ""],
+	"gearmotor": ["With 2 V or more between its pins, a good one turns.", ""],
+	"toy_rx": ["It gets the volts of the battery on VCC. With the remote pressed, L+ and R+ have nearly as much.", ""],
 	"nema17": ["A little current goes through each coil, so both ends have some volts.", ""],
 	"npn": ["With 0.7 V on the base, the collector goes down to almost nothing.", ""],
 	"mosfet": ["With a few volts on the gate, the drain goes down to almost nothing.", ""],

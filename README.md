@@ -121,6 +121,9 @@ ones slide on grass and gravel, off-road ones dig in.
 Wheels, propellers, motor mounts and brackets can also come out of your 3D printer. Draw them with a few sliders, or from
 nothing. How they grip, push and break comes from their shape, the plastic and how they were printed.
 
+Or build a robot from what others throw away. An old remote-controlled toy has two gear motors, a receiver and its own remote
+control in it, and its case saws up into plates, wheels and a skid. If one of the motors has become weak, the robot pulls to that side.
+
 ### Robot fights
 
 The Bent Axle, a club of robot builders, has a ring in the field. Buy a kit, or build a robot of your own with a wedge, a fork,

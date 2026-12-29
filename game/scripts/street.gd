@@ -77,7 +77,7 @@ func _bins() -> void:
 	for i in 3:
 		_bin(i, BINS_AT + Vector3(0.05 * (i % 2), 0, i * 0.72), [Color(0.08, 0.09, 0.1), Color(0.1, 0.25, 0.5), Color(0.12, 0.33, 0.16)][i])
 	for i in 2 + _rng.randi() % 2:
-		var m: String = ["pc", "printer", "laptop", "radio", "buggy", "phone"][_rng.randi() % 6]
+		var m: String = ["pc", "printer", "laptop", "radio", "buggy", "phone", "crawler"][_rng.randi() % 7]
 		var years: Array = Gadgets.MODELS[m].years
 		var state := Gadgets.make(m, _rng.randi_range(years[0], years[1]), ["works", "dead", "dead", "wreck"][_rng.randi() % 4], _rng)
 		var turn := _rng.randf_range(-0.6, 0.6)
@@ -201,7 +201,7 @@ static func goods_of(rng: RandomNumberGenerator) -> Array:
 		bare.bits[ref].in = false
 	out.append({"gadget": bare, "name": "Grubb OfficeBox, an empty case with its board", "price": 14.0})
 	out.append({"goods": "monitor", "name": "Flat screen with keyboard", "price": float(rng.randi_range(18, 32))})
-	for m in ["radio", "buggy", "phone"]:
+	for m in ["radio", "buggy", "phone", "crawler"]:
 		if rng.randf() < 0.55:
 			var g := Gadgets.make(m, rng.randi_range(Gadgets.MODELS[m].years[0], Gadgets.MODELS[m].years[1]), "works" if rng.randf() < 0.4 else "dead", rng)
 			out.append({"gadget": g, "name": "%s, untested" % Gadgets.title(g), "price": maxf(3.0, roundf(Gadgets.MODELS[m].worth * rng.randf_range(0.25, 0.5)))})
