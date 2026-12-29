@@ -84,6 +84,9 @@ an Xbox controller; for one by Sony or Nintendo the hints use what is printed on
 | on boards, frames, shapes and plans | the right stick turns the view, or moves it while you press it. RT and LT: closer and further. RB turns the piece, Y takes it off, LB and View undo and redo. Everywhere else the right stick scrolls |
 | text | click it, and a keyboard comes up. The D-pad goes from key to key, A types, X takes back, Y is a space, LT Shift, RT Enter, LB and RB move the cursor, B puts it away. Menu brings it up for shortcuts. The real keyboard works at any time |
 
+**Controller** in the menu shows the sticks as they arrive, and sets the dead zone, how fast you look around, up and down the other way round,
+the sticks swapped, mode 1 or 2 for the transmitter, the names of the buttons, and vibration.
+
 A new garage offers you its first steps: a small card leads you from an LED to your first launch, checks what you did, and says
 in plain words what is wrong. You can skip steps or leave at any time. The Manual on the laptop starts them again, and has
 the rest in short pages with pictures and a search: the flight logger, circuit boards, radio, earning money. Every part has a page
@@ -170,7 +173,8 @@ it to the bench, find the one thing that is wrong with it, and bring it back. Pr
 in the sun and cold under a cloud. A board of yours with a climate sensor, a soil sensor and a switch box can run its fan, heater
 and pump. She watches it for two minutes, pays by how much of that time was right, and shares the harvest while it keeps working.
 She also wonders how often her cat Ohm really eats: stand a board with a motion sensor next to his bowl, and it sends her a message
-over her own Wi-Fi whenever he comes.
+over her own Wi-Fi whenever he comes. Then she wants to see him, too: a board with a camera sends its picture to the little screen by her
+door, or you film him with any camera, and she pays for what is really in the picture.
 
 ### Networks
 

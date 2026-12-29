@@ -33,7 +33,7 @@ const LIST := {
 	"Flight computer": "The logger with parachute, GPS and buzzer, and an nRF24 radio that sends its height down live. The red light says that somebody hears it. Sketch: flight_computer.",
 	"Altitude display": "Four digits that show live how high the rocket with the flight computer is, and a web page with the same. Needs the large protoboard and two shift registers. It runs on the USB cable, or on a battery between 5V and GND. Sketch: altitude_display.",
 	"Ground station": "An LCD and a battery. Shows the height that a rocket with rocket_radio sends straight down, without any Wi-Fi network. Sketch: ground_station.",
-	"Live camera": "A board with a camera, on a battery. A web page shows what it sees, wherever you put it. Sketch: live_camera.",
+	"Live camera": "A board with a camera, on a battery. A web page shows what it sees, wherever you put it. Sketches: live_camera, cat_camera.",
 }
 
 

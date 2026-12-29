@@ -24,10 +24,15 @@ static var _all: Array[Gamepad] = []
 var speed := 1.0  ## of looking
 var dead := 0.15  ## how far a stick can be off its middle without meaning anything
 var letters := "auto"  ## or one of NAMES
+var inverted := false  ## looking: pushed ahead is down, as in a plane
+var swapped := false  ## walk with the right stick, look with the left one
+var shakes := true
 var mode := 2  ## of the transmitter: 2 has the power on the left stick, 1 on the right one
 
 var pointer: PadPointer
 var keys: PadKeyboard
+var page: PadPage
+var shook := 0.0  ## how hard it shook last, for tests
 var asked_for_keys := false  ## the player opened the keyboard, though there is no text to type into
 var where := ""  ## "walk", "ride", "pilot" or "point"
 var device := -1  ## the controller that was used last
@@ -54,8 +59,9 @@ func _enter_tree() -> void:
 
 func _exit_tree() -> void:
 	_all.erase(self)
-	if _all.is_empty():
-		_use(false)
+	if _all.is_empty() and on:
+		on = false
+		words.turn(false)
 
 
 func start() -> void:
@@ -68,7 +74,15 @@ func start() -> void:
 	keys = PadKeyboard.new()
 	keys.pad = self
 	add_child(keys)
+	page = PadPage.new()
+	page.pad = self
+	add_child(page)
 	Input.joy_connection_changed.connect(_plugged)
+	# Godot would go through menus and lists with the controller itself, and then everything would happen twice.
+	for a in InputMap.get_actions():
+		for e in InputMap.action_get_events(a):
+			if e is InputEventJoypadButton or e is InputEventJoypadMotion:
+				InputMap.action_erase_event(a, e)
 
 
 static func _it() -> Gamepad:
@@ -85,15 +99,18 @@ static func walk() -> Vector2:
 
 ## The sticks of a transmitter, by how far the thumbs push: roll or steering, pitch, power and rudder, each from -1 to 1.
 ## Empty while the keys are used. What `drives` can also be steered as in a racing game, with the triggers and the left stick.
-static func sticks(drives: bool) -> Array:
+static func sticks(of: Transmitter, drives: bool) -> Array:
 	var it := _it()
-	return it._sticks(drives) if it and on and it.where == "pilot" else []
+	if it == null or not on or it.where != "pilot":
+		return []
+	it._sender = of
+	return it._sticks(drives)
 
 
 ## On the scooter: how far the triggers for going and for braking are pulled, and which way the stick steers. Or nothing.
 static func ride() -> Array:
 	var it := _it()
-	return [it.trigger(true), it.trigger(false), it.along(JOY_AXIS_LEFT_X, 1.4)] if it and on and it.where == "ride" else []
+	return [it.trigger(true), it.trigger(false), it.along(JOY_AXIS_RIGHT_X if it.swapped else JOY_AXIS_LEFT_X, 1.4)] if it and on and it.where == "ride" else []
 
 
 ## The trigger for a closer look is pulled.
@@ -112,8 +129,10 @@ func held(b: JoyButton) -> bool:
 	return _state.get(device, {}).get("buttons", {}).has(b)
 
 
-## The left stick (0) or the right one (1) without its dead zone. A curve above 1 gives finer control near the middle.
+## The stick for walking (0) or the one for looking (1), without its dead zone. A curve above 1 gives finer control near the middle.
 func stick(which: int, curve := 1.0) -> Vector2:
+	if swapped:
+		which = 1 - which
 	var v := Vector2(axis(which * 2 as JoyAxis), axis(which * 2 + 1 as JoyAxis))
 	return v.normalized() * pow(_live(v.length()), curve)
 
@@ -170,7 +189,12 @@ func style() -> String:
 
 func _input(e: InputEvent) -> void:
 	if e is InputEventJoypadButton or e is InputEventJoypadMotion:
-		get_viewport().set_input_as_handled()  # Godot would move the focus between buttons with it
+		get_viewport().set_input_as_handled()
+	_listen(e)
+
+
+func _listen(e: InputEvent) -> void:
+	if e is InputEventJoypadButton or e is InputEventJoypadMotion:
 		if _only >= 0 and e.device != _only or _away:
 			return
 		_hear(e)
@@ -406,6 +430,9 @@ func _where() -> String:
 
 func _process(delta: float) -> void:
 	_nudge = maxf(_nudge - delta * 30.0, 0.0)
+	for w in get_tree().root.get_embedded_subwindows():  # an open list has all keys and buttons to itself
+		if not w.window_input.is_connected(_listen):
+			w.window_input.connect(_listen)
 	var now := _where()
 	if now != where:
 		_let_go_all()
@@ -443,18 +470,64 @@ func _look(delta: float) -> void:
 		return
 	var turn := s * LOOK * speed / p.zoom * delta
 	turn.x *= 1.0 + _edge * 1.1
+	if inverted:
+		turn.y = -turn.y
 	if p.target:
 		turn *= 0.6
 	p.look(p.rotation.y - turn.x, clampf(p._pitch - turn.y, -1.5, 1.5))
 
 
+# ---- shaking
+
+var _went := Vector3.ZERO
+var _whose: Object
+var _calm := 0.0
+var _sender: Transmitter  ## the one the sticks were asked for last
+
+
+## Feels hits and hard landings: whatever the player steers, or their own feet, that changes its speed at one blow.
+func _physics_process(delta: float) -> void:
+	_calm -= delta
+	var what: Object = null
+	var now := Vector3.ZERO
+	match where:
+		"walk":
+			what = main.player
+			now = Vector3(0, main.player.velocity.y, 0)  # legs stop when they like
+		"ride":
+			what = main.player.ride
+			now = -main.player.ride.global_basis.z * main.player.ride.speed if what else now
+		"pilot":
+			if is_instance_valid(_sender) and is_instance_valid(_sender.board) and _sender.rides() is Frame:
+				what = _sender.rides()
+				now = what.sim.velocity()
+	var blow := now.distance_to(_went) if what and what == _whose else 0.0
+	_whose = what
+	_went = now
+	var least: float = {"walk": 5.0, "ride": 1.2, "pilot": 0.8}.get(where, INF)
+	if on and blow > least and _calm < 0.0:
+		_calm = 0.25
+		shake(clampf(blow / least * 0.3, 0.3, 1.0))
+
+
+## Lets the controller shake, from a tap (0) to a crash (1).
+func shake(hard: float) -> void:
+	shook = hard
+	if shakes and on and device >= 0:
+		Input.start_joy_vibration(device, hard * 0.6, hard * hard, 0.12 + 0.2 * hard)
+
+
 # ---- saving
 
 func to_save() -> Variant:
-	return {"speed": speed, "dead": dead, "letters": letters}
+	return {"speed": speed, "dead": dead, "letters": letters, "mode": mode, "inverted": inverted, "swapped": swapped, "shakes": shakes}
 
 
 func from_save(d: Variant) -> void:
 	speed = clampf(d.get("speed", 1.0), 0.2, 3.0)
 	dead = clampf(d.get("dead", 0.15), 0.02, 0.5)
 	letters = d.get("letters", "auto") if d.get("letters", "auto") in NAMES else "auto"
+	mode = 1 if d.get("mode", 2) == 1 else 2
+	inverted = d.get("inverted", false)
+	swapped = d.get("swapped", false)
+	shakes = d.get("shakes", true)

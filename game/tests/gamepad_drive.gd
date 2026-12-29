@@ -148,6 +148,7 @@ func fly() -> void:
 	await pad_tap(JOY_BUTTON_A)
 	await wait(0.6)
 	check(t.sticks[4] == 1.0 and height(f) < 0.05, "A starts the motors")
+	check("Right stick  lean and fly" in t._keys_are.atr(t._keys_are.text), "its panel has the sticks of a drone: " + t._keys_are.atr(t._keys_are.text))
 	pad_left(Vector2(0, -1))
 	await wait(3.0)
 	await pad_rest()
