@@ -233,7 +233,7 @@ func _show_router() -> void:
 	if servers:
 		t += "\n\n[b]Servers[/b]\n"
 		for h in servers:
-			t += "\n[url=http://%s/]%s[/url]   what your boards say, at %s" % [h, h, servers[h].ip]
+			t += "\n[url=http://%s/]%s[/url]   %s, at %s" % [h, h, "what power costs" if servers[h].called else "what your boards say", servers[h].ip]
 	if network().online(lan()):
 		t += "\n\n[b]On the web[/b]\n"
 		for s in SITES:

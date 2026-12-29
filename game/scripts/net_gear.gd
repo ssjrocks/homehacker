@@ -24,6 +24,7 @@ var uplink := {}  ## what a repeater, or a server without a cable, hears: {rssi,
 var wired := false  ## a cable leads to something that is on
 var ip := ""  ## of a server on a network
 var host := ""  ## and its name there
+var called := ""  ## the name it always has: the power meter is no server of the player's
 var kept := {}  ## a server's messages that outlast being switched off: topic to text
 var _lamp: StandardMaterial3D
 

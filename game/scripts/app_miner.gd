@@ -10,6 +10,8 @@ var _ten: Button
 var _sums: Label
 var _bill: Label
 var _heat: Label
+var _rate: Label
+var _strip := PriceStrip.new()
 var _noise: Label
 var _plot := Plot.new()
 var _rows := VBoxContainer.new()
@@ -33,11 +35,14 @@ func _ready() -> void:
 	for b in [_ten, _sell]:
 		b.custom_minimum_size = Vector2(170, 46)
 		b.size_flags_vertical = SIZE_SHRINK_CENTER
-	_plot.custom_minimum_size.y = 230
+	_plot.custom_minimum_size.y = 190
 	_plot.title = "Price of one garagecoin, in dollars"
 	_plot.unit_x = " min"
 	_plot.hovered.connect(func(x): _plot.cursor = x; _plot.queue_redraw())
 	add_child(_plot)
+	_rate = Ui.label(self, "", 16)
+	_strip.power = mint().power()
+	add_child(_strip)
 	_sums = Ui.label(self, "", 16)
 	_bill = Ui.label(self, "", 16)
 	_heat = Ui.wrapped(self, "", 900, 16, Color.WHITE)
@@ -101,11 +106,13 @@ func _process(delta: float) -> void:
 		var s := Mint.spec(l[0])
 		var fast := mint().speed(l[0])
 		var draws := mint().watts(l[0])
-		l[2].text = "%.1f MH/s,  %d W,  makes %s and costs %s a minute%s" % [s.hash * fast, draws, Bank.dollars(s.hash * fast * Mint.PER_HASH * 60.0 * mint().price), Bank.dollars(draws * Mint.POWER * 60.0),
+		l[2].text = "%.1f MH/s,  %d W,  makes %s and costs %s a minute%s" % [s.hash * fast, draws, Bank.dollars(s.hash * fast * Mint.PER_HASH * 60.0 * mint().price), Bank.dollars(draws * mint().power().price() * 60.0),
 			",  slowed down to %d %% by the heat" % roundi(fast * 100) if l[0].mining and fast < 0.995 else ""]
 	var t := mint().totals()
 	var income := t.x * Mint.PER_HASH * 60.0 * mint().price
-	_sums.text = "Nothing is mining." if t.y == 0.0 else "Together: %.0f MH/s and %d W. That makes %s and costs %s a minute." % [t.x, t.y, Bank.dollars(income), Bank.dollars(t.y * Mint.POWER * 60.0)]
+	_sums.text = "Nothing is mining." if t.y == 0.0 else "Together: %.0f MH/s and %d W. That makes %s and costs %s a minute." % [t.x, t.y, Bank.dollars(income), Bank.dollars(t.y * mint().power().price() * 60.0)]
+	_rate.text = "Electricity: %s A board can stop the miners while it is dear: see the sketch cheap_power." % PowerPrice.words(mint().power().clock)
+	_rate.modulate = PowerPrice.color(PowerPrice.cents(mint().power().clock)).lerp(Color.WHITE, 0.45)
 	_tell(t.y > 0.0)
 	var xs := PackedFloat64Array()
 	var h := mint().history
