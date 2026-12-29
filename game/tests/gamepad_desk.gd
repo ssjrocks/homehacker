@@ -331,13 +331,28 @@ func shapes() -> void:
 	check(main.mode == "walk", "B leaves")
 
 
+## Drawn on the processor this has a picture a second, too few for a thumb: the pointer is put where it belongs.
 func desk_look() -> void:
 	await sit_down()
-	var ide: AppIde = main.laptop.desk.ide
-	await click_on(main.laptop.desk._buttons["Sketchbook"])
-	ide.open("blink")
-	await frames(4)
+	var desk: Desk = main.laptop.desk
+	desk.show_app("Sketchbook")
+	desk.ide.open("blink")
+	await frames(3)
+	pad.pointer.go_to(seen(desk.ide._upload))
+	await frames(3)
 	await shot("gamepad_laptop")
-	await click_on(ide._code, Vector2(200, 60))
-	await point_to(pad.keys.box_of("g").get_center())
+	desk.ide._code.grab_focus()
+	pad.keys.show_up()
+	pad.pointer.go_to(pad.keys.box_of("g").get_center())
+	await frames(3)
 	await shot("gamepad_keyboard")
+	pad.keys.put_away()
+	await pad_tap(JOY_BUTTON_B)
+	await pad_tap(JOY_BUTTON_START)
+	pad.page.show_up()
+	await shot("gamepad_page")
+	pad.page.put_away()
+	await pad_tap(JOY_BUTTON_B)
+	main.open_bench(main.boards[0])
+	await frames(5)
+	await shot("gamepad_bench")

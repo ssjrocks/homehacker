@@ -1,5 +1,5 @@
 extends "res://tests/kit.gd"
-## Played with a controller that isn't there: this sends what one would send. HH_PART picks walk, hands, hints, unplugged or look.
+## Played with a controller that isn't there: this sends what one would send. HH_PART picks walk, hands, hints, unplugged, settings, shaking or look.
 
 var pad: Gamepad
 var p: Player
@@ -20,7 +20,7 @@ func steps() -> void:
 
 
 func parts() -> Array:
-	return ["walk", "hands", "hints", "unplugged", "look"]
+	return ["walk", "hands", "hints", "unplugged", "settings", "shaking", "look"]
 
 
 func pace() -> float:
@@ -317,6 +317,104 @@ func unplugged() -> void:
 	check(pace() < 0.1 and main.mode == "walk", "another controller doesn't disturb a test")
 	pad_axis(JOY_AXIS_LEFT_Y, 0.0, 0)
 	pad_button(JOY_BUTTON_START, false, 0)
+
+
+func settings() -> void:
+	await start_at(Vector3(0, 0.02, 6.0), PI)
+	await pad_tap(JOY_BUTTON_START)
+	await point_at(button(main._menu, "Controller"))
+	await pad_tap(JOY_BUTTON_A)
+	check(pad.page._back.visible, "the menu has a page for the controller")
+	var made: Dictionary = pad.page._made
+	await point_at(made.inverted)
+	await pad_tap(JOY_BUTTON_A)
+	check(pad.inverted, "a click turns up and down round")
+	await point_at(made.mode)
+	await pad_tap(JOY_BUTTON_A)
+	await pad_tap(JOY_BUTTON_DPAD_DOWN)
+	await pad_tap(JOY_BUTTON_DPAD_DOWN)
+	await pad_tap(JOY_BUTTON_A)
+	check(pad.mode == 1, "a list drops down, and the D-pad and A choose mode 1")
+	# A slider, dragged.
+	var knob: HSlider = made.speed
+	var r := knob.get_global_rect()
+	await point_to(Vector2(r.position.x + 8 + (r.size.x - 16) * knob.get_as_ratio(), r.get_center().y), 3.0)
+	pad_button(JOY_BUTTON_A)
+	await frames(3)
+	await point_to(Vector2(r.end.x - 4, r.get_center().y))
+	pad_button(JOY_BUTTON_A, false)
+	await frames(3)
+	check(pad.speed > 2.0, "a slider is dragged with A held: %.2f" % pad.speed)
+	await pad_tap(JOY_BUTTON_B)
+	check(not pad.page._back.visible and main.mode == "menu", "B goes back to the menu")
+	await pad_tap(JOY_BUTTON_B)
+	check(main.mode == "walk", "and once more to the garage")
+	p.look(p.rotation.y, 0.0)
+	pad_right(Vector2(0, -1))
+	await wait(0.2)
+	await pad_rest()
+	check(p._pitch < -0.2, "up is down now")
+	pad.swapped = true
+	pad_right(Vector2(0, -1))
+	await wait(0.6)
+	check(pace() > 2.0, "with the sticks swapped the right one walks")
+	pad.dead = 0.4
+	pad_right(Vector2(0, -0.35))
+	await wait(0.6)
+	check(pace() < 0.05, "a larger dead zone takes more")
+	await pad_rest()
+	# It is there again after loading, and an old garage without it loads as well.
+	main.save()
+	var again := await garage()
+	var it: Gamepad = again.addons.filter(func(a): return a is Gamepad)[0]
+	check(it.inverted and it.swapped and it.mode == 1 and it.dead == 0.4 and it.speed > 2.0, "all of it is saved")
+	it.from_save({})
+	check(not it.inverted and not it.swapped and it.mode == 2 and it.shakes, "a garage that doesn't know it gets what is usual")
+	await gone(again)
+	pad.from_save({})
+	pad_left(Vector2(0, -1))
+	await wait(0.6)
+	check(pace() > 2.0, "and the first garage still listens")
+
+
+func shaking() -> void:
+	await start_at(Vector3(0, 0.02, 6.0), PI)
+	pad_left(Vector2(0, -1))
+	await wait(0.5)
+	await pad_rest()
+	pad_button(JOY_BUTTON_A)
+	await wait(0.1)
+	pad_button(JOY_BUTTON_A, false)
+	await wait(1.2)
+	check(pad.shook == 0.0, "walking and hopping don't shake it")
+	p.global_position.y = 2.6
+	await until(func(): return pad.shook > 0.0, 2.0)
+	check(pad.shook > 0.2 and Input.get_joy_vibration_strength(CONTROLLER).y > 0.0, "jumping down from 2.6 m does: %.2f" % pad.shook)
+	await wait(0.6)
+	pad.shook = 0.0
+	var v := Vehicles.of(main)
+	var f := v.make("RC car")
+	f.put_down(Vector3(0, 0, 6.0), 0.0)
+	p.global_position = Vector3(-1.4, 0.02, 7.0)
+	p.velocity = Vector3.ZERO
+	p.pick_up(v.add_sender())
+	await wait(0.8)
+	await pad_tap(JOY_BUTTON_X)
+	pad_left(Vector2(0, -0.5))
+	await wait(0.7)
+	check(pad.shook == 0.0, "driving off doesn't")
+	await pad_rest()
+	await wait(2.5)
+	pad.shook = 0.0
+	f.global_position.y += 1.2
+	f._start(Vector3.ZERO)
+	await until(func(): return pad.shook > 0.0, 2.0)
+	check(pad.shook > 0.2, "a car that comes down hard does: %.2f" % pad.shook)
+	pad.shakes = false
+	Input.stop_joy_vibration(CONTROLLER)
+	pad.shake(1.0)
+	check(Input.get_joy_vibration_strength(CONTROLLER) == Vector2.ZERO, "and not when it is switched off")
+	pad.shakes = true
 
 
 func look() -> void:

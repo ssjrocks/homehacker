@@ -522,8 +522,8 @@ page what the game can't know, such as a first sketch. `manual:pages` checks tha
 
 ### Playing with a controller (`gamepad.gd`, `pad_*.gd`)
 
-`Gamepad` is an addon that hears the controller in `_input`, before anybody else, and keeps what it says to itself: Godot would move the focus
-between buttons with it. Most buttons become key events (`Gamepad._means` has the list, for each `where`: walk, ride, pilot, point), so the rest
+`Gamepad` is an addon that hears the controller in `_input`, before anybody else, and keeps what it says to itself. An open list has a window of
+its own that gets everything first, so it listens there too, and Godot's own actions for controllers are taken out. Most buttons become key events (`Gamepad._means` has the list, for each `where`: walk, ride, pilot, point), so the rest
 of the game doesn't know about them. A new key for the player needs a line there and one in `PadWords.KEYS`. Only what a key can't say is asked
 for: `Gamepad.walk()` in `player.gd` gives how far the stick is pushed. `Gamepad.is_mine` tells the events it makes from real ones. Everything else that
 is pressed, or a mouse that moves, means that the player went back to the keyboard (`Gamepad.on`).
