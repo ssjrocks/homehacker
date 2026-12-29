@@ -166,9 +166,13 @@ static func _alone() -> Dictionary:
 		["esc_bot", Vector3(25, 30, 60), Vector3.ZERO, {"on": 2}],
 		["wedge_80", BotParts.wedge_at("wedge_80") + Vector3(0, 0, -70), Vector3(-BotParts.LEAN, 0, 0), {}],
 		["plate_steel", Vector3(0, -3, 20), Vector3.ZERO, {}],  # weight, for the grip of the wheels
-	] + _roof("lid_160", -50) + [
-		["ireye", Vector3(-40, 48.5, -64), Vector3(-29, 0, 0), {"on": 14, "straps": 1}],
-		["ireye", Vector3(40, 48.5, -64), Vector3(-29, 0, 0), {"on": 14, "straps": 1}],
+		["standoff_40", Vector3(-40, 21.5, -50), Vector3.ZERO, {}],
+		["standoff_40", Vector3(40, 21.5, -50), Vector3.ZERO, {}],
+		["standoff_40", Vector3(0, 21.5, 50), Vector3.ZERO, {}],  # these two stand between the motors
+		["standoff_40", Vector3(0, 21.5, 70), Vector3.ZERO, {}],
+		["lid_160", Vector3(0, 43, 0), Vector3.ZERO, {}],
+		["ireye", Vector3(-40, 55, -64), Vector3(-29, 0, 0), {"on": 14, "straps": 1}],
+		["ireye", Vector3(40, 55, -64), Vector3(-29, 0, 0), {"on": 14, "straps": 1}],
 	], "parts": [
 		{"kind": "esp32c3", "c": 0, "y": 6, "rot": 0},
 		{"kind": "esc_bot", "c": 18, "y": 3, "rot": 0},
