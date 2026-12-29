@@ -36,7 +36,7 @@ Every half an hour or so the club holds a tournament. You hear of it ten minutes
 - Put your robot into the ring or beside it. F at a board, then **Enter**. The fee is $10 for ants, $20 for beetles and $30 for mantises, and your robot fights in the class it weighs in at
 - Four robots fight, everybody against everybody: three fights for you. Some of the others are guests from other clubs
 - A win counts 3 and a draw 1. When two have the same score, the points of the referee decide
-- You have four minutes before each fight, to repair and to [charge](part:charger). The clock over the ring shows what is left. Whoever isn't there in time loses that fight
+- You have four minutes before each fight, to repair and to [charge](part:lipo3s). The clock over the ring shows what is left. Whoever isn't there in time loses that fight
 - In the break the others fight. Stay and watch, or press F at the board to skip to the end. While you watch, your time stands still
 
 The best two get money and a cup for the shelf. You may go to the garage, do other things, or leave the game in the middle of it: the tournament waits for you as it is.
