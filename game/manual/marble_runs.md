@@ -2,7 +2,7 @@
 title: Marble runs and catapults
 chapter: Vehicles
 order: 30
-find: marble rail bend funnel tray post jar roll run catapult throw rubber band servo latch contraption lift belt gate points sort colour sensor light barrier count
+find: marble rail bend funnel tray post jar roll run catapult throw rubber band servo latch contraption lift belt gate points sort colour sensor light barrier count conveyor transport
 ---
 Rails, bends and a funnel for glass marbles, and a catapult that throws them. The shelf **Marble runs** of the shop has everything, and you build it like any other [frame](page:frames).
 
@@ -54,3 +54,12 @@ Both sensors are parts of the board: put them on it, wire them, and then mount t
 - **Catapult with a servo** is in the list of ready-made ones in the frame editor. It wants the sketch [catapult](sketch:catapult), and has a button
 
 An arm that doesn't stay back means that the servo isn't below 60 degrees: no sketch, no power, or the wrong pin.
+
+## A belt for everything else
+
+A **[conveyor belt](shop:conveyor)** is flat, 8 cm wide and 30 cm long. It takes along whatever stands on it: [paper cups](shop:paper_cups), marbles, a small board. A [gear motor](part:gearmotor) goes under one of its ears, with its shaft on the axle there. The ears at the other end hold a sensor.
+
+**Conveyor belt**, in the list of ready-made ones, has all of it. Its sketch [conveyor](sketch:conveyor) runs the belt until the [infrared eye](part:ireye) at the end sees something, and waits there until you have taken it away.
+
+- The eye looks across the belt and 20 cm further. A wall that close beside the belt stops it for good
+- The belt pulls gently. Something that is stuck slides on it

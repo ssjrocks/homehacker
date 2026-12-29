@@ -19,6 +19,7 @@ const WAYS := {
 const LIST := {
 	"Catapult with a servo": "Throws a marble when you press its button. F pulls it back. An ESP32-C3 and a servo that holds the arm. Sketch: catapult.",
 	"Marble sorter": "A lift carries marbles up, a gate holds each one until a sensor knows its colour, and one colour ends up in the tray. An ESP32-C3 runs it. Sketch: marble_sorter.",
+	"Conveyor belt": "Brings you what stands on it, and waits at its end until you have taken it. An ESP32-C3, a gear motor and an infrared eye. Sketch: conveyor.",
 }
 
 
@@ -46,6 +47,8 @@ static func plan(which: String) -> Dictionary:
 			]}
 		"Marble sorter":
 			return _sorter()
+		"Conveyor belt":
+			return _conveyor()
 	return {}
 
 
@@ -87,6 +90,27 @@ static func _sorter() -> Dictionary:
 		[22, 11, 22, 1, "black"], [23, 11, 23, 0, "red"], [1, 13, 24, 11, "green"],
 		[2, 4, 18, 5, "orange"], [18, 6, 22, 5, "orange"], [19, 5, 19, 1, "black"], [23, 5, 23, 1, "black"],
 		[3, 4, 20, 5, "blue"], [7, 5, 24, 5, "white"], [6, 4, 25, 5, "purple"],
+	]}
+
+
+## A belt beside its board, the motor at its start and the eye at its end, both by its ears.
+static func _conveyor() -> Dictionary:
+	return {"size": "half", "at": Vector3(-99, 0, -82), "turn": 0.0, "pieces": [
+		["board_300", Vector3(-40, -2.5, 0), Vector3(0, 90, 0), {}],
+		["conveyor", Vector3.ZERO, Vector3.ZERO, {}],
+		["gearmotor", Vector3(-58, Conveyor.AXLES, Conveyor.LONG - 20), Vector3(0, 180, 0), {}],
+		["ireye", Vector3(-62, Conveyor.AXLES + 21, 20 - Conveyor.LONG), Vector3(0, -90, 0), {"on": 1}],
+		["lipo", Vector3(-120, 3, 60), Vector3(0, 90, 0), {"on": 0}],
+	], "parts": [
+		{"kind": "esp32c3", "c": 0, "y": 6, "rot": 0},
+		{"kind": "drv8833", "c": 10, "y": 6, "rot": 0},
+		{"kind": "gearmotor", "c": 10, "y": 12, "c2": 11, "y2": 12},
+		{"kind": "ireye", "c": 22, "y": 12, "rot": 0},
+		{"kind": "lipo", "c": 0, "y": 3, "c2": 1, "y2": 3, "value": 500.0},
+	], "wires": [
+		[0, 4, 0, 0, "red"], [1, 4, 1, 1, "black"], [10, 4, 10, 0, "red"], [11, 4, 11, 1, "black"],
+		[4, 4, 12, 4, "yellow"], [13, 4, 13, 1, "black"],
+		[22, 11, 22, 0, "red"], [23, 11, 23, 1, "black"], [3, 4, 24, 11, "green"],
 	]}
 
 

@@ -627,3 +627,7 @@ same room. Shut door and fan together are nearly as cool as an open door, and le
 is an example anybody can read. The game doesn't bring it compiled: a finished ESP32 program contains Espressif's libraries, whose licence asks for more than a
 source file next to it. The player's own arduino-cli compiles it when a robot without a receiver is in the ring and somebody opens the club's board. Whoever has such a
 robot has compiled a sketch before. It doesn't come to tournaments, where the others would have to wait for its upload.
+
+**2026-12-30, the conveyor belt.** The frame's simulator turns its shaft, as with the marble lift. Marbles feel it there too (a belt without bars). Everything else is a body
+of Godot's, so the belt has a second body on top that stands still and whose surface runs. What rides on it doesn't weigh on the motor: a cup of 6 g wouldn't be noticed.
+The infrared eye and the ultrasonic sensor now also see marbles and paper cups, which lie on a layer of their own.

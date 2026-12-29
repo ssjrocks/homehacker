@@ -2,7 +2,7 @@
 title: Neighbours
 chapter: The garage
 order: 15
-find: cat ohm message camera film screen see greenhouse priya chilli fan heater pump repair mend broken gadget lamp jobs lawn mow mower greta mo money work garden
+find: cat ohm message camera film screen see greenhouse priya chilli fan heater pump repair mend broken gadget lamp jobs lawn mow mower rolls bread bakery conveyor greta mo money work garden
 ---
 Three people live around the garage, and their page in the laptop's [Browser](app:Browser) says what they would pay somebody for.
 
@@ -31,6 +31,13 @@ Her guest Wi-Fi is called priya, and it is only on while you have that job. She 
 - From more than two metres he is only a dot. A phone sees less around it and may stand further away than an action camera
 
 A cat in a video also earns something: see [Videos](page:videos).
+
+## One roll at a time
+
+Mo bakes at night and leaves warm rolls on a counter, to the right of the door. They shall come out one by one, and the next one only when somebody has taken the last. Stand a [conveyor belt](page:marble_runs) on the counter: Mo lays rolls on its start, tries five of them, and pays by how many were brought to the end and **waited there**. The ready-made **Conveyor belt** with the sketch [conveyor](sketch:conveyor) can do that, and so can one of your own.
+
+- A belt that doesn't stop drops them
+- A belt that runs the wrong way does too: swap the wires of its motor
 
 ## What they mind
 

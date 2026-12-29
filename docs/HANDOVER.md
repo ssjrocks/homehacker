@@ -13,7 +13,9 @@ New since 0.6.1: contraptions ([37](https://github.com/ssjrocks/homehacker/pull/
 controller support ([33](https://github.com/ssjrocks/homehacker/pull/33), [35](https://github.com/ssjrocks/homehacker/pull/35), [36](https://github.com/ssjrocks/homehacker/pull/36), [39](https://github.com/ssjrocks/homehacker/pull/39)),
 a robot entirely from scrap ([34](https://github.com/ssjrocks/homehacker/pull/34)), the cat on camera ([38](https://github.com/ssjrocks/homehacker/pull/38)), an electricity price that moves and a fuller power bill
 ([41](https://github.com/ssjrocks/homehacker/pull/41), [42](https://github.com/ssjrocks/homehacker/pull/42)), a shed, an airfield, a long bench and a rack ([45](https://github.com/ssjrocks/homehacker/pull/45), [47](https://github.com/ssjrocks/homehacker/pull/47)),
-tournaments, a sketch that fights alone and spectators ([46](https://github.com/ssjrocks/homehacker/pull/46), [48](https://github.com/ssjrocks/homehacker/pull/48), [49](https://github.com/ssjrocks/homehacker/pull/49)).
+tournaments, a sketch that fights alone and spectators ([46](https://github.com/ssjrocks/homehacker/pull/46), [48](https://github.com/ssjrocks/homehacker/pull/48), [49](https://github.com/ssjrocks/homehacker/pull/49)),
+paper cups and repaired computers that open again ([50](https://github.com/ssjrocks/homehacker/pull/50)), a robot of the club whose sketch runs on a chip and a fan for the shed ([51](https://github.com/ssjrocks/homehacker/pull/51)),
+a conveyor belt and a neighbour who wants one ([52](https://github.com/ssjrocks/homehacker/pull/52)).
 
 | | |
 |---|---|
@@ -38,7 +40,7 @@ Each pull request says what a player gets, what was checked, what wasn't, and wh
   Ceiling Fan ($55) 9:3, Pancake Day beats Ceiling Fan 12:0, and the champion Last Orders ($120) loses to Tin Opener ($70) 3:9 and to Woodpecker ($85) 4:8,
   mostly in the pit or out of the ring. It was the same before the floor was mended. Other tempers for the two (`way`) made no clear difference.
   How hard they are for a person nobody knows, so nothing was changed. `tools/ring_tryout.sh` measures it.
-- **More for contraptions**: a flat conveyor belt for other things than marbles, a loop, a neighbour who asks for one.
+- **More for contraptions**: a loop.
 - **More land**: a launch site for big rockets, power at the airfield.
 
 `Vehicles.of(main).frames` lists all frames. A new job is one file in `jobs/` and a line in `Neighbourhood.KINDS`. A new setting of a part must
@@ -97,6 +99,8 @@ be added to `_settings` in `shared.gd`, or it silently stays behind when a board
 - A sketch's function for ESP-NOW messages runs on whichever task of the chip is in `delay()`, not on the Wi-Fi task. If that one has only
   2 KB of stack and the function prints, the chip can crash, about once in tens of thousands of messages. The game's examples aren't affected.
 - The check of sketches in shared files is a hurdle and no wall, see [16](https://github.com/ssjrocks/homehacker/pull/16).
+- The fan of the shed had taken the place of a workbench at the back wall: `shed:build` found it. Whatever hangs on a wall as a `Usable` is solid for furniture.
+- The infrared eye and the ultrasonic sensor didn't see marbles and paper cups, which lie on a layer of their own (`Marble.LAYER`). A new kind of loose thing on that layer is seen now.
 - **Glass House**, the ring's opponent with a chip of its own: `scripts/bots/club_sketch.gd` compiles its example with the player's arduino-cli as soon as a robot
   without a receiver is in the ring and the club's board is open (6 s here), `arena.gd` `_load` flashes it, and `fight.waits` holds the countdown until then. Its
   strength against the kit's own sketch, 12 fights of one minute: 2 won, 5 lost, 5 even, but mostly ahead on pushes. `HH_FIGHTS` and `HH_LONG` make `bots:glass`
