@@ -76,6 +76,8 @@ an Xbox controller; for one by Sony or Nintendo the hints use what is printed on
 | B | leave, let go of what you carry |
 | RB, D-pad | turn furniture and cameras; tilt a camera; zoom closer or further |
 | View, Menu | fly along with the rocket; the menu |
+| with the transmitter switched on (X) | its two sticks, one to one: power and rudder on the left, steering or roll and pitch on the right. For cars and robots also RT, LT and the left stick. RB: weapon, motors, autopilot. LB: mowing. Y: the next receiver. View: from behind. B: switch off |
+| on the scooter | RT rides, further is faster; LT brakes and then goes back; the left stick steers, the right one looks around; X gets off |
 | where there is something to click | the left stick moves a pointer, A clicks, X is the right mouse button, the D-pad the wheel |
 
 A new garage offers you its first steps: a small card leads you from an LED to your first launch, checks what you did, and says

@@ -221,7 +221,10 @@ func _process(delta: float) -> void:
 		return
 	_full = Input.is_physical_key_pressed(KEY_SHIFT)
 	var kind := flies()
-	if kind == "drone":
+	var thumbs := Gamepad.sticks(kind in ["car", "bot", "mower"])  # empty while the keys are used
+	if thumbs:
+		_by_thumbs(kind, thumbs, delta)
+	elif kind == "drone":
 		var much := 1.0 if _full else 0.6
 		var want := [_keys([KEY_LEFT], [KEY_RIGHT]) * much, _keys([KEY_DOWN], [KEY_UP]) * much, _keys([KEY_S], [KEY_W]), _keys([KEY_A], [KEY_D]) * much]
 		for i in 4:
@@ -239,10 +242,7 @@ func _process(delta: float) -> void:
 		var turn := _keys([KEY_A, KEY_LEFT], [KEY_D, KEY_RIGHT]) * much * TURN
 		_drive.x = move_toward(_drive.x, turn, delta / (0.45 if absf(turn) > absf(_drive.x) else 0.08))  # a tap turns it a little
 		_drive.y = move_toward(_drive.y, _keys([KEY_S, KEY_DOWN], [KEY_W, KEY_UP]) * much, delta / EASE.steer)
-		var both := mix(_drive.y, _drive.x)
-		sticks[0] = both[0]
-		sticks[1] = both[1]
-		sticks[5] = 1.0 if Input.is_physical_key_pressed(KEY_SPACE) and not spins() else -1.0
+		_mix_bot()
 	else:
 		var steer := _keys([KEY_A, KEY_LEFT], [KEY_D, KEY_RIGHT]) * (0.4 if kind == "mower" else 1.0)
 		var gas := _keys([KEY_S, KEY_DOWN], [KEY_W, KEY_UP]) * (1.0 if _full else 0.55)
@@ -266,6 +266,34 @@ func _process(delta: float) -> void:
 	_keys_are.text = KEYS[kind] if kind != "plane" or board.chips() else KEYS.plane.replace("Space  autopilot      ", "")
 	_watch(delta)
 	_said.text = state()
+
+
+func _mix_bot() -> void:
+	var both := mix(_drive.y, _drive.x)
+	sticks[0] = both[0]
+	sticks[1] = both[1]
+	sticks[5] = 1.0 if Input.is_physical_key_pressed(KEY_SPACE) and not spins() else -1.0
+
+
+## With a controller its sticks are the transmitter's, one to one. Keys jump from nothing to everything and are smoothed
+## for that, thumbs aren't. `thumbs` are roll or steering, pitch, power and rudder. Pushed all the way is full power.
+func _by_thumbs(kind: String, thumbs: Array, delta: float) -> void:
+	match kind:
+		"drone":
+			for i in 4:
+				sticks[i] = thumbs[i]
+		"plane":
+			for i in [0, 1, 3]:
+				sticks[i] = thumbs[i]
+			_waits -= delta
+			if _waits < 0.0:
+				sticks[2] = clampf(sticks[2] + thumbs[2] * delta * 1.4, -1.0, 1.0)  # it springs back, the power stays
+		"bot":
+			_drive = Vector2(thumbs[0] * TURN, thumbs[2])
+			_mix_bot()
+		_:
+			sticks[0] = thumbs[0] * (0.4 if kind == "mower" else 1.0)
+			sticks[1] = thumbs[2]
 
 
 ## Turns the head after what drives, or flies the camera behind it.

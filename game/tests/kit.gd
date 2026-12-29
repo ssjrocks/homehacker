@@ -179,3 +179,50 @@ func button(n: Node, text: String) -> Button:
 		if b.text == text and b.is_visible_in_tree():
 			return b
 	return null
+
+
+# ---- a controller that isn't there: what one would send
+
+const CONTROLLER := 77  ## as HH_PAD in tools/test_game.sh
+
+
+func pad_axis(a: JoyAxis, v: float, who := CONTROLLER) -> void:
+	var e := InputEventJoypadMotion.new()
+	e.device = who
+	e.axis = a
+	e.axis_value = v
+	Input.parse_input_event(e)
+
+
+func pad_left(v: Vector2) -> void:
+	pad_axis(JOY_AXIS_LEFT_X, v.x)
+	pad_axis(JOY_AXIS_LEFT_Y, v.y)
+
+
+func pad_right(v: Vector2) -> void:
+	pad_axis(JOY_AXIS_RIGHT_X, v.x)
+	pad_axis(JOY_AXIS_RIGHT_Y, v.y)
+
+
+func pad_button(b: JoyButton, down := true, who := CONTROLLER) -> void:
+	var e := InputEventJoypadButton.new()
+	e.device = who
+	e.button_index = b
+	e.pressed = down
+	e.pressure = 1.0 if down else 0.0
+	Input.parse_input_event(e)
+
+
+func pad_tap(b: JoyButton) -> void:
+	pad_button(b)
+	await frames(3)
+	pad_button(b, false)
+	await frames(3)
+
+
+func pad_rest() -> void:
+	pad_left(Vector2.ZERO)
+	pad_right(Vector2.ZERO)
+	pad_axis(JOY_AXIS_TRIGGER_LEFT, 0.0)
+	pad_axis(JOY_AXIS_TRIGGER_RIGHT, 0.0)
+	await frames(3)
