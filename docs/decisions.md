@@ -486,3 +486,8 @@ axle flipped onto its back. Good toys ramp up as well. Building it with the axle
 What counts is which case gives what, and that it only works once the thing is empty.
 
 **2026-12-29, scrap has no price and can't be shared.** A wheel out of a toy isn't in any shop, so a lost one is replaced from the crate or not at all.
+
+**2026-12-29, a controller has mode 2 at first.** The power on the left stick is how most transmitters are sold, and who learned the other way changes it
+in the menu. For everybody else the car settles it: gas on the left, steering on the right.
+
+**2026-12-29, the controller vibrates only for hits.** Motors that hum all the time would be tiring, and a hit should mean something.
