@@ -19,6 +19,7 @@ var jars: Array[MarbleJar] = []
 var _boxes := {}  ## frame to the box around it, in its own space
 var _look_in := 0
 var _next := 0.0
+var _pouring := false
 var _clicked := 0
 
 
@@ -72,44 +73,51 @@ func remove(m: Marble) -> void:
 
 func interact(held: Carryable, at: Node3D) -> bool:
 	if held is MarbleJar:
-		if at is Marble:
+		if at is Marble and _next < -1.0:  # not one that only just came out of it
 			_gather(held, at.global_position)
 		else:
-			_next = 0.0
 			_pour(held)
+			_pouring = true
 			_next = 0.45  # the second one only comes to those who keep the key down
 		return true
-	if held == null and at is Frame and at.loose():
-		var k := _catapult_at(at)
-		if k >= 0:
-			var caught: bool = at.sim.springs()[k * 2 + 1] > 0.5
-			at.sim.pull(k, not caught)
-			Sounds.play("click" if caught else "rip", at.global_position, -14.0, 1.3)
-			return true
 	return false
+
+
+## Pulls back the catapult that the player looks at, or lets go of it. False when there is none.
+func pull(f: Frame) -> bool:
+	var k := _catapult_at(f)
+	if k < 0:
+		return false
+	var caught: bool = f.sim.springs()[k * 2 + 1] > 0.5
+	f.sim.pull(k, not caught)
+	Sounds.play("click" if caught else "rip", f.global_position, -14.0, 1.3)
+	return true
 
 
 func prompt(held: Carryable, at: Node3D, text: String) -> String:
 	if held is MarbleJar:
-		if at is Marble:
+		if at is Marble and _next < -1.0:
 			return "F  gather the marbles"
 		return text if held.left else text.replace("      F  ", "")
-	if held == null and at is Frame and at.loose():
+	if held == null and at is Frame:
 		var k := _catapult_at(at)
 		if k >= 0:
 			return "%s:   E  pick up      F  %s" % [at.title, "let go" if at.sim.springs()[k * 2 + 1] > 0.5 else "pull the catapult back"]
 	return text
 
 
-## Which catapult of a frame the player looks at, or -1.
+## Which catapult of a frame the player looks at, or -1. Its floor doesn't count: there F opens the frame.
 func _catapult_at(f: Frame) -> int:
-	if not f.pieces.any(func(p): return p.kind == "catapult"):
+	if not f.loose() or not f.pieces.any(func(p): return p.kind == "catapult"):
 		return -1
 	var hit: Dictionary = main.player._ray(3)
 	if hit.get("collider") != f:
 		return -1
 	var shape: Node = f.shape_owner_get_owner(f.shape_find_owner(hit.shape))
-	return f.pieces.filter(func(p): return p.kind == "catapult").map(func(p): return p.id).find(shape.get_meta("piece", 0))
+	var p := f.find(shape.get_meta("piece", 0))
+	if p.get("kind", "") != "catapult" or (f.global_basis * p.at.basis.y).dot(hit.position - f.global_transform * p.at.origin) < 0.006:
+		return -1
+	return f.pieces.filter(func(q): return q.kind == "catapult").find(p)
 
 
 func _gather(j: MarbleJar, at: Vector3) -> void:
@@ -136,7 +144,8 @@ func _pour(j: MarbleJar) -> void:
 
 func _process(delta: float) -> void:
 	_next -= delta
-	if main.player.held is MarbleJar and _next <= 0.0 and main.mode == "walk" and Input.is_key_pressed(KEY_F) and not main.player.target is Marble:
+	_pouring = _pouring and main.player.held is MarbleJar and main.mode == "walk" and Input.is_key_pressed(KEY_F)
+	if _pouring and _next <= 0.0:
 		_pour(main.player.held)
 	for f in Vehicles.of(main).frames:
 		RunParts.animate(f)

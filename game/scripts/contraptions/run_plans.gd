@@ -13,6 +13,35 @@ const WAYS := {
 	"turn_r": [Vector3(0, 5, 0), Vector3(60, -5, 0), Vector3.BACK],
 }
 
+const LIST := {
+	"Catapult with a servo": "Throws a marble when you press its button. F pulls it back. An ESP32-C3 and a servo that holds the arm. Sketch: catapult.",
+}
+
+
+static func has(which: String) -> bool:
+	return LIST.has(which)
+
+
+## As in ReadyMade: all of it stands on a base board.
+static func plan(which: String) -> Dictionary:
+	match which:
+		"Catapult with a servo":
+			return {"size": "half", "at": Vector3(65, 2.5, 50), "turn": 180.0, "pieces": [
+				["board_300", Vector3.ZERO, Vector3.ZERO, {}],
+				["servo", Vector3(0, 2.5, 70), Vector3.ZERO, {}],
+				["catapult", Vector3(-60, 4, 0), Vector3.ZERO, {"servo": 1}],
+				["lipo", Vector3(60, 5.5, -40), Vector3.ZERO, {"on": 0}],
+			], "parts": [
+				{"kind": "esp32c3", "c": 0, "y": 6, "rot": 0},
+				{"kind": "servo", "c": 11, "y": 12, "rot": 0},
+				{"kind": "button", "c": 20, "y": 7, "rot": 0},
+				{"kind": "lipo", "c": 0, "y": 3, "c2": 1, "y2": 3, "value": 500.0},
+			], "wires": [
+				[0, 4, 0, 0, "red"], [1, 4, 1, 1, "black"], [12, 11, 12, 0, "red"], [11, 11, 11, 1, "black"],
+				[0, 13, 13, 11, "yellow"], [3, 4, 20, 4, "blue"], [22, 4, 22, 1, "black"],
+			]}
+	return {}
+
 
 ## Rails and bends that follow each other. The first one starts at `at`, looking along -z turned by `yaw`.
 static func chain(kinds: Array, at: Vector3, yaw := 0.0) -> Array:

@@ -9,6 +9,8 @@ const MM := 0.001
 static func plan(which: String) -> Dictionary:
 	if BotPlans.has(which):
 		return BotPlans.plan(which)
+	if RunPlans.has(which):
+		return RunPlans.plan(which)
 	var chassis := [
 		["plate_200", Vector3.ZERO, Vector3.ZERO, {}],
 		["tube_100", Vector3(0, -6.5, -70), Vector3(0, 90, 0), {}],
@@ -219,6 +221,7 @@ const LIST := {
 	"Battle bot": BotPlans.LIST["Battle bot"],
 	"Battle bot with a disc": BotPlans.LIST["Battle bot with a disc"],
 	"Battle bot with a chip": BotPlans.LIST["Battle bot with a chip"],
+	"Catapult with a servo": RunPlans.LIST["Catapult with a servo"],
 }
 
 

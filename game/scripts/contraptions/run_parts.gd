@@ -122,19 +122,25 @@ static func _bend(name_: String, r: float, side: int, angle: float, price: float
 		"Steel bars that lead a marble round a corner and 10 mm down. Rails screw on at both ends.")
 
 
+## Under the hole it goes down steeply, or marbles that come out side by side hold each other there.
 static func _funnel() -> Dictionary:
-	var a := Vector3(0, 5, 50)
-	var b := Vector3(0, -5, -70)
-	var hole := Vector3(0, 40, 0)
-	var rails := _bars(a, b)
+	var line := [Vector3(0, 43.7, 26), Vector3(0, 2.6, -28), Vector3(0, -2.5, -40), Vector3(0, -5, -70)]
+	var rails := []
+	for i in 3:
+		rails += _bars(line[i], line[i + 1])
 	for s in [-1, 1]:  # what comes two at a time rides up at the sides, and falls in behind
-		for x in [[16.0, 21.0], [20.5, 27.5]]:
-			rails.append(bar(Vector3(s * x[0], UP + x[1], 45), Vector3(s * x[0], UP + x[1] - 4, -15)))
-			rails.append(bar(Vector3(s * x[0], UP + x[1] - 4, -15), Vector3(s * GUARD.x, UP + GUARD.y - 4, -55)))
-	rails.append(block(Vector3(0, 24, 44), Vector3(46, 30, 2)))
-	rails.append_array([bowl(hole, Vector2(18, 0), Vector2(18, -9)), bowl(hole, Vector2(18, 0), Vector2(55, 24)), bowl(hole, Vector2(55, 24), Vector2(55, 38))])
-	return _of("Funnel, 110 mm", 5.0, 0.052, rails, [foot(a + Vector3(0, 0, -5), Vector3.BACK), foot(b + Vector3(0, 0, 5), Vector3.FORWARD)],
-		[block(Vector3(0, 56, 0), Vector3(100, 46, 100)), block(Vector3(0, 16, -2.5), Vector3(44, 30, 94))],
+		for x in [[16.0, 16.0], [20.5, 22.5], [23.0, 31.0]]:
+			var from := Vector3(s * x[0], 43.7 + UP + x[1], 26)
+			var to := Vector3(s * x[0], 7.3 + UP + x[1], -26)
+			rails += [bar(from, to), bar(to, Vector3(s * GUARD.x, -3.7 + UP + GUARD.y + 1, -55))]
+	var hole := Vector3(0, 64, 0)
+	rails.append(block(Vector3(0, 62, 27), Vector3(46, 36, 2)))
+	rails.append_array([bowl(hole, Vector2(20, 0), Vector2(20, -6)), bowl(hole, Vector2(20, 0), Vector2(55, 24)), bowl(hole, Vector2(55, 24), Vector2(55, 38))])
+	for s in [-1, 1]:  # what carries it
+		rails.append(bar(Vector3(s * 12, 0, 45), Vector3(s * 23, 64, 26)))
+		rails.append(bar(Vector3(s * 12, -10, -65), Vector3(s * 21, 66, -18)))
+	return _of("Funnel, 110 mm", 5.0, 0.052, rails, [foot(Vector3(0, 5, 45), Vector3.BACK), foot(Vector3(0, -5, -65), Vector3.FORWARD)],
+		[block(Vector3(0, 82, 0), Vector3(100, 44, 100)), block(Vector3(0, 38, 0), Vector3(48, 56, 56)), block(Vector3(0, 12, -44), Vector3(24, 22, 32))],
 		"Catches marbles from above and lets them out below, one after the other. Holds about twenty.")
 
 

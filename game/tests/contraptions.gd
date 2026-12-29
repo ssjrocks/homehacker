@@ -26,7 +26,7 @@ func built(list: Array, at: Vector3) -> Frame:
 	check(bad.is_empty(), "nothing is in the way of anything: %s" % [bad])
 	check(f.groups().size() == 1, "all of it hangs together: %s" % [f.groups().map(func(g): return g.map(func(i): return f.find(i).kind))])
 	f.rebuild()
-	if OS.has_environment("HH_DUMP"):
+	if OS.has_environment("HH_DUMP"):  # to try it in the simulator alone
 		FileAccess.open(OS.get_environment("HH_DUMP"), FileAccess.WRITE).store_string(JSON.stringify(f.definition()))
 	f.put_down(at, 0.0)
 	return f
@@ -45,18 +45,16 @@ func run() -> void:
 		check(Goods.known(k) and Goods.price(k) > 0.0, "%s: %s" % [k, Goods.title(k)])
 	var list := a_run()
 	var f := built(list, Vector3(0.4, 0.0, 0.6))
-	for i in 6:
-		await wait(0.1)
-		print("  ", f.global_position, f.global_basis.y, f.pieces.size(), main.player.global_position)
+	await wait(0.6)
 	if not await need(f.global_position.y < 0.02 and f.global_basis.y.y > 0.999, "it stands: %s" % f.global_basis.y):
 		return
-	var top: Vector3 = f.global_transform * (list[0][1] * MM + Vector3(0, 0.09, 0))
+	var top: Vector3 = f.global_transform * (list[0][1] * MM + Vector3(0, 0.10, 0))
 	var all := []
 	for i in 12:
 		all.append(c.add_marble(["red", "blue", "green"][i % 3], top + Vector3(0.018 * (i % 3) - 0.018, 0.018 * (i / 6), 0.018 * (i / 3 % 2) - 0.009)))
 	await wait(0.2)
 	check(all.all(func(m): return m.on == f), "the frame has them: %d" % all.filter(func(m): return m.on == f).size())
-	await _watch(f, 1.0)
+	await wait(0.6)
 	await shot("run_top")
 	var end: Vector3 = f.global_transform * ((list[11][1] + Basis(Vector3.UP, deg_to_rad(list[11][2].y)) * Vector3(0, 0, -50)) * MM)
 	await until(func(): return all.all(func(m): return m.global_position.y < end.y - 0.02), 20.0)
@@ -66,33 +64,189 @@ func run() -> void:
 			print("  still at ", f.to_local(m.global_position) / MM, " ", m.on)
 	check(all.all(func(m): return m.global_position.y < end.y - 0.02), "all came down: %d" % all.filter(func(m): return m.global_position.y < end.y - 0.02).size())
 	var past := all.filter(func(m): return m.global_position.distance_to(end) < 0.6)
-	check(past.size() >= 10, "%d of 12 went through to the end" % past.size())
+	check(past.size() == 12, "%d of 12 went through to the end" % past.size())
 	await until(func(): return all.all(func(m): return m.on != null or m.sleeping), 20.0)
 	check(all.all(func(m): return m.global_position.y > 0.0), "none fell through the floor")
 
 
-## Follows every marble on a frame, millisecond by millisecond, and says where one suddenly gets fast.
-func _watch(f: Frame, seconds: float) -> void:
-	var was := {}
-	var ms := f.sim.clock() - 150
-	var said := 0
-	var end := Time.get_ticks_msec() + seconds * 1000.0
-	while Time.get_ticks_msec() < end:
-		await process_frame
-		while ms < f.sim.clock():
-			var l := f.sim.marbles(ms)
-			for i in l.size() / 8:
-				var id := int(l[i * 8])
-				var at := Vector3(l[i * 8 + 1], l[i * 8 + 2], l[i * 8 + 3])
-				var v_: Vector3 = (at - was[id][0]) * 1000.0 if was.has(id) else Vector3.ZERO
-				if was.has(id) and v_.length() > was[id][1].length() + 0.5 and said < 6:
-					said += 1
-					print("  ", ms, " marble ", id, " at ", f.to_local(at) / MM, " from ", was[id][1], " to ", v_)
-					for j in l.size() / 8:
-						var o := Vector3(l[j * 8 + 1], l[j * 8 + 2], l[j * 8 + 3])
-						if o.distance_to(at) < 0.03 and j != i:
-							print("      near: ", int(l[j * 8]), " at ", f.to_local(o) / MM, " ", o.distance_to(at) / MM)
-				if OS.has_environment("HH_TRACE") and id in [1, 3, 7] and ms < 960:
-					print("T ", ms, " ", id, " ", l.size() / 8, " ", f.to_local(at) / MM, " ", v_)
-				was[id] = [at, v_]
-			ms += 1
+
+# ---- the catapult
+
+func arm(f: Frame) -> Array:
+	return Array(f.sim.springs())
+
+
+## Flies the player's eyes to `eye`, looking at `at`.
+func stand(eye: Vector3, at: Vector3) -> void:
+	main.player.global_position = Vector3(eye.x, 0.02, eye.z)
+	main.player.velocity = Vector3.ZERO
+	await wait(0.1)
+	await face(at)
+	await wait(0.1)
+
+
+## Pulls back, loads and shoots by hand and then by the sketch, with the bands it has.
+func catapult() -> void:
+	main.bank.free_parts = true
+	var f := v.make("Catapult with a servo")
+	check(f.groups().size() == 1 and f.board != null, "the ready-made one hangs together: %d" % f.groups().size())
+	f.put_down(Vector3(0.0, 0.0, 9.0), 0.0)
+	await wait(0.5)
+	var cup := func() -> Vector3:  # the middle of the hollow, wherever the arm is
+		var p: Dictionary = f.pieces.filter(func(q): return q.kind == "catapult")[0]
+		return f.model(p.id).get_child(0).get_node("arm").global_transform * (Vector3(0, RunParts.ARM, -10) * MM)
+	await stand(f.to_global(Vector3(-0.06, 0, 0.6)), f.to_global(Vector3(-0.06, 0.05, -0.03)))
+	check(main.player.target == f, "looking at it: %s" % main.player.target)
+	check("pull the catapult back" in c.prompt(null, f, ""), "it says what F does: %s" % c.prompt(null, f, ""))
+	await stand(f.to_global(Vector3(-0.06, 0, 0.6)), f.to_global(Vector3(-0.06, 0.004, 0.06)))
+	check(c._catapult_at(f) < 0, "on its floor F opens the frame, as always")
+	await stand(f.to_global(Vector3(-0.06, 0, 0.6)), f.to_global(Vector3(-0.06, 0.05, -0.03)))
+	await tap(KEY_F)
+	await wait(0.6)
+	check(arm(f)[1] < 0.5 and arm(f)[0] < 0.2, "without a sketch the servo holds nothing: %s" % [arm(f)])
+	await upload(f, "catapult")
+	await wait(1.0)
+	await tap(KEY_F)
+	await wait(0.7)
+	if not await need(arm(f)[1] > 0.5 and arm(f)[0] > 0.9, "with it the arm stays back: %s" % [arm(f)]):
+		return
+	var m := c.add_marble("red", cup.call() + Vector3(0, 0.012, 0))
+	await wait(0.6)
+	check(m.on == f and m.global_position.distance_to(cup.call()) < 0.012, "a marble lies in its cup, %.1f mm from the middle" % (m.global_position.distance_to(cup.call()) / MM))
+	await shot("catapult_loaded")
+	await wait(1.5)
+	check(m.on == f and arm(f)[1] > 0.5 and not "Shot" in f.board.logs[f.board.chips()[0].id], "it waits for the button")
+	var b: Dictionary = f.board.parts.filter(func(d): return d.kind == "button")[0]
+	f.board.sim.set_input(b.id, 1.0)
+	await wait(0.4)
+	f.board.sim.set_input(b.id, 0.0)
+	check(await until(func(): return m.on == null, 6.0), "the button counts down and lets go")
+	var speed := m.linear_velocity.length()
+	check(speed > 2.0 and speed < 9.0, "it flies off at %.1f m/s" % speed)
+	await until(func(): return m.global_position.y < 0.02, 4.0)
+	var far := f.to_local(m.global_position)
+	check(far.z < -0.8 and absf(far.x + 0.06) < 0.3, "and comes down %.2f m ahead" % -far.z)
+	check("Shot 1" in f.board.logs[f.board.chips()[0].id], "the sketch counted it: %s" % f.board.logs[f.board.chips()[0].id].right(40))
+	# by hand, and with more rubber
+	await wait(1.2)
+	var fast := {}
+	for bands in [1, 4]:
+		f.pieces.filter(func(q): return q.kind == "catapult")[0].bands = bands
+		f.pieces.filter(func(q): return q.kind == "catapult")[0].erase("link")
+		f.rebuild()
+		f.put_down(Vector3(0.0, 0.0, 9.0), 0.0)
+		await wait(0.4)
+		await tap(KEY_F)
+		await wait(0.7)
+		check(arm(f)[1] > 0.5, "%d bands: pulled back" % bands)
+		m = c.add_marble("blue", cup.call() + Vector3(0, 0.012, 0))
+		await wait(0.5)
+		check("let go" in c.prompt(null, f, ""), "now F lets go: %s" % c.prompt(null, f, ""))
+		await tap(KEY_F)
+		await until(func(): return m.on == null, 3.0)
+		fast[bands] = m.linear_velocity.length()
+	check(fast[4] > fast[1] * 1.3, "four bands throw harder than one: %s" % fast)
+
+
+## Puts the sketch from tools/build_examples.sh on its chip, as the Sketch program does.
+func upload(f: Frame, sketch: String) -> void:
+	var chip: int = f.board.chips()[0].id
+	f.board.sim.set_usb(chip, true)
+	f.board.logs[chip] = ""
+	await wait(0.5)
+	f.board.sim.flash(chip, ProjectSettings.globalize_path("res://../build/examples/" + sketch), sketch, Paths.boot_app0())
+	await f.board.flashed
+
+
+# ---- a jar, and saving
+
+func keep() -> void:
+	main.bank.free_parts = true
+	var f := built(a_run().map(func(q): return q), Vector3(0.4, 0.0, 9.0))
+	var k := v.make("Catapult with a servo")
+	k.pieces.filter(func(q): return q.kind == "catapult")[0].bands = 3
+	k.rebuild()
+	k.put_down(Vector3(1.4, 0, 9.0), 0.3)
+	var j: MarbleJar = c.unpack("marbles")
+	check(j.left.size() == 20, "twenty in the jar")
+	await stand(Vector3(-0.8, 0, 9.0), Vector3(-1.6, 0.0, 9.0))
+	main.player.pick_up(j)
+	await wait(0.2)
+	await tap(KEY_F)
+	await wait(0.3)
+	check(j.left.size() == 19 and c.marbles.size() == 1, "F lets one roll out: %d left" % j.left.size())
+	press(KEY_F)
+	await wait(1.2)
+	press(KEY_F, false)
+	await wait(0.3)
+	var out := 20 - j.left.size()
+	check(out >= 4 and out <= 9, "and more as long as it is held: %d are out" % out)
+	await wait(1.0)
+	check(c.marbles.all(func(m): return m.global_position.y > 0.0 and m.global_position.y < 0.05), "they lie on the floor")
+	await face(c.marbles[0].global_position)
+	await wait(0.1)
+	check(main.player.target is Marble, "looking at one: %s" % main.player.target)
+	await tap(KEY_F)
+	await wait(0.2)
+	check(j.left.size() + c.marbles.size() == 20 and j.left.size() > 15, "F gathers them: %d are in, %d lie further off" % [j.left.size(), c.marbles.size()])
+	for m in c.marbles.duplicate():
+		c.remove(m)
+	j.fill(j.left.slice(0, 10))
+	main.player.put_down(Vector3(-0.8, 0, 8.6))
+	await wait(0.3)
+	# two on the run, held up by nothing: they lie in the tray at its end; one on the floor
+	var t := built([["tray", Vector3.ZERO, Vector3.ZERO]], Vector3(-0.6, 0, 9.6))
+	await wait(0.3)
+	for x in [-0.02, 0.02]:
+		c.add_marble("green", t.to_global(Vector3(x, 0.02, 0)))
+	c.add_marble("yellow", Vector3(-1.2, 0.03, 9.6))
+	await wait(1.5)
+	check(c.marbles.filter(func(m): return m.on == t).size() == 2, "two lie in the tray")
+	main.save()
+	var first := main
+	main = await garage()
+	v = Vehicles.of(main)
+	c = Contraptions.of(main)
+	first.queue_free()
+	await wait(1.0)
+	check(c.jars.size() == 1 and c.jars[0].left.size() == 10, "the jar is back with its ten")
+	check(c.marbles.size() == 3 and c.marbles.filter(func(m): return m.on != null).size() == 2, "three marbles, two of them in the tray")
+	check(c.marbles.all(func(m): return m.global_position.y > 0.0 and m.global_position.y < 0.05), "none fell: %s" % [c.marbles.map(func(m): return m.global_position)])
+	var kept := v.frames.filter(func(g): return g.pieces.any(func(p): return p.kind == "catapult"))
+	check(kept.size() == 1 and kept[0].pieces.filter(func(p): return p.kind == "catapult")[0].bands == 3, "the catapult has its three bands")
+	check(v.frames.size() == 3, "and the run stands: %d frames" % v.frames.size())
+	# taken along in the tray
+	t = c.marbles.filter(func(m): return m.on != null)[0].on
+	main.player.pick_up(t)
+	await wait(0.5)
+	check(c.marbles.filter(func(m): return m.on == t and t.to_local(m.global_position).length() < 0.08).size() == 2, "a tray that is carried keeps its marbles")
+	t.put_down(Vector3(-0.6, 0, 9.0), 0.0)
+	main.player.held = null
+	await wait(0.6)
+	check(c.marbles.filter(func(m): return m.on == t).size() == 2, "and has them when it stands again")
+
+
+# ---- pictures
+
+func look() -> void:
+	main.bank.free_parts = true
+	var f := built(a_run(), Vector3(0.4, 0.0, 9.0))
+	var k := v.make("Catapult with a servo")
+	k.put_down(Vector3(0.95, 0, 9.05), 0.0)
+	var j: MarbleJar = c.unpack("marbles")
+	j.put_down(Vector3(0.65, 0, 9.25), 0.0)
+	await wait(0.5)
+	var top: Vector3 = f.global_transform * (Vector3(0, 295, -50) * MM)
+	for i in 12:
+		c.add_marble(["red", "blue", "green", "yellow"][i % 4], top + Vector3(0.018 * (i % 3) - 0.018, 0.018 * (i / 6), 0.018 * (i / 3 % 2) - 0.009))
+	await stand(Vector3(0.5, 0, 10.1), Vector3(0.6, 0.12, 9.0))
+	await wait(1.2)
+	await shot("run_all")
+	await stand(Vector3(0.1, 0, 9.7), Vector3(0.37, 0.2, 8.95))
+	await shot("run_near")
+	await stand(Vector3(0.9, 0, 9.75), k.to_global(Vector3(-0.03, 0.05, 0)))
+	await shot("catapult_near")
+	v.editor.open(k)
+	await wait(0.5)
+	await shot("catapult_editor")
+	v.editor.close()

@@ -229,7 +229,7 @@ func interact(held: Carryable, at: Node3D) -> bool:
 		if held == null:
 			if piece_at(at).get("kind", "") == "board":
 				main.open_bench(at.board)
-			else:
+			elif not Contraptions.of(main).pull(at):
 				editor.open(at)
 			return true
 	return false
