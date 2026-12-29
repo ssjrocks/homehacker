@@ -14,6 +14,8 @@ const STICKS := [
 		"Right stick  gas and steer      or {RT} {LT} and the left stick"],
 	["W S  drive      A D  turn      Shift  full power", "Left stick  drive      Right stick  turn      or {RT} {LT} and the left stick",
 		"Right stick  drive and turn      or {RT} {LT} and the left stick"],
+	["W S  drive      A D  turn", "Left stick  drive      Right stick  turn      or {RT} {LT} and the left stick",
+		"Right stick  drive and turn      or {RT} {LT} and the left stick"],
 	["W S A D  drive      Shift  faster", "Left stick  drive      Right stick  steer", "Right stick  drive and steer"],
 	["W S  power, it stays      Arrows  roll, Down pulls the nose up      A D  rudder", "Left stick  power, it stays, and rudder      Right stick  roll, back pulls the nose up",
 		"Right stick  power, it stays, and roll      Left stick  rudder, back pulls the nose up"],

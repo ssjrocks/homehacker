@@ -263,6 +263,8 @@ func hints() -> void:
 	for k in Transmitter.KEYS:
 		var says := w.put(Transmitter.KEYS[k])
 		check("stick" in says and "View  camera" in says and not says.contains("Shift") and not says.contains("Tab") and not says.contains("W S") and not says.contains("Arrows"), says)
+	var toy := w.put(ToyRemote.HELP)
+	check(toy.begins_with("Left stick  drive") and not toy.contains("W S") and not toy.contains("A D"), toy)
 	w.where = "walk"
 	var began := Time.get_ticks_usec()
 	w.say_anew()
