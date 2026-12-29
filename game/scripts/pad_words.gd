@@ -30,16 +30,25 @@ const PHRASES := [
 	["mouse wheel  changes", "D-pad  changes"],
 	["mouse wheel  ", "D-pad  "],
 	["the wheel tilts", "the D-pad tilts"],
+	["Right mouse button  look around      Wheel  closer", "Right stick  look around      {RT} {LT}  closer, further"],
+	["Drag to look around", "Look around with the right stick"],
+	["Drag to turn it, wheel to zoom", "Right stick to turn it, {RT} and {LT} to zoom"],
+	["Wheel: zoom. Right button: move the picture", "{RT} and {LT}: zoom. Right stick: move the picture"],
+	["Right button: start over", "{X}: start over"],
+	["[Rr]ight-click", "{X}"],
+	["Hold the mouse and sweep", "Hold {A} and sweep"],
+	["Hold the mouse (on|over)", "Hold {A} $1"],
+	["hold the mouse on", "hold {A} on"],
 ]
 const KEYS := {
 	"walk": {"E": "Y", "F": "X", "C": "VIEW", "R": "RB", "Space": "A", "Esc": "MENU"},
 	"ride": {"E": "Y", "F": "X", "C": "VIEW", "R": "RB", "Space": "A", "Esc": "MENU"},
 	"pilot": {"E": "Y", "F": "X", "C": "VIEW", "Space": "RB", "Esc": "B", "Tab": "Y", "G": "LB"},
-	"point": {"E": "Y", "F": "X", "C": "VIEW", "Space": "A", "Esc": "B"},
+	"point": {"E": "Y", "F": "X", "C": "VIEW", "Space": "A", "Esc": "B", "R": "RB", "Del": "Y", "T": "L3", "V": "L3", "X": "Y", "Ctrl+Z": "LB", "Ctrl+Y": "VIEW"},
 }
 ## A single letter is only taken for a key where it can be nothing else: "E  pick up", "press E", "E puts it down".
 const BEFORE := "(?<=[Pp]ress |[Pp]ress \\[b\\]|with |Keep |hold |which is )"
-const AFTER := "(?=  \\S| (?:puts?|switches|records|rides|sits|takes|turns|does|again|at the|removes|goes|starts|is for)\\b)"
+const AFTER := "(?=  \\S| (?:puts?|switches|records|rides|sits|takes|turns|does|again|at the|removes|goes|starts|is for|goes to|to skip)\\b)"
 
 var where := "walk"
 var _there := false
@@ -52,7 +61,7 @@ func _init() -> void:
 	locale = "en"
 	for p in PHRASES:
 		_phrases.append([RegEx.create_from_string(p[0]), p[1]])
-	_key = RegEx.create_from_string("%s(E|F|C|R|G|Space|Esc|Tab)\\b|(?<![\\w+'-])(?<!\\d )(E|F|C|R|G|Space|Esc|Tab)%s" % [BEFORE, AFTER])
+	_key = RegEx.create_from_string("%s(E|F|C|R|G|T|V|X|Del|Space|Esc|Tab|Ctrl\\+[ZY])\\b|(?<![\\w+'-])(?<!\\d )(E|F|C|R|G|T|V|X|Del|Space|Esc|Tab|Ctrl\\+[ZY])%s" % [BEFORE, AFTER])
 
 
 func _get_message(text: StringName, _context: StringName) -> StringName:
