@@ -26,17 +26,17 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	var f := arena.fight
-	visible = f != null
-	if f == null:
+	visible = f != null and (f.first == null or not arena.panel.visible)
+	if not visible:
 		return
 	var points := "%s   %d : %d   %s" % [f.names[0], floori(f.points[0]), floori(f.points[1]), f.names[1]]
 	if f.result:
 		var r := f.result
-		_top.text = "You win!" if r.won == 0 else "%s wins" % f.names[1] if r.won == 1 else "A draw"
+		_top.text = "You win!" if r.won == 0 and f.first == null else "%s wins" % f.names[r.won] if r.won >= 0 else "A draw"
 		_line.text = r.why[0].to_upper() + r.why.substr(1) + "." + ("   %s from the club." % Bank.dollars(r.pays) if r.get("pays", 0.0) > 0.0 else "")
 	elif f.ready_in > 0.0:
 		_top.text = points
-		_line.text = "%s, driven by %s.   %d" % [f.names[1], Rivals.LIST[f.names[1]].who, ceili(f.ready_in)]
+		_line.text = "%s, driven by %s.   %d" % ["%s, driven by %s.   %s" % [f.names[0], Rivals.LIST[f.names[0]].who, f.names[1]] if f.first else f.names[1], Rivals.LIST[f.names[1]].who, ceili(f.ready_in)]
 	else:
 		_top.text = "%d:%02d      %s" % [int(f.left) / 60, int(f.left) % 60, points]
 		var calls := []
