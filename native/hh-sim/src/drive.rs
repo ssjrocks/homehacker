@@ -102,6 +102,7 @@ pub fn pins(kind: &str) -> &'static [&'static str] {
         "drv8833" => &["IN1", "IN2", "IN3", "IN4", "VM", "GND", "OUT1", "OUT2", "OUT3", "OUT4"],
         "rc_rx" => &["GND", "5V", "CH1", "CH2", "CH3", "CH4", "CH5", "CH6"],
         "rc_ibus" => &["GND", "5V", "IBUS"],
+        "toy_rx" => &["VCC", "GND", "L+", "L-", "R+", "R-"],
         "deck" => &["GND", "5V", "VBAT", "BLADE", "STOP", "BAT+", "BAT-"],
         _ => &[],
     }
@@ -165,6 +166,13 @@ pub(super) fn build(c: &mut Circuit, p: &mut Part) {
                 c.add(Elem::Resistor { a: n(pin), b: n("GND"), ohms: 100_000.0 });
             }
         }
+        "toy_rx" => {
+            e.push(c.add(Elem::Current { from: n("VCC"), to: n("GND"), amps: 0.0 }));
+            for out in TOY_OUTS {
+                e.push(c.add(Elem::Source { p: n(out), n: n("GND"), volts: 0.0, ohms: OFF }));
+            }
+            c.add(Elem::Resistor { a: n("VCC"), b: n("GND"), ohms: 1500.0 });
+        }
         "rc_ibus" => {
             e.push(c.add(Elem::Resistor { a: n("5V"), b: n("GND"), ohms: 160.0 }));
             e.push(c.add(Elem::Source { p: n("IBUS"), n: n("GND"), volts: 0.0, ohms: 300.0 }));
@@ -191,7 +199,8 @@ pub(super) fn feed(c: &mut Circuit, p: &mut Part) {
         }
         "gearmotor" => {
             let m = motor("gearmotor").unwrap();
-            c.set_source(p.elems[0], s.speed * m.volts, m.ohms);
+            // Worn brushes conduct badly.
+            c.set_source(p.elems[0], s.speed * m.volts, m.ohms / p.wear.left().powf(0.6));
         }
         kind @ ("esc" | "esc_car" | "esc_bot" | "deck") => {
             if kind == "deck" {
@@ -207,8 +216,8 @@ pub(super) fn feed(c: &mut Circuit, p: &mut Part) {
             let last = c.current(p.elems[0]);
             c.set_amps(p.elems[0], (last + want.max(0.0)) / 2.0);
         }
-        "drv8833" => {
-            let v = across(c, "VM", "GND");
+        kind @ ("drv8833" | "toy_rx") => {
+            let v = if kind == "toy_rx" { across(c, "VCC", "GND") } else { across(c, "VM", "GND") };
             let on = v > 2.7 && !p.mem.broken;
             let mut takes = 0.002;
             for (e, out) in p.elems[1..].iter().zip(s.outs) {
@@ -237,7 +246,21 @@ fn bumped(input: &[f64]) -> bool {
 
 /// Whether it is a receiver that a transmitter can move.
 pub fn hears(kind: &str) -> bool {
-    matches!(kind, "rc_rx" | "rc_ibus")
+    matches!(kind, "rc_rx" | "rc_ibus" | "toy_rx")
+}
+
+/// Where the receiver board of a toy has the wires of its two motors.
+const TOY_OUTS: [&str; 4] = ["L+", "L-", "R+", "R-"];
+
+/// What such a board does with them. A toy knows only on and off, so it slows down by itself what would turn it
+/// too fast to steer: both sides on the spot, and the inner one in a curve.
+fn toy_outs(steer: f64, gas: f64) -> [f64; 4] {
+    let push = |x: f64| if x.abs() > 0.3 { x.signum() } else { 0.0 };
+    let side = |x: f64| [x.max(0.0).min(1.0), (-x).max(0.0).min(1.0)];
+    let (gas, steer) = (push(gas), push(steer));
+    let (left, right) = if gas == 0.0 { (0.45 * steer, -0.45 * steer) } else { (gas * (1.0 + 0.6 * steer.min(0.0)), gas * (1.0 - 0.6 * steer.max(0.0))) };
+    let ([a, b], [c, d]) = (side(left), side(right));
+    [a, b, c, d]
 }
 
 /// All channels in 32 bytes, as FlySky's receivers send them: two bytes to begin with, 14 channels
@@ -280,6 +303,16 @@ impl Board {
         // Pulses for the pins of chips, which are too short for the circuit's steps.
         let mut pulses: Vec<(Node, f64)> = Vec::new();
         for p in self.parts.iter_mut().filter(|p| hears(&p.def.kind)) {
+            if p.def.kind == "toy_rx" {
+                p.mem.alive = c.v(p.nodes["VCC"]) - c.v(p.nodes["GND"]) > 2.7;
+                let s = &mut p.mem.drive;
+                // Without its remote it stands still. The third stick says that it is tried on the bench, see Trial.
+                let want = if !p.mem.alive || s.sticks[LINKED].max(s.sticks[2]) < 0.5 { [0.0; 4] } else { toy_outs(s.sticks[0], s.sticks[1]) };
+                for (out, want) in s.outs.iter_mut().zip(want) {
+                    *out += (want - *out).clamp(-STEP / 0.1, STEP / 0.3);  // starts softly, or a light car stands on its tail
+                }
+                continue;
+            }
             p.mem.alive = c.v(p.nodes["5V"]) - c.v(p.nodes["GND"]) > 3.5;
             let s = &mut p.mem.drive;
             s.beat = if s.beat + 1 < if p.def.kind == "rc_ibus" { 7 } else { 20 } { s.beat + 1 } else { 0 };
@@ -381,6 +414,7 @@ impl Board {
         let mut turned: Vec<usize> = Vec::new();
         for p in &mut self.parts {
             let Some(m) = motor(&p.def.kind) else { continue };
+            let (left, stuck) = (p.wear.left(), p.wear.is("stuck"));
             let s = &mut p.mem.drive;
             let amps = if p.def.kind == "gearmotor" {
                 -p.amps
@@ -401,7 +435,8 @@ impl Board {
                 s.carried -= 1;
             } else {
                 let free = s.speed + s.torque / m.inertia * STEP;
-                s.speed = free.signum() * (free.abs() - m.hold / m.inertia * STEP).max(0.0);
+                // Dry bearings hold it back.
+                s.speed = if stuck { 0.0 } else { free.signum() * (free.abs() - m.hold * (1.3 - 0.3 * left) / m.inertia * STEP).max(0.0) };
             }
             p.mem.alive = s.speed.abs() > 0.5;
         }
@@ -466,7 +501,7 @@ pub(super) fn look(p: &Part, c: &Circuit, l: &mut super::Look) {
             l.powered = p.mem.alive;
         }
         "drv8833" => l.volts = across("VM", "GND"),
-        "rc_rx" | "rc_ibus" => l.level = (p.mem.alive && s.sticks[LINKED] > 0.5) as u8 as f64,
+        "rc_rx" | "rc_ibus" | "toy_rx" => l.level = (p.mem.alive && s.sticks[LINKED] > 0.5) as u8 as f64,
         _ => (l.level, l.amps) = (s.speed / std::f64::consts::TAU, s.amps),
     }
 }
@@ -475,7 +510,9 @@ impl Drive for Board {
     fn shaft(&mut self, part: u32) -> Option<(f64, f64, f64)> {
         let p = self.part(part)?;
         let m = motor(&p.def.kind)?;
-        Some((p.mem.drive.torque, m.hold, m.inertia))
+        // One that is stuck locks its wheel, and worn bearings hold it back.
+        let hold = if p.wear.is("stuck") { 2.0 } else { m.hold * (1.3 - 0.3 * p.wear.left()) };
+        Some((p.mem.drive.torque, hold, m.inertia))
     }
 
     fn turned(&mut self, part: u32, speed: f64) {

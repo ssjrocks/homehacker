@@ -196,6 +196,7 @@ const SHELF := "Frames and wheels"
 static func _static_init() -> void:
 	KINDS.merge(BotParts.pieces())
 	KINDS.merge(BotParts.bodies())
+	KINDS.merge(ScrapParts.pieces())  # out of old cases
 
 
 ## What holds two pieces together: newtons to pull it off or shear it, newton metres to bend it.
