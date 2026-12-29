@@ -19,7 +19,7 @@ The flying club looks at every landing of your planes and drones, whether you fl
 - With a drone, come down in the middle of the **ring**
 - The first touch counts, not where it rolls to. Then let it come to a stop
 
-| Close to the line | each metre costs a plane 3 points, and a drone 60 |
+| Close to the line | each metre costs a plane 3 points, and a drone 30 |
 | Gently | up to 0.6 m/s costs nothing. Each m/s more costs 25 points |
 | Nothing at all | for a broken one, one on its back, and a landing beside the runway |
 

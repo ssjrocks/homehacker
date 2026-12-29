@@ -404,7 +404,7 @@ the two shaders (`turf`, `blades`) cut the grass by the same rule. It stops whil
 `Airfield` is the addon: rent, prizes, the board's text, and what is saved. It watches every plane and drone of the player's own from the moment
 it is half a metre up. After 6 s in the air and 4 m of height the next touch of the ground is a landing. Its place and how fast it sank just
 before count, and it is judged when the craft lies still. Whoever is in the air again for a second has only touched the runway. Points: 100,
-less 3 for each metre from the line (a drone: 60 for each metre from the middle of the ring), less 25 for each m/s above 0.6. Nothing for what
+less 3 for each metre from the line (a drone: 30 for each metre from the middle of the ring), less 25 for each m/s above 0.6. Nothing for what
 broke, landed beside the strip or lies on its back. A medal pays what is still missing to its prize, so gold is worth the same whether bronze
 came first or not.
 

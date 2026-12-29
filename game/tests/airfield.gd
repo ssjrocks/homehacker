@@ -1,7 +1,7 @@
 extends "res://tests/plane.gd"
 ## The farmer's strip beyond the gravel track. Parts: rent (default) hires it, watches the tractor, saves and loads;
 ## land flies a plane from it, round, and back onto the line, and looks at what the contest makes of it;
-## drone sets a drone down in the ring; look takes pictures.
+## drone flies one up and down into the ring; look takes pictures.
 const LINE := Airstrip.MID
 
 var field: Airfield
@@ -176,19 +176,37 @@ func land() -> void:
 
 func drone() -> void:
 	await ready_strip()
-	var f: Frame = await on_strip("kit_drone", LINE + Vector3(-3, 0, 0))
-	check(Airfield.what(f) == "drone", "a drone stands next to the ring")
-	# Its own sketch flies it in the test of drones. Here it only falls out of the sky, slowly enough.
+	var f := v.make("Drone")
+	f.put_down(LINE + Vector3(0.4, 0, 0), PI)
+	await wait(0.5)
+	check(Airfield.what(f) == "drone", "a drone stands in the ring")
+	await upload(f.board, "drone")
+	main.player.global_position = LINE + Vector3(0, 0.02, -6)
+	main.player.pick_up(v.add_sender())
+	await wait(5.0)  # it finds out what "at rest" is
+	face(f.global_position)
 	var got := []
 	field.judged.connect(func(l): got.append(l))
-	var t := {"air": 20.0, "top": 9.0, "sink": 0.4, "touch": {}, "rest": 0.0, "up": 0.0}
-	f.global_position = LINE + Vector3(0.3, f.stand, 0.4)
-	f._start(Vector3.ZERO)
-	field._flights[f] = t
-	await until(func(): return not got.is_empty(), 5.0)
-	await need(got.size() == 1, "the club has seen it")
-	check(got[0].what == "drone" and absf(got[0].off - 0.5) < 0.1 and absf(got[0].points - 70.0) < 6.0, "%.2f m from the middle are %.0f points" % [got[0].off, got[0].points])
-	check(field.paid.drone == 30.0, "silver for a drone is $30")
+	await tap(KEY_F)
+	await wait(0.4)
+	await tap(KEY_SPACE)
+	await wait(0.6)
+	press(KEY_W)
+	await until(func(): return height(f) > 4.6, 9.0)
+	press(KEY_W, false)
+	await wait(2.0)
+	check(height(f) > Airfield.HIGH, "its sketch holds it %.1f m up" % height(f))
+	press(KEY_S)
+	await until(func(): return height(f) < 0.03, 15.0)
+	await wait(0.5)
+	await tap(KEY_SPACE)
+	press(KEY_S, false)
+	await until(func(): return not got.is_empty(), 8.0)
+	await need(got.size() == 1, "the club has seen it land: %s" % [got])
+	var l: Dictionary = got[0]
+	check(l.what == "drone" and l.note == "" and l.off < 2.4 and l.sink < 1.5, "%.2f m from the middle at %.2f m/s are %.0f points" % [l.off, l.sink, l.points])
+	check(is_equal_approx(l.points, clampf(100.0 - l.off * 30.0 - maxf(l.sink - 0.6, 0.0) * 25.0, 0.0, 100.0)), "as the board says")
+	check(field.paid.drone == (60.0 if l.points >= 85 else 30.0 if l.points >= 65 else 15.0 if l.points >= 40 else 0.0), "the club has paid $%d" % field.paid.drone)
 
 
 func look() -> void:

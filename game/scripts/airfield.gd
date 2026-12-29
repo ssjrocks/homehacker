@@ -10,7 +10,7 @@ const HIGH := 4.0
 const NEAR := 15.0  ## metres around the strip where the club looks
 const MEDALS := [["Gold", 85.0], ["Silver", 65.0], ["Bronze", 40.0]]
 const PRIZE := {"plane": {"Gold": 100.0, "Silver": 50.0, "Bronze": 25.0}, "drone": {"Gold": 60.0, "Silver": 30.0, "Bronze": 15.0}}
-const FAR := {"plane": 3.0, "drone": 60.0}  ## points that a metre costs
+const FAR := {"plane": 3.0, "drone": 30.0}  ## points that a metre costs
 const HARD := 25.0  ## points for each metre a second that it sinks faster than this:
 const SOFT := 0.6
 
@@ -22,7 +22,7 @@ var paid := {"plane": 0.0, "drone": 0.0}  ## prize money so far: a better medal 
 var best := {"plane": 0.0, "drone": 0.0}
 var landings: Array = []  ## the last ones, newest first, of {what, points, off, sink, note}
 var _board: Usable
-var _flights := {}  ## by Frame: {air, top, sink, touch, rest, up}
+var _flights := {}  ## by Frame: {air, top, sink, touch, rest, up, hung}
 
 
 func key() -> String:
@@ -107,7 +107,7 @@ func _physics_process(delta: float) -> void:
 		if not _flights.has(f):
 			if low < 0.5 or f.whole or what(f) == "":
 				continue
-			_flights[f] = {"air": 0.0, "top": 0.0, "sink": 0.0, "touch": {}, "rest": 0.0, "up": 0.0}
+			_flights[f] = {"air": 0.0, "top": 0.0, "sink": 0.0, "touch": {}, "rest": 0.0, "up": 0.0, "hung": 0.0}
 		_watch(f, _flights[f], low, delta)
 	for f in _flights.keys():
 		if not is_instance_valid(f) or not f in Vehicles.of(main).frames:
@@ -116,7 +116,9 @@ func _physics_process(delta: float) -> void:
 
 func _watch(f: Frame, t: Dictionary, low: float, delta: float) -> void:
 	var v: Vector3 = f.sim.velocity()
-	var flies := low > 0.06 and f.whole.is_empty() and v.length() > 0.05
+	# On its nose or its back it lies higher than on its wheels. But a drone can stand still in the air, too.
+	t.hung = t.hung + delta if low < 0.35 and v.length() < 0.05 else 0.0
+	var flies: bool = low > 0.06 and f.whole.is_empty() and t.hung < 1.5
 	if t.touch.is_empty():
 		if flies:
 			t.air += delta
