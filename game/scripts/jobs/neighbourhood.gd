@@ -30,6 +30,7 @@ const KINDS := [
 	preload("res://scripts/jobs/job_repair.gd"),
 	preload("res://scripts/jobs/job_greenhouse.gd"),
 	preload("res://scripts/jobs/job_cat.gd"),
+	preload("res://scripts/jobs/job_rolls.gd"),
 ]
 const START := 0.5  ## how they feel about somebody they don't know yet
 const FLOWERS := 8.0  ## dollars for a bunch of flowers

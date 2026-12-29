@@ -461,6 +461,55 @@ func greenhouse() -> void:
 
 # ---- a cat
 
+## Mo's rolls: a belt with its sketch serves them one at a time, one that doesn't stop drops them, and one without a sketch stands still.
+func rolls() -> void:
+	var j := hood.job("rolls", "mo")
+	for o in ["mow", "repair"]:
+		hood.job(o, "mo").rest = 9999.0
+	var t := await talk("mo")
+	check(t.contains("warm rolls"), "Mo asks: " + t)
+	await tap(KEY_F)
+	check(j.on and j.belt().is_empty() and "to the right of Mo's door" in j.how(), "yes. " + j.how())
+	main.bank.free_parts = true
+	var v := Vehicles.of(main)
+	var f := v.make("Conveyor belt")
+	main.player.pick_up(f)
+	stand(j.to_global(j.COUNTER + Vector3(-0.1, 0, 1.2)))
+	face(j.to_global(j.COUNTER + Vector3(0, j.TOP, 0.02)))
+	await wait(0.4)
+	await tap(KEY_E)
+	await wait(1.5)
+	check(f.global_position.y > 0.7 and not f.moving() and not j.belt().is_empty(), "it stands on the counter, %.2f m up" % f.global_position.y)
+	stand(j.to_global(j.COUNTER + Vector3(-0.3, 0, 1.0)))
+	face(j.to_global(j.COUNTER + Vector3(0, 0.75, 0)))
+	check(await until(func(): return j.results.size() == 1, 25.0) and not j.results[0] and "doesn't bring" in j.why, "without a sketch: " + j.why)
+	var chip: int = f.board.chips()[0].id
+	f.board.sim.set_usb(chip, true)
+	await wait(0.5)
+	f.board.sim.flash(chip, ProjectSettings.globalize_path("res://../build/examples/conveyor"), "conveyor", Paths.boot_app0())
+	await f.board.flashed
+	j.results = []
+	check(await until(func(): return j.results.size() >= 1, 20.0) and j.results[-1], "with the sketch the first one is served: %s %s" % [j.results, j.why])
+	await until(func(): return j._roll != null and j._still > 0.5 and j._age > 1.5, 10.0)
+	await shot("rolls_served")
+	check(await until(func(): return j.results.size() == j.ROLLS, 60.0), "Mo tries five")
+	check(j.results.count(true) == j.ROLLS, "all of them were served: %s %s" % [j.results, j.why])
+	var had: float = main.bank.money
+	t = await talk("mo")
+	check(t.contains("best gadget") and main.bank.money > had + 40.0, "Mo pays: " + t)
+	check(not j.on and j._roll == null and not j.offered(), "and that is it for now")
+	# Another day, with an eye that nobody asks: the belt never stops.
+	j.rest = 0.0
+	hood.take(j)
+	var eye: Dictionary = f.board.parts.filter(func(d): return d.kind == "ireye")[0]
+	f.board.wires = f.board.wires.filter(func(w): return w.color != "green")
+	f.board.rebuild()
+	check(await until(func(): return j.results.size() >= 1, 20.0) and not j.results[0] and "fell off at the end" in j.why, "without the eye's wire: %s" % j.why)
+	print("  ", eye.kind, " ", j.judge())
+	hood.give_back(j)
+	check(not j.on and j.offered(), "given back, Mo asks again")
+
+
 func cat() -> void:
 	var j := hood.job("cat", "priya")
 	hood.job("greenhouse", "priya").rest = 9999.0  # one thing at a time

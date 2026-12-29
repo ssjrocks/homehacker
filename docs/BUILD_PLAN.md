@@ -184,6 +184,7 @@ checked by `printed:contest`: 61 to 63 m against 53 to 56 m with the same bottle
 - **Contraptions**: conveyor belts, catapults, marble runs, home automation, whatever the parts allow.
   - [x] Marbles that roll in step with the board, rails, bends, a funnel, posts and a tray to build runs from, and a catapult with
     rubber bands that a servo can hold and let go
+  - [x] A neighbour who asks for one: Mo's rolls, one at a time
   - [x] A flat conveyor belt for cups, marbles and boards, with a sketch that stops it when something arrives
   - [x] A marble run that a board runs: a belt lift, a gate, points, a light barrier and a colour sensor, and a sketch that sorts
   - [x] Home automation: a board switches the garage light, moves the door and the blind, and hears the front door's bell, by wire,
