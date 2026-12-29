@@ -51,6 +51,11 @@ func _make(seconds: float, fn: Callable, soft := 0.0) -> AudioStreamWAV:
 	return w
 
 
+## One that somebody else has worked out, for `play`.
+static func add(clip: String, sound: AudioStreamWAV) -> void:
+	_it._clips[clip] = sound
+
+
 static func play(clip: String, at: Vector3, db := -8.0, pitch := 1.0, reach := 40.0) -> void:
 	if _it == null:
 		return

@@ -254,6 +254,11 @@ it is (`next`), the boards. The player is number 0 in `names`, and `uid` says wh
 (`Arena.let_fight`, with a second `BotPilot` in `Fight.first`) when the player stands near, and otherwise decided by lot, weighted by what
 beating them pays (`strength`). A fight that goes on isn't in the save file and starts anew after loading. Guests are in `Rivals.LIST` with `guest`.
 
+**Spectators** (`spectators.gd`) are the drivers who have nothing to do: five in a fight, nine on tournament day. `_melt` builds a `Person`, turns everything that
+moves together into one mesh with the colours in its corners, and throws the person away: four meshes and five draws each, 3700 triangles, and
+nine of them think for 0.03 ms a frame. They see what the referee sees, his points, and `Frame.bumped`, and call `feel(who, much)`. Their voices
+are worked out once on another thread: a few tones with the overtones of an "eh" or an "oh". Fetch what such a task made, or Godot aborts when the game closes.
+
 **The ring** (`robot_ring.gd`) is a group of solids like the rest of the world. For robots its floor is one shape with a hole, whose `from` is the
 middle of its top, not of the block. Hands reach over its walls (`Arena._aim`). The shader
 of the grass knows where it stands. A fight against five motors with three chips running takes 2 ms of each round of physics.

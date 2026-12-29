@@ -29,6 +29,8 @@ You lose when your robot can't move for ten seconds, falls into the pit, or gets
 
 F at the board gives up and saves what is left. The first time you lose to somebody still pays $5. After a fight the others need four minutes to repair, and beating them again pays half as much each time.
 
+Others from the club stand around the ring and watch. Everybody has a favourite: when some of them cheer and the others groan, something just happened that you may have missed.
+
 ## Tournament day
 
 Every half an hour or so the club holds a tournament. You hear of it ten minutes ahead, if you have a robot, and the second board beside the ring says when the next one is.

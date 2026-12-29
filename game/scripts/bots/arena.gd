@@ -49,6 +49,7 @@ func start() -> void:
 	panel = ArenaPanel.new()
 	panel.arena = self
 	layer.add_child(panel)
+	ring.add_child(Spectators.new(self))
 	_hud = ArenaHud.new()
 	_hud.arena = self
 	layer.add_child(_hud)
