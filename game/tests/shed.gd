@@ -2,6 +2,7 @@ extends "res://tests/kit.gd"
 ## The shed in the yard, as a player uses it.
 ##   HH_PART=build  buy it, look for a place, put it up, go in through the door, switch the light on, take it down
 ##   HH_PART=work   machines in it: warmth, noise, the meter, the printer, the network, the scooter's plug
+##   HH_PART=fan    a thermostat with a real sketch runs the fan in its wall
 ##   HH_PART=keep   saving and loading, with the door open, in the hands, and a garage from before there were sheds
 ##   HH_PART=look   pictures
 
@@ -163,6 +164,71 @@ func build() -> void:
 	check(s.trouble == "", "there is room further out (%s) %s" % [s.trouble, s.goal.origin.snappedf(0.1)])
 	await tap(KEY_E)
 	check(s.standing and s.open, "and it stands there, with its door as it was")
+
+
+func fan() -> void:
+	var power := Power.of(main)
+	power.told = true
+	main.bank.free_parts = true
+	var s := shed()
+	await wait(0.3)
+	stand(s.to_global(Vector3(0.3, 0, 0.4)), s.to_global(Shed.FAN_AT + Vector3(0, -0.2, 0)))
+	await wait(0.3)
+	check(main._prompt.text == "fan in the wall:   F  how does it run?", main._prompt.text)
+	await tap(KEY_F)
+	check(main._toast.text.contains("switch box"), "it says what it needs")
+	var rigs := [Vector3(0.9, 0.02, -1.4), Vector3(0.9, 0.02, -0.7)].map(func(at):
+		var r: Miner = main.add_miner("miner_rig")
+		r.put_down(s.to_global(at), 0.0)
+		r.mining = true
+		return r)
+	Engine.time_scale = 8.0
+	await until(func(): return main.mint.speed(rigs[0]) < 0.6, 40)
+	await wait(8.0)
+	Engine.time_scale = 1.0
+	var hot := s.warm
+	var slow: Vector2 = main.mint.totals()
+	check(slow.x < 2 * 195 * 0.7 and not s.fan.on, "two rigs behind a shut door: %.0f degrees, and they do %.0f instead of 390 MH/s" % [hot, slow.x])
+	var b: ProtoBoard = main.add_board()
+	b.put_down(World.BENCH_AT + Vector3(0, World.BENCH_TOP + 0.003, 0), 0.0)
+	Builds.lay(b, "Thermostat")
+	var chip: int = b.chips()[0].id
+	b.plug(chip, main.laptop)
+	b.sim.set_usb(chip, true)
+	await wait(0.5)
+	b.sim.flash(chip, ProjectSettings.globalize_path("res://../build/examples/thermostat"), "thermostat", Paths.boot_app0())
+	await b.flashed
+	b.unplug(chip)
+	await wait(1.5)
+	check(not s.fan.on, "a thermostat in the garage does nothing for the shed")
+	b.put_down(s.to_global(Vector3(-0.5, 0.02, -1.5)), 0.0)
+	if not await need(await until(func(): return s.fan.on, 15), "in the shed it runs the fan, at %.0f degrees" % s.warm):
+		return
+	await wait(0.3)
+	check(not power.fan.on and power.others >= WallFan.WATTS, "not the one in the garage, and it is on the meter: %.0f W" % power.others)
+	s.shine(true)
+	await wait(1.0)
+	await shot("shed_fan")
+	Engine.time_scale = 4.0
+	await wait(80.0)
+	Engine.time_scale = 1.0
+	var fast: Vector2 = main.mint.totals()
+	check(s.warm < hot - 8.0 and fast.x > slow.x * 1.3, "now it is %.0f degrees, and they do %.0f MH/s" % [s.warm, fast.x])
+	check(is_equal_approx(s.hush(), Shed.HUSH - Shed.HUSH_FAN), "a little more noise gets out")
+	stand(s.to_global(Vector3(1.0, 0, -4.6)), s.to_global(Vector3(0.2, 2.0, -2.2)))
+	await wait(0.3)
+	await shot("shed_flaps")
+	main.open_laptop(main.laptop)
+	main.laptop.desk.show_app("Miner")
+	await wait(0.6)
+	var told: String = main.laptop.desk.miner._heat.text
+	check("In the shed it is" in told and "with its fan running" in told, told)
+	main._set_mode("walk")
+	for r in rigs:
+		r.mining = false
+	Engine.time_scale = 4.0
+	check(await until(func(): return not s.fan.on, 90), "with the rigs off it stops again, at %.0f degrees" % s.warm)
+	Engine.time_scale = 1.0
 
 
 func work() -> void:

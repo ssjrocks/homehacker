@@ -95,7 +95,7 @@ const FURNITURE := {
 	},
 	"shed": {
 		"name": "Garden shed", "price": 260.0, "mass": 380.0, "box": Vector3(1.3, 0.3, 0.6),
-		"about": "3.6 by 4.4 metres of red boards for your yard: a second workshop with a double door, a window, a lamp, and sockets on the garage's meter. What runs in it doesn't heat the garage, and with the door shut the neighbours hear little of it.",
+		"about": "3.6 by 4.4 metres of red boards for your yard: a second workshop with a double door, a window, a lamp, a fan, and sockets on the garage's meter. What runs in it doesn't heat the garage, and with the door shut the neighbours hear little of it.",
 	},
 	"scope": {
 		"name": "Two-channel oscilloscope", "price": 85.0, "mass": 2.4, "box": Vector3(0.4, 0.22, 0.24),

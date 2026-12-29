@@ -158,7 +158,7 @@ func heat() -> void:
 	b.sim.flash(chip, ProjectSettings.globalize_path("res://../build/examples/thermostat"), "thermostat", Paths.boot_app0())
 	await b.flashed
 	b.unplug(chip)
-	check(await until(func(): return power.fan, 15), "a thermostat with a real sketch runs the fan in the wall, at %.0f degrees" % (Game.temperature + Game.garage_heat))
+	check(await until(func(): return power.fan.on, 15), "a thermostat with a real sketch runs the fan in the wall, at %.0f degrees" % (Game.temperature + Game.garage_heat))
 	stand(Vector3(0.6, 0, 1.4))
 	face(Vector3(-3.5, 1.6, 1.0))
 	await wait(1.0)
@@ -169,7 +169,7 @@ func heat() -> void:
 	var cool := Game.temperature + Game.garage_heat
 	var fast := mint.totals()
 	check(cool < hot - 8.0 and fast.x > slow.x * 1.15, "now it is %.0f degrees, and they do %.0f MH/s" % [cool, fast.x])
-	var won := (fast.x - slow.x) * Mint.PER_HASH * 60.0 * Mint.FAIR - (fast.y + Power.FAN_WATTS - slow.y) * Mint.POWER * 60.0
+	var won := (fast.x - slow.x) * Mint.PER_HASH * 60.0 * Mint.FAIR - (fast.y + WallFan.WATTS - slow.y) * Mint.POWER * 60.0
 	check(won > 3.0, "the fan brings %s a minute more than it costs" % Bank.dollars(won))
 	check(power.heard("mo") <= Power.bears("mo") and power.heard("mo") < loud - 3.0, "and Mo hears %.0f dB" % power.heard("mo"))
 	power._quiet.mo = Power.PATIENCE
@@ -179,7 +179,7 @@ func heat() -> void:
 	for r in rigs:
 		r.mining = false
 	Engine.time_scale = 4.0
-	check(await until(func(): return not power.fan, 90), "with the rigs off it stops again, at %.0f degrees" % (Game.temperature + Game.garage_heat))
+	check(await until(func(): return not power.fan.on, 90), "with the rigs off it stops again, at %.0f degrees" % (Game.temperature + Game.garage_heat))
 	Engine.time_scale = 1.0
 
 	# A motor with a propeller next to a machine does its bit too.

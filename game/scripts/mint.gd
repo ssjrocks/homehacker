@@ -89,8 +89,8 @@ func _process(delta: float) -> void:
 	for m in machines():
 		if m.mining and Game.rooms[0].has_point(m.global_position):
 			hot += watts(m) * 0.0085
-	var fan := power().fan
-	Game.garage_heat = lerpf(Game.garage_heat, hot * (Power.FAN_LEAVES if fan else 1.0), 1.0 - exp(-delta / (25.0 if fan else 45.0)))
+	var fan := power().fan.on
+	Game.garage_heat = lerpf(Game.garage_heat, hot * (WallFan.LEAVES if fan else 1.0), 1.0 - exp(-delta / (25.0 if fan else 45.0)))
 	_tick += delta
 	if _tick > STEP:
 		_tick -= STEP

@@ -41,7 +41,7 @@ Each pull request says what a player gets, what was checked, what wasn't, and wh
   mostly in the pit or out of the ring. It was the same before the floor was mended. Other tempers for the two (`way`) made no clear difference.
   How hard they are for a person nobody knows, so nothing was changed. `tools/ring_tryout.sh` measures it.
 - **More for contraptions**: a flat conveyor belt for other things than marbles, a loop, a neighbour who asks for one.
-- **More land**: a launch site for big rockets, power at the airfield, a fan or a vent for the shed.
+- **More land**: a launch site for big rockets, power at the airfield.
 
 `Vehicles.of(main).frames` lists all frames. A new job is one file in `jobs/` and a line in `Neighbourhood.KINDS`. A new setting of a part must
 be added to `_settings` in `shared.gd`, or it silently stays behind when a board is shared.

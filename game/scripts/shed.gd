@@ -24,9 +24,11 @@ const HEAT := 0.015  ## degrees for each watt with the door shut: small, and the
 const AIRY := 0.45  ## of the heat stays with the door open
 const HUSH := 14.0  ## dB that stay in it with the door shut, and with the door open
 const HUSH_OPEN := 6.0
+const HUSH_FAN := 3.0  ## dB less when its fan runs, because its flaps are open then
 const WOOD_TAKES := 1.5  ## dB that a wall takes off a radio signal
 ## Where the power line can leave the garage and the house.
 const LINES := [Vector3(-3.8, 2.8, -2.9), Vector3(-3.8, 2.8, 2.9), Vector3(-2.0, 2.8, -3.32), Vector3(2.6, 2.8, -3.32), Vector3(3.2, 2.8, 3.32), Vector3(7.3, 3.2, -4.75), Vector3(10.85, 3.2, -1.0), Vector3(9.9, 3.2, 2.8)]
+const FAN_AT := Vector3(0.5, 1.93, -DEEP / 2 + WALL)  ## below the beam, or that hides it
 const MAST := Vector3(0, RIDGE + 0.32, -DEEP / 2 + 0.35)
 
 static var all: Array[Shed] = []  ## those that stand
@@ -37,8 +39,10 @@ var warm := 19.0  ## these three are what Game.climates asks for
 var damp := 44.0
 var soil := 0.0
 var standing := false
+var fan: WallFan  ## high up in the wall at the back
 
 var _swing := 0.0
+var _ask := 0.0
 var _quarter := 0
 var _turned := 0.0
 var _room := AABB()
@@ -86,6 +90,11 @@ func _ready() -> void:
 		Sounds.play("click", _switch.global_position))
 	_solids.append(_switch)
 	_solids.append(Usable.make(self, "garden shed", "take it down, and put it up elsewhere", Vector3(0.36, 0.22, 0.05), Vector3(DOOR / 2 + 0.52, 1.44, DEEP / 2 + 0.03), take_down))
+	fan = WallFan.new(Vector3(0, -0.45, 0), WALL + 0.02, has_point, 0.4)
+	fan.position = FAN_AT
+	find_child("rest", true, false).add_child(fan)
+	_solids.append(Usable.make(self, "fan in the wall", "how does it run?", Vector3(0.4, 0.76, 0.12), FAN_AT + Vector3(0, -0.56, 0.05), func():
+		get_parent().toast("It blows the heat out of the shed, and lets a little more noise out too. Like the one in the garage it waits for a switch box: put a board with one anywhere in the shed. The ready-made board \"Thermostat\" with the sketch \"thermostat\" runs it when it gets warm.", 11.0)))
 	for b in _solids:
 		b.set_meta("moves", true)
 	_lamp = OmniLight3D.new()
@@ -216,6 +225,7 @@ func _leave() -> void:
 	if not standing:
 		return
 	standing = false
+	fan.rest()
 	all.erase(self)
 	Game.climates.erase(self)
 	Game.rooms.erase(_room)
@@ -301,12 +311,18 @@ func _process(delta: float) -> void:
 			find_child("hinge_%d" % s, true, false).rotation.y = s * smoothstep(0.0, 1.0, _swing) * SWINGS
 	_lamp.visible = lit
 	_probe.ambient_color_energy = 0.14 + 0.34 * float(lit) + 0.16 * _swing
+	_ask -= delta
+	if _ask <= 0.0:
+		_ask = 0.25
+		fan.ask(get_parent().boards)
+	if fan.on:
+		Power.of(get_parent()).draw(WallFan.WATTS)
 	var sum := 0.0
 	var mint: Mint = get_parent().mint
 	for m in mint.machines():
 		if m.mining and has_point(m.global_position):
 			sum += mint.watts(m)
-	hot = lerpf(hot, sum * HEAT * (AIRY if open else 1.0), 1.0 - exp(-delta / (20.0 if open else 45.0)))
+	hot = lerpf(hot, sum * HEAT * (AIRY if open else 1.0) * (WallFan.LEAVES if fan.on else 1.0), 1.0 - exp(-delta / (20.0 if open else 25.0 if fan.on else 45.0)))
 	warm = Game.temperature + hot
 
 
@@ -318,7 +334,7 @@ func has_point(p: Vector3) -> bool:
 
 ## dB that its walls keep in.
 func hush() -> float:
-	return HUSH_OPEN if open else HUSH
+	return HUSH_OPEN if open else HUSH - HUSH_FAN * float(fan.on)
 
 
 ## Lux from the lamp, the window, and the door when it is open.

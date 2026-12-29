@@ -5,8 +5,6 @@ extends Addon
 
 const EVERY := 300.0  ## seconds with something running between two bills
 const SMALL := 20.0  ## dollars a bill may always grow to
-const FAN_WATTS := 90.0
-const FAN_LEAVES := 0.42  ## of the heat stays in the garage while the fan runs
 const REACH := 10.0  ## metres that a cord gets out of the garage
 ## How loud a machine is one metre away, in dB. A laptop or a stick is nothing one could hear outside.
 const LOUD := {"desktop": 46.0, "monitor": 48.0, "workstation": 54.0, "miner_box": 70.0, "miner_rig": 66.0}
@@ -25,19 +23,13 @@ var clock := PowerPrice.START  ## seconds since the first day of prices began
 var smart: SmartMeter
 var others := 0.0  ## watts that the 3D printer and the scooter's charger draw just now
 var _more := 0.0
-var fan := false
-var keeper: ProtoBoard  ## the board whose switch box runs the fan
+var fan: WallFan
 var _angry := {}  ## seconds that it has been too loud for somebody, and below 0 the time until they say so again
 var _quiet := {}
 var _tick := 0.0
-var _spin := 0.0
 var _show: Label3D
 var _rate: Label3D  ## what power costs just now
 var _lamp: StandardMaterial3D
-var _blades := Node3D.new()
-var _hum: AudioStreamPlayer3D
-var _cords := Node3D.new()
-var _corded := []
 
 
 static func of(main_: Node) -> Power:
@@ -104,7 +96,7 @@ func use(watts: float, delta: float) -> void:
 	if not told and watts > others:
 		told = true
 		main.toast("The meter next to the garage door is running. After every five minutes with something running it makes a power bill. The Miner program shows how much it is so far.", 9.0)
-	used += (watts + FAN_WATTS * float(fan)) * price() * delta
+	used += (watts + WallFan.WATTS * float(fan.on)) * price() * delta
 	left -= delta
 	# A big one comes early, so that it never grows beyond what the player could pay.
 	if left <= 0.0 or used > maxf(SMALL, main.bank.money + main.mint.brings() - 1.0):
@@ -196,22 +188,13 @@ func _listen(delta: float) -> void:
 
 func _process(delta: float) -> void:
 	clock += delta
-	_spin = lerpf(_spin, 26.0 if fan else 0.0, 1.0 - exp(-delta * 1.5))
-	_blades.rotate_object_local(Vector3.BACK, delta * _spin)
-	if fan != _hum.playing:
-		_hum.playing = fan
 	_tick += delta
 	if _tick < 0.25:
 		return
 	_settle()
 	_listen(_tick)
 	_tick = 0.0
-	var got := SwitchBox.in_room(main.boards, Game.rooms[0].has_point)
-	keeper = got[0]
-	var on: bool = got[1] & SwitchBox.FAN
-	if on != fan:
-		fan = on
-		Sounds.play("click", _blades.global_position)
+	fan.ask(main.boards)
 	for m in main.mint.machines():
 		if m.mining and not reaches(m):
 			m.mining = false
@@ -223,7 +206,6 @@ func _process(delta: float) -> void:
 	_show.text = "%.0f W\n%s" % [t.y, "%s to pay" % Bank.dollars(owed) if owed > 0.0 else "%s so far" % Bank.dollars(used)]
 	_lamp.emission = Color(1.0, 0.15, 0.05) if owed > 0.0 else Color(0.2, 1.0, 0.3)
 	_lamp.emission_energy_multiplier = 2.5 if owed > 0.0 or t.y > 0.0 else 0.0
-	_draw_cord()
 
 
 # ---- looks
@@ -233,35 +215,11 @@ func _build() -> void:
 	here.position = AT
 	here.rotation.y = PI / 2  # its front looks into the garage
 	main.world.add_child(here)
-	var frame := MeshKit.mat(Color(0.82, 0.82, 0.79), 0.5)
 	var dark := MeshKit.mat(Color(0.13, 0.14, 0.15), 0.5, 0.3)
-	var steel := MeshKit.mat(Color(0.7, 0.71, 0.73), 0.35, 0.8)
-	# The fan, high up, and its flaps outside.
-	var up := Vector3(-0.35, 2.2, 0.025)
-	MeshKit.box(here, Vector3(0.5, 0.5, 0.05), frame, up)
-	MeshKit.cyl(here, 0.22, 0.03, dark, up + Vector3(0, 0, 0.02), Vector3(90, 0, 0), -1, 32)
-	_blades.position = up + Vector3(0, 0, 0.055)
-	here.add_child(_blades)
-	for k in 5:
-		var arm := Node3D.new()
-		arm.rotation.z = TAU * k / 5
-		_blades.add_child(arm)
-		MeshKit.box(arm, Vector3(0.09, 0.175, 0.004), steel, Vector3(0, 0.11, 0), Vector3(0, 28, 0))
-	MeshKit.cyl(_blades, 0.032, 0.04, dark, Vector3.ZERO, Vector3(90, 0, 0))
-	for k in 6:
-		MeshKit.box(here, Vector3(0.48, 0.07, 0.01), frame, up + Vector3(0, 0.2 - k * 0.08, -0.33), Vector3(-25, 0, 0))
-	_hum = AudioStreamPlayer3D.new()
-	_hum.stream = Sounds.fan()
-	_hum.volume_db = -20.0
-	_hum.unit_size = 1.6
-	_hum.max_distance = 16.0
-	_blades.add_child(_hum)
-	# Its socket, and the meter.
-	var socket := Vector3(-0.35, 1.45, 0.02)
-	MeshKit.slab(here, Vector3(0.11, 0.11, 0.035), 0.008, frame, socket - Vector3(0, 0.055, 0))
-	MeshKit.cyl(here, 0.024, 0.004, dark, socket + Vector3(0, 0, 0.018), Vector3(90, 0, 0))
-	MeshKit.label(here, "FAN", socket + Vector3(0, -0.085, 0.0), 24.0, Color(0.92, 0.92, 0.88), Vector3.ZERO)
-	MeshKit.add(here, MeshKit.tube(PackedVector3Array([socket + Vector3(0, 0.05, -0.01), up - Vector3(0, 0.24, 0.02)]), 0.007), frame)
+	fan = WallFan.new(Vector3(0, -0.75, 0), 0.305, Game.rooms[0].has_point)  # high up, and its flaps outside
+	fan.position = Vector3(-0.35, 2.2, 0)
+	here.add_child(fan)
+	# The meter.
 	var box := Vector3(0.3, 1.5, 0.05)
 	MeshKit.box(here, Vector3(0.24, 0.34, 0.1), MeshKit.mat(Color(0.42, 0.45, 0.48), 0.45, 0.2), box)
 	MeshKit.box(here, Vector3(0.19, 0.13, 0.004), MeshKit.mat(Color(0.03, 0.06, 0.04), 0.25), box + Vector3(0, 0.07, 0.051))
@@ -273,10 +231,9 @@ func _build() -> void:
 	_lamp = MeshKit.mat(Color(0.1, 0.12, 0.1), 0.3).duplicate()
 	_lamp.emission_enabled = true
 	MeshKit.cyl(here, 0.008, 0.006, _lamp, box + Vector3(0, -0.09, 0.052), Vector3(90, 0, 0))
-	main.world.add_child(_cords)
-	Usable.make(here, "power meter", "read it", Vector3(0.26, 0.36, 0.14), box, func():
+	Usable.make(here, "power meter", "read it", Vector3(0.26, 0.36, 0.14), box - Vector3(0, 0.18, 0), func():
 		main.toast(_reading(), 9.0))
-	Usable.make(here, "fan in the wall", "how does it run?", Vector3(0.5, 0.95, 0.12), Vector3(-0.35, 1.95, 0.05), func():
+	Usable.make(here, "fan in the wall", "how does it run?", Vector3(0.5, 1.1, 0.12), Vector3(-0.35, 1.35, 0.05), func():
 		main.toast("It blows the heat out, and waits for something to switch it. Put a board with a switch box anywhere in the garage: FAN HIGH runs it. The ready-made board \"Thermostat\" with the sketch \"thermostat\" does so when it gets warm.", 11.0))
 
 
@@ -285,14 +242,3 @@ func _reading() -> String:
 		return refuses(main.laptop)
 	var t: Vector2 = main.mint.totals() + Vector2(0, others)
 	return "%.0f W just now. That is %s a minute, and %s since the last bill. Power costs %s" % [t.y, Bank.dollars(t.y * price() * 60.0), Bank.dollars(used), PowerPrice.words(clock)]
-
-
-func _draw_cord() -> void:
-	var now := [keeper.global_transform, keeper.held] if keeper else []
-	if now == _corded:
-		return
-	_corded = now
-	for c in _cords.get_children():
-		c.queue_free()
-	if keeper and not keeper.held:
-		SwitchBox.cord(_cords, keeper.global_position + Vector3(0, 0.02, 0), AT + Vector3(0.04, 1.45, 0.35), Color(0.1, 0.1, 0.11))
