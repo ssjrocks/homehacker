@@ -12,6 +12,7 @@ Next to the workbench stands a crate with FRAMES on it. F opens an empty stand, 
 - R turns the piece, T takes another of its holes, G glues it, Del takes one off, Ctrl+Z goes back
 - The more screws hold a piece, the more it can bear. Glue holds anywhere, but breaks sooner
 - What goes on a slanting tube lies along it by itself
+- What you took out of old things is at the top of the list: [a robot from old things](page:scrap_robot)
 - Out of your printer: [printed wheels, propellers and brackets](page:printed_wheels) are at the top of the list
 
 ## A board on the frame

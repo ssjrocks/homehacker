@@ -475,3 +475,14 @@ shapes are places to point at, and they are most of the game. The D-pad still go
 
 **2026-12-29, the keyboard on the screen has words of a sketch.** Twelve keys such as `digitalWrite(` make a small sketch bearable with a controller. Nobody will
 write a long one that way, so the real keyboard types at any time, without switching anything.
+
+**2026-12-29, one toy is enough for a robot.** The plan said "old things", but the first robot shouldn't wait for luck at three ads. The Mud Weasel
+has two motors, a receiver, a remote control and a battery, and its case gives the floor and the wheels. Everything else makes it better.
+
+**2026-12-29, the receiver of a toy starts softly.** Its transistors gave the motors everything at once, and a robot of 150 g with its battery over the
+axle flipped onto its back. Good toys ramp up as well. Building it with the axle under the battery still tips it over, and the manual says so.
+
+**2026-12-29, sawing up a case is one button.** Marking, sawing and drilling by hand would be a game of its own, for flat plates that all look alike.
+What counts is which case gives what, and that it only works once the thing is empty.
+
+**2026-12-29, scrap has no price and can't be shared.** A wheel out of a toy isn't in any shop, so a lost one is replaced from the crate or not at all.

@@ -23,6 +23,8 @@ func _init() -> void:
 func add(item: Dictionary) -> Dictionary:
 	if not item.has("uid"):
 		item.uid = _next
+	elif find(item.uid):
+		return find(item.uid)  # it lay in here all the time
 	_next = maxi(_next, int(item.uid) + 1)
 	item.merge({"from": "", "age": 0, "fault": "", "amount": 0.0, "said": ""})
 	items.push_front(item)
@@ -110,6 +112,8 @@ func go_back(board: ProtoBoard, then: Dictionary) -> void:
 # ---- in words
 
 static func title(item: Dictionary) -> String:
+	if ScrapParts.is_cut(item.kind):
+		return Framing.KINDS[item.kind].name
 	if not Parts.INFO.has(item.kind):
 		var p: Dictionary = Gadgets.PIECES[item.kind]
 		return p.name + (", " + p.says % item.value if p.has("says") and item.has("value") else "")
@@ -139,7 +143,7 @@ func to_save() -> Dictionary:
 
 
 func from_save(d: Dictionary) -> void:
-	items = d.get("items", []).filter(func(i): return Parts.INFO.has(i.kind) or Gadgets.PIECES.has(i.kind))
+	items = d.get("items", []).filter(func(i): return Parts.INFO.has(i.kind) or Gadgets.PIECES.has(i.kind) or ScrapParts.is_cut(i.kind))
 	for i in items:
 		i.uid = int(i.uid)
 	_next = int(d.get("next", 1))

@@ -318,7 +318,7 @@ func _spare(goods: String, n := 1) -> String:
 
 
 func can_repair(f: Frame) -> bool:
-	return not f.whole.is_empty() and (f.bag or debris(f) or FramePrints.broken(f, []) or missing(f).any(func(o): return _spare(o.kind) != ""))
+	return not f.whole.is_empty() and (f.bag or debris(f) or FramePrints.broken(f, []) or missing(f).any(func(o): return _spare(o.kind) != "" or ScrapParts.another(o.kind)))
 
 
 ## Puts the pieces that `near` finds into a bag that hangs on their frame, and says how many. They go where it goes.
@@ -349,12 +349,19 @@ func repair(f: Frame) -> int:
 	for old in missing(f):
 		var good: bool = f.bag.has(old.id) and not f.bag[old.id]
 		var other := _spare(old.kind)
+		var used := ScrapParts.another(old.kind, old.get("used", {}).get("model", "")) if not good and other == "" else {}
+		if used:  # nothing new, but the crate has one
+			_put_used(f, old, UsedBox.here.take(used.uid))
+			good = true
 		if not good and other == "":
 			short[old.kind] = short.get(old.kind, 0) + 1
 			continue
 		if not good:
 			main.bank.take(other)
 			old.kind = other
+			old.erase("used")
+			if f.board and old.get("part", 0):
+				f.board.find(old.part).erase("used")
 			fresh[old.kind] = fresh.get(old.kind, 0) + 1
 		f.bag.erase(old.id)
 		f.pieces.append(old.duplicate(true))
@@ -380,6 +387,14 @@ func repair(f: Frame) -> int:
 		f.board.rebuild()
 	Sounds.play("click", f.global_position)
 	return back
+
+
+## A used part takes the place of a piece that is bent or gone.
+func _put_used(f: Frame, old: Dictionary, item: Dictionary) -> void:
+	old.used = ScrapParts.used_of(item)
+	var d: Dictionary = f.board.find(old.part) if f.board and old.get("part", 0) else {}
+	if d:
+		d.merge(UsedBox.to_part(item), true)
 
 
 # ---- saving
