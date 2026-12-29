@@ -113,7 +113,7 @@ func _open() -> void:
 	fights = []
 	fields = []
 	for i in CLASSES.size():
-		var all := Rivals.in_class(i, true) if i < BotPlans.CLASSES.size() else Rivals.alone()
+		var all := Rivals.in_class(i, true) if i < BotPlans.CLASSES.size() else Rivals.alone(false)  # two that load their sketches first would hold everything up
 		all.shuffle()
 		all = all.slice(0, 3)
 		all.sort_custom(func(a, b): return strength(a) < strength(b))  # the hardest one comes last

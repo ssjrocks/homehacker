@@ -34,8 +34,6 @@ Each pull request says what a player gets, what was checked, what wasn't, and wh
 
 - **1.0**: translations (they touch nearly every file, so nothing else should be going on), and a Windows version (needs the chip emulators and Godot's
   export template for Windows, downloads that the owner hasn't approved).
-- **More for robot fights**: an opponent whose own sketch runs on a chip. The three in the class for sketches are driven by the game, which only uses what
-  such sensors would tell.
 - **Prizes in the ring don't follow strength**, at least not among the club's robots. Of 12 fights each: Doorstop ($30) beats Pancake Day ($40) 8:3 and
   Ceiling Fan ($55) 9:3, Pancake Day beats Ceiling Fan 12:0, and the champion Last Orders ($120) loses to Tin Opener ($70) 3:9 and to Woodpecker ($85) 4:8,
   mostly in the pit or out of the ring. It was the same before the floor was mended. Other tempers for the two (`way`) made no clear difference.

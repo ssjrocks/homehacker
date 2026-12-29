@@ -17,6 +17,7 @@ var names: Array = []
 var pilot: BotPilot
 var first: BotPilot  ## drives the first one too, when two of the others fight each other
 var ready_in := READY
+var waits := false  ## the countdown, for a robot that isn't ready yet
 var left := LONG
 var points := [0.0, 0.0]
 var still := [0.0, 0.0]  ## seconds that they haven't moved
@@ -61,7 +62,7 @@ func _physics_process(delta: float) -> void:
 		pilot.step(delta, false)
 		return
 	if ready_in > 0.0:
-		ready_in -= delta
+		ready_in -= delta * float(not waits)
 		pilot.step(delta, false)
 		if ceili(ready_in) != _said and ready_in < 3.0:
 			_said = ceili(ready_in)
