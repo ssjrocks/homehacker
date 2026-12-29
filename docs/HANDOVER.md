@@ -36,7 +36,7 @@ Each pull request says what a player gets, what was checked, what wasn't, and wh
   export template for Windows, downloads that the owner hasn't approved).
 - **More for robot fights**: an opponent whose own sketch runs on a chip. The three in the class for sketches are driven by the game, which only uses what
   such sensors would tell. Since robots no longer drag on the floor of the ring, nobody has measured whether the older opponents got easier or harder.
-- **More for contraptions**: a flat conveyor belt for other things than marbles, a loop, targets for the catapult, a neighbour who asks for one.
+- **More for contraptions**: a flat conveyor belt for other things than marbles, a loop, a neighbour who asks for one.
 - **More land**: a launch site for big rockets, power at the airfield, a fan or a vent for the shed.
 
 `Vehicles.of(main).frames` lists all frames. A new job is one file in `jobs/` and a line in `Neighbourhood.KINDS`. A new setting of a part must
@@ -67,7 +67,6 @@ be added to `_settings` in `shared.gd`, or it silently stays behind when a board
 ### Seen once, not explained
 
 - A headless run of `tests/bots.gd` aborted on 2026-12-29 at 22:34. There is no log of it, and it didn't come back.
-- `contraptions:keep` found some marbles lying on others instead of on the floor in about one of nine runs.
 - `radios:altitude`: the web page was 34 m behind, once in a full run. The display itself is right since the pause in `MakerNrf.h`. It may have been
   the lost radio below, whose first sign was a chip that stood still for three seconds. Not proven.
 - The simulator test `an_esp32_calls_a_module`: the emulator closed the connection while starting. It passed every time since.

@@ -148,6 +148,73 @@ func catapult() -> void:
 	check(fast[4] > fast[1] * 1.3, "four bands throw harder than one: %s" % fast)
 
 
+## Paper cups: they stand by themselves, a marble from a catapult knocks some over, and the pack counts and stacks them again.
+func cups() -> void:
+	main.bank.free_parts = true
+	var f := v.make("Catapult with a servo")
+	f.put_down(Vector3(0.0, 0.0, 9.0), 0.0)
+	var p: Dictionary = f.pieces.filter(func(q): return q.kind == "catapult")[0]
+	p.bands = 3
+	p.erase("link")
+	f.rebuild()
+	var pack: PaperCups = c.unpack("paper_cups")
+	main.player.pick_up(pack)
+	var before := f.to_global(Vector3(-0.06, 0, -0.9))
+	await stand(f.to_global(Vector3(-0.06, 0, 0.6)), before)
+	check("stack them up here" in main._prompt.text, "the hint: %s" % main._prompt.text)
+	await tap(KEY_F)
+	await wait(2.0)
+	if not await need(pack.cups.size() == 10 and pack.down() == 0, "F stacks ten cups, and they stand: %d down" % pack.down()):
+		return
+	check(pack.cups[9].global_position.y > 0.24, "the last one on top, %.2f m up" % pack.cups[9].global_position.y)
+	await tap(KEY_E)
+	await frames(6)
+	check(main.player.held == null and not "stack" in main._prompt.text, "put down, the pack offers no F: %s" % main._prompt.text)
+	await shot("cups_stand")
+	# Where a marble lands without them, and then they stand a little closer.
+	var hit := false
+	for n in 6:
+		await stand(f.to_global(Vector3(-0.06, 0, 0.6)), f.to_global(Vector3(-0.06, 0.05, -0.03)))
+		await tap(KEY_F)
+		await wait(0.7)
+		var m := c.add_marble("red", f.model(p.id).get_child(0).get_node("arm").global_transform * (Vector3(0, RunParts.ARM, -10) * MM) + Vector3(0, 0.012, 0))
+		await wait(0.5)
+		await tap(KEY_F)
+		await until(func(): return m.on == null, 3.0)
+		var top := 0.0
+		while m.global_position.y > 0.012 and m.linear_velocity.length() > 0.3:
+			await physics_frame
+			top = maxf(top, m.global_position.y)
+		await wait(1.5)
+		hit = pack.down() > 0
+		print("  shot %d: %.2f m high, came down at %.2f m, %d down" % [n + 1, top, -f.to_local(m.global_position).z, pack.down()])
+		if hit:
+			break
+		pack.stack(f.to_global(Vector3(-0.06, 0, f.to_local(m.global_position).z * 0.5)), f.rotation.y)
+		await wait(0.5)
+	check(hit, "a marble knocks some over: %d" % pack.down())
+	check(await until(func(): return " down" in main._toast.text or "All ten" in main._toast.text, 4.0), "and it says so: %s" % main._toast.text)
+	await shot("cups_fallen")
+	var fallen := pack.down()
+	main.save()
+	for b in main.boards:
+		b.sim.close()
+	main.queue_free()
+	await frames(3)
+	main = load("res://scenes/main.tscn").instantiate()
+	root.add_child(main)
+	await frames(5)
+	c = Contraptions.of(main)
+	pack = c.packs[0]
+	await wait(1.0)
+	check(c.packs.size() == 1 and pack.cups.size() == 10 and pack.down() == fallen, "after loading they lie as they lay: %d down" % pack.down())
+	main.player.pick_up(pack)
+	await stand(Vector3(0, 0, 11.0), Vector3(0, 0, 10.2))
+	await tap(KEY_F)
+	await wait(1.0)
+	check(pack.cups.size() == 10 and pack.down() == 0, "F stacks them all up again")
+
+
 ## Puts the sketch from tools/build_examples.sh on its chip, as the Sketch program does.
 func upload(f: Frame, sketch: String) -> void:
 	var chip: int = f.board.chips()[0].id

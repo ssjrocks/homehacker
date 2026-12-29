@@ -613,3 +613,9 @@ cheer when you fly into the pit.
 **2026-12-30, a mended computer opens in the hands.** F at a computer sits you down at it, so there was no key left to open one again. In the hands F does
 nothing else, and boxes open that way already. What is inside stays with the computer (`Laptop.inside`). The ones that were mended before that get
 what such a laptop usually has.
+
+**2026-12-30, the catapult has paper cups to shoot at.** A marble weighs 5 g, so what it hits must weigh as little. One pack holds ten and is all there is to
+handle: F with it in hand fetches them from wherever they lie and stacks them up, because nobody wants to gather ten cups after each shot.
+
+**2026-12-30, marbles don't stand on each other.** Poured on one spot they sometimes made a perfect tower, which falls asleep and stands for ever. One that comes
+out on top of another gets a small push to the side now. Before, about one pour in nine did it, and none of 27 since.
