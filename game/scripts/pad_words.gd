@@ -6,7 +6,19 @@ extends Translation
 
 ## Texts that are about nothing but keys, by how they begin. {A} and so on are the names of the buttons.
 const WHOLE := [
-	["WASD walk, Shift run, ", "Left stick walk, press it or hold {LB} to run\n{A} jump, right stick look around, {LT} zoom\n{Y} pick up and put down, {X} use, {B} leave\n{RB} or D-pad turn furniture\n{VIEW} fly along with the rocket\nIn menus and at the laptop the left stick moves\na pointer, {A} clicks"],
+	["WASD walk, Shift run, ", "Left stick walk, press it or hold {LB} to run\n{A} jump, right stick look around, {LT} zoom\n{Y} pick up and put down, {X} use, {B} leave\n{RB} or D-pad turn furniture\n{VIEW} fly along with the rocket\nScooter: {RT} ride, {LT} brake, left stick, {X} off\nIn menus and at the laptop the left stick moves\na pointer, {A} clicks"],
+]
+## What a transmitter's sticks do, in the words of Transmitter.KEYS. In mode 1 power and pitch are on the other side.
+const STICKS := [
+	["W S  gas      A D  steer      Shift  full power", "Left stick  gas      Right stick  steer      or {RT} {LT} and the left stick",
+		"Right stick  gas and steer      or {RT} {LT} and the left stick"],
+	["W S  drive      A D  turn      Shift  full power", "Left stick  drive      Right stick  turn      or {RT} {LT} and the left stick",
+		"Right stick  drive and turn      or {RT} {LT} and the left stick"],
+	["W S A D  drive      Shift  faster", "Left stick  drive      Right stick  steer", "Right stick  drive and steer"],
+	["W S  power, it stays      Arrows  roll, Down pulls the nose up      A D  rudder", "Left stick  power, it stays, and rudder      Right stick  roll, back pulls the nose up",
+		"Right stick  power, it stays, and roll      Left stick  rudder, back pulls the nose up"],
+	["W S  up and down      A D  turn      Arrows  lean and fly      Shift  faster", "Left stick  up and down, turn      Right stick  lean and fly",
+		"Right stick  up and down, lean sideways      Left stick  fly ahead and back, turn"],
 ]
 ## [what to look for, what stands there instead], the first ones first. The names of the keys come after them.
 const PHRASES := [
@@ -20,7 +32,7 @@ const PHRASES := [
 const KEYS := {
 	"walk": {"E": "Y", "F": "X", "C": "VIEW", "R": "RB", "Space": "A", "Esc": "MENU"},
 	"ride": {"E": "Y", "F": "X", "C": "VIEW", "R": "RB", "Space": "A", "Esc": "MENU"},
-	"pilot": {"E": "Y", "F": "X", "C": "VIEW", "Space": "A", "Esc": "B"},
+	"pilot": {"E": "Y", "F": "X", "C": "VIEW", "Space": "RB", "Esc": "B", "Tab": "Y", "G": "LB"},
 	"point": {"E": "Y", "F": "X", "C": "VIEW", "Space": "A", "Esc": "B"},
 }
 ## A single letter is only taken for a key where it can be nothing else: "E  pick up", "press E", "E puts it down".
@@ -38,7 +50,7 @@ func _init() -> void:
 	locale = "en"
 	for p in PHRASES:
 		_phrases.append([RegEx.create_from_string(p[0]), p[1]])
-	_key = RegEx.create_from_string("%s(E|F|C|R|Space|Esc)\\b|(?<![\\w+'-])(?<!\\d )(E|F|C|R|Space|Esc)%s" % [BEFORE, AFTER])
+	_key = RegEx.create_from_string("%s(E|F|C|R|G|Space|Esc|Tab)\\b|(?<![\\w+'-])(?<!\\d )(E|F|C|R|G|Space|Esc|Tab)%s" % [BEFORE, AFTER])
 
 
 func _get_message(text: StringName, _context: StringName) -> StringName:
@@ -54,6 +66,9 @@ func put(text: String) -> String:
 	for w in WHOLE:
 		if text.begins_with(w[0]):
 			return _named(w[1])
+	if where == "pilot":
+		for s in STICKS:
+			text = text.replace(s[0], s[pad_mode()])
 	for p in _phrases:
 		text = p[0].sub(text, p[1], true)
 	var out := ""
@@ -64,6 +79,12 @@ func put(text: String) -> String:
 			out += text.substr(at, m.get_start() - at) + "{%s}" % KEYS[where][k]
 			at = m.get_end()
 	return _named(out + text.substr(at))
+
+
+## Where the third column of STICKS is for mode 1, and the second one for mode 2.
+static func pad_mode() -> int:
+	var pad := Gamepad._it()
+	return 2 if pad and pad.mode == 1 else 1
 
 
 static func _named(text: String) -> String:

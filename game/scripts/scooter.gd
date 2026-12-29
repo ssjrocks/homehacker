@@ -249,12 +249,19 @@ func _physics_process(delta: float) -> void:
 
 func _ride(delta: float) -> void:
 	var on := rider.active and not leaving
-	var gas := on and Input.is_physical_key_pressed(KEY_W)
-	var brake := on and Input.is_physical_key_pressed(KEY_S)
+	var gas := float(on and Input.is_physical_key_pressed(KEY_W))
+	var brake := float(on and Input.is_physical_key_pressed(KEY_S))
+	var top := FAST if Input.is_physical_key_pressed(KEY_SHIFT) and not rider.zooming else EASY
 	var turn := (float(Input.is_physical_key_pressed(KEY_A)) - float(Input.is_physical_key_pressed(KEY_D))) if on else 0.0
+	var thumbs := Gamepad.ride()
+	if on and thumbs:  # how far the trigger is pulled says how fast to go
+		gas = thumbs[0]
+		brake = thumbs[1]
+		turn = -thumbs[2]
+		top = FAST * gas if gas > 0.0 else FAST
 	var before := speed
-	_pull(delta, gas, brake, Input.is_physical_key_pressed(KEY_SHIFT) and not rider.zooming)
-	_use_power(delta, gas and charge > 0.0 and speed > 0.0, maxf(speed - before, 0.0) / delta)
+	_pull(delta, gas, brake, top)
+	_use_power(delta, gas > 0.0 and charge > 0.0 and speed > 0.0, maxf(speed - before, 0.0) / delta)
 	# Steering. Slowly it turns on the spot, fast the lean decides.
 	_steer = lerpf(_steer, turn, 1.0 - exp(-delta * 6.0))
 	var v := absf(speed)
@@ -272,19 +279,20 @@ func _ride(delta: float) -> void:
 		get_off()
 
 
-func _pull(delta: float, gas: bool, brake: bool, fast: bool) -> void:
-	var top := KICK if charge <= 0.0 else FAST if fast else EASY
-	if not brake:
+func _pull(delta: float, gas: float, brake: float, top: float) -> void:
+	if charge <= 0.0:
+		top = minf(top, KICK)
+	if brake <= 0.0:
 		_pause = 0.0
-	if brake and speed > 0.05:
-		speed = maxf(speed - BRAKE * delta, 0.0)
-	elif brake:
+	if brake > 0.0 and speed > 0.05:
+		speed = maxf(speed - BRAKE * brake * delta, 0.0)
+	elif brake > 0.0:
 		_pause += delta
 		if _pause > 0.25:
 			speed = maxf(speed - 1.5 * delta, -BACK)
-	elif gas and speed < 0.0:
+	elif gas > 0.0 and speed < 0.0:
 		speed = minf(speed + BRAKE * delta, 0.0)
-	elif gas and speed <= top:
+	elif gas > 0.0 and speed <= top:
 		if charge > 0.0:
 			speed = minf(speed + PULL * clampf((top - speed) / 2.5, 0.08, 1.0) * delta, top)
 		else:

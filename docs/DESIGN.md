@@ -528,6 +528,12 @@ of the game doesn't know about them. A new key for the player needs a line there
 for: `Gamepad.walk()` in `player.gd` gives how far the stick is pushed. All events it makes have `device == Gamepad.MINE`. Everything else that
 is pressed, or a mouse that moves, means that the player went back to the keyboard (`Gamepad.on`).
 
+`Gamepad.sticks()` are the two sticks of a transmitter: roll or steering, pitch, power, rudder. `Transmitter._by_thumbs` takes them as they are,
+where keys are smoothed because they jump from nothing to everything. Each direction has a dead zone of its own there, so that a push ahead that
+is a little off doesn't steer. A plane's power stays where it was left; the stick springs back and only moves it. Once a trigger is
+pulled, a car or a robot is driven with the triggers and the left stick, until a stick gives gas again. On the scooter (`Gamepad.ride()`) the
+trigger says how fast to go.
+
 The hints keep the names of the keys in their texts. `PadWords` is a `Translation` that is only registered while the controller is in use: Godot
 asks it about every text it draws, and it puts "Y" where "E" means the key. A single letter counts as a key only in places where it can be
 nothing else, such as "E  pick up" and "press E", so "C to E" of a transistor stays.
