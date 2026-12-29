@@ -373,13 +373,21 @@ static func pose_catapult(n: Node3D, angle: float) -> void:
 
 
 ## Moves what moves on a frame: called before each picture.
-static func animate(f: Frame) -> void:
+static func animate(f: Frame, delta: float) -> void:
 	if f._belts:
 		var turned := f.sim.angles()
+		var turns := f.sim.shafts()
 		for id in f._belts:
 			var m := f.model(id)
-			if m and f._belts[id][0] < turned.size():
-				LiftParts.pose_belt(m.get_child(0), turned[f._belts[id][0]] * f._belts[id][1] * LiftParts.ROLLER)
+			var shaft: int = f._belts[id][0]
+			if m == null or shaft >= turned.size():
+				continue
+			var far: float = turned[shaft] * f._belts[id][1] * LiftParts.ROLLER
+			if Framing.of(f.find(id)).belt.has("flat"):
+				Conveyor.pose(m.get_child(0), far)
+				Conveyor.run(f, m.get_child(0), turns[shaft] * f._belts[id][1] * LiftParts.ROLLER * MM if f.loose() else 0.0, delta)
+			else:
+				LiftParts.pose_belt(m.get_child(0), far)
 	var springs := f.sim.springs()
 	var k := 0
 	for p in f.pieces:

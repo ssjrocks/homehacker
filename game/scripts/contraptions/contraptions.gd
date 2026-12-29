@@ -174,7 +174,7 @@ func _process(delta: float) -> void:
 	if _pouring and _next <= 0.0:
 		_pour(main.player.held)
 	for f in Vehicles.of(main).frames:
-		RunParts.animate(f)
+		RunParts.animate(f, delta)
 	var by := {}
 	for m in marbles:
 		if m.on:

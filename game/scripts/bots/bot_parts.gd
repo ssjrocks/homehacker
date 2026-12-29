@@ -167,9 +167,9 @@ static func look(b: ProtoBoard) -> void:
 			at = DriveParts.places(b)
 		var eye: Transform3D = b.global_transform * at[d.id]
 		var from := eye * (Vector3(0, 1, -14) * MM)
-		var q := PhysicsRayQueryParameters3D.create(from, from - eye.basis.z.normalized() * SIGHT, 1, [b.get_rid()])
+		var q := PhysicsRayQueryParameters3D.create(from, from - eye.basis.z.normalized() * SIGHT, 1 | Marble.LAYER, [b.get_rid()])
 		if b.get_parent() is Frame:
-			q.exclude = [b.get_rid(), b.get_parent().get_rid()]
+			q.exclude = [b.get_rid(), b.get_parent().get_rid()] + Conveyor.bodies(b.get_parent())
 		b.sim.set_input(d.id, float(b.hand == "ireye" or not b.get_world_3d().direct_space_state.intersect_ray(q).is_empty()))
 
 

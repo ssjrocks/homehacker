@@ -38,7 +38,7 @@ Each pull request says what a player gets, what was checked, what wasn't, and wh
   Ceiling Fan ($55) 9:3, Pancake Day beats Ceiling Fan 12:0, and the champion Last Orders ($120) loses to Tin Opener ($70) 3:9 and to Woodpecker ($85) 4:8,
   mostly in the pit or out of the ring. It was the same before the floor was mended. Other tempers for the two (`way`) made no clear difference.
   How hard they are for a person nobody knows, so nothing was changed. `tools/ring_tryout.sh` measures it.
-- **More for contraptions**: a flat conveyor belt for other things than marbles, a loop, a neighbour who asks for one.
+- **More for contraptions**: a loop, a neighbour who asks for one.
 - **More land**: a launch site for big rockets, power at the airfield.
 
 `Vehicles.of(main).frames` lists all frames. A new job is one file in `jobs/` and a line in `Neighbourhood.KINDS`. A new setting of a part must

@@ -215,6 +215,57 @@ func cups() -> void:
 	check(pack.cups.size() == 10 and pack.down() == 0, "F stacks them all up again")
 
 
+## The conveyor belt takes along what stands on it, a cup and a marble, and its sketch stops it when something arrives.
+func conveyor() -> void:
+	main.bank.free_parts = true
+	var f := v.make("Conveyor belt")
+	f.put_down(Vector3(0.0, 0.0, 9.0), 0.0)
+	await wait(0.6)
+	if f.groups().size() > 1:
+		print("  groups ", f.groups().map(func(g): return g.map(func(i): return f.find(i).kind)), " joints ", f.joints.map(func(j): return [f.find(j.a).kind, f.find(j.b).kind, j.how]))
+	check(f.groups().size() == 1 and f._belts.size() == 1, "one piece of work, and its motor is on the belt: %d, %s" % [f.groups().size(), f._belts])
+	var kind := func(k: String) -> int: return f.board.parts.filter(func(d): return d.kind == k)[0].id
+	var on := func(z: float, y := 0.0) -> Vector3: return f.to_global(Vector3(0, Conveyor.TOP + 1.5 + y, z) * MM)
+	var speed := func() -> float: return f.sim.shafts()[f._belts.values()[0][0]] * f._belts.values()[0][1] * LiftParts.ROLLER * MM
+	var chip: int = f.board.chips()[0].id
+	var cups: Array[RigidBody3D] = []
+	for k in 2:
+		cups.append(PaperCups.body())
+		main.add_child(cups[k])
+		cups[k].global_position = on.call([20.0, 130.0][k])
+	await wait(1.0)
+	check(cups.all(func(b): return absf(f.to_local(b.global_position).y - Conveyor.TOP * MM) < 0.003), "cups stand on it: %s mm up" % [cups.map(func(b): return snappedf(f.to_local(b.global_position).y * 1000, 0.1))])
+	check(f.board.sim.look(kind.call("ireye")).get("level", 0.0) < 0.5 if f.board.sim.has_method("look") else true, "the eye at its end sees nothing yet")
+	await shot("conveyor_far")
+	await near("conveyor_near", f.to_global(Vector3(-0.34, 0.30, -0.34)), f.to_global(Vector3(-0.04, 0.03, 0)))
+	main.player.cam.make_current()
+	await upload(f, "conveyor")
+	check(await until(func(): return speed.call() > 0.05, 6.0), "the sketch starts it, frontwards: %.3f m/s" % speed.call())
+	await wait(0.4)
+	var z0 := f.to_local(cups[0].global_position).z
+	var t0 := Time.get_ticks_msec()
+	await wait(0.4)
+	var went := (z0 - f.to_local(cups[0].global_position).z) * 1000.0 / (Time.get_ticks_msec() - t0)
+	check(absf(went - speed.call()) < 0.25 * speed.call(), "the cups go with it, %.3f m/s, and the belt %.3f" % [went, speed.call()])
+	var log_ := func() -> String: return f.board.logs.get(chip, "")
+	check(await until(func(): return "Arrived: 1" in log_.call(), 8.0), "the first one arrives")
+	await wait(0.5)
+	check(absf(speed.call()) < 0.005 and cups.all(func(b): return b.linear_velocity.length() < 0.01), "and everything waits, the second one %.0f mm behind" % ((cups[1].global_position - cups[0].global_position).length() * 1000))
+	check(cups.all(func(b): return b.global_basis.y.y > 0.98), "both still stand")
+	await near("conveyor_waits", f.to_global(Vector3(0.30, 0.24, -0.36)), f.to_global(Vector3(0, 0.05, -0.05)))
+	main.player.cam.make_current()
+	await wait(2.0)
+	check(not "Arrived: 2" in log_.call(), "it waits as long as nobody takes it")
+	cups[0].global_position = f.to_global(Vector3(0.4, 0.05, 0))
+	check(await until(func(): return "Arrived: 2" in log_.call(), 8.0), "taken away, it brings the second one")
+	cups[1].queue_free()
+	await wait(1.2)
+	var m := c.add_marble("red", on.call(120.0, 8.0))
+	var from := m.global_position
+	check(await until(func(): return f.to_local(m.global_position).z < 0.0, 5.0), "a marble rides along too: %.0f mm" % ((from - m.global_position).length() * 1000))
+	check(await until(func(): return "Arrived: 3" in log_.call(), 5.0), "and the eye sees it")
+
+
 ## Puts the sketch from tools/build_examples.sh on its chip, as the Sketch program does.
 func upload(f: Frame, sketch: String) -> void:
 	var chip: int = f.board.chips()[0].id

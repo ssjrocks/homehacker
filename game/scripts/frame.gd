@@ -738,6 +738,8 @@ func _solid(on: Object, shape: int) -> Dictionary:
 	var key := on.get_instance_id() * 64 + shape
 	if _known.has(key):
 		return _known[key]
+	if on.has_meta("belt"):  # what runs on top of a conveyor, see Conveyor
+		return {}
 	var owner_ := on.shape_find_owner(shape) as int
 	var s: Shape3D = on.shape_owner_get_shape(owner_, 0)
 	var out := {"key": key, "at": on.global_transform * on.shape_owner_get_transform(owner_), "ground": 3 if on is Furniture else 0}
