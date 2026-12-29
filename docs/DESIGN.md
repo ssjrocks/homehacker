@@ -533,6 +533,24 @@ worked out from the ready-made boards that use it, their sketches, and its price
 page what the game can't know, such as a first sketch. `manual:pages` checks that every link and picture leads somewhere, and
 `manual:code` compiles every sketch in the pages.
 
+### Playing with a controller (`gamepad.gd`, `pad_pointer.gd`, `pad_words.gd`)
+
+`Gamepad` is an addon that hears the controller in `_input`, before anybody else, and keeps what it says to itself: Godot would move the focus
+between buttons with it. Most buttons become key events (`Gamepad._means` has the list, for each `where`: walk, ride, pilot, point), so the rest
+of the game doesn't know about them. A new key for the player needs a line there and one in `PadWords.KEYS`. Only what a key can't say is asked
+for: `Gamepad.walk()` in `player.gd` gives how far the stick is pushed. All events it makes have `device == Gamepad.MINE`. Everything else that
+is pressed, or a mouse that moves, means that the player went back to the keyboard (`Gamepad.on`).
+
+The hints keep the names of the keys in their texts. `PadWords` is a `Translation` that is only registered while the controller is in use: Godot
+asks it about every text it draws, and it puts "Y" where "E" means the key. A single letter counts as a key only in places where it can be
+nothing else, such as "E  pick up" and "press E", so "C to E" of a transistor stays.
+
+Buttons are meant by their place, as Godot does it. What is printed on them comes from the name of the controller (`Gamepad.style`).
+Where there is something to click, `PadPointer` moves an arrow of its own and sends the events of a mouse.
+
+A controller that disappears, or a window that loses the focus, lets go of everything. Tests pretend to have controller 77 (`HH_PAD` in
+`tools/test_game.sh`), and then no other one counts.
+
 ### Sharing builds (`shared.gd`, `sharing.gd`, `shared_page.gd`)
 
 A shared build is one `.homehack` file: JSON with `homehacker` (the version of the format), `what` (`board`, `pcb`, `rocket` or `frame`),
