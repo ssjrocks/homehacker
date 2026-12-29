@@ -7,6 +7,7 @@ const ADDONS := [
 	preload("res://scripts/vehicles.gd"),
 	preload("res://scripts/scrap.gd"),
 	preload("res://scripts/first_steps.gd"),
+	preload("res://scripts/gamepad.gd"),
 	preload("res://scripts/sharing.gd"),
 	preload("res://scripts/jobs/neighbourhood.gd"),
 	preload("res://scripts/robot_mowers.gd"),

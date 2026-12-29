@@ -1,0 +1,363 @@
+class_name Gamepad
+extends Addon
+## Playing with a controller. Most of its buttons act as the keys the game already knows, so nothing else has to know
+## about them. What a stick can do better than a key (how fast to walk, how far to push a transmitter's stick) is asked
+## for here: walk(), sticks(), gas(). Where there is something to click, the left stick moves a pointer.
+##
+## A button is meant by its place: JOY_BUTTON_A is the lowest of the four, whatever is printed on it.
+
+const MINE := 4242  ## the "device" of the keys and clicks that come from here, to tell them from real ones
+const NAMES := {
+	"xbox": {"A": "A", "B": "B", "X": "X", "Y": "Y", "LB": "LB", "RB": "RB", "LT": "LT", "RT": "RT", "L3": "L3", "R3": "R3", "VIEW": "View", "MENU": "Menu"},
+	"playstation": {"A": "Cross", "B": "Circle", "X": "Square", "Y": "Triangle", "LB": "L1", "RB": "R1", "LT": "L2", "RT": "R2", "L3": "L3", "R3": "R3", "VIEW": "Share", "MENU": "Options"},
+	"nintendo": {"A": "B", "B": "A", "X": "Y", "Y": "X", "LB": "L", "RB": "R", "LT": "ZL", "RT": "ZR", "L3": "L3", "R3": "R3", "VIEW": "Minus", "MENU": "Plus"},
+}
+const PULLED := 0.45  ## how far a trigger has to come to count as a button
+const LOOK := Vector2(3.4, 2.3)  ## radians a second with the stick pushed all the way
+const WHEEL := 0.10  ## seconds between two steps of the wheel while a button is held
+
+static var on := false  ## the controller was used last, not the keyboard or the mouse
+static var words := PadWords.new()
+static var _all: Array[Gamepad] = []
+
+## What the player can set.
+var speed := 1.0  ## of looking
+var dead := 0.15  ## how far a stick can be off its middle without meaning anything
+var letters := "auto"  ## or one of NAMES
+
+var pointer: PadPointer
+var where := ""  ## "walk", "ride", "pilot" or "point"
+var device := -1  ## the controller that was used last
+
+var _state := {}  ## by device: {"axes": {axis: value}, "buttons": {button: true}}
+var _doing := {}  ## by button (or "LT", "RT"): the key it holds down, or the name of what it does
+var _keys := {}  ## that are held down from here
+var _again := 0.0  ## until a held button turns the wheel once more
+var _edge := 0.0  ## how long the look stick has been pushed all the way
+var _nudge := 0.0  ## how far the mouse has moved lately
+var _only := -1  ## in tests: listen to this device and to no other
+var _away := false  ## somebody else has the keyboard, and probably the controller too
+
+
+func key() -> String:
+	return "gamepad"
+
+
+func _enter_tree() -> void:
+	_all.append(self)
+
+
+func _exit_tree() -> void:
+	_all.erase(self)
+	if _all.is_empty():
+		_use(false)
+
+
+func start() -> void:
+	var test := OS.get_environment("HH_PAD")
+	if test:
+		_only = test.to_int()
+	pointer = PadPointer.new()
+	pointer.pad = self
+	add_child(pointer)
+	Input.joy_connection_changed.connect(_plugged)
+
+
+static func _it() -> Gamepad:
+	return _all.back() if _all else null
+
+
+# ---- what the rest of the game asks
+
+## Where the player wants to walk: x to the right, y backwards, no longer than 1.
+static func walk() -> Vector2:
+	var it := _it()
+	return it.stick(0, 1.15) if it and on and it.where == "walk" else Vector2.ZERO
+
+
+## The trigger for a closer look is pulled.
+static func zooms() -> bool:
+	var it := _it()
+	return it != null and on and it._doing.get("LT", "") is String and it._doing.get("LT", "") == "zoom"
+
+
+# ---- the controller
+
+func axis(a: JoyAxis) -> float:
+	return _state.get(device, {}).get("axes", {}).get(a, 0.0)
+
+
+func held(b: JoyButton) -> bool:
+	return _state.get(device, {}).get("buttons", {}).has(b)
+
+
+## The left stick (0) or the right one (1) without its dead zone. A curve above 1 gives finer control near the middle.
+func stick(which: int, curve := 1.0) -> Vector2:
+	var v := Vector2(axis(which * 2 as JoyAxis), axis(which * 2 + 1 as JoyAxis))
+	return v.normalized() * pow(_live(v.length()), curve)
+
+
+## The same for one direction alone, as a transmitter's stick needs it: a push forward that is a little off doesn't steer.
+func along(a: JoyAxis, curve := 1.0) -> float:
+	var v := axis(a)
+	return signf(v) * pow(_live(absf(v)), curve)
+
+
+## From the edge of the dead zone to just before the end, which worn sticks don't reach.
+func _live(v: float) -> float:
+	return clampf((v - dead) / (0.96 - dead), 0.0, 1.0)
+
+
+func trigger(right: bool) -> float:
+	return clampf((axis(JOY_AXIS_TRIGGER_RIGHT if right else JOY_AXIS_TRIGGER_LEFT) - 0.06) / 0.9, 0.0, 1.0)
+
+
+## What the player calls this button.
+func name_of(b: String) -> String:
+	return NAMES[style()].get(b, b)
+
+
+func style() -> String:
+	if letters != "auto":
+		return letters
+	var n := Input.get_joy_name(device).to_lower() if device >= 0 else ""
+	for w in ["nintendo", "switch", "joy-con", "joycon", "pro controller"]:
+		if w in n:
+			return "nintendo"
+	for w in ["playstation", "dualshock", "dualsense", "sony", "ps3", "ps4", "ps5"]:
+		if w in n:
+			return "playstation"
+	return "playstation" if n == "wireless controller" else "xbox"
+
+
+func _input(e: InputEvent) -> void:
+	if e is InputEventJoypadButton or e is InputEventJoypadMotion:
+		get_viewport().set_input_as_handled()  # Godot would move the focus between buttons with it
+		if _only >= 0 and e.device != _only or _away:
+			return
+		_hear(e)
+	elif e.device != MINE and on:
+		if e is InputEventKey and e.pressed or e is InputEventMouseButton and e.pressed:
+			_use(false)
+		elif e is InputEventMouseMotion:
+			_nudge += e.screen_relative.length()
+			if _nudge > 12.0:  # and not because somebody bumped into the table
+				_use(false)
+
+
+func _hear(e: InputEvent) -> void:
+	var s: Dictionary = _state.get_or_add(e.device, {"axes": {}, "buttons": {}})
+	if e is InputEventJoypadMotion:
+		s.axes[e.axis] = e.axis_value
+		if absf(e.axis_value) < 0.3:
+			if e.device == device:
+				_triggers()
+			return  # a stick that never quite rests doesn't take over
+	_take(e.device)
+	if e is InputEventJoypadMotion:
+		_triggers()
+	elif e.pressed:
+		s.buttons[e.button_index] = true
+		_push(e.button_index)
+	else:
+		s.buttons.erase(e.button_index)
+		_let_go(e.button_index)
+
+
+## This controller is the one in the player's hands.
+func _take(d: int) -> void:
+	if d != device:
+		_let_go_all()
+		device = d
+		words.say_anew()
+	_use(true)
+
+
+func _triggers() -> void:
+	for t in ["LT", "RT"]:
+		var v := axis(JOY_AXIS_TRIGGER_LEFT if t == "LT" else JOY_AXIS_TRIGGER_RIGHT)
+		if v > PULLED and not _doing.has(t):
+			_push(t)
+		elif v < PULLED * 0.6 and _doing.has(t):
+			_let_go(t)
+
+
+func _plugged(d: int, there: bool) -> void:
+	if there or not _state.has(d):
+		return
+	_state.erase(d)
+	if d == device:
+		var was := on
+		_let_go_all()
+		device = -1
+		_use(false)
+		if was:
+			main.toast("The controller is gone. Mouse and keyboard work as always, and so does the controller once it is back.", 6.0)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		_away = true  # whoever plays something else meanwhile shouldn't walk about in here
+		_state.clear()
+		_let_go_all()
+	elif what == NOTIFICATION_APPLICATION_FOCUS_IN:
+		_away = false
+
+
+## Changes between the controller and the keyboard: what the hints name, and which pointer there is.
+func _use(yes: bool) -> void:
+	_nudge = 0.0
+	if on == yes:
+		return
+	on = yes
+	if not yes:
+		_let_go_all()
+	words.turn(on)
+
+
+# ---- what the buttons do
+
+## What a button does here: a key, or the name of something else.
+func _means(b: Variant) -> Variant:
+	if b is int and b == JOY_BUTTON_START:
+		return "keyboard" if where == "point" and main.mode != "menu" else KEY_ESCAPE
+	match where:
+		"walk", "ride":
+			var p: Player = main.player
+			match b:
+				JOY_BUTTON_A: return KEY_SPACE
+				JOY_BUTTON_X: return KEY_F
+				JOY_BUTTON_Y: return KEY_E
+				JOY_BUTTON_B: return KEY_ESCAPE if main._chase.current else KEY_F if p.ride else KEY_SPACE if p.chair else KEY_E if p.held else null
+				JOY_BUTTON_BACK: return KEY_C
+				JOY_BUTTON_RIGHT_SHOULDER: return KEY_R
+				JOY_BUTTON_LEFT_SHOULDER: return KEY_SHIFT
+				JOY_BUTTON_LEFT_STICK: return "run"
+				JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_RIGHT: return "wheel up"
+				JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_LEFT: return "wheel down"
+				"LT": return "zoom" if where == "walk" else null
+		"point":
+			match b:
+				JOY_BUTTON_A: return "click"
+				JOY_BUTTON_X: return "right click"
+				JOY_BUTTON_B: return KEY_ESCAPE
+				JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_RIGHT, "RT": return "wheel up"
+				JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_LEFT, "LT": return "wheel down"
+	return null
+
+
+func _push(b: Variant) -> void:
+	where = _where()
+	var does: Variant = _means(b)
+	if does == null:
+		return
+	_doing[b] = does
+	if does is int:
+		press(does, true)
+		return
+	match does:
+		"run": press(KEY_SHIFT, not _keys.has(KEY_SHIFT))  # until the stick is let go
+		"zoom": main.player.zooming = main.player.active
+		"wheel up", "wheel down":
+			pointer.wheel(does == "wheel up")
+			_again = 0.35
+		"click": pointer.button(MOUSE_BUTTON_LEFT, true)
+		"right click": pointer.button(MOUSE_BUTTON_RIGHT, true)
+
+
+func _let_go(b: Variant) -> void:
+	if not _doing.has(b):
+		return
+	var does: Variant = _doing[b]
+	_doing.erase(b)
+	if does is int and not _doing.values().has(does):
+		press(does, false)
+	elif does is String and does == "click":
+		pointer.button(MOUSE_BUTTON_LEFT, false)
+	elif does is String and does == "right click":
+		pointer.button(MOUSE_BUTTON_RIGHT, false)
+
+
+func _let_go_all() -> void:
+	for b in _doing.keys():
+		_let_go(b)
+	for k in _keys.keys():
+		press(k, false)
+
+
+## A key goes down or up, as if somebody had pressed it.
+func press(k: Key, down: bool) -> void:
+	if down == _keys.has(k):
+		return
+	if down:
+		_keys[k] = true
+	else:
+		_keys.erase(k)
+	var e := InputEventKey.new()
+	e.device = MINE
+	e.physical_keycode = k
+	e.keycode = k
+	e.pressed = down
+	Input.parse_input_event(e)
+
+
+# ---- all the time
+
+func _where() -> String:
+	if get_tree().root.get_embedded_subwindows().any(func(w): return w.visible and w is AcceptDialog):
+		return "point"
+	match main.mode:
+		"walk": return "ride" if main.player.ride else "walk"
+		"pilot": return "pilot"
+	return "point"
+
+
+func _process(delta: float) -> void:
+	_nudge = maxf(_nudge - delta * 30.0, 0.0)
+	var now := _where()
+	if now != where:
+		_let_go_all()
+		where = now
+		words.where = now
+		if on:
+			words.say_anew()
+	if not on:
+		return
+	if _doing.values().any(func(d): return d is String and d.begins_with("wheel")):
+		_again -= delta
+		if _again < 0.0:
+			_again = WHEEL
+			pointer.wheel(_doing.values().has("wheel up"))
+	if where in ["walk", "ride"]:
+		_look(delta)
+		if _keys.has(KEY_SHIFT) and not _doing.values().has(KEY_SHIFT) and stick(0).length() < 0.2:
+			press(KEY_SHIFT, false)
+
+
+## The right stick turns the head: slowly near the middle, faster after a moment at the edge, and with a steadier hand
+## when there is something within reach.
+func _look(delta: float) -> void:
+	var p: Player = main.player
+	if not p.active:
+		return
+	var s := stick(1, 1.9)
+	_edge = minf(_edge + delta, 0.6) if absf(s.x) > 0.95 else 0.0
+	if s == Vector2.ZERO:
+		return
+	var turn := s * LOOK * speed / p.zoom * delta
+	turn.x *= 1.0 + _edge * 1.1
+	if p.target:
+		turn *= 0.6
+	p.look(p.rotation.y - turn.x, clampf(p._pitch - turn.y, -1.5, 1.5))
+
+
+# ---- saving
+
+func to_save() -> Variant:
+	return {"speed": speed, "dead": dead, "letters": letters}
+
+
+func from_save(d: Variant) -> void:
+	speed = clampf(d.get("speed", 1.0), 0.2, 3.0)
+	dead = clampf(d.get("dead", 0.15), 0.02, 0.5)
+	letters = d.get("letters", "auto") if d.get("letters", "auto") in NAMES else "auto"
