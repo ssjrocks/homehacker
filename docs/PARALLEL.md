@@ -46,7 +46,7 @@ All of it came out as release 0.6.0.
 The rules of the second round hold. Whoever adds a new key for the player writes it so that `gamepad` finds it: an entry in the README's table of
 controls and in the pull request. `gamepad` lands last of the three if it can choose, and takes the others' keys along.
 
-**2026-12-29:** `scrapbot` and `gamepad` have landed and are finished. `contraptions` has its last step to go.
+**2026-12-29:** all three have landed and are finished.
 
 ## The fourth round, from 2026-12-29
 
@@ -56,6 +56,8 @@ controls and in the pull request. `gamepad` lands last of the three if it can ch
 | `cup` | the rest of the robot fights, from 0.9 | `bots/`: a tournament day with a table, a sketch that fights alone, spectators |
 
 The rules of the rounds before hold. A new key also needs its line for the controller, see "Playing with a controller" in [DESIGN.md](DESIGN.md).
+
+**2026-12-29:** both have landed and are finished.
 
 Left for later: translations and a Windows version. The first touches nearly every file, the second needs downloads that the owner hasn't approved.
 

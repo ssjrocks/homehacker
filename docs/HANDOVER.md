@@ -1,4 +1,4 @@
-# Handover, 2026-12-27
+# Handover, 2026-12-30
 
 For whoever carries on, person or Claude session. What the game should become is in [BUILD_PLAN.md](BUILD_PLAN.md), how it
 works in [DESIGN.md](DESIGN.md), and why it is the way it is in [decisions.md](decisions.md). This page says where things
@@ -6,12 +6,14 @@ stand, what is left, and what is good to know before the first change.
 
 ## Where it stands
 
-The last release is **0.6.1**, which is 0.6.0 with one repair. It holds steps 0.5 to 0.7 of the plan, nearly all of 0.8, 0.9 but for contraptions, and part of 1.0, built
-side by side in two rounds ([PARALLEL.md](PARALLEL.md)). Both rounds are finished, and nothing on `main` waits for a release.
+The last release is **0.6.1**. On `main`, tested and waiting for the next one (0.7.0): the third and the fourth round of [PARALLEL.md](PARALLEL.md).
+With them steps 0.5 to 0.9 of the plan are finished, and 1.0 but for translations and a Windows version.
 
-New since 0.5.0: frames that hit each other honestly ([26](https://github.com/ssjrocks/homehacker/pull/26)), robot fights ([30](https://github.com/ssjrocks/homehacker/pull/30)), a robot mower
-([31](https://github.com/ssjrocks/homehacker/pull/31)), printed wheels, propellers, motor mounts, brackets and own shapes on vehicles
-([27](https://github.com/ssjrocks/homehacker/pull/27)), and sharing whole vehicles together with their printed parts ([28](https://github.com/ssjrocks/homehacker/pull/28)).
+New since 0.6.1: contraptions ([37](https://github.com/ssjrocks/homehacker/pull/37), [40](https://github.com/ssjrocks/homehacker/pull/40), [43](https://github.com/ssjrocks/homehacker/pull/43), [44](https://github.com/ssjrocks/homehacker/pull/44)),
+controller support ([33](https://github.com/ssjrocks/homehacker/pull/33), [35](https://github.com/ssjrocks/homehacker/pull/35), [36](https://github.com/ssjrocks/homehacker/pull/36), [39](https://github.com/ssjrocks/homehacker/pull/39)),
+a robot entirely from scrap ([34](https://github.com/ssjrocks/homehacker/pull/34)), the cat on camera ([38](https://github.com/ssjrocks/homehacker/pull/38)), an electricity price that moves and a fuller power bill
+([41](https://github.com/ssjrocks/homehacker/pull/41), [42](https://github.com/ssjrocks/homehacker/pull/42)), a shed, an airfield, a long bench and a rack ([45](https://github.com/ssjrocks/homehacker/pull/45), [47](https://github.com/ssjrocks/homehacker/pull/47)),
+tournaments, a sketch that fights alone and spectators ([46](https://github.com/ssjrocks/homehacker/pull/46), [48](https://github.com/ssjrocks/homehacker/pull/48), [49](https://github.com/ssjrocks/homehacker/pull/49)).
 
 | | |
 |---|---|
@@ -30,15 +32,12 @@ Each pull request says what a player gets, what was checked, what wasn't, and wh
 
 ### The plan
 
-The third round of [PARALLEL.md](PARALLEL.md) works on contraptions, the scrap robot, the cat with a camera, the electricity price and controller support.
-Nobody is working on the rest:
-
-- **More for robot fights.** The ring, eight opponents and three kits are there (`bots/`, "Robot fights" in DESIGN.md). Open: a tournament day with
-  a table, a sketch that fights alone, opponents whose own sketches run on chips, spectators. Nobody has fought by hand yet: how it steers, and
-  whether prizes and repairs balance, was only judged from fights between the opponents.
-- **More for contraptions.** Marble runs, a catapult, a marble sorter and the home box are there (`contraptions/`). Open: a flat conveyor belt for things
-  other than marbles, a loop, targets for the catapult, a shut garage door that weakens radio, and a sketch that takes parcels in.
-- **1.0**: controller support, a bigger field, translations, a Windows version.
+- **1.0**: translations (they touch nearly every file, so nothing else should be going on), and a Windows version (needs the chip emulators and Godot's
+  export template for Windows, downloads that the owner hasn't approved).
+- **More for robot fights**: an opponent whose own sketch runs on a chip. The three in the class for sketches are driven by the game, which only uses what
+  such sensors would tell. Since robots no longer drag on the floor of the ring, nobody has measured whether the older opponents got easier or harder.
+- **More for contraptions**: a flat conveyor belt for other things than marbles, a loop, targets for the catapult, a neighbour who asks for one.
+- **More land**: a launch site for big rockets, power at the airfield, a fan or a vent for the shed.
 
 `Vehicles.of(main).frames` lists all frames. A new job is one file in `jobs/` and a line in `Neighbourhood.KINDS`. A new setting of a part must
 be added to `_settings` in `shared.gd`, or it silently stays behind when a board is shared.
@@ -69,6 +68,8 @@ be added to `_settings` in `shared.gd`, or it silently stays behind when a board
 
 ### Seen once, not explained
 
+- A headless run of `tests/bots.gd` aborted on 2026-12-29 at 22:34. There is no log of it, and it didn't come back.
+- `contraptions:keep` found some marbles lying on others instead of on the floor in about one of nine runs.
 - `radios:altitude`: the web page was 34 m behind, once in a full run. The display itself is right since the pause in `MakerNrf.h`. It may have been
   the lost radio below, whose first sign was a chip that stood still for three seconds. Not proven.
 - The simulator test `an_esp32_calls_a_module`: the emulator closed the connection while starting. It passed every time since.
