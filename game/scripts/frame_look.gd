@@ -2,7 +2,7 @@ class_name FrameLook
 ## How the pieces of frames look, and what holds them together.
 
 const MM := 0.001
-const BODIES := ["gearmotor", "motor380", "lipo2s", "esc_car", "motor2212", "esc", "lipo3s", "flow", "botmotor", "motor2826", "esc_bot", "deck"]  ## parts that the shop shows without a board
+const BODIES := ["gearmotor", "motor380", "lipo2s", "esc_car", "motor2212", "esc", "lipo3s", "flow", "botmotor", "motor2826", "esc_bot", "deck", "slot", "tcs34725"]  ## parts that the shop shows without a board
 
 
 static func _wood() -> Material:

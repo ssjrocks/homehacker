@@ -2,6 +2,7 @@
 
 mod bmp280;
 mod climate;
+mod color;
 mod gps;
 mod hc05;
 mod lcd;
@@ -18,6 +19,7 @@ mod ssd1306;
 
 pub use bmp280::Bmp280;
 pub use climate::{Bh1750, Mlx90614, Sht31};
+pub use color::Tcs34725;
 pub use gps::Gps;
 pub use hc05::Hc05;
 pub use lcd::Lcd1602;
@@ -115,6 +117,8 @@ pub trait I2cDevice: Send {
     fn power_on(&mut self) {}
     /// Voltages or currents at the pins of a part that measures them.
     fn analog(&mut self, _values: &[f64]) {}
+    /// Red, green and blue light that comes back from what is in front of it, and how much of it that is.
+    fn sees(&mut self, _what: [f64; 4]) {}
     /// A 128x64 one-bit picture for displays: 1024 bytes, 8 rows per byte, lowest bit on top.
     fn frame(&self) -> Option<Vec<u8>> {
         None

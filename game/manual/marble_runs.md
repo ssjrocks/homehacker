@@ -2,7 +2,7 @@
 title: Marble runs and catapults
 chapter: Vehicles
 order: 30
-find: marble rail bend funnel tray post jar roll run catapult throw rubber band servo latch contraption
+find: marble rail bend funnel tray post jar roll run catapult throw rubber band servo latch contraption lift belt gate points sort colour sensor light barrier count
 ---
 Rails, bends and a funnel for glass marbles, and a catapult that throws them. The shelf **Marble runs** of the shop has everything, and you build it like any other [frame](page:frames).
 
@@ -24,6 +24,20 @@ A run that is narrow and tall falls over. Turn back with U-turns, so that it sta
 - E takes a single one
 
 A run can be carried around with marbles in it. They stay where they are.
+
+## A run that a board runs
+
+**Marble sorter**, in the list of ready-made ones in the frame editor, does it all: it lifts marbles, looks at each one, and rolls one colour into a tray. All others go round again. It wants the sketch [marble_sorter](sketch:marble_sorter). Pour some marbles into its funnel and open the serial monitor.
+
+What it is made of also works by itself:
+
+- A **[lift](shop:lift)** carries marbles up by 17 cm on a belt with bars. A [gear motor](part:gearmotor) on its lower axle turns it, on either side. Behind a [DRV8833](part:drv8833) a sketch sets how fast. If it turns the wrong way, swap the motor's wires
+- A **[gate](shop:gate)** has two fingers above the rail and wants a servo. At 50 degrees it holds a marble. At 130 it lets it go and holds back the next one. There and back again lets **exactly one** through
+- **[Points](shop:points)** send a marble to the left with their servo at 50 degrees, and to the right at 130
+- A **[light barrier](part:slot)** goes under the block of a rail. Its OUT is HIGH while a marble is in the beam: good for counting, and for seeing that a line stands still
+- A **[colour sensor](part:tcs34725)** goes under a block too, and says how much red, green and blue comes back from the marble in front of it
+
+Both sensors are parts of the board: put them on it, wire them, and then mount them on the frame like a servo.
 
 ## The catapult
 

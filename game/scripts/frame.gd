@@ -215,6 +215,7 @@ func definition() -> Dictionary:
 	_index.clear()
 	_numbers.clear()
 	_blade_of.clear()
+	_belts.clear()
 	for p in pieces:
 		_index[p.id] = out.pieces.size()
 		if p.kind == "board":
@@ -269,6 +270,9 @@ func definition() -> Dictionary:
 				if b.has("stops"):  # it is seen to turn by its angle
 					_blade_of[w.id] = [out.blades.size(), -way]
 				out.blades.append(_blade(b, w, out.shafts.size(), -way))
+			if j.how == "press" and Framing.of(w).has("belt"):
+				shaft.inertia += Framing.of(w).belt.inertia
+				_belts[w.id] = [out.shafts.size(), -signf((p.at.basis * ends[0].out).dot(w.at.basis.x))]
 			if j.how != "press" or not Framing.of(w).has("wheel"):
 				continue
 			var i: Dictionary = Framing.of(w).wheel
@@ -341,6 +345,7 @@ func _drag() -> Vector3:
 
 var _wheel_of := {}
 var _arm_of := {}
+var _belts := {}  ## lifts: [the shaft that drives it, its sense]
 var _blade_of := {}  ## hammers: [which blade it is, its sense]
 
 
