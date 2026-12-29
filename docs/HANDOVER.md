@@ -97,6 +97,11 @@ be added to `_settings` in `shared.gd`, or it silently stays behind when a board
 - A sketch's function for ESP-NOW messages runs on whichever task of the chip is in `delay()`, not on the Wi-Fi task. If that one has only
   2 KB of stack and the function prints, the chip can crash, about once in tens of thousands of messages. The game's examples aren't affected.
 - The check of sketches in shared files is a hurdle and no wall, see [16](https://github.com/ssjrocks/homehacker/pull/16).
+- **Glass House**, the ring's opponent with a chip of its own: `scripts/bots/club_sketch.gd` compiles its example with the player's arduino-cli as soon as a robot
+  without a receiver is in the ring and the club's board is open (6 s here), `arena.gd` `_load` flashes it, and `fight.waits` holds the countdown until then. Its
+  strength against the kit's own sketch, 12 fights of one minute: 2 won, 5 lost, 5 even, but mostly ahead on pushes. `HH_FIGHTS` and `HH_LONG` make `bots:glass`
+  measure again. Two things a sketch for the ring must do, found by tracing: turn after backing off (beside the pit, with a wall behind, an eye sees the pit for ever),
+  and approach at 40 or less (at 45 it can't stop at the pit).
 
 ## How to work on it
 
