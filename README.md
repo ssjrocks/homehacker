@@ -157,7 +157,8 @@ it to the bench, find the one thing that is wrong with it, and bring it back. Pr
 in the sun and cold under a cloud. A board of yours with a climate sensor, a soil sensor and a switch box can run its fan, heater
 and pump. She watches it for two minutes, pays by how much of that time was right, and shares the harvest while it keeps working.
 She also wonders how often her cat Ohm really eats: stand a board with a motion sensor next to his bowl, and it sends her a message
-over her own Wi-Fi whenever he comes.
+over her own Wi-Fi whenever he comes. Then she wants to see him, too: a board with a camera sends its picture to the little screen by her
+door, or you film him with any camera, and she pays for what is really in the picture.
 
 ### Networks
 

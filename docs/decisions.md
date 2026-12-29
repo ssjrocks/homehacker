@@ -477,3 +477,14 @@ axle flipped onto its back. Good toys ramp up as well. Building it with the axle
 What counts is which case gives what, and that it only works once the thing is empty.
 
 **2026-12-29, scrap has no price and can't be shared.** A wheel out of a toy isn't in any shop, so a lost one is replaced from the crate or not at all.
+
+**2026-12-29, Priya's jobs with the cat take turns.** First a message, then pictures, then a message again. A choice between the two would be a
+menu, and the cheaper parts would always win.
+
+**2026-12-29, her screen hangs outside, by the door.** It belongs indoors. But then nobody could see whether the camera looks at the bowl, except by
+walking back to a laptop that isn't on her Wi-Fi.
+
+**2026-12-29, a sketch of its own for her Wi-Fi.** `cat_camera` is `live_camera` with another name and password. Changing two lines would have taught
+something, but whoever has just learnt to upload shouldn't fail at a password.
+
+**2026-12-29, cats earn money on the channel.** $2 for the first one, about as much as a crash. It is the internet.

@@ -15,4 +15,6 @@ Its page on the laptop shows live what the camera sees.
 
 **On a rocket:** move the slider nearly to the end before the board goes into the nose. Then the camera looks out and a little down. A mast in the field lets you watch further up.
 
+**For a neighbour:** Priya would love to see her cat eat, live on a screen of her own. See [Neighbours](page:neighbours).
+
 This is for watching, nothing is recorded. For a film that earns money, strap on [a camera](page:cameras) as well.

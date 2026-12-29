@@ -167,7 +167,7 @@ checked by `printed:contest`: 61 to 63 m against 53 to 56 m with the same bottle
   - [x] A robot mower: a kit with an RTK receiver, a base station and a mowing deck. Its sketch learns a lawn by being driven
     around it, and mows it by itself for the usual pay
   - [x] Four gadgets to mend, with thirteen different faults, and a greenhouse to automate with a board and a sketch
-  - [x] A cat to watch, in a first form: a motion sensor by his bowl and a message over Wi-Fi. With a camera it comes later
+  - [x] A cat to watch: a motion sensor by his bowl and a message over Wi-Fi, and then with a camera, live or on a film
 - **Crypto mining** with the computers you own: heat, noise, power bills and a price that moves. It is a game economy
   with an invented coin and no link to real money.
   - [x] A meter and power bills, heat that slows machines down, noise the neighbours hear, a market that gives way when much

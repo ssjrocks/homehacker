@@ -303,6 +303,13 @@ network boxes that stand in her house, listed in `Network.theirs`, so nobody can
 arrives there under "cat", from any sketch. A visit counts when a message came between his first step and four seconds after
 his last one, and any other message is a false alarm.
 
+Every other time she wants to see him (`job_cat.gd`, `pictures()`). The little screen by her door (`cat_screen.gd`) is a computer on her
+Wi-Fi: `Network.guests` gives it a place on the air, it asks every board there for its page, and shows the first `<img>` it finds, with the
+same `PagePictures` as the Browser. While Ohm eats, the job asks five times a second which cameras have him in the picture: the eye of the
+board whose page is on her screen, and every camera that records (`FilmEye.fills`: how much of the picture's height he takes, 0 when
+something stands in front). A meal is worth the share of these looks that showed him larger than a dot. What a film shows counts once the
+film is finished, and only while it still exists.
+
 ### Mining (`mint.gd`, `power.gd`)
 
 `mint.gd` has the coins and their price, `power.gd` what it costs. Each machine that mines has a speed from 40 to 100 %, which
