@@ -19,6 +19,7 @@ const ADDONS := [
 	preload("res://scripts/printing.gd"),
 	preload("res://scripts/cameras.gd"),
 	preload("res://scripts/track.gd"),
+	preload("res://scripts/airfield.gd"),
 	preload("res://scripts/scooters.gd"),
 	preload("res://scripts/bots/arena.gd"),
 ]

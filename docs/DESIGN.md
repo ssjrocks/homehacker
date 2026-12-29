@@ -394,6 +394,20 @@ The long bench (`long_bench.gd`) has the piles of blank protoboards that only th
 within reach everywhere, because the drawers are the player's and not the bench's. The rack (`rack.gd`) knows its places by what is put in: `Rack.places`
 gives those still free for a rocket or a board, and E takes the nearest to where one looks (`racks.gd`). What is in it stays an ordinary thing in the world.
 
+### The airfield (`airfield.gd`, `airstrip.gd`, `turf.gdshader`)
+Beyond the gravel track the farmer lets a strip of 110 x 10 m, along x with its middle at (0, 0, 78). `Airstrip` is what stands there: the
+board, the shelter, the tractor, and once it is rented the runway with its signs and a second windsock. The tractor follows one line of points
+(`_find_way`): along the board, up and down the three lanes, and back in a wide turn. How far it is gives `done`, the number of mown lanes, and
+the two shaders (`turf`, `blades`) cut the grass by the same rule. It stops while the player stands in front of it. When it is back,
+`Airstrip.ready_` adds the strip to `Frame`'s zones, with the numbers of gravel: mown and rolled ground is about as firm.
+
+`Airfield` is the addon: rent, prizes, the board's text, and what is saved. It watches every plane and drone of the player's own from the moment
+it is half a metre up. After 6 s in the air and 4 m of height the next touch of the ground is a landing. Its place and how fast it sank just
+before count, and it is judged when the craft lies still. Whoever is in the air again for a second has only touched the runway. Points: 100,
+less 3 for each metre from the line (a drone: 60 for each metre from the middle of the ring), less 25 for each m/s above 0.6. Nothing for what
+broke, landed beside the strip or lies on its back. A medal pays what is still missing to its prize, so gold is worth the same whether bronze
+came first or not.
+
 ### Shapes (`shape.gd`, `shape_kit.gd`, `solid.gd`, `shape.rs`)
 
 A design is a shape to start from with its numbers, and a list of steps: an outline seen from above, the front or the side, pulled

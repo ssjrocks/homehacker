@@ -123,10 +123,11 @@ A drone comes ready to fly, too, or as single parts: four brushless motors with 
 sensor, a barometer, a sensor that watches the ground, and a receiver. Its flight controller is a sketch you can read and
 change. It holds its height and its place in the wind, and lands by itself when the transmitter goes off.
 
-The plane takes off from the gravel track in the field, with a foam wing of 1.2 m and real aerodynamics: too slow, and it
-stalls. Fly it by hand, or take the one with an ESP32-C3 on board, whose sketch keeps it level and circles by itself. Build
-your own, and the frame editor tells you whether it is balanced. Cars go round that track, too, with the right tyres: smooth
-ones slide on grass and gravel, off-road ones dig in.
+The plane takes off from the gravel track in the field, or from a mown runway that the farmer behind it lets, where a landing
+contest pays prizes. It has a foam wing of 1.2 m and real aerodynamics: too slow, and it stalls. Fly it by hand, or take the
+one with an ESP32-C3 on board, whose sketch keeps it level and circles by itself. Build your own, and the frame editor tells
+you whether it is balanced. Cars go round that track, too, with the right tyres: smooth ones slide on grass and gravel,
+off-road ones dig in.
 
 Wheels, propellers, motor mounts and brackets can also come out of your 3D printer. Draw them with a few sliders, or from
 nothing. How they grip, push and break comes from their shape, the plastic and how they were printed.

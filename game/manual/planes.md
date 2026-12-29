@@ -20,6 +20,8 @@ A plane flies because its wing pushes air down, and for that it has to move. A d
 
 Give it room to climb before you try turns. Too much Down and it gets slow, then the wing stops carrying: it **stalls** and drops. Let go of Down, give it power, and it flies again.
 
+The track is short. Behind it the farmer lets a real runway: see [The airfield](page:airfield).
+
 ## The plane with an autopilot
 
 It has an ESP32-C3 between the receiver and the servos. Upload the sketch [plane](sketch:plane) while it stands still next to the laptop, then carry it out.
