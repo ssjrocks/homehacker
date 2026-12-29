@@ -556,3 +556,6 @@ calculate with turned boxes. Quarter turns look right next to a garage, and cost
 a choice, and not simply an upgrade.
 
 **2026-12-29, only the yard has power.** A line hangs from the garage to the shed. Out in the field a shed would need a generator, which would be a thing of its own.
+
+**2026-12-29, what makes people build contraptions is the channel.** A neighbour's wish would be one job that is done once. On TinkerTube a machine
+that runs by itself earns $3 for being in the picture, marbles that roll $1.50 and a catapult that shoots $2, and more when it is new.

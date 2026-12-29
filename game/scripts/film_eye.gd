@@ -30,6 +30,7 @@ var _start := 0.0  ## how high it was when it began to record
 var _was := Vector3.INF
 var _rocket := -9.0  ## the second at which a rocket was last in the picture
 var _angles := {}  ## servos, to see them move
+var _before := {}  ## and marbles and catapults
 
 
 func _init(size := Vector2i(480, 270), fov := 62.0) -> void:
@@ -64,6 +65,7 @@ func start() -> void:
 	_was = Vector3.INF
 	_rocket = -9.0
 	_angles.clear()
+	_before.clear()
 	_cam.global_transform = where.call()
 	_start = _cam.global_position.y
 
@@ -174,6 +176,10 @@ func _watch() -> void:
 			note("fight")
 	if Game.creatures.any(func(c): return c.visible and fills(c.global_position + Vector3(0, 0.2, 0), 0.3) > 0.1):
 		note("cat")
+	for a in main.addons:
+		if a is Contraptions:
+			for what in a.on_film(sees, _before):
+				note(what)
 	for m in main.miners:
 		if m.mining and sees(m.global_position + Vector3(0, 0.1, 0), 6.0, m):
 			note("mining")

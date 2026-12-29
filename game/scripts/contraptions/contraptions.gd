@@ -211,6 +211,33 @@ func _physics_process(_delta: float) -> void:
 				break
 
 
+# ---- on film
+
+## What somebody with a camera gets to see: marbles that roll, a machine that a board runs, a catapult that shoots.
+## `sees` says whether a point is in the picture, and `before` is what this camera saw when it last looked.
+func on_film(sees: Callable, before: Dictionary) -> Array:
+	var out := []
+	for f in Vehicles.of(main).frames:
+		var arm := f.sim.springs()
+		if arm:
+			if before.get(f, 0.0) > 0.6 and arm[0] < 0.3 and sees.call(f.global_position + Vector3(0, 0.05, 0), 9.0, f):
+				out.append("shot")
+			before[f] = arm[0]
+	var rolling := {}
+	for m in marbles:
+		if m.on and is_instance_valid(m.on):
+			var at: Vector3 = m.on.to_local(m.global_position)
+			if at.distance_to(before.get(m.id, at)) > 0.004 and sees.call(m.global_position, 4.0, m.on):
+				rolling[m.on] = rolling.get(m.on, 0) + 1
+			before[m.id] = at
+	for f: Frame in rolling:
+		if rolling[f] >= 2:
+			out.append("marbles")
+			if f.board and f.pieces.any(func(p): return Framing.of(p).has("belt")) and Array(f.sim.shafts()).any(func(s): return absf(s) > 1.0):
+				out.append("machine")
+	return out
+
+
 # ---- saving
 
 func to_save() -> Variant:
