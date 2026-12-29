@@ -619,3 +619,11 @@ handle: F with it in hand fetches them from wherever they lie and stacks them up
 
 **2026-12-30, marbles don't stand on each other.** Poured on one spot they sometimes made a perfect tower, which falls asleep and stands for ever. One that comes
 out on top of another gets a small push to the side now. Before, about one pour in nine did it, and none of 27 since.
+
+**2026-12-30, the shed has a fan of its own, and it is no extra to buy.** It works as the one in the garage does: it waits for a board with a switch box in the
+same room. Shut door and fan together are nearly as cool as an open door, and let 3 dB more out than without it. Both fans are `wall_fan.gd` now.
+
+**2026-12-30, Glass House: an opponent whose sketch really runs on a chip.** It is the same kit as the player's, so only the sketch makes the difference, and that
+is an example anybody can read. The game doesn't bring it compiled: a finished ESP32 program contains Espressif's libraries, whose licence asks for more than a
+source file next to it. The player's own arduino-cli compiles it when a robot without a receiver is in the ring and somebody opens the club's board. Whoever has such a
+robot has compiled a sketch before. It doesn't come to tournaments, where the others would have to wait for its upload.

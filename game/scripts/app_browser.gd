@@ -5,6 +5,7 @@ extends VBoxContainer
 
 const HOME := "http://router/"
 const SETTINGS := "http://router/settings"
+const PATIENCE := 12.0  ## seconds that a board may take to answer
 const SITES := {"partsbin": "Parts Bin, the shop", "tinkertube": "TinkerTube, your videos", "rocketclub": "The rocket club"}
 
 var desk: Desk
@@ -19,6 +20,8 @@ var _live := PanelContainer.new()  ## says whether a page that reloads itself is
 var _live_text: Label
 var _again := 0.0  ## seconds between reloads, 0 for a page that stays as it is
 var _next := 0.0
+var _patience := PATIENCE  ## a page that reloads itself soon gets less, see _loaded
+var _asked := 0.0
 var _good := -1.0  ## when the page was last loaded, in seconds since the start; -1: not yet
 var _box := GearBox.new()
 var _pictures := PagePictures.new()
@@ -62,7 +65,6 @@ func _ready() -> void:
 	_box.custom_minimum_size.x = 620
 	scroll.add_child(_box)
 	add_child(_settings)
-	_http.timeout = 12.0
 	_http.max_redirects = 0
 	add_child(_http)
 	_http.request_completed.connect(_loaded)
@@ -124,6 +126,7 @@ func go(url: String, remember := true) -> void:
 	_bar.text = url
 	_again = 0.0
 	_good = -1.0
+	_patience = PATIENCE
 	_live.visible = false
 	_http.cancel_request()
 	_pictures.clear()
@@ -171,6 +174,8 @@ func _load() -> void:
 		_no_answer("No answer", "The board is on the network, but nothing listens at that port.")
 	else:
 		_http.cancel_request()
+		_http.timeout = _patience
+		_asked = _now()
 		var err := _http.request("http://127.0.0.1:%d%s" % [to, _at.substr(_at.find("/", 7))], ["Host: " + host])
 		if err != OK:
 			_fail("That address doesn't work", error_string(err))
@@ -244,11 +249,19 @@ func _show_router() -> void:
 		_page.text = t
 
 
+## What a chip sends on its first connection after a start can get lost on the way, and then comes again after 1, 3 or 7 seconds.
+## A page that is loaded again and again doesn't wait for that: a new request gets through at once. One that is always
+## slow gets more time with each try.
 func _loaded(result: int, code: int, headers: PackedStringArray, body: PackedByteArray) -> void:
+	if result == HTTPRequest.RESULT_TIMEOUT and _again > 0.0:
+		_patience = minf(_patience * 2.0, PATIENCE)
+		_next = _now()
+		return
 	if result != HTTPRequest.RESULT_SUCCESS and not (result == HTTPRequest.RESULT_REDIRECT_LIMIT_REACHED and code >= 300):
 		_no_answer("No answer", "The board is on the network but nothing answered. Is a web server running in its sketch?")
 		return
 	_good = _now()
+	_patience = clampf((_good - _asked) * 4.0, 2.5, PATIENCE)
 	var type := "text/html"
 	var saves := false
 	for h in headers:

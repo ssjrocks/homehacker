@@ -99,12 +99,15 @@ func _refresh() -> void:
 		_mine.text = "In the ring: your %s, %d g, %s." % [f.title, roundi(f.all_mass() * 1000), "class " + c.name if c else "too heavy for every class"]
 	else:
 		_mine.text = "Your robot isn't in the ring yet. Put it there with E, then come back."
+	if f and Arena.alone(f):
+		for n in Rivals.alone().filter(func(k): return Rivals.LIST[k].has("sketch")):
+			arena.club.prepare(Rivals.LIST[n].sketch)
 	for n in _rows:
 		var no := arena.why_not(f, n)
 		_rows[n][0].disabled = no != ""
 		_rows[n][0].tooltip_text = no
 		var rest: float = arena.rests.get(n, 0.0)
-		_rows[n][0].text = "Ready in %d:%02d" % [int(rest) / 60, int(rest) % 60] if rest > 0.0 else "Fight for $%d" % roundi(arena.prize(n))
+		_rows[n][0].text = "Ready in %d:%02d" % [int(rest) / 60, int(rest) % 60] if rest > 0.0 else "Compiling, %d s" % arena.club.seconds() if arena.club.making(Rivals.LIST[n].get("sketch", "-")) else "Fight for $%d" % roundi(arena.prize(n))
 		var w: int = arena.won.get(n, 0)
 		var l: int = arena.lost.get(n, 0)
 		_rows[n][1].text = "" if w + l == 0 else "%d won, %d lost" % [w, l]

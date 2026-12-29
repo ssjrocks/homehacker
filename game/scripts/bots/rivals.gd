@@ -82,6 +82,11 @@ const LIST := {
 		"who": "Lars, a crane driver", "built": {"front": "disc", "base": "plate_steel", "roof": "plate_steel", "wheel": "wheel_rc"}, "way": "patient", "slow": 0.24, "sure": 0.75, "pays": 95.0, "guest": true,
 		"about": "A disc between two plates of steel. Lars lets others come to him.",
 	},
+	# With a chip of its own, on which an example of Sketchbook runs: nobody drives this one, not even the game.
+	"Glass House": {
+		"who": "the club's own", "built": {"front": "alone"}, "sketch": "glass_house", "pays": 45.0, "alone": true,
+		"about": "The same kit as yours. Its sketch is the example glass_house in Sketchbook: read it, and beat it.",
+	},
 }
 
 
@@ -100,9 +105,9 @@ static func looks(which: String) -> Dictionary:
 	return out
 
 
-## Those that nobody drives.
-static func alone() -> Array:
-	return LIST.keys().filter(func(k): return LIST[k].has("alone"))
+## Those that nobody drives, the ones with a chip of their own too.
+static func alone(chips := true) -> Array:
+	return LIST.keys().filter(func(k): return LIST[k].has("alone") and (chips or not LIST[k].has("sketch")))
 
 
 ## Kilograms that one of them weighs.

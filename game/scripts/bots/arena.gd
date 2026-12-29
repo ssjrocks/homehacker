@@ -17,6 +17,7 @@ var lost := {}
 var rests := {}  ## by name, seconds until they are ready again
 var panel: ArenaPanel
 var tournament: Tournament
+var club := ClubSketch.new()
 var for_cup := false  ## the fight in the ring belongs to the tournament
 
 var _vehicles: Vehicles
@@ -49,6 +50,8 @@ func start() -> void:
 	panel = ArenaPanel.new()
 	panel.arena = self
 	layer.add_child(panel)
+	club.main = main
+	add_child(club)
 	ring.add_child(Spectators.new(self))
 	_hud = ArenaHud.new()
 	_hud.arena = self
@@ -97,7 +100,9 @@ func why_not(f: Frame, name_: String) -> String:
 		return "They are still repairing. Ready in %d:%02d." % [int(rests[name_]) / 60, int(rests[name_]) % 60]
 	var c := BotPlans.CLASSES.find(BotPlans.class_of(f.all_mass()))
 	if Rivals.LIST[name_].has("alone"):
-		return "" if alone(f) and f.all_mass() <= ALONE + 0.0005 else "Only sketches fight here: up to %d g, with a chip and without a receiver." % roundi(ALONE * 1000)
+		if not alone(f) or f.all_mass() > ALONE + 0.0005:
+			return "Only sketches fight here: up to %d g, with a chip and without a receiver." % roundi(ALONE * 1000)
+		return club.why_wait(Rivals.LIST[name_].sketch) if Rivals.LIST[name_].has("sketch") else ""
 	var theirs := BotPlans.CLASSES.find(BotPlans.class_of(Rivals.weight(name_)))
 	if c < 0:
 		return "Yours weighs %d g. That is too much for every class." % roundi(f.all_mass() * 1000)
@@ -135,6 +140,8 @@ func begin(name_: String, cup: Frame = null) -> void:
 	fight = Fight.new(ring, mine, _rival, about)
 	fight.over.connect(_done)
 	add_child(fight)
+	if about.has("sketch"):
+		_load(_rival, about.sketch)
 	_driver = _drives(name_, -0.62)
 	var p: Player = main.player
 	p.global_position = ring.to_global(RobotRing.DRIVER + Vector3(0.3, 0.05, 0.0))
@@ -151,6 +158,25 @@ func begin(name_: String, cup: Frame = null) -> void:
 		main._set_mode("walk")
 		_power(mine, false)
 		main.toast("It has no receiver, so its sketch fights alone. The referee switches it on at the bell, and off when it is over.", 8.0)
+
+
+## The club's robot gets its sketch, as from Sketchbook, and the countdown waits for it.
+func _load(f: Frame, sketch: String) -> void:
+	var its := fight
+	its.waits = true
+	var b := f.board
+	var chip: int = b.chips()[0].id
+	b.sim.set_usb(chip, true)
+	await get_tree().create_timer(0.5).timeout
+	if not is_instance_valid(b):
+		return
+	b.sim.flash(chip, ClubSketch.folder(sketch), sketch, Paths.boot_app0())
+	var got: Array = await b.flashed
+	b.sim.set_usb(chip, false)
+	if got[1]:
+		push_warning("%s: %s" % [f.title, got[1]])
+	if is_instance_valid(its):
+		its.waits = false
 
 
 ## The switch of its battery. Whoever fights without a driver starts at the bell, and lies still afterwards.
@@ -278,8 +304,9 @@ func _process(delta: float) -> void:
 	for n in rests:
 		rests[n] = maxf(rests[n] - delta, 0.0)
 	if fight:
-		if fight.first == null and is_instance_valid(fight.them[0]) and alone(fight.them[0]):
-			_power(fight.them[0], fight.going())
+		for f in fight.them:
+			if is_instance_valid(f) and alone(f):
+				_power(f, fight.going())
 		sender.waits = fight.ready_in > 0.0 or not fight.result.is_empty()
 		var t := fight.left if fight.ready_in <= 0.0 else fight.ready_in
 		ring.show_clock("%d:%02d" % [int(t) / 60, int(t) % 60] if fight.ready_in <= 0.0 else str(ceili(maxf(t, 0.0))))

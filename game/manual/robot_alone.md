@@ -2,7 +2,7 @@
 title: A robot that fights alone
 chapter: Vehicles
 order: 13
-find: battle bot alone autonomous sketch only own no transmitter receiver infrared eye edge pit floor distance sensor search push robot fight sumo
+find: glass house club battle bot alone autonomous sketch only own no transmitter receiver infrared eye edge pit floor distance sensor search push robot fight sumo
 ---
 Nobody drives this one. It looks for the other robot, pushes it, and stays out of the pit, all by itself. Everything it does is in a sketch of about sixty lines.
 
@@ -49,6 +49,8 @@ The numbers it measures are in the plotter of the Sketch program while the cable
 
 ## Sketches only
 
-Here fight robots of up to 1361 g with a chip and without a receiver. The other three have no driver either, and they make mistakes: some fall into the pit without your help. On [tournament day](page:battle_bots) there is a cup for this class too.
+Here fight robots of up to 1361 g with a chip and without a receiver. Three of the others have no driver either, and they make mistakes: some fall into the pit without your help. On [tournament day](page:battle_bots) there is a cup for this class too.
+
+**Glass House** belongs to the club. It is the same kit as yours, with a chip on which a sketch really runs, and that sketch is no secret: [glass_house](sketch:glass_house). At the top it says where it is weak. The first time you stand at the board with a robot that fights alone, your laptop compiles it, which takes a while. For tournaments it stays at home.
 
 You may also send it against robots that somebody drives, in the class it weighs in at. The other way around it doesn't work: nobody with a transmitter gets into this class.

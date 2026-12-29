@@ -124,17 +124,27 @@ func _process(delta: float) -> void:
 const FINE := Color(0.62, 0.85, 0.64)
 const BAD := Color(1.0, 0.66, 0.35)
 
+## Does a fan run where it stands?
+func _aired(m: Node3D, p: Power) -> bool:
+	var s := Shed.around(m.global_position)
+	return s.fan.on if s else p.fan.on
+
+
 ## The bill, the heat and the noise, each with what helps against it.
 func _tell(busy: bool) -> void:
 	var p := mint().power()
 	_bill.text = "The last power bill of %s isn't paid. The power for mining is off until you have the money: sell some coins." % Bank.dollars(p.owed) if p.owed > 0.0 \
 		else "Power bill so far: %s. It comes after %d:%02d more with something running." % [Bank.dollars(p.used), int(p.left) / 60, int(p.left) % 60]
 	_bill.modulate = BAD if p.owed > 0.0 else Color.WHITE
-	var slow := mint().machines().filter(func(m): return m.mining and mint().speed(m) < 0.995).size()
-	_heat.text = "It is %.0f degrees in the garage%s." % [Game.temperature + Game.garage_heat, ", and the fan in the wall is running" if p.fan else ""]
+	var mining := mint().machines().filter(func(m): return m.mining)
+	var hot := mining.filter(func(m): return mint().speed(m) < 0.995)
+	var slow := hot.size()
+	_heat.text = "It is %.0f degrees in the garage%s." % [Game.temperature + Game.garage_heat, ", and the fan in the wall is running" if p.fan.on else ""]
+	for s: Shed in Shed.all.filter(func(s): return mining.any(func(m): return s.has_point(m.global_position))):
+		_heat.text += " In the shed it is %.0f%s." % [s.warm, ", with its fan running" if s.fan.on else ""]
 	if slow:
 		_heat.text += " %s slowed down by the heat. %s" % ["One machine is" if slow == 1 else "%d machines are" % slow,
-			"Spread them out, or stand some in the yard." if p.fan else "The fan in the wall would help: a board with a switch box can run it, like the ready-made board \"Thermostat\"."]
+			"Spread them out, or stand some in the yard." if hot.all(func(m): return _aired(m, p)) else "The fan in the wall would help: a board with a switch box can run it, like the ready-made board \"Thermostat\"."]
 	_heat.modulate = BAD if slow else FINE if busy else Color.WHITE
 	var worst := ""
 	for who in Neighbourhood.PEOPLE:

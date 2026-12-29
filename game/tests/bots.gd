@@ -500,7 +500,7 @@ func alone() -> void:
 	main.player.cam.make_current()
 	# Who may fight whom.
 	var one: String = Rivals.alone()[0]
-	check(Rivals.alone().size() == 3 and Rivals.alone().all(func(n): return a.why_not(f, n) == ""), "it may fight the three others that nobody drives")
+	check(Rivals.alone(false).size() == 3 and Rivals.alone(false).all(func(n): return a.why_not(f, n) == ""), "it may fight the three others that nobody drives")
 	check(a.why_not(f, "Doorstop") == "", "and one that somebody drives, in its own class")
 	var driven := v.make("Battle bot")
 	driven.put_down(Vector3(3, 0, 13), 0.0)
@@ -546,6 +546,65 @@ func alone() -> void:
 	await wait(0.2)
 	main.player.global_position = a.ring.to_global(Vector3(0.3, 0.05, -1.85))
 	await built(Rivals.alone())
+
+
+## The club's robot with a chip of its own: its sketch is compiled, loaded, and fights. HH_FIGHTS=5 lets it do so more often, HH_LONG=120 for longer.
+func glass() -> void:
+	var a := arena()
+	main.bank.money = 10.0
+	main.player.global_position = a.ring.global_position + Vector3(0, 0.1, -2.2)
+	var f := v.make("Battle bot on its own")
+	await wait(0.3)
+	await upload(f.board, "battle_bot_alone")
+	a.ring.place(f, 0)
+	await wait(0.5)
+	const IT := "Glass House"
+	check(a.why_not(f, IT).contains("compiled"), "first its sketch is needed: " + a.why_not(f, IT))
+	a.panel.open()
+	await frames(4)
+	print("  " + a.panel._rows[IT][0].text)
+	await shot("glass_panel")
+	if not await need(await until(func(): return a.why_not(f, IT) == "", 240.0), "the laptop has compiled it: " + a.why_not(f, IT)):
+		return
+	await frames(2)
+	check(not a.panel._rows[IT][0].disabled and a.panel._rows[IT][0].text.begins_with("Fight for"), a.panel._rows[IT][0].text)
+	a.close_panel()
+	a.club._is.clear()
+	a.club.prepare("glass_house")
+	check(a.why_not(f, IT) == "", "the next time it is there at once")
+	var score := [0, 0, 0]
+	for n in maxi(OS.get_environment("HH_FIGHTS").to_int(), 1):
+		a.rests.clear()
+		a.begin(IT)
+		var its: Frame = a.fight.them[1]
+		check(Arena.alone(its) and a.fight.waits, "it has a chip and no receiver, and the countdown waits for its sketch")
+		if not await need(await until(func(): return a.fight.going(), 25.0), "it is ready"):
+			return
+		var from := its.global_transform
+		await wait(0.3)
+		var on := func(g: Frame): return g.board.parts.any(func(d): return d.kind == "lipo3s" and d.get("input", 0.0) > 0.5)
+		check(on.call(its) and on.call(f), "at the bell both are switched on")
+		check(await until(func(): return its.global_position.distance_to(from.origin) > 0.08 or its.global_basis.z.angle_to(from.basis.z) > 0.5, 6.0), "its sketch gets going")
+		var most := 0.0  # how far it gets from where it started
+		a.fight.left = OS.get_environment("HH_LONG").to_float() if OS.get_environment("HH_LONG") else 40.0
+		if n == 0:
+			await wait(1.0)
+			await shot("glass_fight")
+		while a.fight and a.fight.result.is_empty():
+			if is_instance_valid(its):
+				most = maxf(most, its.global_position.distance_to(from.origin))
+			await process_frame
+		check(most > 0.25 or a.fight.result.seconds < 6.0, "it goes looking for the other one, %.2f m from its corner" % most)
+		var r: Dictionary = a.fight.result
+		score[r.won if r.won >= 0 else 2] += 1
+		print("  RESULT %s: %s after %d s, %.1f:%.1f" % [["the kit", IT, "nobody"][r.won], r.why, r.seconds, a.fight.points[0], a.fight.points[1]])
+		await until(func(): return a.fight == null, 9.0)
+		check(not v.frames.any(func(g): return g.club), "afterwards it is taken away")
+		if not is_instance_valid(f) or not f.whole.is_empty():
+			break
+		a.ring.place(f, 0)
+		await wait(0.5)
+	print("  SCORE kit %d, %s %d, even %d" % [score[0], IT, score[1], score[2]])
 
 
 ## The people around the ring: who comes, what they make of a blow, and what they cost to draw.
@@ -860,6 +919,11 @@ func built(them: Array) -> void:
 			check(absf(Rivals.weight(which) - kg) < 0.003, "  the list says %.0f g" % (Rivals.weight(which) * 1000))
 		f.put_down(Vector3(0, 0.0, z), 0.0)
 		await wait(0.5)
+		if Rivals.LIST.has(which) and Rivals.LIST[which].has("sketch"):  # nobody steers this one, see glass()
+			check(Arena.alone(f) and f.global_basis.y.y > 0.985, "  stands on its wheels, and has a chip instead of a receiver")
+			v.drop_frame(f)
+			await wait(0.2)
+			continue
 		var t := steer(f)
 		await wait(0.7)
 		if which == "Battle bot with a chip":
