@@ -6,7 +6,7 @@ extends Addon
 ##
 ## A button is meant by its place: JOY_BUTTON_A is the lowest of the four, whatever is printed on it.
 
-const MINE := 4242  ## the "device" of the keys and clicks that come from here, to tell them from real ones
+const MINE := 4242  ## the "device" of the clicks that come from here, to tell them from real ones. See is_mine()
 const NAMES := {
 	"xbox": {"A": "A", "B": "B", "X": "X", "Y": "Y", "LB": "LB", "RB": "RB", "LT": "LT", "RT": "RT", "L3": "L3", "R3": "R3", "VIEW": "View", "MENU": "Menu"},
 	"playstation": {"A": "Cross", "B": "Circle", "X": "Square", "Y": "Triangle", "LB": "L1", "RB": "R1", "LT": "L2", "RT": "R2", "L3": "L3", "R3": "R3", "VIEW": "Share", "MENU": "Options"},
@@ -14,7 +14,7 @@ const NAMES := {
 }
 const PULLED := 0.45  ## how far a trigger has to come to count as a button
 const LOOK := Vector2(3.4, 2.3)  ## radians a second with the stick pushed all the way
-const WHEEL := 0.10  ## seconds between two steps of the wheel while a button is held
+const WHEEL := 0.10  ## seconds between two times that a button does something while it is held
 
 static var on := false  ## the controller was used last, not the keyboard or the mouse
 static var words := PadWords.new()
@@ -27,6 +27,8 @@ var letters := "auto"  ## or one of NAMES
 var mode := 2  ## of the transmitter: 2 has the power on the left stick, 1 on the right one
 
 var pointer: PadPointer
+var keys: PadKeyboard
+var asked_for_keys := false  ## the player opened the keyboard, though there is no text to type into
 var where := ""  ## "walk", "ride", "pilot" or "point"
 var device := -1  ## the controller that was used last
 
@@ -63,6 +65,9 @@ func start() -> void:
 	pointer = PadPointer.new()
 	pointer.pad = self
 	add_child(pointer)
+	keys = PadKeyboard.new()
+	keys.pad = self
+	add_child(keys)
 	Input.joy_connection_changed.connect(_plugged)
 
 
@@ -169,7 +174,7 @@ func _input(e: InputEvent) -> void:
 		if _only >= 0 and e.device != _only or _away:
 			return
 		_hear(e)
-	elif e.device != MINE and on:
+	elif on and not is_mine(e):
 		if e is InputEventKey and e.pressed or e is InputEventMouseButton and e.pressed:
 			_use(false)
 		elif e is InputEventMouseMotion:
@@ -250,10 +255,20 @@ func _use(yes: bool) -> void:
 
 # ---- what the buttons do
 
-## What a button does here: a key, or the name of something else.
+## What a button does here: a key that it holds down, something to call again and again while it is held, or the name of
+## something else.
 func _means(b: Variant) -> Variant:
 	if b is int and b == JOY_BUTTON_START:
 		return "keyboard" if where == "point" and main.mode != "menu" else KEY_ESCAPE
+	if keys.open:
+		match b:
+			JOY_BUTTON_B: return "keyboard"
+			JOY_BUTTON_X: return keys.stroke.bind(KEY_BACKSPACE)
+			JOY_BUTTON_Y: return keys.stroke.bind(KEY_SPACE)
+			JOY_BUTTON_LEFT_SHOULDER: return keys.stroke.bind(KEY_LEFT)
+			JOY_BUTTON_RIGHT_SHOULDER: return keys.stroke.bind(KEY_RIGHT)
+			"RT": return "enter"
+			"LT": return "shift"
 	match where:
 		"walk", "ride":
 			var p: Player = main.player
@@ -266,8 +281,8 @@ func _means(b: Variant) -> Variant:
 				JOY_BUTTON_RIGHT_SHOULDER: return KEY_R
 				JOY_BUTTON_LEFT_SHOULDER: return KEY_SHIFT
 				JOY_BUTTON_LEFT_STICK: return "run"
-				JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_RIGHT: return "wheel up"
-				JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_LEFT: return "wheel down"
+				JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_RIGHT: return pointer.wheel.bind(true)
+				JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_LEFT: return pointer.wheel.bind(false)
 				"LT": return "zoom" if where == "walk" else null
 		"pilot":
 			match b:
@@ -282,8 +297,15 @@ func _means(b: Variant) -> Variant:
 				JOY_BUTTON_A: return "click"
 				JOY_BUTTON_X: return "right click"
 				JOY_BUTTON_B: return KEY_ESCAPE
-				JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_RIGHT, "RT": return "wheel up"
-				JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_LEFT, "LT": return "wheel down"
+				JOY_BUTTON_Y: return KEY_DELETE
+				JOY_BUTTON_RIGHT_SHOULDER: return KEY_R
+				JOY_BUTTON_LEFT_SHOULDER: return "undo"
+				JOY_BUTTON_BACK: return "redo"
+				JOY_BUTTON_LEFT_STICK: return KEY_T if main.mode == "frame" else KEY_V
+				JOY_BUTTON_DPAD_UP: return pointer.jump.bind(Vector2.UP)
+				JOY_BUTTON_DPAD_DOWN: return pointer.jump.bind(Vector2.DOWN)
+				JOY_BUTTON_DPAD_LEFT: return pointer.jump.bind(Vector2.LEFT)
+				JOY_BUTTON_DPAD_RIGHT: return pointer.jump.bind(Vector2.RIGHT)
 	return null
 
 
@@ -296,12 +318,29 @@ func _push(b: Variant) -> void:
 	if does is int:
 		press(does, true)
 		return
+	if does is Callable:
+		does.call()
+		_again = 0.35
+		return
 	match does:
 		"run": press(KEY_SHIFT, not _keys.has(KEY_SHIFT))  # until the stick is let go
 		"zoom": main.player.zooming = main.player.active
-		"wheel up", "wheel down":
-			pointer.wheel(does == "wheel up")
-			_again = 0.35
+		"undo", "redo":
+			keys.ctrl = true
+			keys.stroke(KEY_Z if does == "undo" else KEY_Y)
+			keys.ctrl = false
+		"keyboard":
+			asked_for_keys = not keys.open
+			if keys.open:
+				keys.put_away()
+			else:
+				keys.show_up()
+				pointer.go_to(keys.box_of("g").get_center())
+		"enter":
+			keys.stroke(KEY_ENTER)
+			if pointer.focus() is LineEdit:  # that was all of it
+				keys.put_away()
+		"shift": keys.shift = not keys.shift
 		"click": pointer.button(MOUSE_BUTTON_LEFT, true)
 		"right click": pointer.button(MOUSE_BUTTON_RIGHT, true)
 
@@ -334,12 +373,24 @@ func press(k: Key, down: bool) -> void:
 		_keys[k] = true
 	else:
 		_keys.erase(k)
+	send_key(k, down)
+
+
+## An event of the keyboard. Its device has to be 0, or Godot's own actions (Enter, Backspace, the arrows) ignore it.
+static func send_key(k: Key, down: bool, letter := 0, ctrl := false, shift := false) -> void:
 	var e := InputEventKey.new()
-	e.device = MINE
+	e.set_meta("controller", true)
 	e.physical_keycode = k
 	e.keycode = k
+	e.unicode = letter if down else 0
+	e.ctrl_pressed = ctrl
+	e.shift_pressed = shift
 	e.pressed = down
 	Input.parse_input_event(e)
+
+
+static func is_mine(e: InputEvent) -> bool:
+	return e.device == MINE or e.has_meta("controller")
 
 
 # ---- all the time
@@ -368,11 +419,12 @@ func _process(delta: float) -> void:
 			words.say_anew()
 	if not on:
 		return
-	if _doing.values().any(func(d): return d is String and d.begins_with("wheel")):
-		_again -= delta
-		if _again < 0.0:
-			_again = WHEEL
-			pointer.wheel(_doing.values().has("wheel up"))
+	_again -= delta
+	if _again < 0.0:
+		_again = WHEEL
+		for d in _doing.values():
+			if d is Callable:
+				d.call()
 	if where in ["walk", "ride"]:
 		_look(delta)
 		if _keys.has(KEY_SHIFT) and not _doing.values().has(KEY_SHIFT) and stick(0).length() < 0.2:

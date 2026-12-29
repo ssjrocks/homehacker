@@ -470,6 +470,12 @@ next to each other under the thumb.
 **2026-12-29, a stick pushed all the way is full power.** With the keys there is Shift for it, and 55 or 60 % without. A thumb has everything in between, so a
 second limit would only be in the way.
 
+**2026-12-29, a pointer for the controller, and no menus of its own.** Moving the focus from button to button is what consoles do, but boards, circuits and
+shapes are places to point at, and they are most of the game. The D-pad still goes from button to button, by moving the pointer.
+
+**2026-12-29, the keyboard on the screen has words of a sketch.** Twelve keys such as `digitalWrite(` make a small sketch bearable with a controller. Nobody will
+write a long one that way, so the real keyboard types at any time, without switching anything.
+
 **2026-12-29, one toy is enough for a robot.** The plan said "old things", but the first robot shouldn't wait for luck at three ads. The Mud Weasel
 has two motors, a receiver, a remote control and a battery, and its case gives the floor and the wheels. Everything else makes it better.
 
