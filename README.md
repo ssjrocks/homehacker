@@ -155,7 +155,8 @@ Every half an hour or so there is a tournament: four robots, everybody against e
 fights, and a cup for your shelf.
 
 The shop also has furniture for the yard and the garage: tables, benches, chairs, shelves, a parasol and a work light. Work
-on them, sit at them, and move a table with everything on it.
+on them, sit at them, and move a table with everything on it. A garden shed makes a second workshop, with a door, a lamp and sockets: put it
+up where you like in the yard, and let the miners hum in there instead of in the garage.
 
 ### The scooter
 

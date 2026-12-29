@@ -5,7 +5,7 @@ render_mode cull_disabled, shadows_disabled;
 uniform float reach = 17.0;
 uniform vec4 pressed = vec4(1e6, 1e6, 0.0, 1.0); // the scooter: where it is, and the sine and cosine of its turn
 // Places where something else grows or lies: each matrix turns its place into a square from -0.5 to 0.5.
-uniform mat4 plots[12];
+uniform mat4 plots[20];
 uniform int plot_count = 0;
 uniform vec4 oval; // the gravel track: middle x and z, half length of its straights, radius of its bends
 uniform float oval_wide = 0.0;

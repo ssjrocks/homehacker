@@ -337,6 +337,16 @@ static func keep_clear(world: Node3D, at: Transform3D, wide: Vector2) -> void:
 	var plot := (at * Transform3D(Basis().scaled(Vector3(wide.x, 1.0, wide.y)), Vector3.ZERO)).affine_inverse()
 	if not _plots.has(plot):
 		_plots.append(plot)
+	_tell_blades(world)
+
+
+## The other way round: what stood there is gone.
+static func give_back(world: Node3D, at: Transform3D, wide: Vector2) -> void:
+	_plots.erase((at * Transform3D(Basis().scaled(Vector3(wide.x, 1.0, wide.y)), Vector3.ZERO)).affine_inverse())
+	_tell_blades(world)
+
+
+static func _tell_blades(world: Node3D) -> void:
 	for n in world.get_children():
 		if n is MultiMeshInstance3D and n.material_override is ShaderMaterial and n.material_override.shader.resource_path.ends_with("/blades.gdshader"):
 			n.material_override.set_shader_parameter("plots", _plots)

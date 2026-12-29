@@ -757,7 +757,8 @@ func _solid(on: Object, shape: int) -> Dictionary:
 	if on is StaticBody3D:
 		if on.physics_material_override and on.physics_material_override.friction < 0.1:
 			out.ground = 4
-		_known[key] = out
+		if not on.has_meta("moves"):
+			_known[key] = out
 	return out
 
 
