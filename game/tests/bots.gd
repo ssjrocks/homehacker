@@ -622,7 +622,11 @@ func crowd() -> void:
 	t.left = 0.01
 	await wait(0.3)
 	t.enter()
+	main.player.global_position = a.ring.to_global(Spectators.PLACES[2] + Vector3(0, 0.05, 0.3))
 	t.left = 0.01
+	await wait(1.2)
+	check(t.phase == "on" and c._them.size() == Spectators.MANY - 1, "nobody comes to where the player stands: %d" % c._them.size())
+	main.player.global_position = a.ring.to_global(Vector3(0.3, 0.05, -2.6))
 	await wait(0.8)
 	who = c._them.map(func(s): return s.name)
 	var alike := {}

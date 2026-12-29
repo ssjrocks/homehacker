@@ -63,32 +63,36 @@ func _process(delta: float) -> void:
 
 # ---- who is there
 
+## One at a time, because it takes a moment to make somebody.
 func _come(many: int) -> void:
-	if many == _them.size():
-		return
 	while _them.size() > many:
 		var s: Dictionary = _them.pop_back()
 		s.node.queue_free()
 		s.shape.queue_free()
-	if many == 0:
+	if many == _them.size():
 		return
 	_work_out_sounds()
+	var me := to_local(arena.main.player.global_position)
+	var places := range(many).filter(func(i): return not _them.any(func(s): return s.place == i) and PLACES[i].distance_to(me * Vector3(1, 0, 1)) > 0.8)
+	if places.is_empty():  # the player stands there
+		return
 	# Those who fight have something else to do.
 	var busy: Array = arena.fight.names if arena.fight else []
 	if arena.tournament and arena.tournament.phase == "on":
 		busy = arena.tournament.names
 	var here := _them.map(func(s): return s.name)
 	var free := Rivals.LIST.keys().filter(func(n): return not n in busy and not n in here and not Rivals.LIST[n].has("alone"))
-	free.shuffle()
-	while _them.size() < many and free:
-		_add(free.pop_back(), PLACES[_them.size()])
+	if free:
+		_add(free.pick_random(), places[0])
+		_look_in = 0.03
 
 
-func _add(who: String, at: Vector3) -> void:
+func _add(who: String, place: int) -> void:
+	var at: Vector3 = PLACES[place]
 	if not _melted.has(who):
 		_melted[who] = _melt(Rivals.looks(who))
 	var m: Array = _melted[who]
-	var s := {"name": who, "node": Node3D.new(), "side": randi_range(-1, 1), "joy": 0.0, "next": 0.0, "wait": 0.0, "beat": randf() * TAU, "arms": []}
+	var s := {"name": who, "place": place, "node": Node3D.new(), "side": randi_range(-1, 1), "joy": 0.0, "next": 0.0, "wait": 0.0, "beat": randf() * TAU, "arms": []}
 	s.node.position = at + Vector3(randf_range(-0.08, 0.08), 0, randf_range(-0.08, 0.08))
 	s.node.rotation.y = atan2(-at.x, -at.z)
 	s.home = s.node.rotation.y
