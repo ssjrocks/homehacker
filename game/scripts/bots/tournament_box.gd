@@ -21,9 +21,9 @@ func _ready() -> void:
 			if day.names:
 				_table()
 		"open":
-			for i in BotPlans.CLASSES.size():
+			for i in Tournament.CLASSES.size():
 				var c: Dictionary = Tournament.CLASSES[i]
-				Ui.label(self, "%s: %s.   Fee $%d, prizes $%d and $%d, and a cup" % [BotPlans.CLASSES[i].name, ", ".join(day.fields[i]), roundi(c.fee), roundi(c.pays[0]), roundi(c.pays[1])], 14, Ui.INK if day.uid == 0 or day.which == i else Ui.DIM)
+				Ui.label(self, "%s: %s.   Fee $%d, prizes $%d and $%d, and a cup" % [Tournament.CLASSES[i].name, ", ".join(day.fields[i]), roundi(c.fee), roundi(c.pays[0]), roundi(c.pays[1])], 14, Ui.INK if day.uid == 0 or day.which == i else Ui.DIM)
 			Ui.wrapped(self, "Four robots, everybody against everybody. A win counts 3, a draw 1. Before each fight you have four minutes to repair and to charge.", ArenaPanel.WIDE, 13)
 			var row := _row()
 			if day.uid == 0:
@@ -65,7 +65,7 @@ func _table() -> void:
 	g.add_theme_constant_override("h_separation", 22)
 	g.add_theme_constant_override("v_separation", 1)
 	both.add_child(g)
-	for t in ["", BotPlans.CLASSES[day.which].name, "Fights", "Score", "Referee"]:
+	for t in ["", Tournament.CLASSES[day.which].name, "Fights", "Score", "Referee"]:
 		Ui.label(g, t, 13, Ui.DIM)
 	var at := 0
 	for r in day.table():
@@ -91,7 +91,7 @@ func _process(_delta: float) -> void:
 	var t := Tournament.time(day.left)
 	match day.phase:
 		"quiet":
-			_when.text = "The next tournament is in %s.%s" % [Ui.count(ceili(day.left / 60.0), "minute"), "" if day.names or day.winners[0] == "" else "   The last cups went to %s, %s and %s." % day.winners]
+			_when.text = "The next tournament is in %s.%s" % [Ui.count(ceili(day.left / 60.0), "minute"), "" if day.names or day.winners[0] == "" else "   The last cups went to %s." % ", ".join(day.winners)]
 		"open":
 			_when.text = "Tournament day! It starts in %s" % t
 			if day.uid:
@@ -99,7 +99,7 @@ func _process(_delta: float) -> void:
 				return
 			var f := day.mine()
 			var no := day.why_not_enter(f)
-			_mine.text = no if f == null else "Your %s, %d g%s" % [f.title, roundi(f.all_mass() * 1000), ": " + no if no else ": %s, $%d." % [BotPlans.CLASSES[Tournament.class_of(f)].name, roundi(Tournament.CLASSES[Tournament.class_of(f)].fee)]]
+			_mine.text = no if f == null else "Your %s, %d g%s" % [f.title, roundi(f.all_mass() * 1000), ": " + no if no else ": %s, $%d." % [Tournament.CLASSES[Tournament.class_of(f)].name, roundi(Tournament.CLASSES[Tournament.class_of(f)].fee)]]
 			_go.disabled = no != ""
 			_go.tooltip_text = no
 		"on":

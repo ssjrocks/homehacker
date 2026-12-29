@@ -42,16 +42,16 @@ func _fill() -> void:
 		c.queue_free()
 	var y := 1.45
 	if day.phase == "open":
-		for i in BotPlans.CLASSES.size():
+		for i in Tournament.CLASSES.size():
 			var c: Dictionary = Tournament.CLASSES[i]
-			_write(_paper, "%s   $%d to enter, $%d and a cup to win" % [BotPlans.CLASSES[i].name, roundi(c.fee), roundi(c.pays[0])], 0.06, y, 36.0, RED)
+			_write(_paper, "%s   $%d to enter, $%d and a cup to win" % [Tournament.CLASSES[i].name, roundi(c.fee), roundi(c.pays[0])], 0.06, y, 36.0, RED)
 			_write(_paper, ", ".join(day.fields[i]) + (", " + day.robot if day.uid and day.which == i else ""), 0.06, y - 0.055, 34.0)
-			y -= 0.15
+			y -= 0.14
 		_write(_paper, "Everybody against everybody. Four minutes between fights.", 0.06, y, 30.0)
 	elif day.names:
 		for t in [["Fights", 0.62], ["Score", 0.78], ["Referee", 0.92]]:
 			_write(_paper, t[0], t[1], y, 26.0)
-		_write(_paper, BotPlans.CLASSES[day.which].name, 0.06, y, 36.0, RED)
+		_write(_paper, Tournament.CLASSES[day.which].name, 0.06, y, 36.0, RED)
 		var at := 0
 		for r in day.table():
 			at += 1
@@ -65,9 +65,9 @@ func _fill() -> void:
 			_write(_paper, TournamentBox.result(day, f), 0.62, y, 29.0)
 	elif day.winners[0]:
 		_write(_paper, "The last cups went to", 0.06, y, 34.0)
-		for i in 3:
+		for i in day.winners.size():
 			y -= 0.07
-			_write(_paper, "%s   %s" % [BotPlans.CLASSES[i].name, day.winners[i]], 0.06, y, 42.0)
+			_write(_paper, "%s   %s" % [Tournament.CLASSES[i].name, day.winners[i]], 0.06, y, 42.0)
 	else:
 		for t in ["Four robots in each class,", "everybody against everybody.", "Money and a cup for the two best."]:
 			_write(_paper, t, 0.06, y, 42.0)

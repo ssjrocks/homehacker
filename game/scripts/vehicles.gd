@@ -40,6 +40,10 @@ const GOODS := {
 		"name": "Battle bot with a chip", "price": 135.0, "mass": 1.5, "box": Vector3(0.34, 0.14, 0.28), "thing": true, "plan": "Battle bot with a chip",
 		"about": "The lifter with an ESP32-C3 and a distance sensor. Upload the sketch battle_bot: you drive, and it lifts the fork at the right moment. With battery and transmitter.",
 	},
+	"kit_bot_alone": {
+		"name": "Battle bot on its own", "price": 125.0, "mass": 1.3, "box": Vector3(0.34, 0.14, 0.28), "thing": true, "plan": "Battle bot on its own",
+		"about": "A wedge with an ESP32-C3, a distance sensor and two infrared eyes that see where the floor ends. No transmitter: upload the sketch battle_bot_alone, and it fights by itself. With battery.",
+	},
 	"kit_mower": {
 		"name": "Robot mower", "price": 169.0, "mass": 2.4, "box": Vector3(0.48, 0.2, 0.48), "thing": true, "plan": "Robot mower",
 		"about": "Built and wired, with battery, transmitter and base station, but its chip is empty: upload the sketch mower. Show it a lawn once, and it mows it, lane by lane.",

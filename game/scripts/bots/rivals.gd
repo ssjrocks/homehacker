@@ -4,7 +4,8 @@ class_name Rivals
 ##
 ## "slow" is how many seconds they take to see what happens, "sure" how well they hit what they aim at, from 0 to 1.
 ## "way" is their temper: "shy" runs off after every push, "bully" goes on and on, "patient" waits until something
-## stands in the right place, and "wild" always comes with everything it has.
+## stands in the right place, and "wild" always comes with everything it has. A "sketch" only knows what is right in
+## front of its robot, up to "sees" metres away, and turns until something is.
 
 const LIST := {
 	"Crumb": {
@@ -38,6 +39,19 @@ const LIST := {
 	"Last Orders": {
 		"who": "Hanneke, champion for six years", "built": {"front": "disc", "base": "plate_steel", "roof": "plate_steel", "wheel": "wheel_bot"}, "way": "wild", "slow": 0.18, "sure": 0.9, "pays": 120.0,
 		"about": "Steel above, steel below, and a disc in front. Hanneke has never had to collect pieces of it.",
+	},
+	# Robots that nobody drives, for the class in which only sketches count.
+	"Dust Bunny": {
+		"who": "Tess again", "built": {"small": true, "front": "wedge", "base": "plate_100"}, "way": "sketch", "slow": 0.2, "sure": 0.35, "sees": 0.7, "gas": 0.55, "pays": 20.0, "alone": true,
+		"about": "Her first sketch, eleven lines long. It mostly finds what it is looking for.",
+	},
+	"Night Owl": {
+		"who": "Sanne, a train driver", "built": {"front": "wedge", "roof": "lid_160"}, "way": "sketch", "slow": 0.15, "sure": 0.6, "sees": 0.9, "gas": 0.6, "pays": 35.0, "alone": true,
+		"about": "Written on night trains. It turns slowly, and then it comes.",
+	},
+	"Loose Cannon": {
+		"who": "Ivo, without Ada", "built": {"front": "lifter", "roof": "lid_160"}, "way": "sketch", "slow": 0.12, "sure": 0.8, "sees": 1.2, "gas": 0.8, "pays": 50.0, "alone": true,
+		"about": "A fork, and a sketch that sees far. Ada says it needs a comment or two.",
 	},
 	# Guests from other clubs, who only come for a tournament.
 	"Bottle Cap": {
@@ -86,6 +100,11 @@ static func looks(which: String) -> Dictionary:
 	return out
 
 
+## Those that nobody drives.
+static func alone() -> Array:
+	return LIST.keys().filter(func(k): return LIST[k].has("alone"))
+
+
 ## Kilograms that one of them weighs.
 static func weight(which: String) -> float:
 	var p := BotPlans.build(LIST[which].built)
@@ -100,4 +119,4 @@ static func weight(which: String) -> float:
 
 ## Who fights in a class, by the number of it in BotPlans.CLASSES, the easiest first. Guests only come for tournaments.
 static func in_class(n: int, guests := false) -> Array:
-	return LIST.keys().filter(func(k): return (guests or not LIST[k].has("guest")) and BotPlans.CLASSES.find(BotPlans.class_of(weight(k))) == n)
+	return LIST.keys().filter(func(k): return not LIST[k].has("alone") and (guests or not LIST[k].has("guest")) and BotPlans.CLASSES.find(BotPlans.class_of(weight(k))) == n)

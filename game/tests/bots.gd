@@ -407,6 +407,43 @@ func spinners() -> void:
 	await built(["Ceiling Fan", "Tin Opener"])
 
 
+## Lets the robot that nobody drives fight a few times against one of the others: HH_PART=solo HH_DUEL=Crumb HH_ROUNDS=3.
+func solo() -> void:
+	var a := arena()
+	main.player.global_position = a.ring.global_position + Vector3(0, 0.1, -2.2)
+	var f := v.make("Battle bot on its own")
+	f.put_down(a.ring.to_global(Vector3(0.9, 0.03, -2.3)), 0.0)
+	await upload(f.board, "battle_bot_alone")
+	var who := OS.get_environment("HH_DUEL") if OS.get_environment("HH_DUEL") else "Crumb"
+	var chip: int = f.board.chips()[0].id
+	for i in maxi(OS.get_environment("HH_ROUNDS").to_int(), 1):
+		a.ring.place(f, 0)
+		await wait(0.3)
+		a.rests.clear()
+		a.begin(who)
+		if a.fight == null:
+			print("  can't: ", a.why_not(a.entered(), who))
+			return
+		var last := []  # the last two seconds, to see why it ended
+		while a.fight.result.is_empty():
+			await wait(0.1)
+			var it := a.fight.them[1]
+			if is_instance_valid(it):
+				last.append("    %s %4.0f deg, up %.2f, sees %.0f cm, eyes %s, %s at %s" % [a.ring.to_local(f.global_position).snapped(Vector3.ONE * 0.01), f.global_rotation_degrees.y, f.global_basis.y.y, f.board._ahead()[0] * 100, f.board.parts.filter(func(d): return d.kind == "ireye").map(func(d): return int(f.board.looks[d.id].level)), who, a.ring.to_local(it.global_position).snapped(Vector3.ONE * 0.01)])
+		if OS.get_environment("HH_LOUD"):
+			print("\n".join(last.slice(-20)))
+		var r := a.fight.result
+		print("  SOLO %s: %s, %s after %.0f s, %.0f:%.0f, without %s" % [who, ["won", "lost", "draw"][r.won], r.why, r.seconds, a.fight.points[0], a.fight.points[1], v.missing(f).map(func(p): return p.kind)])
+		a._gone_in = 0.05
+		await wait(0.3)
+		if f.whole:
+			v.repair(f)
+		for d in f.board.parts:
+			if d.kind == "lipo3s":
+				f.board.sim.set_charge(d.id, 1.0)
+		await wait(0.2)
+
+
 func guests() -> void:
 	await built(Rivals.LIST.keys().filter(func(n): return Rivals.LIST[n].has("guest")))
 
@@ -439,7 +476,7 @@ func day() -> void:
 	main.player.global_position = Vector3(0, 0.02, 7.0)
 	t.left = 0.01
 	await wait(0.2)
-	check(t.phase == "open" and t.fields.map(func(f): return f.size()) == [3, 3, 3], "the list is open: %s" % [t.fields])
+	check(t.phase == "open" and t.fields.map(func(f): return f.size()) == [3, 3, 3, 3], "the list is open: %s" % [t.fields])
 	check(not main._toast.visible or not main._toast.text.contains("Tournament"), "whoever has nothing to do with robots isn't told")
 	t.left = 0.01
 	await wait(0.2)

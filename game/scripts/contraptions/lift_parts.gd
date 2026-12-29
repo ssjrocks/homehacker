@@ -211,7 +211,7 @@ static func body(n: Node3D, kind: String) -> void:
 
 
 static func build(n: Node3D, kind: String) -> void:
-	var pins: int = info()[kind].pins.size()
+	var pins: int = Parts.INFO[kind].pins.size()
 	Parts._header(n, pins, 0)
 	MeshKit.box(n, Vector3(pins * 2.54, 9, 2.6) * MM, MeshKit.mat(Color(0.1, 0.1, 0.11), 0.5), Vector3((pins - 1) / 2.0 * Parts.P, 5 * MM, 0))
 

@@ -36,7 +36,7 @@ func _process(_delta: float) -> void:
 		_line.text = r.why[0].to_upper() + r.why.substr(1) + "." + ("   %s from the club." % Bank.dollars(r.pays) if r.get("pays", 0.0) > 0.0 else "")
 	elif f.ready_in > 0.0:
 		_top.text = points
-		_line.text = "%s, driven by %s.   %d" % ["%s, driven by %s.   %s" % [f.names[0], Rivals.LIST[f.names[0]].who, f.names[1]] if f.first else f.names[1], Rivals.LIST[f.names[1]].who, ceili(f.ready_in)]
+		_line.text = "%s%s.   %d" % [_whose(f.names[0]) + ".   " if f.first else "", _whose(f.names[1]), ceili(f.ready_in)]
 	else:
 		_top.text = "%d:%02d      %s" % [int(f.left) / 60, int(f.left) % 60, points]
 		var calls := []
@@ -44,3 +44,8 @@ func _process(_delta: float) -> void:
 			if f.still[i] > 3.0:
 				calls.append("%s doesn't move: %d" % [f.names[i], ceili(Fight.COUNT - f.still[i])])
 		_line.text = "      ".join(calls)
+
+
+static func _whose(which: String) -> String:
+	var r: Dictionary = Rivals.LIST[which]
+	return "%s, %s %s" % [which, "with a sketch by" if r.has("alone") else "driven by", r.who]

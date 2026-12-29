@@ -15,7 +15,7 @@ var _seen := []  ## of [when, its place, its speed]
 var _clock := 0.0
 var _off := 0.0  ## radians that its aim is off by now
 var _aim_in := 0.0
-var _way := "come"  ## what it is doing: come, back, wait
+var _way := "come"  ## what it is doing: come, back, wait, turn
 var _for := 0.0
 var _side := 1.0
 var _stuck := 0.0
@@ -64,8 +64,37 @@ func step(delta: float, ready: bool) -> void:
 		me.board.set_axis(rx, i, out[i])
 
 
+## What a small sketch makes of a distance sensor in front and two eyes for the floor.
+func _by_sketch(delta: float) -> Vector2:
+	_for -= delta
+	if _for <= 0.0 and _way != "turn":
+		_go("turn", 0.0)
+	var here := me.global_position
+	var ahead := -me.global_basis.z
+	var to := pit - here
+	to.y = 0.0
+	if _way != "back" and to.length() < 0.42 and ahead.dot(to.normalized()) > 0.6:
+		if _careful:
+			_go("back", 0.5)
+		_careful = randf() < 0.5 + about.sure
+	var flat: Vector3 = _seen[0][1] - here
+	flat.y = 0.0
+	if _way == "turn" and flat.length() < about.sees and ahead.dot(flat.normalized()) > 0.96:
+		_go("come", 0.35)
+	elif _way == "turn" and _for < -3.0:
+		_go("come", 0.4)  # nothing far and wide: it looks somewhere else
+	match _way:
+		"back":
+			return Vector2(0.4 * _side, -0.7)
+		"come":
+			return Vector2(0.0, about.gas)
+	return Vector2(0.22 + 0.1 * about.sure, 0.0)
+
+
 ## Steering (to the right) and gas.
 func _think(delta: float) -> Vector2:
+	if about.way == "sketch":
+		return _by_sketch(delta)
 	_aim_in -= delta
 	if _aim_in <= 0.0:
 		_aim_in = randf_range(0.4, 0.9)

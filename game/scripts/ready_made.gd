@@ -221,6 +221,7 @@ const LIST := {
 	"Battle bot": BotPlans.LIST["Battle bot"],
 	"Battle bot with a disc": BotPlans.LIST["Battle bot with a disc"],
 	"Battle bot with a chip": BotPlans.LIST["Battle bot with a chip"],
+	"Battle bot on its own": BotPlans.LIST["Battle bot on its own"],
 	"Catapult with a servo": RunPlans.LIST["Catapult with a servo"],
 }
 

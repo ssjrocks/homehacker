@@ -30,7 +30,7 @@ const HANDS := {
 	"ldr": "cover it with your hand", "bh1750": "cover it with your hand",
 	"thermistor": "warm it with a finger", "tmp36": "warm it with a finger", "ds18b20": "warm it with a finger", "dht22": "breathe on it", "sht31": "breathe on it", "bmp280": "warm it with a finger",
 	"hcsr04": "put your hand in front of it", "mlx90614": "put your hand in front of it",
-	"pir": "wave at it", "mq2": "blow smoke at it", "soil": "dip it in water", "slot": "put a finger in between",
+	"pir": "wave at it", "mq2": "blow smoke at it", "soil": "dip it in water", "slot": "put a finger in between", "ireye": "put your hand in front of it",
 }
 
 static var next_id := 1
@@ -544,6 +544,7 @@ func env() -> PackedFloat64Array:
 	var damp: float = place.damp if place else 48.0 if sky else 41.0
 	_wet(1.0 if hand == "soil" else place.soil if place else 0.0)
 	_between(hand == "slot")
+	BotParts.look(self)
 	var near := Game.walker.is_finite() and here.distance_to(Game.walker + Vector3(0, 1, 0)) < 6.0
 	var moves := near and Game.walk_speed > 0.3 or Game.prowls(here)
 	var smoke := Game.smoke(here)
@@ -758,6 +759,9 @@ func _show_looks(delta: float) -> void:
 				if _was.get(id, 0.0) != l.level:
 					_was[id] = l.level
 					Sounds.play("click", m.global_position, -14.0, 1.4)
+			"ireye":
+				_glow(id, "power", 2.0 if l.powered else 0.0)
+				_glow(id, "sees", 3.0 if l.powered and l.level > 0.5 else 0.0)
 			"homebox":
 				_glow(id, "power", 2.0 if l.powered else 0.0)
 				for i in 4:

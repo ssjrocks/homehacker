@@ -42,6 +42,10 @@ func open() -> void:
 		Ui.label(v, "%s, up to %d g" % [c.name, roundi(c.most * 1000)], 17, Color(1.0, 0.72, 0.3))
 		for n in Rivals.in_class(i):
 			_row(v, n)
+	if _mine.visible:
+		Ui.label(v, "Sketches only, up to %d g and without a receiver" % roundi(Arena.ALONE * 1000), 17, Color(1.0, 0.72, 0.3))
+		for n in Rivals.alone():
+			_row(v, n)
 	var end := HBoxContainer.new()
 	end.alignment = BoxContainer.ALIGNMENT_END
 	v.add_child(end)
