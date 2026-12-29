@@ -4,6 +4,7 @@ extends CanvasLayer
 ## everything that takes a mouse works with it. The right stick turns what can be turned and scrolls everything else, and
 ## the D-pad jumps to the next thing to click.
 
+const HELP_FOR := 9.0  ## seconds that the line with the buttons stays
 const FAST := 1150.0  ## units of the screen a second, with the stick pushed all the way
 const SLOW := 0.42  ## of that over things that can be clicked
 const CAREFUL := 0.62  ## and over a board or a drawing, where holes and corners are small
@@ -23,7 +24,7 @@ var there := false
 var _look := Control.new()
 var _help := Label.new()
 var _helped := {}  ## how often, by mode
-var _help_left := 0.0
+var _help_left := 0.0  ## seconds
 var _mask := 0  ## buttons that are down
 var _wheel := 0.0  ## of the next step
 var _zoom := 0.0
@@ -72,8 +73,11 @@ func _process(delta: float) -> void:
 			Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 	elif Input.mouse_mode == Input.MOUSE_MODE_HIDDEN:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	var left := _help_left
 	_help_left -= delta
-	_help.visible = now and _help_left > 0.0 and not pad.keys.open
+	if left > HELP_FOR and _help_left <= HELP_FOR and now:
+		_help.position = _free_place(_help.get_minimum_size())
+	_help.visible = now and _help_left > 0.0 and _help_left <= HELP_FOR and not pad.keys.open
 	if not now:
 		return
 	var over := _over()
@@ -363,5 +367,17 @@ func _explain() -> void:
 		return
 	_help.text = PadWords._named(HELP.get("view" if m in ["bench", "frame", "scrap"] else m, HELP[""]))
 	_help.reset_size()
-	_help.position = Vector2((_size().x - _help.get_minimum_size().x) / 2, _size().y - _help.get_minimum_size().y - 10)
-	_help_left = 9.0
+	_help_left = HELP_FOR + 0.5  # until then the laptop has come near, and everything is in its place
+
+
+## At the bottom of the screen, or as far above it as it takes to cover nothing that can be clicked, nor the line above a row of buttons.
+func _free_place(much: Vector2) -> Vector2:
+	var lowest := Vector2((_size().x - much.x) / 2, _size().y - much.y - 10)
+	var r := Rect2(lowest, much)
+	var boxes := _targets().map(func(t): return t.box).filter(func(b): return b.size.y < 70.0)  # a whole sketch may be under it
+	for i in 12:
+		var under := boxes.filter(func(b): return b.intersects(r))
+		if under.is_empty():
+			return r.position
+		r.position.y = under.map(func(b): return b.position.y).min() - much.y - 38.0
+	return lowest
