@@ -163,7 +163,8 @@ func _listen(delta: float) -> void:
 		for c in _cords.get_children():
 			c.queue_free()
 		if keeper and not keeper.held:
-			_lay_cord(keeper.global_position + Vector3(0, 0.02, 0))
+			var box: Dictionary = keeper.parts.filter(func(d): return d.kind == "homebox")[0]
+			_lay_cord(keeper.model(box.id).global_transform * Vector3(0.0064, 0.008, -0.035))  # out at its back
 
 
 ## Up to the ceiling, along it and down beside the door, so that nobody trips over it.

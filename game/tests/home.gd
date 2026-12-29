@@ -133,6 +133,8 @@ func look() -> void:
 	await wait(0.5)
 	home.set_process(false)
 	for how in [[0.0, 0.0, true, "open"], [0.55, 0.5, true, "half"], [1.0, 1.0, false, "shut"]]:
+		if OS.has_environment("HH_ONLY") and OS.get_environment("HH_ONLY") != how[3]:
+			continue
 		home.shut = how[0]
 		home.down = how[1]
 		home._pose()
