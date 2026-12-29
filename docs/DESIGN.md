@@ -380,6 +380,22 @@ never one that the player had switched off.
 Noise is worked out in dB at each neighbour's window, from distance, the garage wall and how hard the fans of the machines work.
 After a minute above what somebody bears they say so, and it is one of their memories like any other. A quiet minute mends it.
 
+### The shed (`shed.gd`, `sheds.gd`)
+
+A shed is `Furniture`, so buying, unpacking, carrying, turning and saving it need no code of their own. In the hands it is its own preview, in full
+size, 3 to 9 metres away. `Shed._trouble` says why it can't stand somewhere: the yard ends at the fences (`YARD`), the drive, the way to the front
+door and the flea market's patch stay free (`FREE`), nothing solid may be in it, and the door has to open. It turns by quarters, because rooms and
+the walls that take a radio signal are boxes along the axes.
+
+While it stands (`stand_there`, `_leave`), it is in five lists: `Shed.all`, `Game.rooms` (no GPS, no wind), `Game.climates` (its warmth is what
+every sensor and machine in it feels), `Network.walls`, and the plots where no grass grows. `Shed.around(p)` gives the one a place is in. `power.gd`
+asks it whether there is a socket and how many dB stay inside, `Game.light` how bright it is, `Network.way` for the way through its door.
+A kilowatt warms it by 15 degrees with the door shut and by 7 with it open; the garage takes 8.5. A shut door keeps 14 dB in, an open one 6, the garage 8.
+
+Its walls belong to the body of the furniture; doors, roof and switches are bodies of their own. Vehicles remember every `StaticBody3D` they have met,
+so these carry the mark `moves`. The sign beside the door takes it down, when nothing is in it. `sheds.gd` keeps which doors were open and packs a
+shed up again.
+
 ### Shapes (`shape.gd`, `shape_kit.gd`, `solid.gd`, `shape.rs`)
 
 A design is a shape to start from with its numbers, and a list of steps: an outline seen from above, the front or the side, pulled

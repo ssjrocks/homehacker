@@ -14,6 +14,7 @@ const ADDONS := [
 	preload("res://scripts/contraptions/contraptions.gd"),
 	preload("res://scripts/contraptions/home.gd"),
 	preload("res://scripts/power.gd"),
+	preload("res://scripts/sheds.gd"),
 	preload("res://scripts/printing.gd"),
 	preload("res://scripts/cameras.gd"),
 	preload("res://scripts/track.gd"),
@@ -231,7 +232,7 @@ func add_miner(model: String) -> Miner:
 
 
 func add_furniture(model: String) -> Furniture:
-	var f: Furniture = RocketBench.new() if model == "bench_rocket" else Oscilloscope.new() if model == "scope" else NetGear.new(model) if NetGear.KINDS.has(model) else Furniture.new(model)
+	var f: Furniture = RocketBench.new() if model == "bench_rocket" else Shed.new() if model == "shed" else Oscilloscope.new() if model == "scope" else NetGear.new(model) if NetGear.KINDS.has(model) else Furniture.new(model)
 	add_child(f)
 	furniture.append(f)
 	return f

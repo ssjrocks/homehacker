@@ -69,6 +69,9 @@ static func light(p: Vector3) -> float:
 		lux += 6000.0 * maxf(way.normalized().dot(l.global_basis.z), 0.0) / (0.4 + way.length_squared())
 	if open_sky(p):
 		return 30000.0 + lux
+	var shed := Shed.around(p)
+	if shed:
+		return shed.light(p) + lux
 	return 290.0 * strip_light + 60.0 * blind_up + 2500.0 * door_open * exp(-maxf(rooms[0].end.z - p.z, 0.0) / 0.9) + lux
 
 

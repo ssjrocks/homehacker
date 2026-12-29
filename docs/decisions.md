@@ -546,6 +546,17 @@ brings some in.
 
 **2026-12-29, a torn-off fin comes back whole.** It costs a walk through the grass, which is enough. A drawer full of broken fins would be good for nothing.
 
+**2026-12-29, the shed is furniture.** What one carries shows in green or red where it would stand, and that is just what a shed needs as well. So there is no
+building mode, and nothing new to learn.
+
+**2026-12-29, a shed stands straight to the garage.** At an angle, everything that asks "is this in the room" and "is there a wall in between" would have to
+calculate with turned boxes. Quarter turns look right next to a garage, and cost nothing.
+
+**2026-12-29, a small shed gets hotter than the garage.** With the door shut it is quiet and hot, with the door open cooler and louder. So where the miners stand is
+a choice, and not simply an upgrade.
+
+**2026-12-29, only the yard has power.** A line hangs from the garage to the shed. Out in the field a shed would need a generator, which would be a thing of its own.
+
 **2026-12-29, what makes people build contraptions is the channel.** A neighbour's wish would be one job that is done once. On TinkerTube a machine
 that runs by itself earns $3 for being in the picture, marbles that roll $1.50 and a catapult that shoots $2, and more when it is new.
 
