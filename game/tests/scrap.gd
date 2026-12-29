@@ -482,6 +482,48 @@ func laptop() -> void:
 	main.save()
 	await again(JSON.parse_string(FileAccess.get_file_as_string(Paths.save_file())))
 	check(main.computers.any(func(o): return o.model == "laptop_slate"), "it is still there after loading")
+	await reopened(had)
+
+
+## The mended laptop opens up again, with the used cell still in it, and becomes a computer once more.
+func reopened(had: int) -> void:
+	var c: Laptop = main.computers[-1]
+	c.wifi.from_save(main.laptop.wifi.to_save())
+	var wifi := JSON.stringify(c.wifi.to_save())
+	main.player.global_position = Vector3(0.9, 0.02, -0.7)
+	face(c.global_position + Vector3(0, 0.1, -0.05))
+	await frames(8)
+	await tap(KEY_E)
+	await frames(4)
+	await need(main.player.held == c, "E takes the computer into your hands")
+	face(Vector3(0.9, 0.0, -1.5))
+	await frames(8)
+	check(main._prompt.text.contains("F  open it"), "and the hint says how it opens: " + main._prompt.text)
+	c.desk.ide.busy = true
+	await tap(KEY_F)
+	check(main.player.held == c and it.gadgets.size() == 1, "not while it compiles: " + main._toast.text)
+	c.desk.ide.busy = false
+	await tap(KEY_F)
+	await frames(4)
+	var g: Gadget = it.gadgets[-1]
+	await need(main.mode == "scrap" and g.state.model == "laptop" and main.computers.size() == had and main.player.held == null, "F lays it down and opens it")
+	check(g.state.bits.B2.in and int(g.state.bits.B2.value if g.state.bits.B2.has("value") else 2200) == 2200 and g.state.bits.B2.age == 6, "the used cell of six years is still in it: %s" % [g.state.bits.B2])
+	await desk_free(button(it.panel, "Switch it on"))
+	check(g.now.runs, "and it still runs")
+	await desk_free(button(it.panel, "Use it as a computer"))
+	await frames(4)
+	check(main.computers.size() == had + 1 and JSON.stringify(main.computers[-1].wifi.to_save()) == wifi, "a computer again, which still knows its Wi-Fi")
+	# One from an older version, where nobody wrote down what was inside.
+	c = main.computers[-1]
+	c.inside = {}
+	main.player.held = null
+	c.global_position = Vector3(3, 0, 0)
+	main.player.pick_up(c)
+	await frames(4)
+	it.open_computer(c)
+	await frames(4)
+	check(it.gadgets[-1].now.has("runs") or it.gadgets[-1].state.bits.size() > 5, "an older one opens too, with what such a laptop usually has")
+	it.panel.close()
 
 
 # ---- a PC of one's own

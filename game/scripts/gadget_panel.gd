@@ -156,7 +156,7 @@ func _show_info() -> void:
 	if tool == "meter" and not g.lid:
 		_show_meter()
 	if g.lid and gadget.on and gadget.now.runs and Scrap.USES.has(g.model):
-		Ui.button(_info, "Use it as a computer", use_it, "It takes its place among your computers, for good")
+		Ui.button(_info, "Use it as a computer", use_it, "It takes its place among your computers. To open it again, pick it up and press F")
 	if g.model == "pc" and gadget.on and gadget.now.runs:
 		Ui.wrapped(_info, OwnPcs.sentence(g), 280, 15, Ui.GOOD)
 	if not g.lid:

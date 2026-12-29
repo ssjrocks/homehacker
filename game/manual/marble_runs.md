@@ -45,6 +45,7 @@ Both sensors are parts of the board: put them on it, wire them, and then mount t
 - Lay a marble into the cup while it is back
 - Click it in the frame editor to choose between 1 and 4 **rubber bands**. More bands store more, and throw further
 - F at its floor opens the frame editor
+- **[Paper cups](shop:paper_cups)** are something to shoot at: with the pack in hand, F stacks them up where you look, again and again
 
 ## A servo that lets go
 

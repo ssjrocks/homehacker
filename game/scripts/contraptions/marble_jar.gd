@@ -35,4 +35,4 @@ func fill(with: Array) -> void:
 
 
 func use_hint() -> String:
-	return "let one roll out" if left else ""
+	return "let one roll out" if held and left else ""

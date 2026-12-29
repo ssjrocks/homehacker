@@ -9,6 +9,10 @@ const GOODS := {
 		"name": "Jar of 20 marbles", "price": 6.0, "mass": 0.25, "box": Vector3(0.12, 0.13, 0.12), "thing": true,
 		"about": "Glass, 16 mm wide, in red, blue, green and yellow. F lets them roll out where you look, and gathers them again.",
 	},
+	"paper_cups": {
+		"name": "Ten paper cups", "price": 2.5, "mass": 0.08, "box": Vector3(0.10, 0.20, 0.10), "thing": true,
+		"about": "Something to shoot at. F stacks them up where you look, as often as you like. Light enough for a marble from a catapult.",
+	},
 }
 const NEAR := 0.05  ## metres from a frame at which its physics takes a marble, and at which it lets go of it again
 const FAR := 0.14
@@ -16,6 +20,7 @@ const EVERY := 0.16  ## seconds between two marbles out of the jar
 
 var marbles: Array[Marble] = []
 var jars: Array[MarbleJar] = []
+var packs: Array[PaperCups] = []
 var _boxes := {}  ## frame to the box around it, in its own space
 var _look_in := 0
 var _next := 0.0
@@ -35,10 +40,12 @@ func key() -> String:
 
 
 func things() -> Array:
-	return jars + marbles
+	return jars + packs + marbles
 
 
 func unpack(goods: String) -> Carryable:
+	if goods == "paper_cups":
+		return add_pack()
 	if goods != "marbles":
 		return null
 	return add_jar(range(20).map(func(i): return Marble.COLORS.keys()[i % 4]))
@@ -62,6 +69,13 @@ func add_marble(color: String, at: Vector3, velocity := Vector3.ZERO) -> Marble:
 	return m
 
 
+func add_pack() -> PaperCups:
+	var p := PaperCups.new()
+	main.add_child(p)
+	packs.append(p)
+	return p
+
+
 func remove(m: Marble) -> void:
 	if m.on:
 		m.on.sim.take_marble(m.id)
@@ -79,6 +93,14 @@ func interact(held: Carryable, at: Node3D) -> bool:
 			_pour(held)
 			_pouring = true
 			_next = 0.45  # the second one only comes to those who keep the key down
+		return true
+	if held is PaperCups:
+		var spot: Variant = main.player.spot()
+		if spot == null:
+			main.toast("Look at a flat place for them.", 3.0)
+		else:
+			held.stack(spot, main.player.rotation.y)
+			Sounds.play("clack", spot, -14.0, 0.8)
 		return true
 	return false
 
@@ -99,6 +121,8 @@ func prompt(held: Carryable, at: Node3D, text: String) -> String:
 		if at is Marble and _next < -1.0:
 			return "F  gather the marbles"
 		return text if held.left else text.replace("      F  ", "")
+	if held is PaperCups:
+		return "E  put down the %s      F  %s" % [held.title, held.use_hint()]
 	if held == null and at is Frame:
 		var k := _catapult_at(at)
 		if k >= 0:
@@ -136,7 +160,9 @@ func _pour(j: MarbleJar) -> void:
 	var color: String = j.left.pop_back()
 	j.fill(j.left)
 	if hit:
-		add_marble(color, hit.position + hit.normal * 0.012 + Vector3(randf_range(-1, 1) * 0.002, 0.012, randf_range(-1, 1) * 0.002))
+		# On top of another marble it needs a push to the side: a perfect tower falls asleep and stands for ever.
+		var push := Vector3.RIGHT.rotated(Vector3.UP, randf() * TAU) * 0.2 if hit.collider is Marble else Vector3.ZERO
+		add_marble(color, hit.position + hit.normal * 0.012 + Vector3(randf_range(-1, 1) * 0.002, 0.012, randf_range(-1, 1) * 0.002), push)
 	else:
 		add_marble(color, out, -main.player.cam.global_basis.z * 0.6)
 	_next = EVERY
@@ -247,10 +273,14 @@ func to_save() -> Variant:
 	for m in marbles:
 		var at: Vector3 = m.on.global_transform.affine_inverse() * m.global_position if m.on else m.global_position
 		out.marbles.append({"color": m.color, "at": [at.x, at.y, at.z], "on": m.on.uid if m.on else 0})
-	return out if jars or marbles else null
+	if packs:
+		out.packs = packs.map(func(p): return p.to_save(main))
+	return out if jars or marbles or packs else null
 
 
 func from_save(d: Variant) -> void:
+	for s in d.get("packs", []):
+		add_pack().from_save(main, s)
 	for s in d.get("jars", []):
 		add_jar(s.left).global_transform = main._to_xf(s.at)
 	for s in d.get("marbles", []):
@@ -271,3 +301,9 @@ static func picture(n: Node3D, goods: String) -> void:
 				j.remove_child(c)
 				n.add_child(c)
 		j.free()
+	elif goods == "paper_cups":
+		var places := PaperCups.places()
+		for at in places:
+			var one := PaperCups.look()
+			one.position = at
+			n.add_child(one)

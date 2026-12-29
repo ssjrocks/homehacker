@@ -55,6 +55,7 @@ missing if it can't.
 | F | use: open the laptop, the protoboard, the rocket, the launch box; unpack a parcel; sit down |
 | F with a jar of marbles | let one roll out where you look, or more while you hold it. On a marble: gather them |
 | F at the arm of a catapult | pull it back, let go |
+| F with paper cups in hand | stack them up where you look |
 | R or mouse wheel | turn the furniture you carry; turn and tilt a camera |
 | C | fly along with the rocket |
 | WASD or arrows, Shift, Tab | with the transmitter switched on (F): steer, full power, the next receiver. C looks from behind. For a drone and a plane the keys stand at the bottom of the screen |
