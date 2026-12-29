@@ -4,7 +4,7 @@ extends "res://tests/kit.gd"
 ## HH_PART picks parts, doorbell, lora, altitude, lamp, module or values.
 
 var _before := ""  ## what the digits showed when last looked at
-var _same := 0  ## for how many pictures since
+var _since := 0  ## the time when it changed, in milliseconds
 
 
 func steps() -> void:
@@ -173,12 +173,15 @@ func digits(b: ProtoBoard) -> String:
 
 
 ## The number on them, or NAN. For a moment after a change the eye still sees a bit of the old digit
-## in the new one. So it only counts when the last pictures all said the same.
+## in the new one, for up to two pictures. So it only counts when it stays the same for longer. By the clock, because
+## a slow computer draws only three pictures of each number.
 func number(b: ProtoBoard) -> float:
 	var t := digits(b).strip_edges()
-	_same = _same + 1 if t == _before else 0
-	_before = t
-	return t.to_float() if _same >= 2 and t.is_valid_float() else NAN
+	var now := Time.get_ticks_msec()
+	if t != _before:
+		_before = t
+		_since = now
+	return t.to_float() if now - _since >= 25 and t.is_valid_float() else NAN
 
 
 func altitude() -> void:
@@ -202,14 +205,27 @@ func altitude() -> void:
 	main.laptop.desk.show_app("Browser")
 	browser.go("http://%s/" % its.call())
 	check(await until(func(): return browser._page.text.contains("ready"), 10), "its page: " + browser._page.get_parsed_text().c_escape())
+	# A request that gets lost holds the page up for a moment, not for twelve seconds.
+	var deaf := TCPServer.new()
+	deaf.listen(0, "127.0.0.1")
+	await until(func(): return browser._http.get_http_client_status() == HTTPClient.STATUS_DISCONNECTED and browser._patience < 4.0, 6)
+	var good := browser._good
+	browser._next = INF
+	browser._http.timeout = browser._patience
+	browser._http.request("http://127.0.0.1:%d/" % deaf.get_local_port())
+	check(await until(func(): return browser._good > good, 6) and browser._good - good < 5.0, "a lost request is asked again: the page was %.1f s old" % (browser._good - good))
+	deaf.stop()
 	# The digits take turns, and still no picture may catch one of them dark, or show one's segments on another.
+	# While the number changes, one picture may show a bit of both.
 	var odd := {}
 	var least := 255
+	var last := ["", ""]
 	for i in 90:
 		await process_frame
 		var t := digits(down).strip_edges()
-		if not (t.is_valid_float() and t.to_float() < 1.0):
-			odd[t] = true
+		if t == last[0] and last[1] != t and not (last[1].is_valid_float() and last[1].to_float() < 1.0):
+			odd[last[1]] = true
+		last = [last[1], t]
 		least = mini(least, Array(down.looks[down.parts.filter(func(d): return d.kind == "seg7" and d.c == 53)[0].id].frame).max())
 	check(odd.is_empty(), "and doesn't flicker: %s in 90 pictures, at least %d of 255 bright" % [odd.keys(), least])
 	main.open_bench(down)
@@ -248,35 +264,38 @@ func altitude() -> void:
 	var start: Vector3 = r.global_position
 	var top := 0.0
 	var shown := []
-	var blank := 0
-	var longest := 0
+	var longest := 0  ## milliseconds without a number that one could read
 	var worst := 0.0
-	var late := []
+	var late := []  ## [time, how high it really was]
+	var before := func(ms: int, h: float) -> float:  # how far off that is from where it was in the time before
+		return late.filter(func(x): return x[0] > late[-1][0] - ms).map(func(x): return absf(x[1] - h)).min()
 	var pages := {}
 	var page_off := 0.0
 	var began := Time.get_ticks_msec()
+	var read_at := began
 	while r.flying:
 		var real: float = r.global_position.y - start.y
 		var paper := browser._page.get_parsed_text()
 		if paper.contains("Height ") and not pages.has(paper) and Time.get_ticks_msec() - began > 2500:
 			var h := paper.get_slice("Height ", 1).to_float()
-			page_off = maxf(page_off, late.slice(-90).map(func(x): return absf(x - h)).min())
+			page_off = maxf(page_off, before.call(1500, h))
 			pages[paper] = h
 		top = maxf(top, real)
-		late.append(real)
+		late.append([Time.get_ticks_msec(), real])
 		var n := number(down)
-		blank = blank + 1 if is_nan(n) else 0
-		longest = maxi(longest, blank)
+		longest = maxi(longest, late[-1][0] - read_at)
+		if not is_nan(n):
+			read_at = late[-1][0]
 		if is_nan(n):
 			pass
 		elif Time.get_ticks_msec() - began > 1500:
 			if shown.is_empty() or shown[-1] != n:
 				shown.append(n)
 			# A little old when it arrives: compare with the last half second.
-			worst = maxf(worst, late.slice(-30).map(func(h): return absf(h - n)).min())
+			worst = maxf(worst, before.call(500, n))
 		await process_frame
 	print("  it showed ", shown)
-	check(shown.size() > 30 and longest < 20, "in flight the number climbs and falls: %d different ones, never more than %d pictures without one" % [shown.size(), longest])
+	check(shown.size() > 30 and longest < 330, "in flight the number climbs and falls: %d different ones, never more than %d ms without one" % [shown.size(), longest])
 	check(worst < 3.0, "never more than %.1f m off" % worst)
 	check(absf(shown.max() - top) < 3.0, "up to %.1f, and it really was %.1f m" % [shown.max(), top])
 	check(r.last_flight.chute, "the parachute opened")

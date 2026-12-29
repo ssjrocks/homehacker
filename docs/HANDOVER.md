@@ -63,17 +63,18 @@ be added to `_settings` in `shared.gd`, or it silently stays behind when a board
 - Third-party libraries for nRF24, LoRa and MQTT (RF24, LoRa, PubSubClient) were never tried against the game's modules.
   Downloading them needs the owner's OK.
 
-### Seen often, not explained
-
-- Drawn at 30 pictures a second, the altitude display skips numbers in flight and stays blank for up to a second. `radios:altitude` fails on that
-  nearly every time it runs by itself, but passes in full runs and without graphics. Nobody has looked into why.
-
 ### Seen once, not explained
 
 - A headless run of `tests/bots.gd` aborted on 2026-12-29 at 22:34. There is no log of it, and it didn't come back.
-- `radios:altitude`: the web page was 34 m behind, once in a full run. The display itself is right since the pause in `MakerNrf.h`. It may have been
-  the lost radio below, whose first sign was a chip that stood still for three seconds. Not proven.
 - The simulator test `an_esp32_calls_a_module`: the emulator closed the connection while starting. It passed every time since.
+
+### Mended on 2026-12-30
+
+- `radios:altitude` failed when drawn at 30 pictures a second. The display was never wrong: the test wanted three pictures alike, and at 30 a second there are
+  only three of each number. It goes by the clock now.
+- The web page that was 34 m behind. The first connection to an ESP32 after its start always loses a piece, which the chip sends again after 1 second, and
+  now and then after 3 or 7. The browser waited for it for up to 12 seconds, now 2.5 on a page that reloads itself. Why the piece gets lost
+  in the emulator nobody has looked into; a first page still takes a second.
 
 ### Mended on 2026-12-26
 
