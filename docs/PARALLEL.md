@@ -46,8 +46,18 @@ All of it came out as release 0.6.0.
 The rules of the second round hold. Whoever adds a new key for the player writes it so that `gamepad` finds it: an entry in the README's table of
 controls and in the pull request. `gamepad` lands last of the three if it can choose, and takes the others' keys along.
 
-Left for later: a bigger field with a shed, a tournament at the robot ring, translations, a Windows version. Leave those alone for now, and say in your
-pull request what would make them easier.
+**2026-12-29:** `scrapbot` and `gamepad` have landed and are finished. `contraptions` has its last step to go.
+
+## The fourth round, from 2026-12-29
+
+| Session | From the plan | Its own ground |
+|---|---|---|
+| `shed` | workshop upgrades, from 1.0 | a shed for the yard and what makes it a second workshop, more land: `furniture.gd`, `power.gd` (sockets), `world.gd` (one block), new files of its own |
+| `cup` | the rest of the robot fights, from 0.9 | `bots/`: a tournament day with a table, a sketch that fights alone, spectators |
+
+The rules of the rounds before hold. A new key also needs its line for the controller, see "Playing with a controller" in [DESIGN.md](DESIGN.md).
+
+Left for later: translations and a Windows version. The first touches nearly every file, the second needs downloads that the owner hasn't approved.
 
 ## Set up
 
