@@ -562,3 +562,6 @@ finished rockets, which are too tall for the steel shelf.
 
 **2026-12-29, the rack puts things in their place by itself.** Boards lean towards the player, so that their displays can be read. Nobody could lay them down like
 that by hand.
+
+**2026-12-29, what makes people build contraptions is the channel.** A neighbour's wish would be one job that is done once. On TinkerTube a machine
+that runs by itself earns $3 for being in the picture, marbles that roll $1.50 and a catapult that shoots $2, and more when it is new.
