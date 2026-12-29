@@ -124,7 +124,7 @@ static func info() -> Dictionary:
 		},
 		"ireye": {
 			"name": "Infrared eye FC-51", "size": Vector2(3, 1), "mass": 0.004,
-			"about": "Shines with light you can't see, and looks for what comes back. OUT is LOW while something is within 12 cm in front of it. Pointed at the floor ahead of a robot, it notices where the floor ends. 3.3 or 5 V.",
+			"about": "Shines with light you can't see, and looks for what comes back. OUT is LOW while something is within 25 cm in front of it. Pointed at the floor ahead of a robot, it notices where the floor ends. 3.3 or 5 V.",
 			"pins": [["VCC", 0, 0], ["GND", 1, 0], ["OUT", 2, 0]],
 		},
 	}
@@ -154,7 +154,7 @@ static func bodies() -> Dictionary:
 
 # ---- an infrared eye
 
-const SIGHT := 0.12  ## metres
+const SIGHT := 0.25  ## metres
 
 
 ## Tells the infrared eyes of a board what they see. They look along -z of their body.

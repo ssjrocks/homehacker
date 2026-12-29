@@ -117,8 +117,8 @@ func _floor() -> void:
 		s.position = t[1]
 		solid.add_child(s)
 	add_child(solid)
-	# To robots it is one floor with a hole: see Frame._solid.
-	solid.set_meta("floor", {"shape": "floor", "size": Vector3(w, 0.04, w), "from": Vector3(0, HIGH - 0.02, 0), "hole": Vector3(PIT.x, 0, PIT.z), "hole_size": Vector3(PIT_WIDE, 0, PIT_WIDE), "ground": 0})
+	# To robots it is one floor with a hole, `from` the middle of its top: see Frame._solid.
+	solid.set_meta("floor", {"shape": "floor", "size": Vector3(w, 0.04, w), "from": Vector3(0, HIGH, 0), "hole": Vector3(PIT.x, 0, PIT.z), "hole_size": Vector3(PIT_WIDE, 0, PIT_WIDE), "ground": 0})
 	for x in range(-2, 3):  # the seams between its sheets
 		MeshKit.box(self, Vector3(0.003, 0.0008, w), under, Vector3(x * 0.4, HIGH + 0.0002, 0)) if absf(x * 0.4) > PIT_WIDE / 2 else MeshKit.box(self, Vector3(0.003, 0.0008, HALF + edge), under, Vector3(x * 0.4, HIGH + 0.0002, (edge - HALF) / 2))
 	# The skirt, and the pit with its yellow rim.

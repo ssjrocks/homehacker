@@ -157,15 +157,18 @@ static func _clever(o: Dictionary) -> Dictionary:
 	]}
 
 
-## One that nobody drives. The infrared eyes look at the floor to both sides of the wedge, a little ahead of its edge.
+## One that nobody drives. The infrared eyes look at the floor to both sides of the wedge, a hand ahead of its edge.
+## Its battery is off: otherwise it would drive off the bench as soon as it has its sketch.
 static func _alone() -> Dictionary:
-	return {"size": "half", "at": Vector3(0, 1.5, -17), "turn": 180.0, "pieces": [["plate_steel", Vector3.ZERO, Vector3.ZERO, {}]] + _drive(60, "wheel_rc") + [
+	return {"size": "half", "at": Vector3(0, 1.5, -17), "turn": 180.0, "tied": [Vector3(-30, 0, -18), Vector3(30, 0, -18), Vector3(-30, 0, 18), Vector3(30, 0, 18)], "pieces": [["plate_steel", Vector3.ZERO, Vector3.ZERO, {}]] + _drive(60, "wheel_rc") + [
 		["lipo3s", Vector3(0, 13.5, 29), Vector3(0, 90, 0), {"on": 0, "straps": 3}],
 		["esc_bot", Vector3(-25, 30, 60), Vector3.ZERO, {"on": 1}],
 		["esc_bot", Vector3(25, 30, 60), Vector3.ZERO, {"on": 2}],
 		["wedge_80", BotParts.wedge_at("wedge_80") + Vector3(0, 0, -70), Vector3(-BotParts.LEAN, 0, 0), {}],
-		["ireye", Vector3(-46, 10, -61), Vector3(-18, 0, 0), {"on": 0, "straps": 3}],
-		["ireye", Vector3(46, 10, -61), Vector3(-18, 0, 0), {"on": 0, "straps": 3}],
+		["plate_steel", Vector3(0, -3, 20), Vector3.ZERO, {}],  # weight, for the grip of the wheels
+	] + _roof("lid_160", -50) + [
+		["ireye", Vector3(-40, 48.5, -64), Vector3(-29, 0, 0), {"on": 14, "straps": 1}],
+		["ireye", Vector3(40, 48.5, -64), Vector3(-29, 0, 0), {"on": 14, "straps": 1}],
 	], "parts": [
 		{"kind": "esp32c3", "c": 0, "y": 6, "rot": 0},
 		{"kind": "esc_bot", "c": 18, "y": 3, "rot": 0},
@@ -175,7 +178,7 @@ static func _alone() -> Dictionary:
 		{"kind": "hcsr04", "c": 25, "y": 14, "rot": 0},
 		{"kind": "botmotor", "c": 0, "y": 3},
 		{"kind": "botmotor", "c": 0, "y": 3},
-		{"kind": "lipo3s", "c": 0, "y": 3, "value": 2200.0},
+		{"kind": "lipo3s", "c": 0, "y": 3, "value": 2200.0, "input": 0.0},
 	], "wires": [
 		[0, 4, 0, 0, "red"], [1, 4, 1, 1, "black"], [19, 4, 19, 0, "red"], [18, 4, 18, 1, "black"], [22, 4, 22, 1, "black"],
 		[25, 13, 25, 0, "red"], [28, 13, 28, 1, "black"], [2, 4, 2, 16, "orange"], [29, 1, 29, 17, "black"],

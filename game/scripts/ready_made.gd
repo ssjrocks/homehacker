@@ -271,5 +271,7 @@ static func build(f: Frame, b: ProtoBoard, which: String) -> void:
 				f.hold(made[q[3].on], id, "strap", d.at.origin + d.at.basis.z * (k - (n - 1) / 2.0) * 45 * MM, Vector3.UP)
 		made.append(id)
 	f.mount(b, Transform3D(Basis(Vector3.UP, deg_to_rad(p.turn)), p.at * MM), made[0])
+	for off in p.get("tied", []):  # more straps over the board, this far from its middle
+		f.hold(made[0], f.pieces[-1].id, "strap", (p.at + off) * MM, Vector3.UP)
 	f.rebuild()
 	b.rebuild()

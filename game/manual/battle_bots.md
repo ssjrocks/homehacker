@@ -33,7 +33,7 @@ F at the board gives up and saves what is left. The first time you lose to someb
 
 Every half an hour or so the club holds a tournament. You hear of it ten minutes ahead, if you have a robot, and the second board beside the ring says when the next one is.
 
-- Put your robot into the ring or beside it. F at a board, then **Enter**. The fee is $10 for ants, $20 for beetles and $30 for mantises, and your robot fights in the class it weighs in at
+- Put your robot into the ring or beside it. F at a board, then **Enter**. The fee is $10 for ants, $20 for beetles and $30 for mantises, and your robot fights in the class it weighs in at. For $15 there is one for [robots without a transmitter](page:robot_alone)
 - Four robots fight, everybody against everybody: three fights for you. Some of the others are guests from other clubs
 - A win counts 3 and a draw 1. When two have the same score, the points of the referee decide
 - You have four minutes before each fight, to repair and to [charge](part:lipo3s). The clock over the ring shows what is left. Whoever isn't there in time loses that fight
@@ -56,4 +56,6 @@ The referee puts the pieces you lost into a bag that hangs on your robot. Take i
 
 ## A sketch that helps
 
-The **battle bot with a chip** has a distance sensor in front. You drive, and the sketch [battle_bot](sketch:battle_bot) lifts the fork when something is close enough. The wall of the ring counts too. A robot without a receiver may also fight: then its sketch is all alone.
+The **battle bot with a chip** has a distance sensor in front. You drive, and the sketch [battle_bot](sketch:battle_bot) lifts the fork when something is close enough. The wall of the ring counts too.
+
+A robot without a receiver may also fight, and there is a class in which nobody has one: see [A robot that fights alone](page:robot_alone).

@@ -314,7 +314,7 @@ func cost() -> void:
 
 
 func kits() -> void:
-	await built(BotPlans.KITS.keys())
+	await built(BotPlans.KITS.keys().filter(func(n): return n != "Battle bot on its own"))  # that one: see alone()
 
 
 func upload(b: ProtoBoard, sketch: String) -> void:
@@ -416,7 +416,16 @@ func solo() -> void:
 	f.put_down(a.ring.to_global(Vector3(0.9, 0.03, -2.3)), 0.0)
 	await upload(f.board, "battle_bot_alone")
 	var who := OS.get_environment("HH_DUEL") if OS.get_environment("HH_DUEL") else "Crumb"
-	var chip: int = f.board.chips()[0].id
+	# With `--fixed-fps 60` the game runs as fast as it can: it waits for the chip, which would skip time.
+	var due := [0.0]
+	physics_frame.connect(func():
+		due[0] += 1000.0 / Engine.physics_ticks_per_second
+		var tries := 0
+		while f.sim and f.sim.clock() < due[0] - 40.0 and tries < 100:
+			OS.delay_usec(500)
+			tries += 1
+		if f.sim:
+			due[0] = minf(due[0], f.sim.clock() + 40.0) if tries == 100 else maxf(due[0], f.sim.clock()))
 	for i in maxi(OS.get_environment("HH_ROUNDS").to_int(), 1):
 		a.ring.place(f, 0)
 		await wait(0.3)
@@ -430,9 +439,10 @@ func solo() -> void:
 			await wait(0.1)
 			var it := a.fight.them[1]
 			if is_instance_valid(it):
-				last.append("    %s %4.0f deg, up %.2f, sees %.0f cm, eyes %s, %s at %s" % [a.ring.to_local(f.global_position).snapped(Vector3.ONE * 0.01), f.global_rotation_degrees.y, f.global_basis.y.y, f.board._ahead()[0] * 100, f.board.parts.filter(func(d): return d.kind == "ireye").map(func(d): return int(f.board.looks[d.id].level)), who, a.ring.to_local(it.global_position).snapped(Vector3.ONE * 0.01)])
+				var to := f.to_local(it.global_position)
+				last.append("    %5.2f %5.2f %4.0f deg, up %.2f, sees %3.0f cm, eyes %s, %s at %5.2f %5.2f, %3.0f cm away, %4.0f deg off" % [a.ring.to_local(f.global_position).x, a.ring.to_local(f.global_position).z, f.global_rotation_degrees.y, f.global_basis.y.y, f.board._ahead()[0] * 100, f.board.parts.filter(func(d): return d.kind == "ireye").map(func(d): return int(f.board.looks[d.id].level)), who, a.ring.to_local(it.global_position).x, a.ring.to_local(it.global_position).z, Vector2(to.x, to.z).length() * 100, rad_to_deg(atan2(to.x, -to.z))])
 		if OS.get_environment("HH_LOUD"):
-			print("\n".join(last.slice(-20)))
+			print("\n".join(last if OS.get_environment("HH_LOUD") == "all" else last.slice(-20)))
 		var r := a.fight.result
 		print("  SOLO %s: %s, %s after %.0f s, %.0f:%.0f, without %s" % [who, ["won", "lost", "draw"][r.won], r.why, r.seconds, a.fight.points[0], a.fight.points[1], v.missing(f).map(func(p): return p.kind)])
 		a._gone_in = 0.05
@@ -443,6 +453,96 @@ func solo() -> void:
 			if d.kind == "lipo3s":
 				f.board.sim.set_charge(d.id, 1.0)
 		await wait(0.2)
+
+
+## The robot without a transmitter: what its eyes see, the class for sketches only, and the referee's switch.
+func alone() -> void:
+	var a := arena()
+	var at := func(p: Vector3): return a.ring.global_transform * Transform3D(Basis(Vector3.UP, PI), Vector3(0, RobotRing.HIGH + 0.02, 0) + p)
+	main.bank.free_parts = false
+	main.bank.money = 10.0
+	main.player.global_position = a.ring.global_position + Vector3(0, 0.1, -2.2)
+	var f := v.make("Battle bot on its own")
+	var kg := f.all_mass()
+	check(f.groups().size() == 1 and kg <= Arena.ALONE and Arena.alone(f), "the kit holds together and is light enough: %.0f g" % (kg * 1000))
+	f.global_transform = at.call(Vector3(0, 0, -0.3))
+	f._start(Vector3.ZERO)
+	await wait(0.8)
+	check(absf(a.ring.to_local(f.global_position).y - RobotRing.HIGH + BotParts.FLOOR * 0.001) < 0.002, "its wheels stand on the floor of the ring, not in it: %.1f mm up" % ((a.ring.to_local(f.global_position).y - RobotRing.HIGH) * 1000))
+	check(not f.board.looks.values().any(func(l): return l.powered), "its battery is off when it comes out of the box")
+	Arena._power(f, true)
+	await wait(0.3)
+	var eyes := func(): return f.board.parts.filter(func(d): return d.kind == "ireye").map(func(d): return f.board.looks[d.id].level > 0.5)
+	check(eyes.call() == [true, true], "its eyes see the floor")
+	# The tip of the wedge is 124 mm in front of its middle, and the pit begins at 0.57.
+	f.global_transform = at.call(Vector3(0, 0, 0.57 - 0.17))
+	f._start(Vector3.ZERO)
+	await wait(0.4)
+	check(eyes.call() == [false, false] and f.global_basis.y.y > 0.999, "and that it ends, before the wedge gets there")
+	f.global_transform = at.call(Vector3(0.23, 0, 0.57 - 0.17))
+	f._start(Vector3.ZERO)
+	await wait(0.4)
+	check(eyes.call().count(true) == 1, "at the corner of the pit one eye sees the floor: %s" % [eyes.call()])
+	a.ring.place(f, 0)
+	await wait(0.3)
+	var cam := Camera3D.new()
+	main.add_child(cam)
+	cam.fov = 32
+	cam.near = 0.01
+	cam.make_current()
+	for k in 3:
+		cam.look_at_from_position(f.to_global([Vector3(-0.35, 0.32, -0.45), Vector3(-0.6, 0.03, -0.05), Vector3(0.3, 0.3, 0.45)][k]), f.to_global(Vector3(0, 0.02, 0)))
+		await shot("alone_%d" % k)
+	cam.queue_free()
+	main.player.cam.make_current()
+	# Who may fight whom.
+	var one: String = Rivals.alone()[0]
+	check(Rivals.alone().size() == 3 and Rivals.alone().all(func(n): return a.why_not(f, n) == ""), "it may fight the three others that nobody drives")
+	check(a.why_not(f, "Doorstop") == "", "and one that somebody drives, in its own class")
+	var driven := v.make("Battle bot")
+	driven.put_down(Vector3(3, 0, 13), 0.0)
+	check(a.why_not(driven, one).begins_with("Only sketches"), "a robot with a receiver may not")
+	v.drop_frame(driven)
+	var t := day_of(main)
+	t.left = 0.01
+	await wait(0.3)
+	a.won["Tin Opener"] = 2
+	a.lost["Tin Opener"] = 3
+	a.rests["Tin Opener"] = 200.0
+	a.panel.open()
+	await frames(4)
+	var high: float = a.panel.get_child(0).get_child(0).size.y
+	check(t.phase == "open" and high < 890.0, "the club's list fits on the screen, even when a tournament is announced: %.0f px" % high)
+	await shot("alone_panel")
+	a.panel.visible = false
+	a.rests.clear()
+	t.phase = "quiet"
+	t.left = 900.0
+	# A fight.
+	await upload(f.board, "battle_bot_alone")
+	main.player.global_position = a.ring.global_position + Vector3(0, 0.1, -2.2)
+	var on := func(): return f.board.parts.any(func(d): return d.kind == "lipo3s" and d.get("input", 0.0) > 0.5)
+	a.begin(one)
+	await wait(0.4)
+	var from := f.global_transform
+	check(a.fight != null and main.mode != "pilot" and not on.call(), "nobody holds a transmitter, and the referee has switched it off")
+	await until(func(): return a.fight.going(), 6.0)
+	check(f.global_position.distance_to(from.origin) < 0.03, "it hasn't moved before the bell")
+	await wait(0.3)
+	check(on.call(), "at the bell it is switched on")
+	await until(func(): return f.global_position.distance_to(from.origin) > 0.1 or f.global_basis.z.angle_to(from.basis.z) > 0.6, 5.0)
+	check(f.global_position.distance_to(from.origin) > 0.1 or f.global_basis.z.angle_to(from.basis.z) > 0.6, "and its sketch gets going")
+	await shot("alone_fight")
+	a.fight.them[1].global_position = a.ring.to_global(RobotRing.PIT + Vector3(0, 0.1, 0))
+	a.fight.them[1]._start(Vector3.ZERO)
+	await until(func(): return a.fight.result, 4.0)
+	await wait(0.3)
+	check(a.fight.result.get("won", -1) == 0 and not on.call(), "it has won, and is switched off again")
+	check(is_equal_approx(main.bank.money, 10.0 + Rivals.LIST[one].pays), "that pays $%.0f" % Rivals.LIST[one].pays)
+	await until(func(): return a.fight == null, 9.0)
+	await wait(0.2)
+	main.player.global_position = a.ring.to_global(Vector3(0.3, 0.05, -1.85))
+	await built(Rivals.alone())
 
 
 func guests() -> void:
