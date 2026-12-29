@@ -129,12 +129,12 @@ static func _funnel() -> Dictionary:
 	for i in 3:
 		rails += _bars(line[i], line[i + 1])
 	for s in [-1, 1]:  # what comes two at a time rides up at the sides, and falls in behind
-		for x in [[16.0, 16.0], [20.5, 22.5], [23.0, 31.0]]:
-			var from := Vector3(s * x[0], 43.7 + UP + x[1], 26)
+		for x in [[16.0, 16.0, 26], [20.5, 22.5, 20], [23.0, 31.0, 4]]:
+			var from := Vector3(s * x[0], 25.5 + 0.7 * x[2] + UP + x[1], x[2])
 			var to := Vector3(s * x[0], 7.3 + UP + x[1], -26)
 			rails += [bar(from, to), bar(to, Vector3(s * GUARD.x, -3.7 + UP + GUARD.y + 1, -55))]
 	var hole := Vector3(0, 64, 0)
-	rails.append(block(Vector3(0, 62, 27), Vector3(46, 36, 2)))
+	rails.append(block(Vector3(0, 55, 27), Vector3(46, 22, 2)))
 	rails.append_array([bowl(hole, Vector2(20, 0), Vector2(20, -6)), bowl(hole, Vector2(20, 0), Vector2(55, 24)), bowl(hole, Vector2(55, 24), Vector2(55, 38))])
 	for s in [-1, 1]:  # what carries it
 		rails.append(bar(Vector3(s * 12, 0, 45), Vector3(s * 23, 64, 26)))

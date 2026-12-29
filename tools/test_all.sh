@@ -14,6 +14,7 @@ printed:bench printed:contest printed:cases printed:own
 printed_frames:kinds printed_frames:fit printed_frames:drive printed_frames:robot printed_frames:hover printed_frames:burst printed_frames:snap printed_frames:own
 cameras:onboard cameras:crash cameras:hands cameras:keep cameras:cut cameras:upload cameras:income cameras:board cameras:live
 frame:build frame:arm frame:crash frame:save frame:table mower:kit mower:bump mower:roses mower:keep vehicles:rc vehicles:robot vehicles:auto vehicles:clash vehicles:sketches drone:laptop drone:hover drone:lost drone:crash plane:fly plane:auto plane:crash track
+contraptions:run contraptions:catapult contraptions:keep
 bots:kits bots:chip bots:ants bots:beetles bots:spinners bots:mantises bots:ring bots:repair bots:film
 gamepad:walk gamepad:hands gamepad:hints gamepad:unplugged
 scooter:trip scooter:bumps scooter:finder scooter:keep scooter:look

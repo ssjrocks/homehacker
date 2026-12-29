@@ -181,8 +181,9 @@ func keep() -> void:
 	await wait(0.3)
 	var out := 20 - j.left.size()
 	check(out >= 4 and out <= 9, "and more as long as it is held: %d are out" % out)
-	await wait(1.0)
-	check(c.marbles.all(func(m): return m.global_position.y > 0.0 and m.global_position.y < 0.05), "they lie on the floor")
+	await until(func(): return c.marbles.all(func(m): return m.global_position.y < 0.012), 3.0)
+	check(c.marbles.all(func(m): return m.global_position.y > 0.0 and m.global_position.y < 0.03), "they lie on the floor, in no tower: %s" % [c.marbles.map(func(m): return snappedf(m.global_position.y, 0.001))])
+	await until(func(): return c._next < -1.1, 4.0)  # right after pouring F would let out one more
 	await face(c.marbles[0].global_position)
 	await wait(0.1)
 	check(main.player.target is Marble, "looking at one: %s" % main.player.target)
@@ -239,14 +240,26 @@ func look() -> void:
 	var top: Vector3 = f.global_transform * (Vector3(0, 295, -50) * MM)
 	for i in 12:
 		c.add_marble(["red", "blue", "green", "yellow"][i % 4], top + Vector3(0.018 * (i % 3) - 0.018, 0.018 * (i / 6), 0.018 * (i / 3 % 2) - 0.009))
-	await stand(Vector3(0.5, 0, 10.1), Vector3(0.6, 0.12, 9.0))
-	await wait(1.2)
-	await shot("run_all")
-	await stand(Vector3(0.1, 0, 9.7), Vector3(0.37, 0.2, 8.95))
-	await shot("run_near")
-	await stand(Vector3(0.9, 0, 9.75), k.to_global(Vector3(-0.03, 0.05, 0)))
-	await shot("catapult_near")
+	await wait(1.0)
+	await near("run_near", Vector3(0.05, 0.42, 9.35), Vector3(0.38, 0.17, 8.93))
+	await near("run_funnel", f.global_position + Vector3(0.10, 0.42, 0.06), f.global_transform * (Vector3(0, 0.24, -0.05)))
+	await near("catapult_near", k.global_position + Vector3(0.22, 0.24, 0.26), k.global_position + Vector3(0, 0.03, 0))
+	await near("jar", j.global_position + Vector3(0.1, 0.14, 0.2), j.global_position + Vector3(0, 0.05, 0))
+	main.player.cam.make_current()
 	v.editor.open(k)
 	await wait(0.5)
 	await shot("catapult_editor")
 	v.editor.close()
+
+
+## A picture from close by, with a camera of its own.
+func near(name_: String, from: Vector3, at: Vector3) -> void:
+	var eye := Camera3D.new()
+	main.add_child(eye)
+	eye.fov = 45
+	eye.near = 0.01
+	eye.look_at_from_position(from, at)
+	eye.make_current()
+	await wait(0.2)
+	await shot(name_)
+	eye.queue_free()
