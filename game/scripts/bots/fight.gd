@@ -15,6 +15,7 @@ var ring: RobotRing
 var them: Array[Frame] = []  ## the player's, and the other one
 var names: Array = []
 var pilot: BotPilot
+var first: BotPilot  ## drives the first one too, when two of the others fight each other
 var ready_in := READY
 var left := LONG
 var points := [0.0, 0.0]
@@ -39,6 +40,13 @@ func _init(ring_: RobotRing, mine: Frame, its: Frame, about: Dictionary) -> void
 	pilot.middle = ring.global_position
 
 
+## The first one isn't the player's: somebody of the club drives it.
+func let_drive(about: Dictionary) -> void:
+	first = BotPilot.new(them[0], them[1], about)
+	first.pit = pilot.pit
+	first.middle = pilot.middle
+
+
 func going() -> bool:
 	return ready_in <= 0.0 and result.is_empty()
 
@@ -47,6 +55,8 @@ func _physics_process(delta: float) -> void:
 	if not them.all(is_instance_valid):
 		_end(0 if is_instance_valid(them[0]) else 1, "is gone")
 		return
+	if first:
+		first.step(delta, going())
 	if result:
 		pilot.step(delta, false)
 		return

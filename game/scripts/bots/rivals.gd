@@ -39,6 +39,35 @@ const LIST := {
 		"who": "Hanneke, champion for six years", "built": {"front": "disc", "base": "plate_steel", "roof": "plate_steel", "wheel": "wheel_bot"}, "way": "wild", "slow": 0.18, "sure": 0.9, "pays": 120.0,
 		"about": "Steel above, steel below, and a disc in front. Hanneke has never had to collect pieces of it.",
 	},
+	# Guests from other clubs, who only come for a tournament.
+	"Bottle Cap": {
+		"who": "Noor from the chess club", "built": {"small": true, "front": "wedge", "base": "plate_100", "wheel": "wheel_rc"}, "way": "patient", "slow": 0.35, "sure": 0.55, "pays": 20.0, "guest": true,
+		"about": "Waits for a mistake.",
+	},
+	"Small Change": {
+		"who": "Kofi, a bus driver", "built": {"small": true, "front": "wedge", "base": "plate_100", "wheel": "wheel_bot"}, "way": "wild", "slow": 0.32, "sure": 0.5, "pays": 20.0, "guest": true,
+		"about": "Always in a hurry.",
+	},
+	"Paper Round": {
+		"who": "Jun, a student", "built": {"front": "wedge", "base": "plate_steel", "roof": "lid_160"}, "way": "wild", "slow": 0.3, "sure": 0.55, "pays": 35.0, "guest": true,
+		"about": "A wedge on steel that comes with everything it has.",
+	},
+	"Second Opinion": {
+		"who": "Dr. Petrova, a dentist", "built": {"front": "bar", "base": "plate_steel", "wheel": "wheel_rc"}, "way": "patient", "slow": 0.28, "sure": 0.7, "pays": 60.0, "guest": true,
+		"about": "A bar on a steel floor, driven with a steady hand.",
+	},
+	"Night Shift": {
+		"who": "Tomasz, a nurse", "built": {"front": "hammer", "roof": "base_160"}, "way": "bully", "slow": 0.32, "sure": 0.6, "pays": 50.0, "guest": true,
+		"about": "A hammer that is light enough for a beetle.",
+	},
+	"Rolling Pin": {
+		"who": "Mei, who builds stages", "built": {"front": "hammer", "base": "plate_steel", "roof": "base_160"}, "way": "bully", "slow": 0.3, "sure": 0.6, "pays": 75.0, "guest": true,
+		"about": "A hammer on steel, with a thin lid.",
+	},
+	"Dry Dock": {
+		"who": "Lars, a crane driver", "built": {"front": "disc", "base": "plate_steel", "roof": "plate_steel", "wheel": "wheel_rc"}, "way": "patient", "slow": 0.24, "sure": 0.75, "pays": 95.0, "guest": true,
+		"about": "A disc between two plates of steel. Lars lets others come to him.",
+	},
 }
 
 
@@ -48,7 +77,8 @@ static func looks(which: String) -> Dictionary:
 	var skins := [Color(0.88, 0.7, 0.6), Color(0.84, 0.64, 0.52), Color(0.86, 0.68, 0.58), Color(0.42, 0.28, 0.2), Color(0.36, 0.24, 0.18), Color(0.8, 0.6, 0.48), Color(0.76, 0.56, 0.43), Color(0.88, 0.7, 0.6)]
 	var hairs := [Color(0.62, 0.42, 0.2), Color(0.3, 0.18, 0.1), Color(0.8, 0.66, 0.42), Color(0.04, 0.03, 0.03), Color(0.75, 0.75, 0.76), Color(0.5, 0.16, 0.08), Color(0.1, 0.07, 0.05), Color(0.82, 0.82, 0.83)]
 	var i := LIST.keys().find(which)
-	var out := {"top": shirts[i], "legs": Color(0.17, 0.19, 0.26), "skin": skins[i], "hair": hairs[i], "style": ["long", "beard", "bun", "short", "beard", "bun", "long", "bun"][i]}
+	var k := i / 8 * 3 + i  # guests borrow a shirt, a face and hair from three different ones
+	var out := {"top": shirts[(k + 4 * (i / 8)) % 8], "legs": Color(0.17, 0.19, 0.26), "skin": skins[(k + i / 8) % 8], "hair": hairs[k % 8], "style": ["long", "beard", "bun", "short", "beard", "bun", "long", "bun"][k % 8]}
 	if which == "Pancake Day" or which == "Doorstop":
 		out.apron = Color(0.93, 0.92, 0.88)
 	if which == "Ceiling Fan" or which == "Last Orders":
@@ -68,6 +98,6 @@ static func weight(which: String) -> float:
 	return sum
 
 
-## Who fights in a class, by the number of it in BotPlans.CLASSES, the easiest first.
-static func in_class(n: int) -> Array:
-	return LIST.keys().filter(func(k): return BotPlans.CLASSES.find(BotPlans.class_of(weight(k))) == n)
+## Who fights in a class, by the number of it in BotPlans.CLASSES, the easiest first. Guests only come for tournaments.
+static func in_class(n: int, guests := false) -> Array:
+	return LIST.keys().filter(func(k): return (guests or not LIST[k].has("guest")) and BotPlans.CLASSES.find(BotPlans.class_of(weight(k))) == n)

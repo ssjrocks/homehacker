@@ -2,7 +2,7 @@
 title: Robot fights
 chapter: Vehicles
 order: 12
-find: battle bot fight ring arena club weapon wedge fork lifter disc bar hammer hinge class weight prize ant beetle mantis opponent rival referee armour armor spinner
+find: battle bot fight ring arena club weapon wedge fork lifter disc bar hammer hinge class weight prize ant beetle mantis opponent rival referee armour armor spinner tournament cup trophy table score fee
 ---
 The robot club **The Bent Axle** has its ring in the field, behind the launch pad and a little to the right. Robots push, flip and break each other there, and the winner gets paid.
 
@@ -28,6 +28,18 @@ You may fight in a class above yours, but not below.
 You lose when your robot can't move for ten seconds, falls into the pit, or gets thrown out of the ring. After two minutes the points decide: 3 for every piece you knock off, 3 for turning the other one over, and 1 for every two seconds that you push it.
 
 F at the board gives up and saves what is left. The first time you lose to somebody still pays $5. After a fight the others need four minutes to repair, and beating them again pays half as much each time.
+
+## Tournament day
+
+Every half an hour or so the club holds a tournament. You hear of it ten minutes ahead, if you have a robot, and the second board beside the ring says when the next one is.
+
+- Put your robot into the ring or beside it. F at a board, then **Enter**. The fee is $10 for ants, $20 for beetles and $30 for mantises, and your robot fights in the class it weighs in at
+- Four robots fight, everybody against everybody: three fights for you. Some of the others are guests from other clubs
+- A win counts 3 and a draw 1. When two have the same score, the points of the referee decide
+- You have four minutes before each fight, to repair and to [charge](part:lipo3s). The clock over the ring shows what is left. Whoever isn't there in time loses that fight
+- In the break the others fight. Stay and watch, or press F at the board to skip to the end. While you watch, your time stands still
+
+The best two get money and a cup for the shelf. You may go to the garage, do other things, or leave the game in the middle of it: the tournament waits for you as it is.
 
 ## Weapons
 

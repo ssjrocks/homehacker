@@ -22,6 +22,7 @@ const ADDONS := [
 	preload("res://scripts/airfield.gd"),
 	preload("res://scripts/scooters.gd"),
 	preload("res://scripts/bots/arena.gd"),
+	preload("res://scripts/bots/tournament.gd"),
 ]
 
 signal rang  ## the bell at the front door of the house
