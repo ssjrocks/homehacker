@@ -18,6 +18,7 @@ var panel := GadgetPanel.new()
 var sorting := UsedPanel.new()
 var pcs := OwnPcs.new()
 var street := Street.new()
+var remotes: Array[ToyRemote] = []  ## of toy cars, taken out of the crate
 
 
 func key() -> String:
@@ -55,7 +56,7 @@ func sites() -> Dictionary:
 
 
 func things() -> Array:
-	return [crate] + gadgets + boxes
+	return [crate] + gadgets + boxes + remotes
 
 
 ## What stands beside the bins belongs to whoever takes it, and on the flea market E asks for less.
@@ -102,6 +103,28 @@ func _process(delta: float) -> void:
 
 
 # ---- things
+
+func add_remote() -> ToyRemote:
+	var r := ToyRemote.new()
+	main.add_child(r)
+	remotes.append(r)
+	return r
+
+
+## The remote control of a toy comes out of the crate, into the player's hands.
+func hand_out(uid: int) -> void:
+	if box.take(uid).is_empty():
+		return
+	for p in [panel, sorting]:
+		if p.visible:
+			p.close()
+	var r := add_remote()
+	r.global_position = main.player.global_position + main.player.global_basis * Vector3(0, 0.9, -0.5)
+	if main.player.held == null:
+		main.player.pick_up(r)
+		main.toast("Remote control: F switches it on, E puts it down.", 6.0)
+	else:
+		r.let_go(Vector3.ZERO)
 
 func add_gadget(state: Dictionary) -> Gadget:
 	var g := Gadget.new(state)
@@ -185,7 +208,7 @@ func open_crate() -> void:
 # ---- saving
 
 func to_save() -> Variant:
-	return {"ads": ads.to_save(), "street": street.to_save(), "box": box.to_save(), "crate": main._xf(crate),
+	return {"ads": ads.to_save(), "street": street.to_save(), "box": box.to_save(), "crate": main._xf(crate), "remotes": remotes.map(func(r): return main._xf(r)),
 		"gadgets": gadgets.map(func(g): return {"thing": g.state, "at": main._xf(g), "on": g.on}),
 		"boxes": boxes.map(func(b): return {"thing": b.thing, "at": main._xf(b), "fresh": b.fresh})}
 
@@ -199,6 +222,8 @@ func from_save(d: Variant) -> void:
 	street.from_save(d.get("street", {}))
 	if d.has("crate"):
 		crate.global_transform = main._to_xf(d.crate)
+	for s in d.get("remotes", []):
+		add_remote().global_transform = main._to_xf(s)
 	for s in d.get("gadgets", []):
 		if Gadgets.MODELS.has(s.thing.model):
 			var g := add_gadget(Gadgets.read(s.thing))

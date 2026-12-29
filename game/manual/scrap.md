@@ -10,7 +10,7 @@ Dead laptops, toys, printers and radios are full of parts that still work. The p
 - Press F at what arrives, take the screws out and lift the lid
 - Pull plugs by hand, and take soldered parts off with the iron
 
-What you get goes into the **crate of used parts** next to the old television, where a multimeter shows how each one is doing. At the workbench, used parts are at the top of the list.
+What you get goes into the **crate of used parts** next to the old television, where a multimeter shows how each one is doing. At the workbench, used parts are at the top of the list. The empty case can be sawn up: enough for [a robot from old things](page:scrap_robot).
 
 A first radio waits on the television: something in it has come unplugged.
 

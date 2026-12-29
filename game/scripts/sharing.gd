@@ -37,6 +37,9 @@ func share_board(b: ProtoBoard) -> void:
 	if b.parts.is_empty() and not b is CircuitBoard:
 		main.toast("There is nothing on it yet.")
 		return
+	if b.parts.any(func(d): return d.kind == "toy_rx"):
+		main.toast("The receiver on it came out of an old toy. Nobody can buy one, so this board can't go along in a file.", 7.0)
+		return
 	_ask("Share this board", func(): main.open_bench(b))
 	var called := _pick_sketches(b)
 	_name.text = b.pcb.name if b is CircuitBoard else called.capitalize()
