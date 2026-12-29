@@ -53,6 +53,8 @@ missing if it can't.
 | Shift + right mouse button | zoom in while you hold it. The wheel goes closer or further, up to 24 times |
 | E | pick up, put down |
 | F | use: open the laptop, the protoboard, the rocket, the launch box; unpack a parcel; sit down |
+| F with a jar of marbles | let one roll out where you look, or more while you hold it. On a marble: gather them |
+| F at the arm of a catapult | pull it back, let go |
 | R or mouse wheel | turn the furniture you carry; turn and tilt a camera |
 | C | fly along with the rocket |
 | WASD or arrows, Shift, Tab | with the transmitter switched on (F): steer, full power, the next receiver. C looks from behind. For a drone and a plane the keys stand at the bottom of the screen |
@@ -78,7 +80,9 @@ an Xbox controller; for one by Sony or Nintendo the hints use what is printed on
 | View, Menu | fly along with the rocket; the menu |
 | with the transmitter switched on (X) | its two sticks, one to one: power and rudder on the left, steering or roll and pitch on the right. For cars and robots also RT, LT and the left stick. RB: weapon, motors, autopilot. LB: mowing. Y: the next receiver. View: from behind. B: switch off |
 | on the scooter | RT rides, further is faster; LT brakes and then goes back; the left stick steers, the right one looks around; X gets off |
-| where there is something to click | the left stick moves a pointer, A clicks, X is the right mouse button, the D-pad the wheel |
+| where there is something to click | the left stick moves a pointer, slower over what can be clicked. A clicks, or drags while you hold it. X is the right mouse button. The D-pad jumps to the next thing to click and goes through lists |
+| on boards, frames, shapes and plans | the right stick turns the view, or moves it while you press it. RT and LT: closer and further. RB turns the piece, Y takes it off, LB and View undo and redo. Everywhere else the right stick scrolls |
+| text | click it, and a keyboard comes up. The D-pad goes from key to key, A types, X takes back, Y is a space, LT Shift, RT Enter, LB and RB move the cursor, B puts it away. Menu brings it up for shortcuts. The real keyboard works at any time |
 
 A new garage offers you its first steps: a small card leads you from an LED to your first launch, checks what you did, and says
 in plain words what is wrong. You can skip steps or leave at any time. The Manual on the laptop starts them again, and has
@@ -125,6 +129,12 @@ nothing. How they grip, push and break comes from their shape, the plastic and h
 
 Or build a robot from what others throw away. An old remote-controlled toy has two gear motors, a receiver and its own remote
 control in it, and its case saws up into plates, wheels and a skid. If one of the motors has become weak, the robot pulls to that side.
+
+### Marble runs and catapults
+
+Rails, bends, U-turns, a funnel and posts from the shop screw together on a base board, and a jar of marbles pours in at the top. Every
+marble really rolls. A catapult throws them with rubber bands: pull it back with F and let go with F, or let a servo hold it, and a
+sketch decides when.
 
 ### Robot fights
 

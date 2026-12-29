@@ -470,6 +470,12 @@ next to each other under the thumb.
 **2026-12-29, a stick pushed all the way is full power.** With the keys there is Shift for it, and 55 or 60 % without. A thumb has everything in between, so a
 second limit would only be in the way.
 
+**2026-12-29, a pointer for the controller, and no menus of its own.** Moving the focus from button to button is what consoles do, but boards, circuits and
+shapes are places to point at, and they are most of the game. The D-pad still goes from button to button, by moving the pointer.
+
+**2026-12-29, the keyboard on the screen has words of a sketch.** Twelve keys such as `digitalWrite(` make a small sketch bearable with a controller. Nobody will
+write a long one that way, so the real keyboard types at any time, without switching anything.
+
 **2026-12-29, one toy is enough for a robot.** The plan said "old things", but the first robot shouldn't wait for luck at three ads. The Mud Weasel
 has two motors, a receiver, a remote control and a battery, and its case gives the floor and the wheels. Everything else makes it better.
 
@@ -480,6 +486,17 @@ axle flipped onto its back. Good toys ramp up as well. Building it with the axle
 What counts is which case gives what, and that it only works once the thing is empty.
 
 **2026-12-29, scrap has no price and can't be shared.** A wheel out of a toy isn't in any shop, so a lost one is replaced from the crate or not at all.
+
+**2026-12-29, marbles have a physics of their own.** Godot's would have been free. But a gate, a light barrier and the marble between them have to agree on the
+millisecond, and small balls on thin bars are what general engines are worst at: they hop at every seam, or fall through.
+
+**2026-12-29, rails always go down 10 mm.** With a free slope every joint between two rails would need its own angle. Like this everything meets on a grid
+of 10 mm, and posts with holes every 10 mm fit everywhere.
+
+**2026-12-29, the hole of the funnel is 40 mm wide, for marbles of 16.** With 32 mm four marbles hold each other in a ring, as in reality. What mattered
+more was the slope below it: on a gentle one two marbles side by side got stuck in 19 of 20 tries, on a steep one in none of 90.
+
+**2026-12-29, F pulls the catapult back, and on its floor F opens the frame.** Both are "use". What one looks at decides, as with the board on a frame.
 
 **2026-12-29, Priya's jobs with the cat take turns.** First a message, then pictures, then a message again. A choice between the two would be a
 menu, and the cheaper parts would always win.

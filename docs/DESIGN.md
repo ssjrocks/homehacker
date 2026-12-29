@@ -184,6 +184,27 @@ come as far, the last one works out the pushes for all, and they go on. A board 
 frame goes along with its motors off. Nothing here may wait on the main thread, and a lock is always taken in the
 order group, then frame. Two cars that push each other cost 11 µs for each millisecond.
 
+### Marble runs and catapults (`contraptions/`, `marbles.rs`)
+
+**The pieces** (`run_parts.gd`) are pieces of the frame editor like all others. `"rails"` lists what a marble rolls on: bars, bent bars, bowls
+and boxes. The model on the screen is made from that same list, so one sees what the marble feels. Every rail goes down by 10 mm from
+its start to its end, and the ends meet with two screws. `RunPlans.chain` lays rails one after the other, `RunPlans.post` puts posts below.
+
+**The marbles on a frame belong to its simulator** (`marbles.rs`, part of `Craft`), at 1 kHz with everything else on it: what a gate does in a
+sketch moves the marble in the same millisecond. A marble is a ball with a spin. It touches rails as exact shapes, not as triangles, which is
+why it neither jumps at seams nor falls through. Pushes and friction of all marbles that touch are worked out together (twelve rounds,
+starting from those of the last millisecond), and what a marble pushes against feels it: the frame, a belt with its motor, the arm of a
+catapult. What touches must not make energy. When a tangle comes out faster than it went in, that millisecond is worked out again without bounce.
+
+**Everywhere else a marble is a thing of the garage** (`marble.gd`), in Godot's hands. `contraptions.gd` hands it over: within 5 cm of a frame's box
+to the simulator, and back beyond 14 cm. On a frame that is carried or worked on, marbles keep their places.
+
+**A catapult** is an arm on a pivot with rubber bands: a spring of 90 N/m each, 60 mm long when loose, that keeps 15 % of what is put into it. The arm has
+its own weight, so a light marble doesn't get everything. It is pulled back with 3 N·m at most, and a latch holds it: by hand, or a servo,
+whose angle opens it (`p.link`, as with steering).
+
+To try a run in the simulator alone, start `contraptions:run` with `HH_DUMP=FILE`: it writes down the frame as the simulator gets it.
+
 ### Robot fights (`bots/`)
 
 **Pieces** (`bot_parts.gd`): `Framing` and `DriveParts` take them in like their own. `"tough"` says how much better screws hold in a
@@ -540,12 +561,12 @@ worked out from the ready-made boards that use it, their sketches, and its price
 page what the game can't know, such as a first sketch. `manual:pages` checks that every link and picture leads somewhere, and
 `manual:code` compiles every sketch in the pages.
 
-### Playing with a controller (`gamepad.gd`, `pad_pointer.gd`, `pad_words.gd`)
+### Playing with a controller (`gamepad.gd`, `pad_*.gd`)
 
 `Gamepad` is an addon that hears the controller in `_input`, before anybody else, and keeps what it says to itself: Godot would move the focus
 between buttons with it. Most buttons become key events (`Gamepad._means` has the list, for each `where`: walk, ride, pilot, point), so the rest
 of the game doesn't know about them. A new key for the player needs a line there and one in `PadWords.KEYS`. Only what a key can't say is asked
-for: `Gamepad.walk()` in `player.gd` gives how far the stick is pushed. All events it makes have `device == Gamepad.MINE`. Everything else that
+for: `Gamepad.walk()` in `player.gd` gives how far the stick is pushed. `Gamepad.is_mine` tells the events it makes from real ones. Everything else that
 is pressed, or a mouse that moves, means that the player went back to the keyboard (`Gamepad.on`).
 
 `Gamepad.sticks()` are the two sticks of a transmitter: roll or steering, pitch, power, rudder. `Transmitter._by_thumbs` takes them as they are,
@@ -559,7 +580,13 @@ asks it about every text it draws, and it puts "Y" where "E" means the key. A si
 nothing else, such as "E  pick up" and "press E", so "C to E" of a transistor stays.
 
 Buttons are meant by their place, as Godot does it. What is printed on them comes from the name of the controller (`Gamepad.style`).
-Where there is something to click, `PadPointer` moves an arrow of its own and sends the events of a mouse.
+
+Where there is something to click, `PadPointer` moves an arrow of its own and sends the events of a mouse, so every editor and the laptop
+work as they are. The right stick drags with the mouse button that turns a view there (`_turn`), and turns the wheel everywhere else. A new
+view that can be turned belongs in `PadPointer._view`. The D-pad (`jump`) looks through everything on the screen that can be clicked, on the
+laptop too, and takes what is nearest in that direction; what is hidden in a scrolled list comes into view first.
+`PadKeyboard` is drawn, not made of buttons, and takes its clicks before the laptop gets them. It types with key events. Those need device 0,
+because Godot's own actions (Enter, Backspace) ignore others, so they carry a mark instead (`Gamepad.is_mine`).
 
 A controller that disappears, or a window that loses the focus, lets go of everything. Tests pretend to have controller 77 (`HH_PAD` in
 `tools/test_game.sh`), and then no other one counts.

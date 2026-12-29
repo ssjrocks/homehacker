@@ -264,3 +264,5 @@ func drive_look() -> void:
 		await pad_rest()
 		await pad_tap(JOY_BUTTON_B)
 		main.player.put_down(Vector3(-2.0, 0.02, 1.8))
+		v.drop_frame(f)
+		await frames(5)
