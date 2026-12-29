@@ -36,7 +36,8 @@ Nobody is working on the rest:
 - **More for robot fights.** The ring, eight opponents and three kits are there (`bots/`, "Robot fights" in DESIGN.md). Open: a tournament day with
   a table, a sketch that fights alone, opponents whose own sketches run on chips, spectators. Nobody has fought by hand yet: how it steers, and
   whether prizes and repairs balance, was only judged from fights between the opponents.
-- Contraptions.
+- **More for contraptions.** Marble runs, a catapult, a marble sorter and the home box are there (`contraptions/`). Open: a flat conveyor belt for things
+  other than marbles, a loop, targets for the catapult, a shut garage door that weakens radio, and a sketch that takes parcels in.
 - **1.0**: controller support, a bigger field, translations, a Windows version.
 
 `Vehicles.of(main).frames` lists all frames. A new job is one file in `jobs/` and a line in `Neighbourhood.KINDS`. A new setting of a part must

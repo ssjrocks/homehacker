@@ -1,6 +1,6 @@
 extends "res://tests/kit.gd"
 ## Marble runs and catapults, built from pieces and played with: marbles from a jar, over rails, into a tray.
-## Parts: run (default), catapult, sorter, sorter_many, sorter_few (minutes long), keep, look, sorter_look.
+## Parts: run (default), catapult, film, sorter, sorter_many, sorter_few (minutes long), keep, look, sorter_look.
 var v: Vehicles
 var c: Contraptions
 const MM := 0.001
@@ -377,3 +377,53 @@ func near(name_: String, from: Vector3, at: Vector3) -> void:
 	await wait(0.2)
 	await shot(name_)
 	eye.queue_free()
+
+
+# ---- on film
+
+## A camera beside it for some seconds, and the video that comes of it.
+func filmed(from: Vector3, at: Vector3, secs: float, meanwhile := Callable()) -> Dictionary:
+	var cam: FilmCam = main.addons.filter(func(x): return x is Cameras)[0].add_cam("cam_action")
+	cam.freeze = true
+	cam.global_position = from
+	cam.look_at(at)
+	cam.record()
+	await wait(1.0)
+	if meanwhile:
+		meanwhile.call()
+	await wait(secs)
+	cam.stop()
+	return Channel.add_video(main.bank, Film.find(cam.films[0]), 1.0)
+
+
+func film() -> void:
+	main.bank.free_parts = true
+	var f := v.make("Marble sorter")
+	f.put_down(Vector3(0.0, 0.0, 9.0), 0.0)
+	await wait(1.0)
+	var from := f.to_global(Vector3(0.7, 0.5, 0.5))
+	var at := f.to_global(Vector3(0, 0.12, 0))
+	var still := await filmed(from, at, 3.0)
+	check(not still.seen.has("marbles") and not still.seen.has("machine"), "one that stands still is nothing to see: %s" % still.seen)
+	await upload(f, "marble_sorter")
+	await wait(1.5)
+	var top: Vector3 = f.global_transform * (f.pieces.filter(func(p): return p.kind == "funnel")[0].at * (Vector3(0, 100, 0) * MM))
+	for color in ["red", "blue", "green", "yellow", "blue", "green"]:
+		c.add_marble(color, top)
+		await wait(0.35)
+	var runs := await filmed(from, at, 6.0)
+	check(runs.subject == "machine" and runs.seen.has("marbles"), "one that runs is: %s, %s" % [runs.title, runs.seen])
+	check(main.bank.worth(runs) > main.bank.worth(still) + 4.0, "it earns %s instead of %s" % [Bank.dollars(main.bank.worth(runs)), Bank.dollars(main.bank.worth(still))])
+	var away := await filmed(from, from + (from - at), 3.0)
+	check(not away.seen.has("machine"), "but not when the camera looks the other way: %s" % away.seen)
+	var k := v.make("Catapult with a servo")
+	k.pieces.filter(func(q): return q.kind == "catapult")[0].erase("link")
+	k.rebuild()
+	k.put_down(Vector3(2.0, 0.0, 9.0), 0.0)
+	await wait(0.5)
+	await stand(k.to_global(Vector3(-0.06, 0, 0.6)), k.to_global(Vector3(-0.06, 0.05, -0.03)))
+	await tap(KEY_F)
+	await wait(0.7)
+	# from this side the sorter, which still runs, is behind the camera
+	var shot_ := await filmed(k.to_global(Vector3(-0.6, 0.4, 0.3)), k.to_global(Vector3(0, 0.05, 0)), 2.0, func(): tap(KEY_F))
+	check(shot_.subject == "shot", "a catapult that shoots: %s, %s" % [shot_.title, shot_.seen])

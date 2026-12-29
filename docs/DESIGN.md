@@ -209,6 +209,9 @@ shaft, by the same `press` joint that holds a wheel (`Form::Belt`, and `LiftPart
 `"eye"` belong to sensors, which are parts of the board with a body on the frame: every millisecond the simulator tells the board's light barrier whether a marble
 is in its beam, and the colour sensor what light the nearest marble throws back (`Drive::sees`). The sensor itself is modelled at its registers (`color.rs`).
 
+**On film.** Every camera that records asks `Contraptions.on_film` what it sees. It compares where marbles and catapults are with where they were a fifth of
+a second ago, so only what moves counts. "A machine that runs by itself" needs a belt that a motor turns and two marbles that roll.
+
 To try a run in the simulator alone, start `contraptions:run` with `HH_DUMP=FILE`: it writes down the frame as the simulator gets it.
 
 ### The garage as a home (`contraptions/home.gd`)

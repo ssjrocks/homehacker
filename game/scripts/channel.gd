@@ -4,17 +4,18 @@ class_name Channel
 
 ## Dollars that seeing something adds to a video.
 const POINTS := {
-	"onboard": 4.5, "fight": 3.5, "launch": 3.0, "crash": 2.5, "motor": 2.0, "cat": 2.0, "stages": 2.0, "smoke": 1.5, "ride": 1.5, "parachute": 1.0, "display": 0.6, "lights": 0.5, "motion": 0.5, "mining": 0.4, "me": 0.4, "board": 0.3,
+	"onboard": 4.5, "fight": 3.5, "launch": 3.0, "crash": 2.5, "motor": 2.0, "cat": 2.0, "machine": 3.0, "shot": 2.0, "marbles": 1.5, "stages": 2.0, "smoke": 1.5, "ride": 1.5, "parachute": 1.0, "display": 0.6, "lights": 0.5, "motion": 0.5, "mining": 0.4, "me": 0.4, "board": 0.3,
 }
 const TITLES := {
 	"onboard": "On board a rocket", "fight": "Robots that fight", "launch": "Water rocket launch", "crash": "It came down hard", "cat": "The neighbour's cat has lunch", "motor": "Rocket motor launch", "stages": "One rocket on top of another", "smoke": "I let the magic smoke out",
-	"ride": "Come along for a ride", "parachute": "It floated down", "display": "My own display works", "lights": "Blinking lights", "motion": "It moves", "mining": "My mining setup", "me": "Hello from my garage",
+	"ride": "Come along for a ride", "parachute": "It floated down", "machine": "A machine that runs by itself", "shot": "I built a catapult", "marbles": "Marbles all the way down", "display": "My own display works", "lights": "Blinking lights", "motion": "It moves", "mining": "My mining setup", "me": "Hello from my garage",
 	"board": "This board runs my code", "garage": "My garage, uncut",
 }
 ## The same as something to like, and the colour it has on the film strip.
 const LIKES := {
 	"onboard": ["a flight on board", Color(1.0, 0.55, 0.12)], "fight": ["robots that fight", Color(0.9, 0.2, 0.55)], "launch": ["a launch", Color(0.95, 0.30, 0.22)], "crash": ["a crash", Color(0.85, 0.12, 0.35)], "cat": ["a cat", Color(0.8, 0.55, 0.35)], "motor": ["a real motor", Color(0.98, 0.78, 0.2)],
 	"stages": ["one rocket on another", Color(0.75, 0.45, 0.95)], "smoke": ["magic smoke", Color(0.6, 0.6, 0.65)], "ride": ["a ride", Color(0.35, 0.75, 0.95)], "parachute": ["a parachute", Color(0.3, 0.55, 0.95)],
+	"machine": ["a machine that runs by itself", Color(0.98, 0.45, 0.35)], "shot": ["a catapult that shoots", Color(0.9, 0.65, 0.35)], "marbles": ["marbles that roll", Color(0.25, 0.7, 0.55)],
 	"display": ["a display that works", Color(0.2, 0.8, 0.75)], "lights": ["lights", Color(0.45, 0.85, 0.35)], "motion": ["something that moves", Color(0.65, 0.8, 0.3)], "mining": ["a miner", Color(0.8, 0.65, 0.4)],
 	"me": ["you", Color(0.95, 0.6, 0.65)], "board": ["a board that runs", Color(0.35, 0.6, 0.45)],
 }
@@ -260,6 +261,9 @@ const WORDS := {
 	"launch": ["That whoosh!", "My neighbours would call somebody.", "Pump harder next time!", "How much water do you put in?"],
 	"crash": ["Rest in pieces.", "Oof. Did anything survive?", "The best part is always the landing.", "And that is why we use parachutes."],
 	"cat": ["More cat, less wires!", "I came for the rockets and stayed for the cat.", "He looks like he runs that garage.", "Ten out of ten, would pet."],
+	"machine": ["I have watched this for ten minutes. Help.", "What happens if you put a grape in?", "It has a better job than I do.", "So satisfying."],
+	"shot": ["Now with a bigger one!", "Where did it land?", "My knight is worried."],
+	"marbles": ["I followed the blue one.", "Do it again! Do it again!", "Mine always get lost under the sofa."],
 	"motor": ["Now we're talking.", "I can almost smell it.", "Which motor is that?"],
 	"stages": ["Two of them! Who thought of that?", "The second one going off got me."],
 	"smoke": ["You can't put that back in.", "I know that smell.", "What did you connect to what?"],
