@@ -200,7 +200,7 @@ pub(super) fn feed(c: &mut Circuit, p: &mut Part) {
         "gearmotor" => {
             let m = motor("gearmotor").unwrap();
             // Worn brushes conduct badly.
-            c.set_source(p.elems[0], s.speed * m.volts, m.ohms / p.wear.left());
+            c.set_source(p.elems[0], s.speed * m.volts, m.ohms / p.wear.left().powf(0.6));
         }
         kind @ ("esc" | "esc_car" | "esc_bot" | "deck") => {
             if kind == "deck" {
@@ -252,11 +252,14 @@ pub fn hears(kind: &str) -> bool {
 /// Where the receiver board of a toy has the wires of its two motors.
 const TOY_OUTS: [&str; 4] = ["L+", "L-", "R+", "R-"];
 
-/// What such a board does with them: a toy knows only on and off, forwards and back, for each side.
+/// What such a board does with them. A toy knows only on and off, so it slows down by itself what would turn it
+/// too fast to steer: both sides on the spot, and the inner one in a curve.
 fn toy_outs(steer: f64, gas: f64) -> [f64; 4] {
     let push = |x: f64| if x.abs() > 0.3 { x.signum() } else { 0.0 };
     let side = |x: f64| [x.max(0.0).min(1.0), (-x).max(0.0).min(1.0)];
-    let ([a, b], [c, d]) = (side(push(gas) + push(steer)), side(push(gas) - push(steer)));
+    let (gas, steer) = (push(gas), push(steer));
+    let (left, right) = if gas == 0.0 { (0.45 * steer, -0.45 * steer) } else { (gas * (1.0 + 0.6 * steer.min(0.0)), gas * (1.0 - 0.6 * steer.max(0.0))) };
+    let ([a, b], [c, d]) = (side(left), side(right));
     [a, b, c, d]
 }
 
@@ -304,7 +307,10 @@ impl Board {
                 p.mem.alive = c.v(p.nodes["VCC"]) - c.v(p.nodes["GND"]) > 2.7;
                 let s = &mut p.mem.drive;
                 // Without its remote it stands still. The third stick says that it is tried on the bench, see Trial.
-                s.outs = if !p.mem.alive || s.sticks[LINKED].max(s.sticks[2]) < 0.5 { [0.0; 4] } else { toy_outs(s.sticks[0], s.sticks[1]) };
+                let want = if !p.mem.alive || s.sticks[LINKED].max(s.sticks[2]) < 0.5 { [0.0; 4] } else { toy_outs(s.sticks[0], s.sticks[1]) };
+                for (out, want) in s.outs.iter_mut().zip(want) {
+                    *out += (want - *out).clamp(-STEP / 0.1, STEP / 0.3);  // starts softly, or a light car stands on its tail
+                }
                 continue;
             }
             p.mem.alive = c.v(p.nodes["5V"]) - c.v(p.nodes["GND"]) > 3.5;
@@ -430,7 +436,7 @@ impl Board {
             } else {
                 let free = s.speed + s.torque / m.inertia * STEP;
                 // Dry bearings hold it back.
-                s.speed = if stuck { 0.0 } else { free.signum() * (free.abs() - m.hold * (1.6 - 0.6 * left) / m.inertia * STEP).max(0.0) };
+                s.speed = if stuck { 0.0 } else { free.signum() * (free.abs() - m.hold * (1.3 - 0.3 * left) / m.inertia * STEP).max(0.0) };
             }
             p.mem.alive = s.speed.abs() > 0.5;
         }
@@ -505,7 +511,7 @@ impl Drive for Board {
         let p = self.part(part)?;
         let m = motor(&p.def.kind)?;
         // One that is stuck locks its wheel, and worn bearings hold it back.
-        let hold = if p.wear.is("stuck") { 2.0 } else { m.hold * (1.6 - 0.6 * p.wear.left()) };
+        let hold = if p.wear.is("stuck") { 2.0 } else { m.hold * (1.3 - 0.3 * p.wear.left()) };
         Some((p.mem.drive.torque, hold, m.inertia))
     }
 

@@ -188,12 +188,15 @@ func _build_ui() -> void:
 
 
 func _count() -> void:
+	if frame == null:
+		return
 	var bank: Bank = main.bank
 	for k in _buttons:
 		var part: bool = Framing.KINDS[k].get("part", false)
 		_buttons[k].text = (Parts.INFO[k].name if part else Framing.KINDS[k].name) + ("" if bank.free_parts else "   %d" % bank.count(k))
 		_buttons[k].modulate.a = 1.0 if bank.has(k) else 0.5
-	for box in [_mine, _printed, _used]:
+	PageKit.clear(_used)
+	for box in [_mine, _printed]:
 		for c in box.get_children():
 			c.queue_free()
 	var prints := FramePrints.kinds(bank)

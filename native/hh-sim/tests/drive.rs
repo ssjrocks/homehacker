@@ -252,7 +252,7 @@ fn a_toy_receiver_drives_worn_motors() {
     let (l, r) = turns("[0, 1, 1]", good);
     assert!(l > 1.8 && (l - r).abs() < 0.01, "ahead: {l} {r}");
     let (l, r) = turns("[1, 0, 1]", good);
-    assert!(l > 1.8 && r < -1.8, "round to the right: {l} {r}");
+    assert!(l > 0.4 && r < -0.4, "round to the right: {l} {r}");
     let (l, r) = turns("[0, 1, 0]", good);
     assert!(l == 0.0 && r == 0.0, "nobody has its remote: {l} {r}");
     let (l, r) = turns("[0, 1, 1]", r#"{"fault": "weak", "amount": 0.5}"#);

@@ -32,7 +32,7 @@ static func pieces() -> Dictionary:
 			"about": "The steel that a printer's carriage ran along, with holes drilled every 10 mm. Heavier than a tube from the shop, and as stiff.",
 		},
 		"toy_wheel": {
-			"name": "Wheel of a toy car, 56 mm", "scrap": true, "mass": 0.018, "size": Vector3(22, 56, 56) * MM, "holes": Framing._bore(11),
+			"name": "Toy wheel, 56 mm", "scrap": true, "mass": 0.018, "size": Vector3(22, 56, 56) * MM, "holes": Framing._bore(11),
 			"wheel": {"r": 28.0 * MM, "w": 11.0 * MM, "tyre": {"grip": [0.65, 0.5, 0.45, 0.6, 0.15], "roll": [0.03, 0.08, 0.07, 0.03, 0.03], "bite": 6.0, "spring": 26.0}},
 			"about": "Hollow rubber on a plastic rim, a little hard from age. Fits a gear motor.",
 		},
@@ -61,10 +61,12 @@ static func is_cut(kind: String) -> bool:
 
 # ---- sawing
 
-## What a case gives, in words: "1 cut plate, 4 wheels".
+## What a case gives, in words: "1 plate of 100 mm, 4 wheels and 1 skid".
 static func gives(model: String) -> String:
-	var c: Dictionary = CASES[model]
-	return ", ".join(c.keys().map(func(k): return "%d x %s" % [c[k], Framing.KINDS[k].name.get_slice(",", 0).to_lower()]))
+	const WORDS := {"cut_60": ["plate of 60 mm", "plates of 60 mm"], "cut_100": ["plate of 100 mm", "plates of 100 mm"], "cut_200": ["plate of 200 mm", "plates of 200 mm"],
+		"rail_200": ["steel rail"], "toy_wheel": ["wheel"], "roller": ["paper roller"], "skid": ["skid"]}
+	var all: Array = CASES[model].keys().map(func(k): return Ui.count.callv([CASES[model][k]] + WORDS[k]))
+	return ", ".join(all.slice(0, -1)) + " and " + all[-1] if all.size() > 1 else all[0]
 
 
 ## Puts what is left of an old thing into the crate, and says how many pieces it became.
