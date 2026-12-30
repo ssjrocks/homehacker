@@ -6,10 +6,10 @@ stand, what is left, and what is good to know before the first change.
 
 ## Where it stands
 
-The last release is **0.6.1**. On `main`, tested and waiting for the next one (0.7.0): the third and the fourth round of [PARALLEL.md](PARALLEL.md).
+The last release is **0.7.0**. What came with it: the third and the fourth round of [PARALLEL.md](PARALLEL.md).
 With them steps 0.5 to 0.9 of the plan are finished, and 1.0 but for translations and a Windows version.
 
-New since 0.6.1: contraptions ([37](https://github.com/ssjrocks/homehacker/pull/37), [40](https://github.com/ssjrocks/homehacker/pull/40), [43](https://github.com/ssjrocks/homehacker/pull/43), [44](https://github.com/ssjrocks/homehacker/pull/44)),
+New in 0.7.0: contraptions ([37](https://github.com/ssjrocks/homehacker/pull/37), [40](https://github.com/ssjrocks/homehacker/pull/40), [43](https://github.com/ssjrocks/homehacker/pull/43), [44](https://github.com/ssjrocks/homehacker/pull/44)),
 controller support ([33](https://github.com/ssjrocks/homehacker/pull/33), [35](https://github.com/ssjrocks/homehacker/pull/35), [36](https://github.com/ssjrocks/homehacker/pull/36), [39](https://github.com/ssjrocks/homehacker/pull/39)),
 a robot entirely from scrap ([34](https://github.com/ssjrocks/homehacker/pull/34)), the cat on camera ([38](https://github.com/ssjrocks/homehacker/pull/38)), an electricity price that moves and a fuller power bill
 ([41](https://github.com/ssjrocks/homehacker/pull/41), [42](https://github.com/ssjrocks/homehacker/pull/42)), a shed, an airfield, a long bench and a rack ([45](https://github.com/ssjrocks/homehacker/pull/45), [47](https://github.com/ssjrocks/homehacker/pull/47)),
